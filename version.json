@@ -1,5 +1,5 @@
 {
-  "version": "4.2.1",
-  "changelog": "📐 Settings rows keep their field level with the title: a setting an environment variable sets shows a \"Set by\" badge, and long warnings sit in a strip along the bottom of the row.\n📱 Card actions stay beside their title at every width: where the labels do not fit, buttons show only their icon and a tab switch becomes one button that cycles, alike on every page. Buttons have even padding on both sides.\n🧠 Thinking a client replays as <think> text no longer makes Claude refuse, Sonnet on Kiro's newer chat API accepts a history with several thinking blocks, and a refused request says so in the request log.",
+  "version": "4.2.2",
+  "changelog": "⏳ A Claude stream starts as soon as Kiro accepts the request: the client gets message_start at once and a ping every 15 seconds while the model thinks in silence, so clients that give up on a quiet connection no longer drop long thinking turns as \"client disconnected\". A request that fails before Kiro accepts it still moves to another account with a real HTTP error.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
