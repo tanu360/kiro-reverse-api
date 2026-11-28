@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"kiro-proxy/config"
 )
 
 func TestKiroStreamClientHasNoTotalTimeout(t *testing.T) {
@@ -115,6 +117,54 @@ func TestCallKiroAPIRetriesIdleStreamBeforeOutput(t *testing.T) {
 	err := CallKiroAPIContext(context.Background(), testAccount(t), testKiroPayload(), &KiroStreamCallback{OnText: func(s string, _ bool) { text += s }})
 	if err != nil || calls.Load() != 2 || text != "second try" {
 		t.Fatalf("err=%v calls=%d text=%q, want the silent attempt retried", err, calls.Load(), text)
+	}
+}
+
+// OnStreamOpen marks the moment Kiro accepted the request: a refused one never opens the stream.
+func TestCallKiroAPIOpensTheStreamOnlyOnceKiroAccepts(t *testing.T) {
+	var status atomic.Int32
+	status.Store(http.StatusTooManyRequests)
+	newStreamTestHandler(t, func(w http.ResponseWriter, _ *http.Request) {
+		if code := int(status.Load()); code != http.StatusOK {
+			http.Error(w, `{"message":"Too many requests"}`, code)
+			return
+		}
+		writeFrames(w, awsEventStreamFrame(t, "assistantResponseEvent", map[string]interface{}{"content": "hi"}), meteringFrame(t))
+	})
+	var events []string
+	callback := &KiroStreamCallback{
+		OnStreamOpen: func() { events = append(events, "open") },
+		OnText:       func(string, bool) { events = append(events, "text") },
+	}
+
+	if err := CallKiroAPIContext(context.Background(), testAccount(t), testKiroPayload(), callback); err == nil || len(events) != 0 {
+		t.Fatalf("err=%v events=%v, want the refused request to open nothing", err, events)
+	}
+	status.Store(http.StatusOK)
+	if err := CallKiroAPIContext(context.Background(), testAccount(t), testKiroPayload(), callback); err != nil || len(events) < 2 || events[0] != "open" || events[1] != "text" {
+		t.Fatalf("err=%v events=%v, want the stream opened before its first text", err, events)
+	}
+}
+
+func TestCallKiroResponsesOpensTheStreamOnAccept(t *testing.T) {
+	newStubChatAPIFlag(t)
+	account := flagTestAccount(t, "responses-open")
+	if err := config.UpdateChatAPI("responses"); err != nil {
+		t.Fatalf("set mode: %v", err)
+	}
+	upstream := &chatAPITestUpstream{
+		legacyAns: func() *http.Response { t.Fatal("generateAssistantResponse must not be called"); return nil },
+		respAns:   func(int) *http.Response { return httpAnswer(http.StatusOK, "text/event-stream", recordedResponsesText) },
+	}
+	upstream.install(t)
+
+	var events []string
+	err := CallKiroAPIContext(context.Background(), account, testKiroPayload(), &KiroStreamCallback{
+		OnStreamOpen: func() { events = append(events, "open") },
+		OnText:       func(string, bool) { events = append(events, "text") },
+	})
+	if err != nil || len(events) < 2 || events[0] != "open" || events[1] != "text" {
+		t.Fatalf("err=%v events=%v, want the CreateResponse stream opened before its first text", err, events)
 	}
 }
 

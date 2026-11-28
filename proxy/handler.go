@@ -1431,6 +1431,9 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 			}
 
 			callback := &KiroStreamCallback{
+				//! Kiro can stay silent for minutes once it accepts a turn (silent reasoning); committing
+				//! now gives the client message_start and pings meanwhile instead of not even headers.
+				OnStreamOpen: ensureMessageStart,
 				OnText: func(text string, isThinking bool) {
 					if text == "" {
 						return
@@ -1525,7 +1528,8 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 				lastAccount = account
 				h.handleAttemptFailure(account, model, err)
 				recordAttemptError(r.Context(), account, model, 0, err)
-				if !messageStarted {
+				//! message_start holds no content, so a committed stream retries until a content block went out.
+				if nextContentIndex == 0 {
 					if retryPlan.canRetrySameAccount(err, accountAttempt, totalAttempts) {
 						retryPlan.waitBeforeRetry(r.Context(), totalAttempts)
 						continue
@@ -1542,10 +1546,7 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 				}
 				closeActiveBlock()
 				recordFinalRequestForApiKey(r.Context(), apiKeyReservation, account, model, 0, 0, 0, false, 500, err.Error())
-				h.sendSSE(w, flusher, "error", map[string]interface{}{
-					"type":  "error",
-					"error": map[string]string{"type": "api_error", "message": upstreamErrorText(err)},
-				})
+				h.sendClaudeStreamError(w, flusher, err)
 				return
 			}
 
@@ -1603,6 +1604,10 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 
 	recordFinalRequestForApiKey(r.Context(), apiKeyReservation, lastAccount, model, 0, 0, 0, false, upstreamFailureStatus(lastErr), lastErr.Error())
 	h.noteThrottleRetryAfter(r.Context(), model, lastErr)
+	if messageStarted {
+		h.sendClaudeStreamError(w, flusher, lastErr)
+		return
+	}
 	h.sendClaudeUpstreamError(w, lastErr)
 }
 

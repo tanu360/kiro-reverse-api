@@ -323,6 +323,8 @@ type InferenceConfig struct {
 }
 
 type KiroStreamCallback struct {
+	// OnStreamOpen runs when Kiro accepted the request (HTTP 200), before its first event.
+	OnStreamOpen   func()
 	OnText         func(text string, isThinking bool)
 	OnToolUse      func(toolUse KiroToolUse)
 	OnComplete     func(inputTokens, outputTokens int)
@@ -624,6 +626,9 @@ endpointLoop:
 				continue endpointLoop
 			}
 
+			if callback != nil && callback.OnStreamOpen != nil {
+				callback.OnStreamOpen()
+			}
 			body := newIdleTimeoutBody(resp.Body, kiroStreamIdleTimeout)
 			events := eventStreamSource(body)
 			reader := newCutReader(ctx, events)

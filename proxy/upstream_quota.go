@@ -157,11 +157,24 @@ const openAIContextOverflowCode = "context_length_exceeded"
 
 func (h *Handler) sendClaudeUpstreamError(w http.ResponseWriter, err error) {
 	setUpstreamRetryAfter(w, err)
+	h.sendClaudeError(w, upstreamFailureStatus(err), claudeUpstreamErrorType(err), claudeUpstreamErrorMessage(err))
+}
+
+// sendClaudeStreamError ends a committed Claude stream: its 200 is already sent, so the
+// failure travels as an error event, as the Anthropic API sends one mid-stream.
+func (h *Handler) sendClaudeStreamError(w http.ResponseWriter, flusher http.Flusher, err error) {
+	h.sendSSE(w, flusher, "error", map[string]interface{}{
+		"type":  "error",
+		"error": map[string]string{"type": claudeUpstreamErrorType(err), "message": claudeUpstreamErrorMessage(err)},
+	})
+}
+
+func claudeUpstreamErrorMessage(err error) string {
 	message := upstreamErrorText(err)
 	if isContextOverflowError(err) {
 		message = claudeContextOverflowPrefix + message
 	}
-	h.sendClaudeError(w, upstreamFailureStatus(err), claudeUpstreamErrorType(err), message)
+	return message
 }
 
 // claudeUpstreamErrorType is the Anthropic error type for an upstream failure.

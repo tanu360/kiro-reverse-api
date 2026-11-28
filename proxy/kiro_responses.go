@@ -163,6 +163,9 @@ func sendKiroResponses(ctx context.Context, account *config.Account, profileArn 
 			return failure
 		}
 
+		if callback != nil && callback.OnStreamOpen != nil {
+			callback.OnStreamOpen()
+		}
 		stream := newIdleTimeoutBody(resp.Body, kiroStreamIdleTimeout)
 		events := responsesSSESource(stream)
 		reader := newCutReader(ctx, events)
