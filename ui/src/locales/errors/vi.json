@@ -153,6 +153,8 @@
   "alertDelivery.timeout": "Kênh không phản hồi kịp thời.",
   "alertDelivery.httpStatus": "Kênh đã trả về HTTP {status}.",
   "alertDelivery.network": "Không thể kết nối tới kênh.",
+  "alertDelivery.rejected": "Kênh đã từ chối tin nhắn.",
+  "alertDelivery.signature": "Kênh đã từ chối chữ ký. Hãy kiểm tra khóa và đồng hồ của máy chủ này.",
   "serverText.banSuspended": "AWS đã tạm ngưng tài khoản này vì phát hiện hoạt động bất thường.",
   "serverText.banAuthFailed": "Đăng nhập thất bại: token không hợp lệ hoặc đã hết hạn.",
   "serverText.backupAccountsMoved": "Trước khi các tài khoản được chuyển sang bảng riêng",

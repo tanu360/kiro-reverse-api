@@ -112,7 +112,7 @@
 - 请求日志支持带计数的状态标签页、搜索（也会匹配完整的 API Key）、排序、含错误分类的详情视图、追踪 ID 与每次上游尝试的时间线（账号、端点、耗时、结果、故障转移）、脱敏 API Key，以及基于 SQLite 的历史记录。日志在每行的模型下方标出发起调用的客户端：Claude Code、Codex、opencode、Cline、Roo Code 或 Kilo Code，都不是时显示 Anthropic API、OpenAI API 或 OpenAI Responses。代理根据 User-Agent 和几个客户端请求头识别客户端，从不保存 User-Agent 本身。Token 显示为一根条形，分为输入、缓存与输出三段。请求详情可打开所属对话（按顺序列出各轮、每轮所用账号、故障转移和合计），并把日志筛选到该对话；「**重放**」可用你选择的账号和模型再次运行一条已记录的请求（参见 [对话与重放](#-对话与重放)）。
 - 接口页管理客户端 API Key（可自定义 Key 值、启用/禁用、按 Key 设置 Token、Credits 与调用次数限额、每分钟请求数、过期时间、允许的模型、按账号或标签绑定账号、按 Key 设置路由模式、重新生成、重置用量），显示每个 Key 的限额使用情况（用到 75% 起显示为琥珀色，限额用完后显示为红色），提供「**各 API Key 用量**」图表，以及语法高亮的接入示例生成器：为 Anthropic Messages、OpenAI Chat Completions 与 OpenAI Responses 接口生成 curl、Python、Node.js、Go、Java、PHP、Ruby 与 C# 请求代码（官方 SDK 或纯 HTTP，可选流式）及示例响应，另含 Claude Code 与 Codex 配置。
 - 设置页涵盖用量与后台刷新、账号路由（路由模式、会话亲和、单账号限额）、自动续写、工具历史、图片缩放、自动恢复、Thinking、模型映射、System Prompt 过滤、流完整性、Kiro 端点、公开链接、上游域名与区域、出站代理、代理池、响应头、告警、服务器日志、管理员密码、两步验证登录、Prometheus 指标、日志保留与重置统计；备份页支持定时备份、上传与一键恢复。
-- Credits 不足、账号被封禁或没有账号可处理请求时，通过 Webhook、Telegram、Discord 或 Slack 发送告警，并可选每日用量摘要（见[告警](#-告警)）。
+- Credits 不足、账号被封禁或没有账号可处理请求时，通过 Webhook、Telegram、Discord、Slack 或飞书 / Lark 发送告警，并可选每日用量摘要（见[告警](#-告警)）。
 - 命令菜单（<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd>）可快速打开页面和执行操作；隐私模式可隐藏邮箱地址；支持读取仓库 `main` 分支上的 `version.json` 检查更新。
 - 二进制安装可自我更新：更新对话框会下载适用于服务器平台的新 Release，用该 Release 的 `SHA256SUMS.txt` 校验，然后替换正在运行的程序。旧程序以 `<name>.old` 保留在同一目录。「**重启以更新**」会给进行中的请求最多 30 秒完成，然后启动新版本，登录状态在重启后依然保留。运行在容器中、所在平台没有对应的 Release 构建，或对自身所在目录没有写权限的服务器，会得到手动更新的步骤。
 - 「**用户面板**」位于 `/user`，API Key 的持有者用该 Key 登录，只能看到这个 Key：其状态、限额与设置，24 小时、7 天、30 天或全部时间内的四张 KPI 卡片（请求、失败、Credits、Token），用量趋势，各模型与各客户端用量，带详情视图的最近请求，接口地址，以及客户端配置（参见 [托管 API Key](#-托管-api-key)）。
@@ -449,7 +449,7 @@ Kiro 没有 JSON 模式，因此代理会要求模型输出 JSON，去掉代码�
 
 ## 🔔 告警
 
-「**设置 → 告警**」会在以下情况向 Webhook、Telegram、Discord 或 Slack 渠道（最多 20 个）发送消息：
+「**设置 → 告警**」会在以下情况向 Webhook、Telegram、Discord、Slack 或飞书 / Lark 渠道（最多 20 个）发送消息：
 
 - 某个账号的 Credits 用量越过阈值（默认 80、90 与 100 %）：每个阈值只发一次，Credits 重置后重新计算；
 - 所有已启用且未被封禁账号的总 Credits 用量越过阈值，两次告警之间至少间隔冷却时间（默认 60 分钟）；
@@ -459,7 +459,7 @@ Kiro 没有 JSON 模式，因此代理会要求模型输出 JSON，去掉代码�
 
 每日摘要默认关闭，需要手动开启。发送时间按你的本地时间选择，服务器以 UTC 保存（默认 UTC 09:00），因此夏令时开始或结束时，按你的时间会前后移动一小时。服务器在发送时间宕机的话，会在重新启动后补发，最多晚 3 小时，同一天绝不会发送两次。摘要的「**发送测试**」会立即把最近 24 小时的摘要发送到所有已开启的渠道，不计为当天的摘要。
 
-没有开启任何渠道时不做检查；「**发送测试**」会向渠道发送一次测试消息。告警经由全局出站代理发送，但发往本机或局域网接收端（`localhost`、不含点的主机名、以 `.localhost`、`.local`、`.lan`、`.internal` 或 `.home.arpa` 结尾的主机名，或者回环、私有、链路本地 IP 地址）的告警会直连。Webhook 收到的是 JSON POST，包含 `event`、`severity`、`title`、`text`、`data` 与 `ts`，并带有 `X-Kiro-Proxy-Event` 请求头。设置签名密钥后，`X-Kiro-Proxy-Signature: sha256=<hex>` 携带请求体的 HMAC-SHA256。已保存的 URL、令牌与密钥不会再次显示。
+没有开启任何渠道时不做检查；「**发送测试**」会向渠道发送一次测试消息。告警经由全局出站代理发送，但发往本机或局域网接收端（`localhost`、不含点的主机名、以 `.localhost`、`.local`、`.lan`、`.internal` 或 `.home.arpa` 结尾的主机名，或者回环、私有、链路本地 IP 地址）的告警会直连。Webhook 收到的是 JSON POST，包含 `event`、`severity`、`title`、`text`、`data` 与 `ts`，并带有 `X-Kiro-Proxy-Event` 请求头。设置签名密钥后，`X-Kiro-Proxy-Signature: sha256=<hex>` 携带请求体的 HMAC-SHA256。飞书 / Lark 渠道是开启了「**签名校验**」的群自定义机器人：需要填写机器人的 Webhook 地址和签名校验密钥，每条告警以消息卡片发送。飞书拒收消息时也返回 HTTP 200，所以渠道结果会显示它返回的错误码；签名被拒表示密钥填错，或服务器时间偏差超过一小时。已保存的 URL、令牌与密钥不会再次显示。
 
 ---
 

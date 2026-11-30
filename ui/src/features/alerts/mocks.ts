@@ -166,7 +166,7 @@ function mergeChannels(inputs: AlertChannelInput[]): StoredChannel[] | Response 
   const stored = new Map(state().channels.map((channel) => [channel.id, channel]));
   const out: StoredChannel[] = [];
   for (const [index, input] of inputs.entries()) {
-    if (!["webhook", "telegram", "discord", "slack"].includes(input.type)) {
+    if (!["webhook", "telegram", "discord", "slack", "lark"].includes(input.type)) {
       return channelError(index, "type");
     }
     const name = (input.name ?? "").trim();
@@ -185,8 +185,9 @@ function mergeChannels(inputs: AlertChannelInput[]): StoredChannel[] | Response 
           : "",
       chatId: input.type === "telegram" ? (input.chatId ?? "").trim() : "",
       secret:
-        input.type === "webhook"
-          ? (input.secret ?? "").trim() || (keep && !input.clearSecret ? prev.secret : "")
+        input.type === "webhook" || input.type === "lark"
+          ? (input.secret ?? "").trim() ||
+            (keep && !(input.type === "webhook" && input.clearSecret) ? prev.secret : "")
           : "",
       lastResult: prev?.lastResult ?? null,
     };
@@ -195,6 +196,11 @@ function mergeChannels(inputs: AlertChannelInput[]): StoredChannel[] | Response 
       if (!channel.chatId || /\s/.test(channel.chatId)) return channelError(index, "chatId");
     } else if (!/^https?:\/\/[^/]+/.test(channel.url)) {
       return channelError(index, "url");
+    } else if (channel.type === "lark") {
+      if (!/^https:\/\/[^/]+\/open-apis\/bot\/v2\/hook\/[^/?#]+(?:[?#].*)?$/.test(channel.url)) {
+        return channelError(index, "url");
+      }
+      if (!channel.secret) return channelError(index, "secret");
     }
     out.push(channel);
   }

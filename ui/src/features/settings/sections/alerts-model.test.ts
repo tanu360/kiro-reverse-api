@@ -188,6 +188,57 @@ describe("validateChannelDraft", () => {
   });
 });
 
+describe("Lark channels", () => {
+  const HOOK = "https://open.feishu.cn/open-apis/bot/v2/hook/abc123";
+
+  it("asks a new Lark channel for its URL and signature secret", () => {
+    expect(validateChannelDraft(newChannelDraft("lark"))).toEqual({
+      url: "required",
+      secret: "required",
+    });
+    expect(validateChannelDraft({ ...newChannelDraft("lark"), url: HOOK, secret: "s" })).toEqual(
+      {},
+    );
+  });
+
+  it("takes any host on the bot webhook path, over https only", () => {
+    const check = (url: string) =>
+      validateChannelDraft({ ...newChannelDraft("lark"), url, secret: "s" }).url;
+    expect(check("https://open.larksuite.com/open-apis/bot/v2/hook/abc")).toBeUndefined();
+    expect(check("https://feishu.corp.example/open-apis/bot/v2/hook/abc")).toBeUndefined();
+    expect(check("http://open.feishu.cn/open-apis/bot/v2/hook/abc")).toBe("larkUrlInvalid");
+    expect(check("https://open.feishu.cn/open-apis/bot/v2/hook/")).toBe("larkUrlInvalid");
+    expect(check("https://open.feishu.cn/open-apis/bot/v2/hook/abc/x")).toBe("larkUrlInvalid");
+    expect(check("https://hooks.slack.com/services/T/B/X")).toBe("larkUrlInvalid");
+    expect(check("ftp://open.feishu.cn/open-apis/bot/v2/hook/abc")).toBe("urlInvalid");
+  });
+
+  it("keeps a saved secret with a blank field, but not one of another type", () => {
+    const saved = channel({ type: "lark" });
+    expect(validateChannelDraft(channelDraft(saved), saved)).toEqual({});
+    const webhook = channel({ type: "webhook" });
+    expect(
+      validateChannelDraft({ ...channelDraft(webhook), type: "lark", url: HOOK }, webhook),
+    ).toEqual({ secret: "required" });
+  });
+
+  it("caps the secret as the webhook's", () => {
+    const draft = { ...newChannelDraft("lark"), url: HOOK, secret: "s".repeat(257) };
+    expect(validateChannelDraft(draft)).toEqual({ secret: "secretTooLong" });
+  });
+
+  it("sends the secret, and never clearSecret", () => {
+    const draft = { ...newChannelDraft("lark"), url: ` ${HOOK} `, secret: " s3cret " };
+    expect(withDraft([], draft).inputs).toEqual([
+      { type: "lark", name: "", enabled: true, url: HOOK, secret: "s3cret" },
+    ]);
+    const saved = channel({ type: "lark" });
+    expect(withDraft([saved], { ...channelDraft(saved), clearSecret: true }).inputs).toEqual([
+      { id: "ch_1", type: "lark", name: "Ops", enabled: true },
+    ]);
+  });
+});
+
 describe("serverChannelProblem", () => {
   it("says required only for a blank field, else that field's rule", () => {
     const draft = { ...newChannelDraft("telegram"), botToken: "123:abc", chatId: "@ops" };

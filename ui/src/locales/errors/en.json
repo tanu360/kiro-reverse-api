@@ -153,6 +153,8 @@
   "alertDelivery.timeout": "The channel did not answer in time.",
   "alertDelivery.httpStatus": "The channel answered with HTTP {status}.",
   "alertDelivery.network": "Could not reach the channel.",
+  "alertDelivery.rejected": "The channel refused the message.",
+  "alertDelivery.signature": "The channel refused the signature. Check the secret, and that this server's clock is right.",
   "serverText.banSuspended": "AWS temporarily suspended this account after detecting unusual activity.",
   "serverText.banAuthFailed": "Sign-in failed: the token is invalid or expired.",
   "serverText.backupAccountsMoved": "Before the accounts moved to their own table",

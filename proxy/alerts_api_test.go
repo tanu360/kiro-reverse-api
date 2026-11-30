@@ -103,6 +103,12 @@ func TestAlertsAPIValidates(t *testing.T) {
 		{`{"channels":[{"type":"telegram","chatId":"1"}]}`, codeAlertChannelInvalid, "botToken", 0},
 		{`{"channels":[{"type":"telegram","botToken":"1:a/../b","chatId":"1"}]}`, codeAlertChannelInvalid, "botToken", 0},
 		{`{"channels":[{"type":"telegram","botToken":"1:abc"}]}`, codeAlertChannelInvalid, "chatId", 0},
+		{`{"channels":[{"type":"lark","url":"https://open.feishu.cn/open-apis/bot/v2/hook/tok"}]}`, codeAlertChannelInvalid, "secret", 0},
+		{`{"channels":[{"type":"lark","secret":"s"}]}`, codeAlertChannelInvalid, "url", 0},
+		{`{"channels":[{"type":"lark","url":"http://open.feishu.cn/open-apis/bot/v2/hook/tok","secret":"s"}]}`, codeAlertChannelInvalid, "url", 0},
+		{`{"channels":[{"type":"lark","url":"https://open.feishu.cn/open-apis/bot/v2/hook/","secret":"s"}]}`, codeAlertChannelInvalid, "url", 0},
+		{`{"channels":[{"type":"lark","url":"https://open.feishu.cn/hooks/tok","secret":"s"}]}`, codeAlertChannelInvalid, "url", 0},
+		{`{"channels":[{"type":"lark","url":"https://open.feishu.cn/open-apis/bot/v2/hook/tok/x","secret":"s"}]}`, codeAlertChannelInvalid, "url", 0},
 		{`{"channels":[` + strings.Repeat(`{"type":"slack","url":"https://x.test/a"},`, 20) + `{"type":"slack","url":"https://x.test/a"}]}`, codeAlertChannelLimit, "", -1},
 		{`not json`, codeInvalidJSON, "", -1},
 	} {
@@ -244,5 +250,42 @@ func TestAlertsAPISendTestRecordsResult(t *testing.T) {
 	rec = alertsCall(t, http.MethodPost, "/alerts/test", `{"channelId":"ch_missing"}`)
 	if rec.Code != http.StatusNotFound || decodeJSON(t, rec)["code"] != codeAlertChannelNotFound {
 		t.Fatalf("unknown id: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestAlertsAPILarkChannel(t *testing.T) {
+	initAlertsTest(t)
+	const hook = "https://open.larksuite.com/open-apis/bot/v2/hook/LARK-TOKEN"
+	view := decodeAlerts(t, alertsCall(t, http.MethodPost, "/alerts", `{"channels":[{"type":"lark","name":"Team","url":"`+hook+`","secret":"LARK-SECRET"}]}`))
+	ch := view.Channels[0]
+	if ch.Type != config.AlertChannelLark || !ch.URLSet || !ch.SecretSet || ch.TargetHint != "https://open.larksuite.com/…" {
+		t.Fatalf("view = %+v", ch)
+	}
+	raw := alertsCall(t, http.MethodGet, "/alerts", "").Body.String()
+	if strings.Contains(raw, "LARK-TOKEN") || strings.Contains(raw, "LARK-SECRET") {
+		t.Fatalf("GET leaks a secret: %s", raw)
+	}
+
+	// Blank URL and secret keep the stored ones.
+	decodeAlerts(t, alertsCall(t, http.MethodPost, "/alerts", `{"channels":[{"id":"`+ch.ID+`","type":"lark","name":"Renamed"}]}`))
+	stored := config.GetAlertsConfig().Channels[0]
+	if stored.URL != hook || stored.Secret != "LARK-SECRET" || stored.Name != "Renamed" {
+		t.Fatalf("stored = %+v", stored)
+	}
+
+	//! The secret is required, so clearSecret cannot remove it.
+	rec := alertsCall(t, http.MethodPost, "/alerts", `{"channels":[{"id":"`+ch.ID+`","type":"lark","clearSecret":true}]}`)
+	if rec.Code != http.StatusBadRequest || decodeJSON(t, rec)["field"] != "secret" {
+		t.Fatalf("clearSecret: %d %s", rec.Code, rec.Body.String())
+	}
+	if config.GetAlertsConfig().Channels[0].Secret != "LARK-SECRET" {
+		t.Fatal("rejected clearSecret removed the secret")
+	}
+
+	// A webhook turned into Lark does not carry its signing secret over.
+	view = decodeAlerts(t, alertsCall(t, http.MethodPost, "/alerts", `{"channels":[{"type":"webhook","url":"https://x.test/h","secret":"HOOK-SECRET"}]}`))
+	rec = alertsCall(t, http.MethodPost, "/alerts", `{"channels":[{"id":"`+view.Channels[0].ID+`","type":"lark","url":"`+hook+`"}]}`)
+	if rec.Code != http.StatusBadRequest || decodeJSON(t, rec)["field"] != "secret" {
+		t.Fatalf("retype to lark: %d %s", rec.Code, rec.Body.String())
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -115,6 +116,11 @@ func alertText(msg alertMessage) string {
 	if msg.Text != "" {
 		text += "\n" + msg.Text
 	}
+	return capAlertText(text)
+}
+
+// capAlertText cuts text to alertTextLimit characters, ending in "…" when cut.
+func capAlertText(text string) string {
 	if utf8.RuneCountInString(text) > alertTextLimit {
 		runes := []rune(text)
 		text = string(runes[:alertTextLimit-1]) + "…"
@@ -123,6 +129,53 @@ func alertText(msg alertMessage) string {
 }
 
 var slackEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+
+// larkEscaper turns every character Lark card markdown reads as syntax into an
+// HTML entity, so an account label or ban reason shows as typed. "<" above
+// all: unescaped, "<at id=all></at>" in a label would mention the whole group.
+var larkEscaper = strings.NewReplacer(
+	"&", "&#38;", "<", "&#60;", ">", "&#62;", "*", "&#42;", "_", "&#95;", "~", "&#126;",
+	"`", "&#96;", "[", "&#91;", "]", "&#93;", "(", "&#40;", ")", "&#41;", "#", "&#35;",
+	"-", "&#45;", "+", "&#43;", "!", "&#33;", ":", "&#58;", "$", "&#36;", "\\", "&#92;",
+	"/", "&#47;", "\"", "&#34;", "'", "&#39;",
+)
+
+// larkTemplate is the card header colour for a severity.
+func larkTemplate(severity string) string {
+	switch severity {
+	case "critical":
+		return "red"
+	case "warning":
+		return "orange"
+	default:
+		return "blue"
+	}
+}
+
+// larkPayload is msg as a Lark interactive card (card JSON 2.0), signed with
+// secret: sign is the base64 HMAC-SHA256 of an empty message under the key
+// "<timestamp>\n<secret>", and Lark rejects a timestamp more than an hour off.
+func larkPayload(msg alertMessage, secret string, now int64) map[string]any {
+	ts := strconv.FormatInt(now, 10)
+	mac := hmac.New(sha256.New, []byte(ts+"\n"+secret))
+	elements := []any{}
+	if msg.Text != "" {
+		elements = append(elements, map[string]any{"tag": "markdown", "content": larkEscaper.Replace(capAlertText(msg.Text))})
+	}
+	return map[string]any{
+		"timestamp": ts,
+		"sign":      base64.StdEncoding.EncodeToString(mac.Sum(nil)),
+		"msg_type":  "interactive",
+		"card": map[string]any{
+			"schema": "2.0",
+			"header": map[string]any{
+				"title":    map[string]any{"tag": "plain_text", "content": "[Kiro Proxy] " + msg.Title},
+				"template": larkTemplate(msg.Severity),
+			},
+			"body": map[string]any{"elements": elements},
+		},
+	}
+}
 
 // buildAlertRequest is the HTTP request that delivers msg to ch.
 func buildAlertRequest(ctx context.Context, ch config.AlertChannel, msg alertMessage) (*http.Request, error) {
@@ -141,6 +194,8 @@ func buildAlertRequest(ctx context.Context, ch config.AlertChannel, msg alertMes
 		target = ch.URL
 	case config.AlertChannelSlack:
 		target, payload = ch.URL, map[string]any{"text": slackEscaper.Replace(alertText(msg))}
+	case config.AlertChannelLark:
+		target, payload = ch.URL, larkPayload(msg, ch.Secret, time.Now().Unix())
 	default:
 		return nil, fmt.Errorf("unknown channel type %q", ch.Type)
 	}
@@ -170,17 +225,31 @@ const (
 	alertErrTimeout = "timeout"
 	alertErrHTTP    = "http_status"
 	alertErrNetwork = "network"
+	// alertErrRejected: the channel answered 2xx but said in its body that it
+	// did not take the message (Lark).
+	alertErrRejected = "rejected"
+	// alertErrSignature: Lark rejected the signature, from a wrong secret or a
+	// server clock more than an hour off.
+	alertErrSignature = "signature"
+)
+
+// Lark codes sent with HTTP 200: a bad signature or timestamp, and flow limiting.
+const (
+	larkCodeSignature   = 19021
+	larkCodeRateLimited = 11232
 )
 
 // alertAttempt is one try's outcome: the status (0 without a response), the
 // Retry-After a 429 asked for, and the error to report with its code and the
-// upstream part of it (still unscrubbed).
+// upstream part of it (still unscrubbed). limited is a rate limit the
+// channel reported in a 2xx body.
 type alertAttempt struct {
 	status     int
 	retryAfter time.Duration
 	err        error
 	code       string
 	detail     error
+	limited    bool
 }
 
 func (a alertAttempt) ok() bool { return a.err == nil && a.status >= 200 && a.status < 300 }
@@ -188,7 +257,7 @@ func (a alertAttempt) ok() bool { return a.err == nil && a.status >= 200 && a.st
 // retryable: no response at all, a server error or a rate limit. Any other 4xx
 // is a channel set up wrong, which a retry cannot fix.
 func (a alertAttempt) retryable() bool {
-	return a.status == 0 || a.status >= 500 || a.status == http.StatusTooManyRequests
+	return a.limited || a.status == 0 || a.status >= 500 || a.status == http.StatusTooManyRequests
 }
 
 func doAlertAttempt(ctx context.Context, client *http.Client, ch config.AlertChannel, msg alertMessage) alertAttempt {
@@ -221,8 +290,35 @@ func doAlertAttempt(ctx context.Context, client *http.Client, ch config.AlertCha
 		if resp.StatusCode == http.StatusTooManyRequests {
 			out.retryAfter = parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
 		}
+	} else if ch.Type == config.AlertChannelLark {
+		larkRejection(&out, head, ch)
 	}
 	return out
+}
+
+// larkRejection marks a Lark answer as failed when its body carries a nonzero
+// code: Lark answers HTTP 200 to a bad signature (19021) or a rate limit
+// (11232) too. A body that is not JSON, or has no code, counts as delivered.
+func larkRejection(out *alertAttempt, head []byte, ch config.AlertChannel) {
+	var body struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if json.Unmarshal(head, &body) != nil || body.Code == 0 {
+		return
+	}
+	detail := strconv.Itoa(body.Code)
+	if msg := strings.TrimSpace(body.Msg); msg != "" {
+		detail += ": " + msg
+	}
+	detail = alertErrorBody([]byte(detail), ch)
+	out.code = alertErrRejected
+	if body.Code == larkCodeSignature {
+		out.code = alertErrSignature
+	}
+	out.err = fmt.Errorf("rejected with code %s", detail)
+	out.detail = errors.New(detail)
+	out.limited = body.Code == larkCodeRateLimited
 }
 
 // alertErrorBody is a failed response's body as error text, still unscrubbed:
@@ -313,6 +409,10 @@ func alertSecrets(ch config.AlertChannel) []string {
 			add(u.Path)
 		}
 		add(u.RawQuery)
+		//! A Lark error can name the bot's token without the rest of the path.
+		if token, ok := strings.CutPrefix(u.Path, larkHookPath); ok && ch.Type == config.AlertChannelLark {
+			add(token)
+		}
 	}
 	return out
 }

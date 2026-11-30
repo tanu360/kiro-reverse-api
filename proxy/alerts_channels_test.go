@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -268,9 +269,10 @@ func TestAlertErrorsNeverContainSecrets(t *testing.T) {
 		{Type: config.AlertChannelDiscord, URL: srv.URL + "/api/webhooks/42/discord-secret-path"},
 		{Type: config.AlertChannelSlack, URL: srv.URL + "/services/T000/B000/slack-secret-path?token=q-secret"},
 		{Type: config.AlertChannelWebhook, URL: srv.URL + "/hook/webhook-secret-path", Secret: "signing-secret"},
+		{Type: config.AlertChannelLark, URL: srv.URL + "/open-apis/bot/v2/hook/lark-secret-token", Secret: "lark-sign-secret"},
 		{Type: config.AlertChannelDiscord, URL: goneURL + "/api/webhooks/42/discord-secret-path"},
 	}
-	secrets := []string{token, "SECRET-token_value", "discord-secret-path", "slack-secret-path", "q-secret", "webhook-secret-path", "signing-secret"}
+	secrets := []string{token, "SECRET-token_value", "discord-secret-path", "slack-secret-path", "q-secret", "webhook-secret-path", "signing-secret", "lark-secret-token", "lark-sign-secret"}
 	for i, ch := range cases {
 		r := sendAlert(context.Background(), http.DefaultClient, ch, testAlertMessage(1), 0)
 		if r.OK || r.Error == "" || r.ErrorDetail == "" {
@@ -345,6 +347,167 @@ func TestAlertTargetHint(t *testing.T) {
 	} {
 		if got := alertTargetHint(tc.ch); got != tc.want {
 			t.Errorf("hint(%+v) = %q, want %q", tc.ch, got, tc.want)
+		}
+	}
+}
+
+// larkReceiver answers every request HTTP 200 with the bodies in plan, then
+// {"code":0}, as Lark does.
+func larkReceiver(t *testing.T, plan ...string) (*httptest.Server, func() []recordedAlert) {
+	t.Helper()
+	var mu sync.Mutex
+	var got []recordedAlert
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		n := len(got)
+		got = append(got, recordedAlert{path: r.URL.Path, header: r.Header.Clone(), body: body})
+		mu.Unlock()
+		if n < len(plan) {
+			_, _ = w.Write([]byte(plan[n]))
+			return
+		}
+		_, _ = w.Write([]byte(`{"code":0,"msg":"success","data":{}}`))
+	}))
+	t.Cleanup(srv.Close)
+	return srv, func() []recordedAlert {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]recordedAlert(nil), got...)
+	}
+}
+
+func TestLarkSignature(t *testing.T) {
+	// Computed apart from this code: base64(HMAC-SHA256(key "1599360473\ns3cret", message "")).
+	p := larkPayload(testAlertMessage(1), "s3cret", 1599360473)
+	if p["timestamp"] != "1599360473" || p["sign"] != "QQHOl6fWr0/7EF26jw8goDL6Cc0vHLHZYLDituMJB4s=" {
+		t.Fatalf("timestamp=%v sign=%v", p["timestamp"], p["sign"])
+	}
+}
+
+func TestLarkCardPayload(t *testing.T) {
+	srv, received := larkReceiver(t)
+	acc := config.Account{ID: "a1", Email: `<at id=all></at>**x**@example.test`, BanReason: "[link](https://evil.test) & ~gone~", BanTime: 1000}
+	ch := config.AlertChannel{ID: "l", Type: config.AlertChannelLark, URL: srv.URL + "/open-apis/bot/v2/hook/tok", Secret: "s3cret"}
+	before := time.Now().Unix()
+	if r := sendAlert(context.Background(), srv.Client(), ch, bannedMessage(acc, 1000), 0); !r.OK || r.Attempts != 1 {
+		t.Fatalf("send: %+v", r)
+	}
+	got := received()
+	if len(got) != 1 || got[0].header.Get("Content-Type") != "application/json" {
+		t.Fatalf("requests = %+v", got)
+	}
+	var body struct {
+		Timestamp string `json:"timestamp"`
+		Sign      string `json:"sign"`
+		MsgType   string `json:"msg_type"`
+		Card      struct {
+			Schema string `json:"schema"`
+			Header struct {
+				Title struct {
+					Tag     string `json:"tag"`
+					Content string `json:"content"`
+				} `json:"title"`
+				Template string `json:"template"`
+			} `json:"header"`
+			Body struct {
+				Elements []struct {
+					Tag     string `json:"tag"`
+					Content string `json:"content"`
+				} `json:"elements"`
+			} `json:"body"`
+		} `json:"card"`
+	}
+	if err := json.Unmarshal(got[0].body, &body); err != nil {
+		t.Fatalf("body %s: %v", got[0].body, err)
+	}
+	//! The timestamp is the send time, not the event's: Lark rejects one more than an hour off.
+	ts, _ := strconv.ParseInt(body.Timestamp, 10, 64)
+	if ts < before || ts > time.Now().Unix() {
+		t.Fatalf("timestamp = %q", body.Timestamp)
+	}
+	if want := larkPayload(testAlertMessage(1), "s3cret", ts)["sign"]; body.Sign != want {
+		t.Fatalf("sign = %q, want %q", body.Sign, want)
+	}
+	if body.MsgType != "interactive" || body.Card.Schema != "2.0" || body.Card.Header.Template != "red" ||
+		body.Card.Header.Title.Tag != "plain_text" || body.Card.Header.Title.Content != "[Kiro Proxy] Account banned" {
+		t.Fatalf("card = %s", got[0].body)
+	}
+	if len(body.Card.Body.Elements) != 1 || body.Card.Body.Elements[0].Tag != "markdown" {
+		t.Fatalf("elements = %+v", body.Card.Body.Elements)
+	}
+	text := body.Card.Body.Elements[0].Content
+	for _, raw := range []string{"<", ">", "*", "[", "]", "(", "~", "https://"} {
+		if strings.Contains(text, raw) {
+			t.Fatalf("markdown keeps %q unescaped: %q", raw, text)
+		}
+	}
+	if !strings.Contains(text, "&#60;at id=all&#62;") || !strings.Contains(text, "&#38;") {
+		t.Fatalf("markdown = %q", text)
+	}
+}
+
+func TestLarkTemplateFollowsSeverity(t *testing.T) {
+	for severity, want := range map[string]string{"critical": "red", "warning": "orange", "info": "blue", "": "blue"} {
+		if got := larkTemplate(severity); got != want {
+			t.Errorf("larkTemplate(%q) = %q, want %q", severity, got, want)
+		}
+	}
+	// A message with no text sends a card with no elements, not an empty markdown block.
+	card := larkPayload(alertMessage{Title: "T"}, "s", 1)["card"].(map[string]any)
+	if elements := card["body"].(map[string]any)["elements"].([]any); len(elements) != 0 {
+		t.Fatalf("elements = %v", elements)
+	}
+}
+
+func TestLarkRejectionsInA200(t *testing.T) {
+	fastAlertRetries(t)
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name     string
+		plan     []string
+		ok       bool
+		attempts int
+		code     string
+		detail   string
+	}{
+		{"success", nil, true, 1, "", ""},
+		{"bad signature is final", []string{`{"code":19021,"msg":"sign match fail or timestamp is not within one hour from current time"}`}, false, 1, alertErrSignature, "19021: sign match fail"},
+		{"bad request is final", []string{`{"code":9499,"msg":"Bad Request"}`}, false, 1, alertErrRejected, "9499: Bad Request"},
+		{"keyword missing is final", []string{`{"code":19024,"msg":"Key Words Not Found"}`}, false, 1, alertErrRejected, "19024"},
+		{"flow limit is retried", []string{`{"code":11232,"msg":"frequency limited"}`}, true, 2, "", ""},
+		{"flow limit every time", []string{`{"code":11232}`, `{"code":11232}`, `{"code":11232}`, `{"code":11232}`}, false, 4, alertErrRejected, "11232"},
+		{"not JSON counts as sent", []string{`ok`}, true, 1, "", ""},
+	} {
+		srv, received := larkReceiver(t, tc.plan...)
+		ch := config.AlertChannel{Type: config.AlertChannelLark, URL: srv.URL + "/open-apis/bot/v2/hook/tok", Secret: "s"}
+		r := sendAlert(ctx, srv.Client(), ch, testAlertMessage(1), alertRetries)
+		if r.OK != tc.ok || r.Attempts != tc.attempts || len(received()) != tc.attempts || r.ErrorCode != tc.code || !strings.Contains(r.ErrorDetail, tc.detail) {
+			t.Fatalf("%s: %+v (received %d)", tc.name, r, len(received()))
+		}
+		if r.Status != http.StatusOK {
+			t.Fatalf("%s: status %d", tc.name, r.Status)
+		}
+	}
+
+	// Only Lark reads the body: a webhook that answers 200 with a code was still delivered.
+	srv, _ := larkReceiver(t, `{"code":19021}`)
+	if r := sendAlert(ctx, srv.Client(), config.AlertChannel{Type: config.AlertChannelWebhook, URL: srv.URL}, testAlertMessage(1), 0); !r.OK {
+		t.Fatalf("webhook: %+v", r)
+	}
+}
+
+func TestLarkRejectionScrubsSecrets(t *testing.T) {
+	const token, secret = "LARK-TOKEN-abcdef", "LARK-SECRET-xyz"
+	srv, _ := larkReceiver(t, `{"code":9499,"msg":"bad hook `+token+` with `+secret+`"}`)
+	ch := config.AlertChannel{Type: config.AlertChannelLark, URL: srv.URL + "/open-apis/bot/v2/hook/" + token, Secret: secret}
+	r := sendAlert(context.Background(), srv.Client(), ch, testAlertMessage(1), 0)
+	if r.OK || r.ErrorCode != alertErrRejected {
+		t.Fatalf("send: %+v", r)
+	}
+	for _, s := range []string{token, secret} {
+		if strings.Contains(r.Error, s) || strings.Contains(r.ErrorDetail, s) {
+			t.Fatalf("leaked %q: %q / %q", s, r.Error, r.ErrorDetail)
 		}
 	}
 }

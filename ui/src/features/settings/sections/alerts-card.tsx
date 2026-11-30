@@ -84,6 +84,7 @@ import {
   channelDraft,
   formatThresholds,
   formatUtcMinute,
+  hasSigningSecret,
   invalidRulesFields,
   keepThresholdChars,
   MAX_CHANNELS,
@@ -134,6 +135,7 @@ const URL_PLACEHOLDER: Record<Exclude<AlertChannelType, "telegram">, string> = {
   webhook: "https://example.com/hooks/kiro",
   discord: "https://discord.com/api/webhooks/…",
   slack: "https://hooks.slack.com/services/…",
+  lark: "https://open.feishu.cn/open-apis/bot/v2/hook/…",
 };
 
 const SIGNATURE_HEADER = "X-Kiro-Proxy-Signature";
@@ -1010,6 +1012,8 @@ function problemText(problem: ChannelProblem, t: TFunction): string {
       return t("required");
     case "urlInvalid":
       return t("urlInvalid");
+    case "larkUrlInvalid":
+      return t("larkUrlInvalid");
     case "urlTooLong":
       return t("tooLong", { max: URL_MAX });
     case "nameTooLong":
@@ -1170,10 +1174,12 @@ function ChannelEditor({
             </Field>
           )}
 
-          {draft.type === "webhook" ? (
+          {hasSigningSecret(draft.type) ? (
             <div className="flex min-w-0 flex-col gap-2">
               <Field className="min-w-0 items-stretch" invalid={shown.secret !== undefined}>
-                <FieldLabel>{t("signingSecret")}</FieldLabel>
+                <FieldLabel>
+                  {draft.type === "lark" ? t("larkSigningSecret") : t("signingSecret")}
+                </FieldLabel>
                 <PasswordInput
                   maxLength={SECRET_MAX}
                   autoComplete="new-password"
@@ -1183,12 +1189,17 @@ function ChannelEditor({
                   value={draft.secret}
                 />
                 <FieldDescription>
-                  {fillNodes(t("signingSecretHint"), { header: <Code>{SIGNATURE_HEADER}</Code> })}
+                  {draft.type === "lark"
+                    ? t("larkSigningSecretHint")
+                    : fillNodes(t("signingSecretHint"), {
+                        header: <Code>{SIGNATURE_HEADER}</Code>,
+                      })}
                 </FieldDescription>
                 {error("secret")}
               </Field>
               {/* Outside the Field: a second control inside it would take the field's label. */}
-              {sameType && saved?.secretSet ? (
+              {/* A Lark bot's secret is required, so it can be replaced but not removed. */}
+              {draft.type === "webhook" && sameType && saved?.secretSet ? (
                 <Label className="self-start" variant="option">
                   <Checkbox
                     checked={draft.clearSecret}

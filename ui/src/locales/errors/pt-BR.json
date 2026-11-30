@@ -153,6 +153,8 @@
   "alertDelivery.timeout": "O canal não respondeu a tempo.",
   "alertDelivery.httpStatus": "O canal respondeu com HTTP {status}.",
   "alertDelivery.network": "Não foi possível alcançar o canal.",
+  "alertDelivery.rejected": "O canal recusou a mensagem.",
+  "alertDelivery.signature": "O canal recusou a assinatura. Confira o segredo e se o relógio deste servidor está certo.",
   "serverText.banSuspended": "A AWS suspendeu temporariamente esta conta após detectar atividade incomum.",
   "serverText.banAuthFailed": "Falha no login: o token é inválido ou expirou.",
   "serverText.backupAccountsMoved": "Antes de as contas irem para uma tabela própria",

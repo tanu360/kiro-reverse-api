@@ -153,6 +153,8 @@
   "alertDelivery.timeout": "渠道未及时响应。",
   "alertDelivery.httpStatus": "渠道返回了 HTTP {status}。",
   "alertDelivery.network": "无法连接到渠道。",
+  "alertDelivery.rejected": "渠道拒绝了这条消息。",
+  "alertDelivery.signature": "渠道拒绝了签名。请检查密钥，并确认本服务器的时间准确。",
   "serverText.banSuspended": "AWS 检测到异常活动，已临时暂停此账号。",
   "serverText.banAuthFailed": "登录失败：Token 无效或已过期。",
   "serverText.backupAccountsMoved": "账号迁移到独立数据表之前",

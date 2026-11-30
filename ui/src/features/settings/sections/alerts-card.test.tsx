@@ -271,6 +271,68 @@ describe("AlertsCard", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("adds a Feishu / Lark channel with its required signature secret", async () => {
+    const { user } = await renderCard();
+    await user.click(screen.getByRole("button", { name: "Add channel" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add channel" });
+    await user.click(within(dialog).getByRole("combobox", { name: "Type" }));
+    await user.click(await screen.findByRole("option", { name: "Feishu / Lark" }));
+    expect(within(dialog).queryByLabelText("Signing secret")).not.toBeInTheDocument();
+
+    await user.type(
+      within(dialog).getByLabelText("Webhook URL"),
+      "https://open.feishu.cn/hooks/wrong",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(
+      within(dialog).getByText(
+        "Enter the bot's https:// webhook URL, which contains /open-apis/bot/v2/hook/.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText("Required.")).toBeInTheDocument();
+    expect(await writes()).toEqual([]);
+
+    const url = within(dialog).getByLabelText("Webhook URL");
+    await user.clear(url);
+    await user.type(url, "https://open.feishu.cn/open-apis/bot/v2/hook/tok-secret");
+    await user.type(within(dialog).getByLabelText("Signature secret"), "s3cret");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await expectAnnounced("Channel saved.");
+    expect(await writes()).toEqual([
+      {
+        method: "POST",
+        path: "/alerts",
+        body: {
+          channels: [
+            {
+              type: "lark",
+              name: "",
+              enabled: true,
+              url: "https://open.feishu.cn/open-apis/bot/v2/hook/tok-secret",
+              secret: "s3cret",
+            },
+          ],
+        },
+      },
+    ]);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Add channel" })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/tok-secret/)).not.toBeInTheDocument();
+
+    // Editing keeps the saved secret, and offers no way to remove it.
+    await user.click(screen.getByRole("button", { name: "Edit Feishu / Lark" }));
+    const edit = await screen.findByRole("dialog", { name: "Edit channel" });
+    expect(within(edit).getByLabelText("Signature secret")).toHaveAttribute(
+      "placeholder",
+      "Saved. Leave empty to keep it.",
+    );
+    expect(
+      within(edit).queryByRole("checkbox", { name: "Remove the saved secret" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("names a field the server rejected by its own rule, not as required", async () => {
     mockServer.use(
       http.post(apiUrl("/alerts"), () =>
