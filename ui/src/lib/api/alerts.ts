@@ -8,13 +8,15 @@ import { withDetail } from "./server-errors";
  * else uses them.
  */
 
-export type AlertChannelType = "webhook" | "telegram" | "discord" | "slack";
+/** `lark` is a Feishu or Lark custom bot: the same signed request, a different host. */
+export type AlertChannelType = "webhook" | "telegram" | "discord" | "slack" | "lark";
 
 export const ALERT_CHANNEL_TYPES: readonly AlertChannelType[] = [
   "webhook",
   "telegram",
   "discord",
   "slack",
+  "lark",
 ];
 
 /** A channel's last send: `error` is scrubbed of the channel's URL, token and secret. */
@@ -29,7 +31,10 @@ export interface AlertDelivery {
   event: string;
   /** English; the UI words it from `errorCode` (alertDeliveryErrorText). */
   error?: string;
-  /** timeout | http_status | network; absent from servers (and stored results) before it. */
+  /**
+   * timeout | http_status | network | rejected (a 2xx whose body refused the message) |
+   * signature (Lark refused the signature); absent from servers (and stored results) before it.
+   */
   errorCode?: string;
   /** The channel's answer or the network error, scrubbed like `error`. */
   errorDetail?: string;
@@ -54,6 +59,10 @@ export function alertDeliveryErrorText(
       );
     case "network":
       return withDetail(t("errors:alertDelivery.network"), result.errorDetail, t);
+    case "rejected":
+      return withDetail(t("errors:alertDelivery.rejected"), result.errorDetail, t);
+    case "signature":
+      return withDetail(t("errors:alertDelivery.signature"), result.errorDetail, t);
     default:
       return result.error ?? "";
   }
@@ -97,7 +106,8 @@ export interface AlertsConfig {
 /**
  * A channel in a POST. With the `id` of a saved channel of the same type, a blank `url`,
  * `botToken` or `secret` keeps the saved value, and `clearSecret` removes the saved signing
- * secret instead; without an id (or with an unknown one) the channel is created.
+ * secret of a webhook instead (a Lark channel's is required); without an id (or with an unknown
+ * one) the channel is created.
  */
 export interface AlertChannelInput {
   id?: string;

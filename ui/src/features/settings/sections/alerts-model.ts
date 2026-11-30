@@ -218,6 +218,7 @@ export type ChannelField = "name" | "url" | "botToken" | "chatId" | "secret";
 export type ChannelProblem =
   | "required"
   | "urlInvalid"
+  | "larkUrlInvalid"
   | "urlTooLong"
   | "nameTooLong"
   | "botTokenInvalid"
@@ -231,6 +232,26 @@ const WHITESPACE = /[ \t\r\n]/;
 /** The server counts these caps in UTF-8 bytes, not characters. */
 function byteLength(value: string): number {
   return new TextEncoder().encode(value).length;
+}
+
+/** The path every Feishu and Lark custom bot webhook starts with (proxy/alerts_api.go). */
+const LARK_HOOK_PATH = "/open-apis/bot/v2/hook/";
+
+/** https and a token after LARK_HOOK_PATH; any host, as Feishu, Lark and private deployments differ. */
+function isLarkUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || !url.pathname.startsWith(LARK_HOOK_PATH)) return false;
+    const token = url.pathname.slice(LARK_HOOK_PATH.length);
+    return token !== "" && !token.includes("/");
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a type has a signing secret field: optional for a webhook, required for Lark. */
+export function hasSigningSecret(type: AlertChannelType): boolean {
+  return type === "webhook" || type === "lark";
 }
 
 function isHttpUrl(value: string): boolean {
@@ -266,7 +287,11 @@ export function validateChannelDraft(draft: ChannelDraft, saved?: AlertChannel):
     if (!url && !(sameType && saved.urlSet)) errors.url = "required";
     else if (url && byteLength(url) > URL_MAX) errors.url = "urlTooLong";
     else if (url && !isHttpUrl(url)) errors.url = "urlInvalid";
-    if (draft.type === "webhook" && byteLength(draft.secret.trim()) > SECRET_MAX) {
+    else if (url && draft.type === "lark" && !isLarkUrl(url)) errors.url = "larkUrlInvalid";
+    const secret = draft.secret.trim();
+    if (draft.type === "lark" && !secret && !(sameType && saved.secretSet)) {
+      errors.secret = "required";
+    } else if (hasSigningSecret(draft.type) && byteLength(secret) > SECRET_MAX) {
       errors.secret = "secretTooLong";
     }
   }
@@ -315,10 +340,8 @@ function draftInput(draft: ChannelDraft): AlertChannelInput {
     input.chatId = draft.chatId.trim();
   } else {
     if (draft.url.trim()) input.url = draft.url.trim();
-    if (draft.type === "webhook") {
-      if (draft.secret.trim()) input.secret = draft.secret.trim();
-      else if (draft.clearSecret) input.clearSecret = true;
-    }
+    if (hasSigningSecret(draft.type) && draft.secret.trim()) input.secret = draft.secret.trim();
+    else if (draft.type === "webhook" && draft.clearSecret) input.clearSecret = true;
   }
   return input;
 }

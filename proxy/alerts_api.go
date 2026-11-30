@@ -199,12 +199,12 @@ func (h *Handler) apiUpdateAlerts(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		merged := config.MergeAlertChannels(c.Channels, incoming)
-		for i, ch := range merged {
+		for i := range merged {
 			//! merged, incoming and the request list share their order, one entry each.
 			if (*req.Channels)[i].ClearSecret {
 				merged[i].Secret = incoming[i].Secret
 			}
-			if err := validateAlertChannelSecrets(i, ch); err != nil {
+			if err := validateAlertChannelSecrets(i, merged[i]); err != nil {
 				return err
 			}
 		}
@@ -330,9 +330,9 @@ func normalizeAlertChannels(in []alertChannelInput) ([]config.AlertChannel, erro
 			Secret:   strings.TrimSpace(raw.Secret),
 		}
 		switch ch.Type {
-		case config.AlertChannelWebhook, config.AlertChannelTelegram, config.AlertChannelDiscord, config.AlertChannelSlack:
+		case config.AlertChannelWebhook, config.AlertChannelTelegram, config.AlertChannelDiscord, config.AlertChannelSlack, config.AlertChannelLark:
 		default:
-			return nil, channelError(i, "type", "type must be webhook, telegram, discord or slack")
+			return nil, channelError(i, "type", "type must be webhook, telegram, discord, slack or lark")
 		}
 		if utf8.RuneCountInString(ch.Name) > alertNameMax {
 			return nil, channelError(i, "name", fmt.Sprintf("name must be at most %d characters", alertNameMax))
@@ -342,11 +342,14 @@ func normalizeAlertChannels(in []alertChannelInput) ([]config.AlertChannel, erro
 		} else {
 			ch.BotToken, ch.ChatID = "", ""
 		}
-		if ch.Type != config.AlertChannelWebhook {
+		if ch.Type != config.AlertChannelWebhook && ch.Type != config.AlertChannelLark {
 			ch.Secret = ""
 		}
 		if ch.URL != "" && !validAlertURL(ch.URL) {
 			return nil, channelError(i, "url", "url must be an http or https URL")
+		}
+		if ch.URL != "" && ch.Type == config.AlertChannelLark && !validLarkURL(ch.URL) {
+			return nil, channelError(i, "url", "url must be an https Lark bot webhook, such as https://open.feishu.cn"+larkHookPath+"…")
 		}
 		if ch.BotToken != "" && (len(ch.BotToken) > alertSecretMax || !telegramTokenPattern.MatchString(ch.BotToken)) {
 			return nil, channelError(i, "botToken", "botToken must look like 123456:ABC-DEF")
@@ -377,7 +380,24 @@ func validateAlertChannelSecrets(i int, ch config.AlertChannel) error {
 	if ch.URL == "" {
 		return channelError(i, "url", "url is required")
 	}
+	if ch.Type == config.AlertChannelLark && ch.Secret == "" {
+		return channelError(i, "secret", "secret is required")
+	}
 	return nil
+}
+
+// larkHookPath starts the path of every Feishu and Lark custom bot webhook.
+const larkHookPath = "/open-apis/bot/v2/hook/"
+
+// validLarkURL: https, and a path with a token after larkHookPath. The host is
+// not checked: Feishu, Lark and private deployments each have their own.
+func validLarkURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" {
+		return false
+	}
+	token, ok := strings.CutPrefix(u.Path, larkHookPath)
+	return ok && token != "" && !strings.Contains(token, "/")
 }
 
 func validAlertURL(raw string) bool {

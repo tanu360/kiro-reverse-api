@@ -14,6 +14,9 @@ const (
 	AlertChannelTelegram = "telegram"
 	AlertChannelDiscord  = "discord"
 	AlertChannelSlack    = "slack"
+	// AlertChannelLark is a Feishu or Lark custom bot: both take the same signed
+	// request and differ only in host.
+	AlertChannelLark = "lark"
 )
 
 const (
@@ -35,9 +38,9 @@ const (
 // DefaultAlertThresholds are the usage percentages that alert while no list is set.
 var DefaultAlertThresholds = []int{80, 90, 100}
 
-// AlertChannel is one place alerts go to. URL (webhook, Discord, Slack),
-// BotToken (Telegram) and Secret (the webhook's signing key) are secrets: the
-// admin API never returns them.
+// AlertChannel is one place alerts go to. URL (webhook, Discord, Slack, Lark),
+// BotToken (Telegram) and Secret (the signing key of a webhook or a Lark bot)
+// are secrets: the admin API never returns them.
 type AlertChannel struct {
 	ID       string `json:"id"`
 	Type     string `json:"type"`

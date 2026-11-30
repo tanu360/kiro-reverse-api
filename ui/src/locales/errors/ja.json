@@ -153,6 +153,8 @@
   "alertDelivery.timeout": "通知先から時間内に応答がありませんでした。",
   "alertDelivery.httpStatus": "通知先が HTTP {status} を返しました。",
   "alertDelivery.network": "通知先に接続できませんでした。",
+  "alertDelivery.rejected": "通知先がメッセージを拒否しました。",
+  "alertDelivery.signature": "通知先が署名を拒否しました。シークレットと、このサーバーの時刻が正しいか確認してください。",
   "serverText.banSuspended": "異常なアクティビティが検出されたため、AWS がこのアカウントを一時停止しました。",
   "serverText.banAuthFailed": "サインインに失敗しました：トークンが無効か期限切れです。",
   "serverText.backupAccountsMoved": "アカウントを専用テーブルに移行する前",

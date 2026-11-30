@@ -314,6 +314,17 @@ describe("server text outside error responses", () => {
       "The channel did not answer in time.",
     );
     expect(alertDeliveryErrorText(failed, enT)).toBe("HTTP 403: forbidden");
+    expect(
+      alertDeliveryErrorText(
+        { status: 200, errorCode: "signature", errorDetail: "19021: sign match fail" },
+        enT,
+      ),
+    ).toBe(
+      "The channel refused the signature. Check the secret, and that this server's clock is right. (Details: 19021: sign match fail)",
+    );
+    expect(
+      alertDeliveryErrorText({ status: 200, errorCode: "rejected", errorDetail: "9499" }, enT),
+    ).toBe("The channel refused the message. (Details: 9499)");
   });
 
   it("ships every key it uses in every locale", () => {
