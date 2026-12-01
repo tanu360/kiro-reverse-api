@@ -174,15 +174,24 @@ func (h *Handler) apiCheckPoolProxy(w http.ResponseWriter, r *http.Request, id s
 	writeProxyPoolError(w, proxypool.ErrNotFound)
 }
 
+// checkAllAnswer is the pool view after "Check all". Finished is false when
+// checks were still running at proxyPoolCheckAllWait.
+type checkAllAnswer struct {
+	proxypool.View
+	Finished bool `json:"finished"`
+}
+
 func (h *Handler) apiCheckProxyPool(w http.ResponseWriter, r *http.Request) {
 	done := proxypool.Default().StartCheckAll()
 	wait, cancel := context.WithTimeout(r.Context(), proxyPoolCheckAllWait)
 	defer cancel()
+	finished := false
 	select {
 	case <-done:
+		finished = true
 	case <-wait.Done():
 	}
-	json.NewEncoder(w).Encode(proxypool.Default().View())
+	json.NewEncoder(w).Encode(checkAllAnswer{View: proxypool.Default().View(), Finished: finished})
 }
 
 func (h *Handler) apiCheckDetectedProxy(w http.ResponseWriter, r *http.Request, id string) {

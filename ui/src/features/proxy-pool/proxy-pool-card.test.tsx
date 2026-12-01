@@ -175,7 +175,7 @@ describe("ProxyPoolCard", () => {
     const { user } = await renderCard();
     await user.click(await screen.findByRole("button", { name: "Check all" }));
 
-    await expectAnnounced("Every proxy was checked.");
+    await expectAnnounced("Every proxy that is on was checked.");
     // One failed check is a strike, not a verdict: the proxy stays in rotation, marked unhealthy.
     expect(await screen.findByText("Unhealthy")).toBeInTheDocument();
     expect(
@@ -185,6 +185,19 @@ describe("ProxyPoolCard", () => {
       screen.getByText("Last error: The proxy refused the connection.", { exact: false }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/proxyconnect/)).not.toBeInTheDocument();
+  });
+
+  it("says checks still run when Check all answers before they end", async () => {
+    seedProxyPoolMock({ proxies: [frankfurt] });
+    const { user } = await renderCard();
+    mockServer.use(
+      http.post(apiUrl("/proxy-pool/check"), () =>
+        HttpResponse.json({ mode: "on", proxies: [], finished: false }),
+      ),
+    );
+    await user.click(await screen.findByRole("button", { name: "Check all" }));
+
+    await expectAnnounced("Some checks are still running. Their results appear when they finish.");
   });
 
   it("words a failed test from its code and keeps the server's text behind Details", async () => {

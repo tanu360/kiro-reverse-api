@@ -289,9 +289,9 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
   const checkAll = useMutation({
     mutationFn: checkAllPoolProxies,
     onMutate: () => setFailure(null),
-    onSuccess: (next) => {
-      store(next);
-      announce(t("card.checkAllDone"));
+    onSuccess: ({ view, finished }) => {
+      store(view);
+      announce(t(finished ? "card.checkAllDone" : "card.checkAllRunning"));
     },
     onError: (error) =>
       setFailure({

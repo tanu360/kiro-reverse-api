@@ -193,9 +193,16 @@ export function setPoolProxyEnabled(id: string, enabled: boolean): Promise<{ pro
   return apiRequest(proxyPath(id), { method: "PUT", body: { enabled } });
 }
 
-/** Answers within about 15 s; checks still running land later through settings_changed. */
-export async function checkAllPoolProxies(): Promise<ProxyPoolView> {
-  return normalizeView(await apiRequest("/proxy-pool/check", { method: "POST" }));
+/**
+ * Checks every proxy that is on and every detected one. Answers within about 15 s; `finished` is
+ * false when checks still run then, and those land later through settings_changed.
+ */
+export async function checkAllPoolProxies(): Promise<{ view: ProxyPoolView; finished: boolean }> {
+  const res = await apiRequest<Partial<ProxyPoolView> & { finished?: boolean }>(
+    "/proxy-pool/check",
+    { method: "POST" },
+  );
+  return { view: normalizeView(res), finished: res.finished === true };
 }
 
 const detectedPath = (id: string, suffix: string) =>

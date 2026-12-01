@@ -499,7 +499,7 @@ export const handlers: HttpHandler[] = [
       current().detected[source.id] = applyCheck(detectedHealth(source), source.base);
     }
     changed();
-    return HttpResponse.json(poolView());
+    return HttpResponse.json({ ...poolView(), finished: true });
   }),
 
   http.post(apiUrl("/proxy-pool/proxies"), async ({ request }) => {
