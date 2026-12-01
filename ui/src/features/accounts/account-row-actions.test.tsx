@@ -8,7 +8,7 @@ import { renderWithProviders } from "@/test/render";
 import { AccountRowActions } from "./account-row-actions";
 
 describe("AccountRowActions (card menu)", () => {
-  it("keeps the menu reachable while a token refresh runs; only Refresh token waits", async () => {
+  it("keeps the menu reachable while a usage refresh runs; only Refresh usage waits", async () => {
     const [account] = mockDb.accounts;
     let release: () => void = () => {};
     mockServer.use(
@@ -26,7 +26,7 @@ describe("AccountRowActions (card menu)", () => {
 
     const trigger = screen.getByRole("button", { name: "More actions" });
     await user.click(trigger);
-    await user.click(await screen.findByRole("menuitem", { name: "Refresh token" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Refresh usage" }));
     await waitFor(() => expect(trigger).toHaveAttribute("aria-busy", "true"));
     // Busy, not loading: the trigger keeps its name and stays enabled.
     expect(trigger).not.toHaveAttribute("aria-disabled");
@@ -35,7 +35,7 @@ describe("AccountRowActions (card menu)", () => {
     // The keyboard still opens the menu mid-refresh.
     trigger.focus();
     await user.keyboard("{Enter}");
-    expect(await screen.findByRole("menuitem", { name: "Refresh token" })).toHaveAttribute(
+    expect(await screen.findByRole("menuitem", { name: "Refresh usage" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );

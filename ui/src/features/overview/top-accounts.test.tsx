@@ -13,7 +13,7 @@ async function renderCard() {
   const view = renderWithProviders(<TopAccounts />);
   const card = await screen.findByRole("region", { name: "Accounts" });
   const table = await within(card).findByRole("table", { name: "Accounts" });
-  await within(table).findAllByRole("button", { name: "Refresh token" });
+  await within(table).findAllByRole("button", { name: "Refresh usage" });
   const rows = within(table).getAllByRole("row").slice(1);
   return { ...view, card, rows };
 }
@@ -29,7 +29,7 @@ describe("TopAccounts", () => {
       }),
     );
     const { card, rows, user } = await renderCard();
-    const refresh = within(rows[0]).getByRole("button", { name: "Refresh token" });
+    const refresh = within(rows[0]).getByRole("button", { name: "Refresh usage" });
     await user.click(refresh);
     const notice = await within(card).findByRole("alert");
     expect(notice).toHaveTextContent("boom");

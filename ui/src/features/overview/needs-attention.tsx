@@ -45,7 +45,6 @@ import {
   accountStatus,
   BAN_REASON_AUTH_FAILED,
   formatResetDate,
-  isApiKeyAccount,
   statusGroup,
 } from "@/features/accounts/account-model";
 import { useOpenRelogin } from "@/features/accounts/relogin-context";
@@ -147,22 +146,23 @@ function AuthChip({ account }: { account: Account }): JSX.Element {
   );
 }
 
-type AttentionFix = "refresh" | "relogin" | "details";
+type AttentionFix = "refreshToken" | "checkAgain" | "relogin" | "details";
 
 /**
- * The obvious fix. A new token for an expired one, and for a Kiro suspension, since Kiro checks
- * the account again on refresh. A sign-in for a missing token (nothing to refresh) and for an
+ * The obvious fix. Both refresh fixes call the usage refresh (refreshAccountNow), named for what
+ * it does to the row: it renews an expired token before it reads the usage, and it asks Kiro
+ * about a suspended account again. A sign-in for a missing token (nothing to refresh) and for an
  * auth ban, which the sign-in lifts. Otherwise the details, where the reason and the account's
  * settings are.
  */
 export function attentionFix({ account, status }: AttentionRow): AttentionFix {
   switch (status) {
     case "expired":
-      return "refresh";
+      return "refreshToken";
     case "noToken":
       return "relogin";
     case "suspended":
-      return "refresh";
+      return "checkAgain";
     case "banned":
       return account.banReason === BAN_REASON_AUTH_FAILED ? "relogin" : "details";
     default:
@@ -171,13 +171,15 @@ export function attentionFix({ account, status }: AttentionRow): AttentionFix {
 }
 
 const FIX_ICONS = {
-  refresh: Refresh01Icon,
+  refreshToken: Refresh01Icon,
+  checkAgain: Refresh01Icon,
   relogin: Login03Icon,
   details: PanelRightOpenIcon,
 } as const;
 
 const FIX_LABELS = {
-  refresh: "actions.refreshToken",
+  refreshToken: "actions.refreshToken",
+  checkAgain: "actions.checkAgain",
   relogin: "actions.relogin",
   details: "actions.details",
 } as const;
@@ -195,13 +197,12 @@ function FixAction({
   const { t } = useT("accounts");
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   // A failed refresh is said above the list; its close and Try again come back to this button.
-  // A Kiro API key has no token: its refresh reads the usage again (refreshAccountNow).
-  const apiKey = isApiKeyAccount(row.account);
-  const refresh = useRefreshAccount(row.account.id, () => buttonRef.current, apiKey);
+  const refresh = useRefreshAccount(row.account.id, () => buttonRef.current);
   // The card's ReloginHost opens the dialog.
   const openRelogin = useOpenRelogin();
   const fix = attentionFix(row);
-  const label = t(fix === "refresh" && apiKey ? "actions.refreshUsage" : FIX_LABELS[fix]);
+  const label = t(FIX_LABELS[fix]);
+  const refreshes = fix === "refreshToken" || fix === "checkAgain";
   return (
     <Tooltip>
       <TooltipTrigger
@@ -209,7 +210,7 @@ function FixAction({
           <Button
             aria-label={label}
             data-fix=""
-            loading={fix === "refresh" && refresh.isPending}
+            loading={refreshes && refresh.isPending}
             ref={buttonRef}
             onClick={(event) => {
               if (fix === "relogin") {

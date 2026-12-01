@@ -30,7 +30,14 @@ function activeCount(): number {
 const BANNER = "Could not load the totals and live traffic";
 
 /** The fix button's name for each kind of fix. */
-const FIX_LABEL = { refresh: "Refresh token", relogin: "Sign in again", details: "Details" };
+const FIX_LABEL = {
+  refreshToken: "Refresh token",
+  checkAgain: "Check again",
+  relogin: "Sign in again",
+  details: "Details",
+};
+/** The Needs attention fixes that call the usage refresh. */
+const REFRESH_FIXES = new Set(["refreshToken", "checkAgain"]);
 
 describe("OverviewPage", () => {
   // The first test renders the whole app cold; on a loaded machine that can pass 5 s.
@@ -464,9 +471,9 @@ describe("OverviewPage", () => {
     expect(viewAll).toHaveAttribute("aria-description", "View all accounts that need attention");
   });
 
-  it("refreshes the token from a needs-attention row", async () => {
+  it("refreshes the account from a needs-attention row", async () => {
     const rows = attentionRows(mockDb.accounts, Date.now() / 1000);
-    const index = rows.findIndex((row) => attentionFix(row) === "refresh");
+    const index = rows.findIndex((row) => REFRESH_FIXES.has(attentionFix(row)));
     if (index < 0 || index >= 5) throw new Error("fixture has no refreshable account in view");
     const refreshed: string[] = [];
     mockServer.use(
@@ -478,13 +485,15 @@ describe("OverviewPage", () => {
     const { user } = await renderApp("/");
     const card = await screen.findByRole("region", { name: "Needs attention" });
     const items = await within(card).findAllByRole("listitem");
-    await user.click(within(items[index]).getByRole("button", { name: "Refresh token" }));
+    await user.click(
+      within(items[index]).getByRole("button", { name: FIX_LABEL[attentionFix(rows[index])] }),
+    );
     await waitFor(() => expect(refreshed).toEqual([rows[index].account.id]));
   });
 
   it("keeps focus in the list when a refreshed account leaves it", async () => {
     const rows = attentionRows(mockDb.accounts, Date.now() / 1000);
-    const index = rows.findIndex((row) => attentionFix(row) === "refresh");
+    const index = rows.findIndex((row) => REFRESH_FIXES.has(attentionFix(row)));
     if (index < 0 || index >= 5) throw new Error("fixture has no refreshable account in view");
     const fixed = rows[index].account.id;
     let refreshed = false;
@@ -503,7 +512,9 @@ describe("OverviewPage", () => {
     const { user } = await renderApp("/");
     const card = await screen.findByRole("region", { name: "Needs attention" });
     const items = await within(card).findAllByRole("listitem");
-    await user.click(within(items[index]).getByRole("button", { name: "Refresh token" }));
+    await user.click(
+      within(items[index]).getByRole("button", { name: FIX_LABEL[attentionFix(rows[index])] }),
+    );
     await waitFor(() => expect(card.querySelector(`[data-fix]:focus`)).not.toBeNull());
     const after = within(card).getAllByRole("listitem");
     expect(within(after[Math.min(index, after.length - 1)]).getByRole("button")).toHaveFocus();

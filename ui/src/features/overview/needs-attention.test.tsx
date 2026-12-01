@@ -72,22 +72,12 @@ describe("NeedsAttention", () => {
     const { card } = await renderCard();
     const fix = (id: string) => within(row(card, id)).getByRole("button");
     expect(fix("auth-ban")).toHaveAccessibleName("Sign in again");
-    // Kiro checks a suspended account again when its token is refreshed.
-    expect(fix("suspension")).toHaveAccessibleName("Refresh token");
+    // The usage refresh asks Kiro about a suspended account again.
+    expect(fix("suspension")).toHaveAccessibleName("Check again");
     expect(fix("other-ban")).toHaveAccessibleName("Details");
     // With no token there is nothing to refresh.
     expect(fix("no-token")).toHaveAccessibleName("Sign in again");
     expect(fix("expired")).toHaveAccessibleName("Refresh token");
-  });
-
-  it("names the refresh of a suspended Kiro API key for its usage, as it has no token", async () => {
-    serveAccounts(() => [
-      account("key-suspension", { ...banned(SUSPENDED), authMethod: "api_key", provider: "" }),
-    ]);
-    const { card } = await renderCard();
-    expect(within(row(card, "key-suspension")).getByRole("button")).toHaveAccessibleName(
-      "Refresh usage",
-    );
   });
 
   it("opens Sign in again for the account", async () => {

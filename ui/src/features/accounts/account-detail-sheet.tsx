@@ -45,7 +45,7 @@ const AddAccountDialog = lazy(() =>
 /**
  * The account's detail sheet (a right sheet from `md` up, a full-height bottom sheet below it):
  * the sign-in mark beside the email (the title) over the status pill and the nickname, plan and
- * sign-in line, then the row's actions (Test, Refresh token, the Enabled switch, More). Then the
+ * sign-in line, then the row's actions (Test, Refresh usage, the Enabled switch, More). Then the
  * credits, the last 24 hours and the lifetime numbers; the account's facts and its editable
  * fields in one card; overage, the Kiro profile (only for the sign-ins that have profiles) and the
  * models. The account comes from the list cache, so saves and refetches update it in place; each
@@ -74,7 +74,7 @@ export function AccountDetailSheet({
     () => setRelogin((current) => ({ open: true, session: (current?.session ?? 0) + 1 })),
     [],
   );
-  // A failed action of the sheet's own (Refresh token, the switch, Copy JSON, Delete), said under
+  // A failed action of the sheet's own (Refresh usage, the switch, Copy JSON, Delete), said under
   // those actions.
   const [failure, setFailure] = useState<AccountFailure | null>(null);
   // The sheet's actions are the page's next actions too: as one starts, the page's notice under

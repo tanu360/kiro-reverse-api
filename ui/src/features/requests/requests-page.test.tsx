@@ -425,13 +425,13 @@ describe("RequestsPage", () => {
     await user.click(await within(dialog).findByRole("button", { name: "Open account" }));
     // The account sheet loads lazily; while it is open the request sheet under it is inert.
     expect(
-      await screen.findByRole("button", { name: "Refresh token" }, { timeout: 5000 }),
+      await screen.findByRole("button", { name: "Refresh usage" }, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("dialog", { hidden: true })).toHaveLength(2);
 
     await user.keyboard("{Escape}");
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Refresh token" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("button", { name: "Refresh usage" })).not.toBeInTheDocument(),
     );
     expect(screen.getByRole("dialog")).toBe(dialog);
     // The lazy sheet alone may take 5 s on a loaded CI runner, so the test needs more than the 5 s default.

@@ -99,11 +99,11 @@ export function useToggleEnabled(account: Account, target?: Target) {
 }
 
 /**
- * Token and usage refresh. The answer may lack `info` (suspended branch), so it only refetches.
- * The row's refresh control spins meanwhile; the new expiry and status show the result. A Kiro API
- * key (`apiKey`) has no token to refresh: only its usage is read again (refreshAccountNow).
+ * Usage refresh: Kiro reports the account's plan, credits and status again (refreshAccountNow),
+ * renewing the token first only when it is about to expire or Kiro rejects it. The answer may lack
+ * `info` (suspended branch), so it only refetches. The refresh control spins meanwhile.
  */
-export function useRefreshAccount(accountId: string, target?: Target, apiKey = false) {
+export function useRefreshAccount(accountId: string, target?: Target) {
   const { t } = useT("accounts");
   const invalidate = useInvalidateAccounts();
   const failures = useFailures();
@@ -111,7 +111,7 @@ export function useRefreshAccount(accountId: string, target?: Target, apiKey = f
     mutationFn: () => refreshAccount(accountId),
     onMutate: () => failures.clear(),
     onSuccess: () => {
-      announce(t(apiKey ? "refreshUsageSuccess" : "refreshSuccess"));
+      announce(t("refreshUsageSuccess"));
       return invalidate();
     },
     onError: (error) => {

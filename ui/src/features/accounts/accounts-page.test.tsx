@@ -552,7 +552,7 @@ describe("AccountsPage layout", () => {
     const row = within(table).getByText(DANA_MASKED).closest("tr") as HTMLElement;
     await user.click(within(row).getAllByRole("cell")[2]);
     const sheet = await screen.findByRole("dialog", { name: DANA_MASKED });
-    const refresh = within(sheet).getByRole("button", { name: "Refresh token" });
+    const refresh = within(sheet).getByRole("button", { name: "Refresh usage" });
     await user.click(refresh);
     await waitFor(() => expect(refresh).toHaveAttribute("aria-busy", "true"));
     await user.keyboard("{Escape}");
@@ -586,14 +586,14 @@ describe("AccountsPage layout", () => {
     );
     const { table, user } = await renderAccounts();
     const row = within(table).getByText(DANA_MASKED).closest("tr") as HTMLElement;
-    const refresh = within(row).getByRole("button", { name: "Refresh token" });
+    const refresh = within(row).getByRole("button", { name: "Refresh usage" });
     await user.click(refresh);
     const notice = await cardNotice();
     expect(notice).toHaveTextContent("boom");
 
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await expectAnnounced("The token was refreshed.");
+    await expectAnnounced("The usage was refreshed.");
     expect(calls).toHaveLength(2);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(refresh).toHaveFocus();
@@ -607,7 +607,7 @@ describe("AccountsPage layout", () => {
     );
     const { table, user, queryClient } = await renderAccounts();
     const row = within(table).getByText(DANA_MASKED).closest("tr") as HTMLElement;
-    await user.click(within(row).getByRole("button", { name: "Refresh token" }));
+    await user.click(within(row).getByRole("button", { name: "Refresh usage" }));
     expect(await cardNotice()).toHaveTextContent("boom");
     // Deleted elsewhere (another tab, a merge): the next fetch no longer lists it.
     mockDb.accounts.splice(
@@ -628,14 +628,14 @@ describe("AccountsPage layout", () => {
     );
     const { table, user } = await renderAccounts();
     const row = within(table).getByText(DANA_MASKED).closest("tr") as HTMLElement;
-    await user.click(within(row).getByRole("button", { name: "Refresh token" }));
+    await user.click(within(row).getByRole("button", { name: "Refresh usage" }));
     expect(await cardNotice()).toHaveTextContent("boom");
 
     fail = false;
     await user.click(within(row).getAllByRole("cell")[2]);
     const sheet = await screen.findByRole("dialog", { name: DANA_MASKED });
-    await user.click(within(sheet).getByRole("button", { name: "Refresh token" }));
-    await expectAnnounced("The token was refreshed.");
+    await user.click(within(sheet).getByRole("button", { name: "Refresh usage" }));
+    await expectAnnounced("The usage was refreshed.");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     // The refresh went through: the card no longer says it failed.
@@ -861,7 +861,7 @@ describe("AccountsPage tags", () => {
     for (const name of [
       "Enable selected",
       "Disable selected",
-      "Refresh tokens",
+      "Refresh usage",
       "Refresh models",
       "Tags",
       "Export selected",

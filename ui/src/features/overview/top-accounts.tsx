@@ -222,7 +222,7 @@ function FooterLink({ focusRef }: { focusRef: RefObject<HTMLElement | null> }): 
  * The most active accounts since the last statistics reset: their success rate as a ring, the
  * account, when it last served a request, its plan credits, status and the row actions of the
  * Accounts table (test, refresh token, more). Cards on narrow cards; the footer opens them all.
- * A row action's failure (Refresh token, Copy JSON, Delete) is one line above the rows.
+ * A row action's failure (Refresh usage, Copy JSON, Delete) is one line above the rows.
  */
 export function TopAccounts(): JSX.Element {
   const { t, lang } = useT("overview");

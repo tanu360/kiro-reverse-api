@@ -22,7 +22,7 @@ import { useT } from "@/lib/i18n";
 import { useDisplayEmail } from "@/lib/privacy";
 import { cn } from "@/lib/utils";
 import { useAccountName } from "./account-cells";
-import { inRotation, isApiKeyAccount, isBanned, isSuspended } from "./account-model";
+import { inRotation, isBanned, isSuspended } from "./account-model";
 import { useOpenRelogin } from "./relogin-context";
 import {
   useCopyAccountJson,
@@ -34,11 +34,6 @@ import {
 export interface RowActionHandlers {
   onTest: (account: Account) => void;
   onDetails: (account: Account) => void;
-}
-
-/** A Kiro API key has no token to refresh: its refresh only reads the usage again. */
-function refreshLabelOf(account: Account): "actions.refreshUsage" | "actions.refreshToken" {
-  return isApiKeyAccount(account) ? "actions.refreshUsage" : "actions.refreshToken";
 }
 
 /**
@@ -193,7 +188,7 @@ function IconAction({
 }
 
 /**
- * Row actions. `inline` (table): Refresh token and Test buttons plus a menu with Details, Copy
+ * Row actions. `inline` (table): Refresh usage and Test buttons plus a menu with Details, Copy
  * JSON and Delete (a click on the row opens Details too). `menu` (card): every action in one
  * kebab menu.
  */
@@ -210,11 +205,8 @@ export function AccountRowActions({
   const refreshRef = useRef<HTMLButtonElement | null>(null);
   const manage = useManageActions();
   // A failed refresh comes back to the refresh button (the menu's trigger on a card).
-  const refreshLabel = refreshLabelOf(account);
-  const refresh = useRefreshAccount(
-    account.id,
-    () => (variant === "menu" ? manage.triggerRef.current : refreshRef.current),
-    isApiKeyAccount(account),
+  const refresh = useRefreshAccount(account.id, () =>
+    variant === "menu" ? manage.triggerRef.current : refreshRef.current,
   );
   const menuItems = <ManageMenuItems account={account} manage={manage} />;
 
@@ -244,7 +236,7 @@ export function AccountRowActions({
         <MenuPopup align="end">
           <MenuItem disabled={refresh.isPending} onClick={() => refresh.mutate()}>
             <HugeiconsIcon icon={Refresh01Icon} aria-hidden="true" />
-            {t(refreshLabel)}
+            {t("actions.refreshUsage")}
           </MenuItem>
           <MenuItem onClick={() => onTest(account)}>
             <HugeiconsIcon icon={FlaskConicalIcon} aria-hidden="true" />
@@ -265,7 +257,7 @@ export function AccountRowActions({
       <IconAction
         busy={refresh.isPending}
         description={name}
-        label={t(refreshLabel)}
+        label={t("actions.refreshUsage")}
         onClick={() => refresh.mutate()}
         ref={refreshRef}
       >
@@ -310,7 +302,7 @@ export function AccountRowActions({
 }
 
 /**
- * The detail sheet's actions, under its title: Test and Refresh token as labelled buttons, then
+ * The detail sheet's actions, under its title: Test and Refresh usage as labelled buttons, then
  * the Enabled switch and the More menu (Copy JSON, Delete) at the end, the row's own actions
  * with words. The switch's word is left out on phones, where the row needs the room; the switch
  * keeps its full name for screen readers either way.
@@ -328,8 +320,7 @@ export function AccountSheetActions({
   const { t } = useT("accounts");
   const { t: tc } = useT();
   const refreshRef = useRef<HTMLButtonElement | null>(null);
-  const refreshLabel = refreshLabelOf(account);
-  const refresh = useRefreshAccount(account.id, () => refreshRef.current, isApiKeyAccount(account));
+  const refresh = useRefreshAccount(account.id, () => refreshRef.current);
   const manage = useManageActions();
   return (
     // On a phone icon buttons, as every header's actions there.
@@ -347,7 +338,7 @@ export function AccountSheetActions({
           variant="secondary"
         >
           <HugeiconsIcon icon={Refresh01Icon} aria-hidden="true" />
-          {t(refreshLabel)}
+          {t("actions.refreshUsage")}
         </Button>
         <div className="ms-auto flex items-center gap-2">
           <span aria-hidden="true" className="text-muted-foreground max-sm:hidden">

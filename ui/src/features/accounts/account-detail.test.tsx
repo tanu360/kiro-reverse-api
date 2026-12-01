@@ -82,7 +82,7 @@ describe("AccountDetailSheet", () => {
   it("puts the row's actions under the title", async () => {
     const account = dana();
     const { sheet, user } = await openSheet(account);
-    expect(within(sheet).getByRole("button", { name: "Refresh token" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: "Refresh usage" })).toBeInTheDocument();
     expect(within(sheet).getByRole("switch", { name: "Enable da***@no***.com" })).toBeChecked();
     await user.click(within(sheet).getByRole("button", { name: "More actions" }));
     expect(await screen.findByRole("menuitem", { name: "Copy JSON" })).toBeInTheDocument();
@@ -275,10 +275,8 @@ describe("AccountDetailSheet", () => {
     await waitFor(() => expect(bodies).toEqual([{ enabled: false }]));
   });
 
-  it("offers Refresh usage and no token expiry for a Kiro API key, which has no token to refresh", async () => {
+  it("shows no token expiry for a Kiro API key, which has no token", async () => {
     const { sheet } = await openSheet(apiKeyAccount());
-    expect(within(sheet).getByRole("button", { name: "Refresh usage" })).toBeInTheDocument();
-    expect(within(sheet).queryByRole("button", { name: "Refresh token" })).not.toBeInTheDocument();
     const facts = section(sheet, "Account");
     expect(within(facts).queryByText("Token expiry")).not.toBeInTheDocument();
   });
@@ -585,7 +583,7 @@ describe("AccountDetailSheet notes and tags", () => {
       ),
     );
     const { sheet, user } = await openSheet(dana());
-    const refresh = within(sheet).getByRole("button", { name: "Refresh token" });
+    const refresh = within(sheet).getByRole("button", { name: "Refresh usage" });
     await user.click(refresh);
     const notice = await within(sheet).findByRole("alert");
     expect(notice).toHaveTextContent("boom");
