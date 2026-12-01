@@ -1,5 +1,5 @@
 {
-  "version": "4.2.2",
-  "changelog": "⏳ A Claude stream starts as soon as Kiro accepts the request: the client gets message_start at once and a ping every 15 seconds while the model thinks in silence, so clients that give up on a quiet connection no longer drop long thinking turns as \"client disconnected\". A request that fails before Kiro accepts it still moves to another account with a real HTTP error.",
+  "version": "4.2.3",
+  "changelog": "🔄 The account refresh button is now called \"Refresh usage\" everywhere: it reads the account's plan, credits and status from Kiro again, and renews the token only when it is about to expire. In Needs attention an expired token still offers \"Refresh token\" and a suspended account offers \"Check again\". The detail sheet shows when the usage was last refreshed.\n🧭 Proxy pool \"Check all\" says when some checks are still running, instead of saying every proxy was checked.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
