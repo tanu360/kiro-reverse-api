@@ -1,5 +1,5 @@
 {
-  "version": "4.2.3",
-  "changelog": "🔄 The account refresh button is now called \"Refresh usage\" everywhere: it reads the account's plan, credits and status from Kiro again, and renews the token only when it is about to expire. In Needs attention an expired token still offers \"Refresh token\" and a suspended account offers \"Check again\". The detail sheet shows when the usage was last refreshed.\n🧭 Proxy pool \"Check all\" says when some checks are still running, instead of saying every proxy was checked.",
+  "version": "4.2.4",
+  "changelog": "🔔 Alerts can go to a Feishu or Lark group: a custom bot with signature verification gets each alert as a message card, its header coloured by severity (red for critical, orange for warning). Lark answers HTTP 200 even when it refuses a message, so a refused message or a wrong secret shows as a failed delivery with the code Lark sent back.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
