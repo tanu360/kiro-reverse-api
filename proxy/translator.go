@@ -664,7 +664,7 @@ func extractClaudeUserContent(content interface{}) (string, []KiroImage, []KiroT
 					resultContent = toolResultDocumentPlaceholder
 				}
 				toolResults = append(toolResults, KiroToolResult{
-					ToolUseID: toolUseID,
+					ToolUseID: kiroToolUseID(toolUseID),
 					Content:   []KiroResultContent{{Text: resultContent}},
 					Status:    "success",
 				})
@@ -720,6 +720,7 @@ func extractToolResultContent(content interface{}) (string, []KiroImage) {
 	if blocks, ok := content.([]interface{}); ok {
 		var parts []string
 		var images []KiroImage
+		var loaded []string
 		for _, b := range blocks {
 			block, ok := b.(map[string]interface{})
 			if !ok {
@@ -727,6 +728,13 @@ func extractToolResultContent(content interface{}) (string, []KiroImage) {
 			}
 			blockType, _ := block["type"].(string)
 			switch blockType {
+			case "tool_reference":
+				//! Claude Code's ToolSearch answers with references to deferred tools. Every
+				//! tool's schema is sent anyway, so the model only needs their names.
+				if name, _ := block["tool_name"].(string); strings.TrimSpace(name) != "" {
+					loaded = append(loaded, name)
+				}
+				continue
 			case "image", "image_url", "input_image":
 				if img := extractImageFromClaudeBlock(block); img != nil {
 					images = append(images, *img)
@@ -747,7 +755,11 @@ func extractToolResultContent(content interface{}) (string, []KiroImage) {
 				images = append(images, *img)
 			}
 		}
-		return strings.Join(parts, ""), images
+		text := strings.Join(parts, "")
+		if len(loaded) > 0 {
+			text = joinHistoryText(text, loadedToolsText(loaded))
+		}
+		return text, images
 	}
 	return "", nil
 }
@@ -781,7 +793,7 @@ func extractClaudeAssistantContent(content interface{}) (string, []KiroToolUse) 
 					input = make(map[string]interface{})
 				}
 				toolUses = append(toolUses, KiroToolUse{
-					ToolUseID: id,
+					ToolUseID: kiroToolUseID(id),
 					Name:      name,
 					Input:     input,
 				})
@@ -1222,7 +1234,7 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 					input = make(map[string]interface{})
 				}
 				toolUses = append(toolUses, KiroToolUse{
-					ToolUseID: tc.ID,
+					ToolUseID: kiroToolUseID(tc.ID),
 					Name:      tc.Function.Name,
 					Input:     input,
 				})
@@ -1248,7 +1260,7 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 				content = extractOpenAIMessageText(msg.Content)
 			}
 			currentToolResults = append(currentToolResults, KiroToolResult{
-				ToolUseID: msg.ToolCallID,
+				ToolUseID: kiroToolUseID(msg.ToolCallID),
 				Content:   []KiroResultContent{{Text: content}},
 				Status:    "success",
 			})

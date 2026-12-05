@@ -70,6 +70,15 @@ func toolSearchOutputText(raw interface{}) string {
 	}
 	names := make([]string, 0, len(identities))
 	for name := range identities {
+		names = append(names, name)
+	}
+	return loadedToolsText(names)
+}
+
+// loadedToolsText tells the model which tools a tool search loaded, by the names Kiro knows them under.
+func loadedToolsText(clientNames []string) string {
+	names := make([]string, 0, len(clientNames))
+	for _, name := range clientNames {
 		names = append(names, shortenToolName(sanitizeToolName(name)))
 	}
 	sort.Strings(names)
