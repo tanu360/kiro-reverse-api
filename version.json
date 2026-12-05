@@ -1,5 +1,5 @@
 {
-  "version": "4.2.4",
-  "changelog": "🔔 Alerts can go to a Feishu or Lark group: a custom bot with signature verification gets each alert as a message card, its header coloured by severity (red for critical, orange for warning). Lark answers HTTP 200 even when it refuses a message, so a refused message or a wrong secret shows as a failed delivery with the code Lark sent back.",
+  "version": "4.2.5",
+  "changelog": "💎 Kiro Pro Max accounts show as Pro Max, and Pro+ accounts no longer show as Pro: the plan is read from the type Kiro sends, not only its title. An export names Pro Max and Power as Pro_Plus.\n🟧 Amazon Ergo shows the Amazon mark next to its name instead of a plain cube.\n🧰 Tool calls with an ID Kiro refuses (a dot, colon, slash or space, or over 64 characters, such as functions.read:0) get an ID Kiro accepts, the same for the call and its result, instead of failing with a 400. Claude Code's ToolSearch results now tell the model which tools they loaded.\n🎨 \"Show all requests\" on Requests is an outline in the notice's colour, like the other notice buttons.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
