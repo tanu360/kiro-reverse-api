@@ -146,3 +146,56 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 func (fn roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 	return fn(req)
 }
+
+func TestParseSubscriptionTypeReadsEveryPlanSpelling(t *testing.T) {
+	for raw, want := range map[string]string{
+		"":                                "FREE",
+		"KIRO FREE":                       "FREE",
+		"Q_DEVELOPER_STANDALONE_FREE":     "FREE",
+		"KIRO PRO":                        "PRO",
+		"Q_DEVELOPER_STANDALONE_PRO":      "PRO",
+		"KIRO PRO+":                       "PRO_PLUS",
+		"Q_DEVELOPER_STANDALONE_PRO_PLUS": "PRO_PLUS",
+		"KIRO PRO MAX":                    "PRO_MAX",
+		"Q_DEVELOPER_STANDALONE_PRO_MAX":  "PRO_MAX",
+		"KIRO POWER":                      "POWER",
+		"Q_DEVELOPER_STANDALONE_POWER":    "POWER",
+	} {
+		if got := parseSubscriptionType(raw); got != want {
+			t.Errorf("parseSubscriptionType(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}
+
+func TestRefreshAccountInfoReadsSubscriptionTypeField(t *testing.T) {
+	// The shape Kiro returns for a Pro Max account (captured from getUsageLimits):
+	// the plan enum is in `type`, next to the display title.
+	for name, subscription := range map[string]string{
+		"type only":      `{"type": "Q_DEVELOPER_STANDALONE_PRO_MAX"}`,
+		"type and title": `{"subscriptionTitle": "KIRO PRO MAX", "type": "Q_DEVELOPER_STANDALONE_PRO_MAX"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			kiroRestHttpStore.Store(&http.Client{
+				Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+					return &http.Response{
+						StatusCode: http.StatusOK,
+						Body: io.NopCloser(strings.NewReader(`{
+							"usageBreakdownList": [{"resourceType": "CREDIT", "currentUsage": 282, "usageLimit": 5000}],
+							"subscriptionInfo": ` + subscription + `
+						}`)),
+						Header: make(http.Header),
+					}, nil
+				}),
+			})
+			t.Cleanup(func() { InitKiroHttpClient("") })
+
+			info, err := RefreshAccountInfo(&config.Account{AccessToken: "token", ProfileArn: "arn:aws:codewhisperer:us-east-1:123456789012:profile/test"})
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if info.SubscriptionType != "PRO_MAX" {
+				t.Fatalf("expected PRO_MAX, got %q", info.SubscriptionType)
+			}
+		})
+	}
+}

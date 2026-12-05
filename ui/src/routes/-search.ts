@@ -48,7 +48,7 @@ export interface AccountsSearch {
   add?: true;
   q?: string;
   status?: AccountStatusFilter;
-  /** A plan tier (power, proPlus, pro, free) or an unknown raw subscription type. */
+  /** A plan tier (power, proMax, proPlus, pro, free) or an unknown raw subscription type. */
   plan?: string;
   /** A canonical auth method (account-model.ts authKey). */
   auth?: string;

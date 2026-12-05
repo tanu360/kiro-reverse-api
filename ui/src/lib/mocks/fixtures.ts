@@ -1378,9 +1378,12 @@ export function seedBackups(nowUnix: number): BackupEntry[] {
   ];
 }
 
+/** As proxy/handler.go exportSubscriptionType: Pro Max and Power export as Pro_Plus. */
 function exportSubscription(type: string): ExportAccount["subscription"]["type"] {
-  if (type.includes("PRO_PLUS")) return "Pro_Plus";
-  if (type.includes("PRO") || type.includes("POWER")) return "Pro";
+  if (type.includes("PRO_PLUS") || type.includes("PRO_MAX") || type.includes("POWER")) {
+    return "Pro_Plus";
+  }
+  if (type.includes("PRO")) return "Pro";
   return "Free";
 }
 

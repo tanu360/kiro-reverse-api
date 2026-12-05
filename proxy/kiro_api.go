@@ -659,22 +659,16 @@ func refreshAccountInfo(account *config.Account, markFailure bool) (*config.Acco
 
 	if usage.SubscriptionInfo != nil {
 
-		titleOrName := usage.SubscriptionInfo.SubscriptionTitle
-		if titleOrName == "" {
-			titleOrName = usage.SubscriptionInfo.SubscriptionName
+		//! The plan enum (Q_DEVELOPER_STANDALONE_PRO_MAX) is in `type`; the title is for display.
+		plan := usage.SubscriptionInfo.Type
+		if plan == "" {
+			plan = usage.SubscriptionInfo.SubscriptionTitle
 		}
-		if titleOrName == "" {
-			titleOrName = usage.SubscriptionInfo.SubscriptionType
-		}
-		info.SubscriptionType = parseSubscriptionType(titleOrName)
+		info.SubscriptionType = parseSubscriptionType(plan)
 		info.SubscriptionTitle = usage.SubscriptionInfo.SubscriptionTitle
-		if info.SubscriptionTitle == "" {
-			info.SubscriptionTitle = usage.SubscriptionInfo.SubscriptionName
-		}
-		logger.Debugf("[RefreshAccountInfo] Subscription: type=%s, title=%s, name=%s, parsed=%s",
-			usage.SubscriptionInfo.SubscriptionType,
+		logger.Debugf("[RefreshAccountInfo] Subscription: type=%s, title=%s, parsed=%s",
+			usage.SubscriptionInfo.Type,
 			usage.SubscriptionInfo.SubscriptionTitle,
-			usage.SubscriptionInfo.SubscriptionName,
 			info.SubscriptionType)
 	}
 
@@ -730,15 +724,22 @@ func creditUsageBreakdown(breakdowns []UsageBreakdown) *UsageBreakdown {
 	return &breakdowns[0]
 }
 
+// subscriptionSpelling turns a plan title into the spelling of its type: "KIRO PRO+" reads
+// as KIRO_PRO_PLUS and "KIRO PRO MAX" as KIRO_PRO_MAX.
+var subscriptionSpelling = strings.NewReplacer("+", "_PLUS", " ", "_", "-", "_")
+
+// parseSubscriptionType reads a plan type (Q_DEVELOPER_STANDALONE_PRO_MAX) or title (KIRO PRO MAX)
+// as FREE, PRO, PRO_PLUS, PRO_MAX or POWER.
 func parseSubscriptionType(raw string) string {
-	upper := strings.ToUpper(raw)
-	if strings.Contains(upper, "PRO_PLUS") || strings.Contains(upper, "PROPLUS") {
+	plan := subscriptionSpelling.Replace(strings.ToUpper(raw))
+	switch {
+	case strings.Contains(plan, "PRO_PLUS") || strings.Contains(plan, "PROPLUS"):
 		return "PRO_PLUS"
-	}
-	if strings.Contains(upper, "POWER") {
+	case strings.Contains(plan, "PRO_MAX") || strings.Contains(plan, "PROMAX"):
+		return "PRO_MAX"
+	case strings.Contains(plan, "POWER"):
 		return "POWER"
-	}
-	if strings.Contains(upper, "PRO") {
+	case strings.Contains(plan, "PRO"):
 		return "PRO"
 	}
 	return "FREE"
@@ -811,9 +812,8 @@ type BonusInfo struct {
 }
 
 type SubscriptionInfo struct {
-	SubscriptionName  string `json:"subscriptionName"`
 	SubscriptionTitle string `json:"subscriptionTitle"`
-	SubscriptionType  string `json:"subscriptionType"`
+	Type              string `json:"type"`
 	Status            string `json:"status"`
 	UpgradeCapability string `json:"upgradeCapability"`
 }

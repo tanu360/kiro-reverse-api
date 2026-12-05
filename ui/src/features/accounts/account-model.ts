@@ -33,13 +33,17 @@ const DAY_MS = 86_400_000;
 // Labels
 // ---------------------------------------------------------------------------
 
-type SubscriptionTier = "power" | "proPlus" | "pro" | "free";
+type SubscriptionTier = "power" | "proMax" | "proPlus" | "pro" | "free";
 
-/** Checked in this order: POWER, PRO_PLUS/PROPLUS, PRO, FREE. Empty is Free; unknown is null. */
+/**
+ * Checked in this order: POWER, PRO_PLUS/PROPLUS, PRO_MAX/PROMAX, PRO, FREE. Empty is Free;
+ * unknown is null.
+ */
 export function subscriptionTier(type: string): SubscriptionTier | null {
   const upper = (type ?? "").toUpperCase();
   if (upper.includes("POWER")) return "power";
   if (upper.includes("PRO_PLUS") || upper.includes("PROPLUS")) return "proPlus";
+  if (upper.includes("PRO_MAX") || upper.includes("PROMAX")) return "proMax";
   if (upper.includes("PRO")) return "pro";
   if (upper.includes("FREE") || upper === "") return "free";
   return null;

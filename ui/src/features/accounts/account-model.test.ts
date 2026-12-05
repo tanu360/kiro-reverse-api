@@ -42,12 +42,14 @@ const NOW_SEC = 1_800_000_000;
 const DAY = 86_400;
 
 describe("subscriptionTier / subscriptionLabel", () => {
-  it("checks POWER before PRO_PLUS before PRO", () => {
+  it("checks POWER before PRO_PLUS before PRO_MAX before PRO", () => {
     expect(subscriptionTier("Q_DEVELOPER_STANDALONE_POWER")).toBe("power");
     // A type naming both POWER and PRO is Power: POWER is checked first.
     expect(subscriptionTier("PRO_POWER")).toBe("power");
     expect(subscriptionTier("q_developer_standalone_pro_plus")).toBe("proPlus");
     expect(subscriptionTier("KIRO_PROPLUS")).toBe("proPlus");
+    expect(subscriptionTier("Q_DEVELOPER_STANDALONE_PRO_MAX")).toBe("proMax");
+    expect(subscriptionTier("PRO_MAX")).toBe("proMax");
     expect(subscriptionTier("Q_DEVELOPER_STANDALONE_PRO")).toBe("pro");
     expect(subscriptionTier("Q_DEVELOPER_STANDALONE_FREE")).toBe("free");
   });
@@ -58,6 +60,7 @@ describe("subscriptionTier / subscriptionLabel", () => {
     expect(subscriptionTier("ENTERPRISE_SEAT")).toBeNull();
     expect(subscriptionLabel("ENTERPRISE_SEAT", t)).toBe("ENTERPRISE_SEAT");
     expect(subscriptionLabel("Q_DEVELOPER_STANDALONE_PRO_PLUS", t)).toBe("subscription.proPlus");
+    expect(subscriptionLabel("PRO_MAX", t)).toBe("subscription.proMax");
   });
 });
 

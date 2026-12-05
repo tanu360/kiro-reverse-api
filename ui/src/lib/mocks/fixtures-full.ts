@@ -172,12 +172,18 @@ const PRO_PLUS: Plan = {
   title: "KIRO PRO+",
   limit: 2000,
 };
+const PRO_MAX: Plan = {
+  type: "Q_DEVELOPER_STANDALONE_PRO_MAX",
+  title: "KIRO PRO MAX",
+  limit: 5000,
+};
 const POWER: Plan = { type: "Q_DEVELOPER_STANDALONE_POWER", title: "KIRO POWER", limit: 10_000 };
 /** What proxy/kiro_api.go parseSubscriptionType stores after a refresh. */
 const BARE_TYPE: Record<string, string> = {
   [FREE.type]: "FREE",
   [PRO.type]: "PRO",
   [PRO_PLUS.type]: "PRO_PLUS",
+  [PRO_MAX.type]: "PRO_MAX",
   [POWER.type]: "POWER",
 };
 
@@ -606,7 +612,16 @@ function edgeAccounts(now: number): Account[] {
       profileArn: DEFAULT_PROFILE,
     },
     { email: "archive@atlasworks.io", authMethod: "", provider: "", subscriptionType: "" },
-    { email: "ines.moreau@brightline.app", authMethod: "saml", provider: "Okta" },
+    {
+      email: "ines.moreau@brightline.app",
+      authMethod: "saml",
+      provider: "Okta",
+      subscriptionType: PRO_MAX.type,
+      subscriptionTitle: PRO_MAX.title,
+      usageCurrent: 3180.5,
+      usageLimit: PRO_MAX.limit,
+      usagePercent: 0.6361,
+    },
     {
       email: "finance@copperleaf.com",
       subscriptionType: "Q_DEVELOPER_ENTERPRISE_CUSTOM",

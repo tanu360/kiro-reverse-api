@@ -4771,6 +4771,18 @@ func (h *Handler) apiUpdateProxy(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]bool{"success": true})
 }
 
+// exportSubscriptionType names a stored plan in the Kiro Account Manager format, which knows
+// Free, Pro and Pro_Plus only: Pro Max and Power export as Pro_Plus, the highest of the three.
+func exportSubscriptionType(stored string) string {
+	switch parseSubscriptionType(stored) {
+	case "PRO_PLUS", "PRO_MAX", "POWER":
+		return "Pro_Plus"
+	case "PRO":
+		return "Pro"
+	}
+	return "Free"
+}
+
 func (h *Handler) apiExportAccounts(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IDs []string `json:"ids"`
@@ -4870,16 +4882,6 @@ func (h *Handler) apiExportAccounts(w http.ResponseWriter, r *http.Request) {
 			authMethod = "IdC"
 		}
 
-		subType := "Free"
-		rawType := strings.ToUpper(a.SubscriptionType)
-		if strings.Contains(rawType, "PRO_PLUS") || strings.Contains(rawType, "PROPLUS") {
-			subType = "Pro_Plus"
-		} else if strings.Contains(rawType, "PRO") {
-			subType = "Pro"
-		} else if strings.Contains(rawType, "POWER") {
-			subType = "Pro_Plus"
-		}
-
 		exportAccounts = append(exportAccounts, ExportAccount{
 			ID:         a.ID,
 			Email:      a.Email,
@@ -4905,7 +4907,7 @@ func (h *Handler) apiExportAccounts(w http.ResponseWriter, r *http.Request) {
 				Scopes:        a.Scopes,
 			},
 			Subscription: ExportSubscription{
-				Type:  subType,
+				Type:  exportSubscriptionType(a.SubscriptionType),
 				Title: a.SubscriptionTitle,
 			},
 			Usage: ExportUsage{
