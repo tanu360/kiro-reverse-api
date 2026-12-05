@@ -23,7 +23,9 @@ const PATTERNS: ReadonlyArray<readonly [ModelOrigin, RegExp]> = [
   ["perplexity", /perplexity|pplx|(^|[^a-z])sonar([^a-z]|$)/],
   ["minimax", /minimax|(^|[^a-z])abab/],
   ["microsoft", /microsoft|(^|[^a-z])phi-?\d/],
-  ["nova", /(^|[^a-z])(nova|titan)([^a-z]|$)|amazon\./],
+  ["nova", /(^|[^a-z])(nova|titan)([^a-z]|$)/],
+  // Amazon's models outside Nova: Ergo (`amazon-ergo`, Bedrock's `us.amazon.ergo-1.0`).
+  ["amazon", /amazon|(^|[^a-z])ergo([^a-z]|$)/],
   ["doubao", /doubao/],
   ["hunyuan", /hunyuan/],
   ["wenxin", /ernie|wenxin/],

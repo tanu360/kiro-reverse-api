@@ -1,4 +1,5 @@
 import { type JSX, type SVGProps, useId } from "react";
+import { AwsLogo } from "./brand-logos";
 
 /*
  * AI model makers' marks, inlined so the app never hotlinks: they show which company a model
@@ -27,6 +28,7 @@ export type ModelMaker =
   | "minimax"
   | "microsoft"
   | "nova"
+  | "amazon"
   | "doubao"
   | "hunyuan"
   | "wenxin"
@@ -603,6 +605,8 @@ export const MODEL_MAKERS: Record<
   minimax: { name: "MiniMax", Mark: MiniMaxMark },
   microsoft: { name: "Microsoft", Mark: MicrosoftMark },
   nova: { name: "Amazon Nova", Mark: NovaMark },
+  // Amazon's other models (Ergo) have no mark of their own: the company's, AWS.
+  amazon: { name: "Amazon", Mark: AwsLogo },
   doubao: { name: "Doubao", Mark: DoubaoMark },
   hunyuan: { name: "Hunyuan", Mark: HunyuanMark },
   wenxin: { name: "ERNIE", Mark: WenxinMark },
