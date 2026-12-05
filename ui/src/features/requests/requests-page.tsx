@@ -200,7 +200,7 @@ export function RequestsPage(): JSX.Element {
             focusStatusTab("selected");
           }}
           size="xs"
-          variant="secondary"
+          variant="tone"
         >
           {t("conversation.showAll")}
         </Button>
