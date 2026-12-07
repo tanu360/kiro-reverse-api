@@ -2573,8 +2573,8 @@ func (h *Handler) handleAdminAPI(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !h.authorizeAdmin(r, path) {
-		w.WriteHeader(401)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Unauthorized"})
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		writeAdminError(w, http.StatusUnauthorized, codeUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -2793,8 +2793,7 @@ func (h *Handler) handleAdminAPI(w http.ResponseWriter, r *http.Request) {
 	case path == "/update" || strings.HasPrefix(path, "/update/"):
 		h.handleUpdateAPI(w, r, strings.TrimPrefix(path, "/update"))
 	default:
-		w.WriteHeader(404)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Not Found"})
+		writeAdminError(w, http.StatusNotFound, codeNotFound, "Not Found")
 	}
 }
 

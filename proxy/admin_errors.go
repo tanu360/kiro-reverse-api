@@ -86,6 +86,8 @@ const (
 	codeMicrosoftSignInFailed   = "microsoft_sign_in_failed"
 	// codeNotFound: an admin or user API path no route answers.
 	codeNotFound = "not_found"
+	// codeUnauthorized: an admin API call without a valid session, token or password.
+	codeUnauthorized = "unauthorized"
 	// Sign-in guesses past their budget: a 429 with Retry-After (writeGuessLimited).
 	codeTooManyPasswordAttempts = "too_many_password_attempts"
 	codeTooManyCodeAttempts     = "too_many_code_attempts"
