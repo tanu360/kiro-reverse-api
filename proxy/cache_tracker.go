@@ -225,8 +225,12 @@ func (t *promptCacheTracker) Compute(accountID string, profile *promptCacheProfi
 
 	minTokens := minCacheableTokensForModel(profile.Model)
 	last := profile.Breakpoints[len(profile.Breakpoints)-1]
+	//! Update stores a breakpoint of minTokens or more, so the same rule decides what is written.
+	if last.CumulativeTokens < minTokens {
+		return promptCacheUsage{}
+	}
 	//! One token always stays uncached, so input_tokens is never 0 (billedClaudeInputTokens).
-	lastTokens := minInt(last.CumulativeTokens, profile.TotalInputTokens-1)
+	lastTokens := maxInt(minInt(last.CumulativeTokens, profile.TotalInputTokens-1), 0)
 	now := time.Now()
 
 	t.mu.Lock()
@@ -235,14 +239,9 @@ func (t *promptCacheTracker) Compute(accountID string, profile *promptCacheProfi
 
 	entries := t.entriesByAccount[accountID]
 	if len(entries) == 0 {
-
-		effectiveCreation := lastTokens
-		if effectiveCreation < minTokens {
-			effectiveCreation = 0
-		}
-		cache5m, cache1h := computePromptCacheTTLBreakdownLimited(profile, 0, effectiveCreation)
+		cache5m, cache1h := computePromptCacheTTLBreakdownLimited(profile, 0, lastTokens)
 		return promptCacheUsage{
-			CacheCreationInputTokens:   effectiveCreation,
+			CacheCreationInputTokens:   lastTokens,
 			CacheReadInputTokens:       0,
 			CacheCreation5mInputTokens: cache5m,
 			CacheCreation1hInputTokens: cache1h,
