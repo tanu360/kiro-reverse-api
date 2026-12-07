@@ -172,6 +172,30 @@ func TestBackupRestoreIncludesCredentialsData(t *testing.T) {
 	}
 }
 
+// Mappings the user cleared stay cleared through a backup and its restore, instead of
+// coming back as the defaults.
+func TestBackupKeepsClearedModelMappings(t *testing.T) {
+	if err := Init(filepath.Join(t.TempDir(), "kiro.db")); err != nil {
+		t.Fatalf("init config: %v", err)
+	}
+	if err := UpdateModelMappings([]ModelMappingRule{}); err != nil {
+		t.Fatalf("clear mappings: %v", err)
+	}
+	entry, err := CreateBackup("manual", "no mappings")
+	if err != nil {
+		t.Fatalf("create backup: %v", err)
+	}
+	if err := UpdateModelMappings(DefaultModelMappings()); err != nil {
+		t.Fatalf("restore default mappings: %v", err)
+	}
+	if err := RestoreBackup(entry.ID); err != nil {
+		t.Fatalf("restore backup: %v", err)
+	}
+	if got := GetModelMappings(); len(got) != 0 {
+		t.Fatalf("expected the cleared mappings back from the backup, got %#v", got)
+	}
+}
+
 func TestCreateBackupAllowsSamePayloadInSameSecond(t *testing.T) {
 	if err := Init(filepath.Join(t.TempDir(), "kiro.db")); err != nil {
 		t.Fatalf("init config: %v", err)
