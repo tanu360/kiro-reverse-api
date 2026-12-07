@@ -1,8 +1,10 @@
 package proxy
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
+	"sync"
 	"time"
 
 	"kiro-proxy/config"
@@ -345,94 +347,119 @@ type trafficHistoryResponse struct {
 	Earlier *trafficCounts `json:"earlier,omitempty"`
 }
 
-type trafficDayRow struct {
-	day int64
-	c   trafficCounts
+// trafficDays is the all-time traffic at one viewer offset before the grid is known: each day's
+// counts, the request and error logs by local day and the rows log retention pruned by their UTC
+// day, and the pruned traffic with no day. A day that has rows is in days even when they count
+// nothing, so it still moves the chart's first bucket.
+type trafficDays struct {
+	days    map[int64]trafficCounts
+	earlier trafficCounts
+	// The newest request and error ids counted in days, and when everything was last summed.
+	maxRequestID, maxErrorID int64
+	at                       time.Time
 }
 
-// queryTrafficHistory is the Overview traffic chart over all time, from the same rows as
-// queryApiKeyUsageAllTime plus the errors log and its rollups for the retried attempts.
-func queryTrafficHistory(now time.Time, tzOffsetMin int) (trafficHistoryResponse, error) {
-	off := int64(tzOffsetMin) * 60
-	curDay := localDay(now.Unix(), off)
-	resp := trafficHistoryResponse{Range: usageRangeAll, TZOffset: tzOffsetMin, NowUnix: now.Unix()}
-
-	d, err := db.Read()
-	if err != nil {
-		return resp, err
-	}
-	tx, err := d.Begin()
-	if err != nil {
-		return resp, err
-	}
-	defer tx.Rollback()
-
-	var dated []trafficDayRow
-	firstDay := curDay
-	scan := func(query string, args []interface{}, read func(*trafficDayRow) []interface{}) error {
-		rows, err := tx.Query(query, args...)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var row trafficDayRow
-			if err := rows.Scan(read(&row)...); err != nil {
-				return err
-			}
-			dated = append(dated, row)
-			if row.day < firstDay {
-				firstDay = row.day
-			}
-		}
-		return rows.Err()
-	}
-	outcome := func(row *trafficDayRow) []interface{} {
-		return []interface{}{&row.day, &row.c.Succeeded, &row.c.Failed}
-	}
-	retried := func(row *trafficDayRow) []interface{} {
-		return []interface{}{&row.day, &row.c.Retried}
-	}
+// addLogged adds the request and error rows logged after maxRequestID and maxErrorID by local
+// day at offset off seconds, and moves both ids on.
+func (t *trafficDays) addLogged(q usageQueryer, off int64) error {
 	steps := []struct {
 		query string
-		args  []interface{}
-		read  func(*trafficDayRow) []interface{}
+		after *int64
+		read  func(c *trafficCounts) []interface{}
 	}{
 		{`SELECT (ts + ?) / ? AS b,
 COALESCE(SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END), 0),
-COALESCE(SUM(CASE WHEN success = 1 THEN 0 ELSE 1 END), 0)
-FROM requests GROUP BY b`, []interface{}{off, daySeconds}, outcome},
+COALESCE(SUM(CASE WHEN success = 1 THEN 0 ELSE 1 END), 0),
+MAX(id)
+FROM requests`, &t.maxRequestID, func(c *trafficCounts) []interface{} { return []interface{}{&c.Succeeded, &c.Failed} }},
+		{`SELECT (ts + ?) / ? AS b, COUNT(*), MAX(id) FROM errors`, &t.maxErrorID, func(c *trafficCounts) []interface{} { return []interface{}{&c.Retried} }},
+	}
+	for _, step := range steps {
+		query, args := step.query, []interface{}{off, daySeconds}
+		//! A first sum reads the whole table without the id bound, which would have SQLite walk
+		//! the table's rows by id instead of the covering ts index.
+		if *step.after > 0 {
+			query += ` WHERE id > ?`
+			args = append(args, *step.after)
+		}
+		rows, err := q.Query(query+` GROUP BY b`, args...)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var (
+				day, maxID int64
+				c          trafficCounts
+			)
+			dest := append([]interface{}{&day}, step.read(&c)...)
+			if err := rows.Scan(append(dest, &maxID)...); err != nil {
+				rows.Close()
+				return err
+			}
+			sum := t.days[day]
+			sum.add(c)
+			t.days[day] = sum
+			*step.after = max(*step.after, maxID)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// loadTrafficDays sums the traffic of every day at offset off seconds, from the same rows as
+// queryApiKeyUsageAllTime plus the errors log and its rollups for the retried attempts.
+func loadTrafficDays(d *sql.DB, off int64) (*trafficDays, error) {
+	//! One transaction: a prune between the reads would count a row twice or miss it.
+	tx, err := d.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	t := &trafficDays{days: map[int64]trafficCounts{}, at: time.Now()}
+	if err := t.addLogged(tx, off); err != nil {
+		return nil, err
+	}
+	rollups := []struct {
+		query string
+		read  func(c *trafficCounts) []interface{}
+	}{
 		{`SELECT day,
 COALESCE(SUM(CASE WHEN success = 1 THEN request_count ELSE 0 END), 0),
 COALESCE(SUM(CASE WHEN success = 1 THEN 0 ELSE request_count END), 0)
-FROM request_rollup_daily GROUP BY day`, nil, outcome},
-		{`SELECT (ts + ?) / ? AS b, COUNT(*) FROM errors GROUP BY b`, []interface{}{off, daySeconds}, retried},
-		{`SELECT day, COALESCE(SUM(error_count), 0) FROM error_rollup_daily GROUP BY day`, nil, retried},
+FROM request_rollup_daily GROUP BY day`, func(c *trafficCounts) []interface{} { return []interface{}{&c.Succeeded, &c.Failed} }},
+		{`SELECT day, COALESCE(SUM(error_count), 0) FROM error_rollup_daily GROUP BY day`, func(c *trafficCounts) []interface{} { return []interface{}{&c.Retried} }},
 	}
-	for _, step := range steps {
-		if err := scan(step.query, step.args, step.read); err != nil {
-			return resp, err
+	for _, step := range rollups {
+		rows, err := tx.Query(step.query)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var (
+				day int64
+				c   trafficCounts
+			)
+			if err := rows.Scan(append([]interface{}{&day}, step.read(&c)...)...); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			sum := t.days[day]
+			sum.add(c)
+			t.days[day] = sum
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
 		}
 	}
 
-	layout := newLifetimeLayout(firstDay, curDay)
-	resp.Bucket = layout.bucket
-	resp.BucketSeconds = layout.bucketSec
-	resp.Buckets = layout.unixStarts(off)
-	resp.From = layout.starts[0]*daySeconds - off
-	resp.To = layout.end*daySeconds - off
-	resp.Series = make([]trafficCounts, len(layout.starts))
-	for _, row := range dated {
-		if idx := layout.index(row.day); idx >= 0 {
-			resp.Series[idx].add(row.c)
-			resp.Totals.add(row.c)
-		}
-	}
-
-	var earlier trafficCounts
 	rows, err := tx.Query(undatedRequestsSQL)
 	if err != nil {
-		return resp, err
+		return nil, err
 	}
 	for rows.Next() {
 		var (
@@ -443,26 +470,112 @@ FROM request_rollup_daily GROUP BY day`, nil, outcome},
 		)
 		if err := rows.Scan(&keyID, &success, &n, &ignored[0], &ignored[1], &ignored[2]); err != nil {
 			rows.Close()
-			return resp, err
+			return nil, err
 		}
 		if success {
-			earlier.Succeeded += n
+			t.earlier.Succeeded += n
 		} else {
-			earlier.Failed += n
+			t.earlier.Failed += n
 		}
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return resp, err
+		return nil, err
 	}
-	if err := tx.QueryRow(undatedErrorsSQL).Scan(&earlier.Retried); err != nil {
-		return resp, err
+	if err := tx.QueryRow(undatedErrorsSQL).Scan(&t.earlier.Retried); err != nil {
+		return nil, err
 	}
-	if earlier != (trafficCounts{}) {
+	return t, nil
+}
+
+// response lays the days on the grid from the oldest of them to now's day at the offset.
+func (t *trafficDays) response(now time.Time, tzOffsetMin int) trafficHistoryResponse {
+	off := int64(tzOffsetMin) * 60
+	curDay := localDay(now.Unix(), off)
+	resp := trafficHistoryResponse{Range: usageRangeAll, TZOffset: tzOffsetMin, NowUnix: now.Unix()}
+	firstDay := curDay
+	for day := range t.days {
+		firstDay = min(firstDay, day)
+	}
+	layout := newLifetimeLayout(firstDay, curDay)
+	resp.Bucket = layout.bucket
+	resp.BucketSeconds = layout.bucketSec
+	resp.Buckets = layout.unixStarts(off)
+	resp.From = layout.starts[0]*daySeconds - off
+	resp.To = layout.end*daySeconds - off
+	resp.Series = make([]trafficCounts, len(layout.starts))
+	for day, c := range t.days {
+		if idx := layout.index(day); idx >= 0 {
+			resp.Series[idx].add(c)
+			resp.Totals.add(c)
+		}
+	}
+	if t.earlier != (trafficCounts{}) {
+		earlier := t.earlier
 		resp.Totals.add(earlier)
 		resp.Earlier = &earlier
 	}
-	return resp, nil
+	return resp
+}
+
+// trafficHistoryCache keeps the days of the offsets viewers asked for lately, the way
+// requestStatsCache keeps the all-time totals: each poll adds only the rows logged since, and
+// an offset sums everything again after any other change (requestLogChanged), on a new
+// database handle, and once a minute regardless. A prune moves rows from a local day to a UTC
+// one, so unlike the totals the days cannot carry over it.
+var trafficHistoryCache struct {
+	mu sync.Mutex
+	//! Holding the handle keeps it from being freed, so a new handle never reuses its address.
+	db  *sql.DB
+	gen uint64
+	// By offset in minutes.
+	offsets map[int]*trafficDays
+}
+
+// trafficHistoryOffsets bounds the offsets trafficHistoryCache keeps: one per time zone the
+// admin pages are open in.
+const trafficHistoryOffsets = 4
+
+// queryTrafficHistory is the Overview traffic chart over all time at the viewer's offset.
+func queryTrafficHistory(now time.Time, tzOffsetMin int) (trafficHistoryResponse, error) {
+	d, err := db.Read()
+	if err != nil {
+		return trafficHistoryResponse{}, err
+	}
+	off := int64(tzOffsetMin) * 60
+	c := &trafficHistoryCache
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	//! Read before the sums: a change committed while they run moves it on, and the next call sums again.
+	gen := requestLogGen.Load()
+	if c.db != d || c.gen != gen {
+		c.db, c.gen, c.offsets = d, gen, map[int]*trafficDays{}
+	}
+	t := c.offsets[tzOffsetMin]
+	if t != nil && time.Since(t.at) < requestStatsMaxAge {
+		if err := t.addLogged(d, off); err != nil {
+			//! Rows it added before the error would count twice on the next poll.
+			delete(c.offsets, tzOffsetMin)
+			return trafficHistoryResponse{}, err
+		}
+		return t.response(now, tzOffsetMin), nil
+	}
+	delete(c.offsets, tzOffsetMin)
+	t, err = loadTrafficDays(d, off)
+	if err != nil {
+		return trafficHistoryResponse{}, err
+	}
+	if len(c.offsets) >= trafficHistoryOffsets {
+		oldest, first := 0, true
+		for tz, o := range c.offsets {
+			if first || o.at.Before(c.offsets[oldest].at) {
+				oldest, first = tz, false
+			}
+		}
+		delete(c.offsets, oldest)
+	}
+	c.offsets[tzOffsetMin] = t
+	return t.response(now, tzOffsetMin), nil
 }
 
 // apiObserveTrafficHistory serves GET /admin/api/observe/traffic-history?tzOffset=<minutes>: the

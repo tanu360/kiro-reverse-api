@@ -135,9 +135,34 @@ func BenchmarkRequestLogPage(b *testing.B) {
 			}
 		}
 	})
+	trafficNow := time.Unix(1_700_000_000+int64(rows)*7, 0)
 	b.Run("traffic_history", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
-			if _, err := queryTrafficHistory(time.Unix(1_700_000_000+int64(rows)*7, 0), 0); err != nil {
+			if _, err := queryTrafficHistory(trafficNow, 0); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("traffic_history_full", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			requestLogChanged()
+			if _, err := queryTrafficHistory(trafficNow, 0); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	// An Overview poll with a request logged since the last one.
+	b.Run("traffic_history_poll", func(b *testing.B) {
+		if _, err := queryTrafficHistory(trafficNow, 0); err != nil {
+			b.Fatal(err)
+		}
+		for i := 0; i < b.N; i++ {
+			b.StopTimer()
+			if _, err := persistRequestRecord(requestRecord{TS: trafficNow.Unix(), AccountID: "acc-1", Model: "m", Success: true}); err != nil {
+				b.Fatal(err)
+			}
+			b.StartTimer()
+			if _, err := queryTrafficHistory(trafficNow, 0); err != nil {
 				b.Fatal(err)
 			}
 		}

@@ -294,6 +294,8 @@ ON CONFLICT (`+m.keys+`, account_id) DO UPDATE SET `+strings.Join(updates, ", ")
 	if err := tx.Commit(); err != nil {
 		return 0, err
 	}
+	//! The rows changed account, and the rollups the undated traffic is read from merged.
+	requestLogChanged()
 	return moved, nil
 }
 

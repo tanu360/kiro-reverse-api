@@ -363,6 +363,7 @@ func TestTrafficHistorySurvivesPruningAndMatchesLifetime(t *testing.T) {
 INSERT INTO error_rollup (model, account_id, error_count) VALUES ('m-old', 'acc-old', 4)`); err != nil {
 		t.Fatal(err)
 	}
+	requestLogChanged()
 	legacy, err := queryTrafficHistory(now, 120)
 	if err != nil {
 		t.Fatal(err)
