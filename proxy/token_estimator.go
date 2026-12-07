@@ -266,12 +266,7 @@ func estimateOpenAIRequestInputTokens(req *OpenAIRequest) int {
 	total := 0
 
 	for _, msg := range req.Messages {
-		total += estimateOpenAIContentTokens(msg.Content)
-		total += estimateApproxTokens(msg.ToolCallID)
-		for _, tc := range msg.ToolCalls {
-			total += estimateApproxTokens(tc.Function.Name)
-			total += estimateApproxTokens(tc.Function.Arguments)
-		}
+		total += estimateOpenAIMessageTokens(msg)
 	}
 
 	for _, tool := range req.Tools {
@@ -283,6 +278,45 @@ func estimateOpenAIRequestInputTokens(req *OpenAIRequest) int {
 	return total
 }
 
+// estimateOpenAIMessageTokens counts a message as OpenAIToKiro sends it for its role: a user
+// message's text, images and documents, an assistant message's answer text and tool calls, a
+// tool result's text and images, and a system message's text.
+func estimateOpenAIMessageTokens(msg OpenAIMessage) int {
+	total := estimateApproxTokens(msg.ToolCallID)
+	for _, tc := range msg.ToolCalls {
+		total += estimateApproxTokens(tc.Function.Name) + estimateApproxTokens(tc.Function.Arguments)
+	}
+	//! A file part reaches Kiro as a document only from a user message. Counted for every role,
+	//! a tool result or an assistant message holding one counted a document Kiro never got.
+	switch msg.Role {
+	case "user":
+		return total + estimateOpenAIUserContentTokens(msg.Content)
+	case "assistant":
+		return total + estimateApproxTokens(extractOpenAIAssistantText(msg.Content))
+	case "system", "developer":
+		return total + estimateApproxTokens(extractOpenAIMessageText(msg.Content))
+	default:
+		return total + estimateOpenAIContentTokens(msg.Content)
+	}
+}
+
+// estimateOpenAIUserContentTokens counts a user message's content: with a file, its text,
+// images and documents, as the cache profile counts them in the history.
+func estimateOpenAIUserContentTokens(content interface{}) int {
+	documentTokens := 0
+	for _, doc := range extractDocuments(content) {
+		documentTokens += estimateDocumentTokens(doc)
+	}
+	if documentTokens == 0 {
+		return estimateOpenAIContentTokens(content)
+	}
+	text, _ := extractOpenAIUserContent(content)
+	imageTokens, _ := estimateOpenAIImageTokens(content)
+	return estimateApproxTokens(text) + imageTokens + documentTokens
+}
+
+// estimateOpenAIContentTokens counts content as its text and images, or as its JSON when it
+// has neither.
 func estimateOpenAIContentTokens(content interface{}) int {
 	switch value := content.(type) {
 	case nil:
@@ -290,15 +324,9 @@ func estimateOpenAIContentTokens(content interface{}) int {
 	case string:
 		return estimateApproxTokens(value)
 	default:
-		//! A file used to count nothing beside text, and as its JSON without it. It counts as
-		//! the document the translator sends, as the cache profile counts it in the history.
-		documentTokens := 0
-		for _, doc := range extractDocuments(value) {
-			documentTokens += estimateDocumentTokens(doc)
-		}
-		if imageTokens, ok := estimateOpenAIImageTokens(value); ok || documentTokens > 0 {
+		if imageTokens, ok := estimateOpenAIImageTokens(value); ok {
 			text, _ := extractOpenAIUserContent(value)
-			return estimateApproxTokens(text) + imageTokens + documentTokens
+			return estimateApproxTokens(text) + imageTokens
 		}
 		text := extractOpenAIMessageText(value)
 		if text != "" {

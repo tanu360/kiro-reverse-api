@@ -123,15 +123,6 @@ func TestPromptCacheUsageOfATextConversationAddsUpToTheEstimate(t *testing.T) {
 // openAITextTurn is turn n (1-based) of a text-only Chat Completions session: a system prompt,
 // tools, and turns that call a tool and answer, ending with the current user message.
 func openAITextTurn(n int) *OpenAIRequest {
-	var tools []OpenAITool
-	for _, tool := range claudeCodeTools {
-		var openAITool OpenAITool
-		openAITool.Type = "function"
-		openAITool.Function.Name = tool.Name
-		openAITool.Function.Description = tool.Description
-		openAITool.Function.Parameters = tool.InputSchema
-		tools = append(tools, openAITool)
-	}
 	msgs := []OpenAIMessage{{Role: "system", Content: strings.Repeat("You are a coding agent.\nUse the tools below to help the user with \"software engineering\" tasks.\n", 50)}}
 	for i := 1; i <= n; i++ {
 		msgs = append(msgs, OpenAIMessage{Role: "user", Content: fmt.Sprintf("Step %d: the \"loop\" in main.go prints twice. Fix it.", i)})
@@ -148,7 +139,21 @@ func openAITextTurn(n int) *OpenAIRequest {
 			OpenAIMessage{Role: "assistant", Content: "The loop is fine; the call below it runs it again:\n```go\n" + readFileResult[:200] + "\n```"},
 		)
 	}
-	return &OpenAIRequest{Model: "claude-sonnet-4.5", Messages: msgs, Tools: tools}
+	return &OpenAIRequest{Model: "claude-sonnet-4.5", Messages: msgs, Tools: openAICodingTools()}
+}
+
+// openAICodingTools is claudeCodeTools as Chat Completions tools.
+func openAICodingTools() []OpenAITool {
+	var tools []OpenAITool
+	for _, tool := range claudeCodeTools {
+		var openAITool OpenAITool
+		openAITool.Type = "function"
+		openAITool.Function.Name = tool.Name
+		openAITool.Function.Description = tool.Description
+		openAITool.Function.Parameters = tool.InputSchema
+		tools = append(tools, openAITool)
+	}
+	return tools
 }
 
 // openAITextHistoryTokens is the request estimate of turn n before its current message, plus
@@ -156,7 +161,7 @@ func openAITextTurn(n int) *OpenAIRequest {
 // for the user's text in each message that only returns tool results.
 func openAITextHistoryTokens(n int) int {
 	req := openAITextTurn(n)
-	return estimateOpenAIRequestInputTokens(req) - estimateOpenAIContentTokens(req.Messages[len(req.Messages)-1].Content) +
+	return estimateOpenAIRequestInputTokens(req) - estimateOpenAIMessageTokens(req.Messages[len(req.Messages)-1]) +
 		estimateApproxTokens("I will follow these instructions.") + (n-1)*estimateApproxTokens(minimalFallbackUserContent)
 }
 

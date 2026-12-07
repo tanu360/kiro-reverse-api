@@ -26,8 +26,8 @@ func documentTokensOf(content interface{}) int {
 	return total
 }
 
-// A file used to count nothing beside text, and as its JSON, base64 included, without it.
-// It now counts as the translator sends it to Kiro, a document, either way.
+// A user message's file used to count nothing beside text, and as its JSON, base64 included,
+// without it. It now counts as the translator sends it to Kiro, a document, either way.
 func TestOpenAIEstimateCountsAFileWithOrWithoutText(t *testing.T) {
 	data := seededPDF(30<<10, 1)
 	text := map[string]interface{}{"type": "text", "text": "Summarize the attached report."}
@@ -49,8 +49,50 @@ func TestOpenAIEstimateCountsAFileWithOrWithoutText(t *testing.T) {
 			{"with text and an image", []interface{}{text, image, file}, textTokens + imageTokens + docTokens},
 		}
 		for _, tc := range cases {
-			if got := estimateOpenAIContentTokens(tc.content); got != tc.want {
+			if got := estimateOpenAIMessageTokens(OpenAIMessage{Role: "user", Content: tc.content}); got != tc.want {
 				t.Errorf("%s %s: estimate %d, want %d", name, tc.name, got, tc.want)
+			}
+		}
+	}
+}
+
+// The estimate counts a message as the translator sends it for its role, so the profile of a
+// history holding a file part counts what the estimate counts. Only a user message sends a file
+// as a document; a tool result and a system message send their text, or their parts as JSON
+// when there is none, and an assistant message its text alone.
+func TestOpenAIEstimateCountsWhatEachRoleSends(t *testing.T) {
+	file := openAIFilePart(seededPDF(8<<10, 1))
+	text := map[string]interface{}{"type": "text", "text": "Here is the report."}
+	call := ToolCall{ID: "call_01", Type: "function"}
+	call.Function.Name, call.Function.Arguments = "Read", `{"file_path":"/repo/report.pdf"}`
+	current := OpenAIMessage{Role: "user", Content: "Summarize it."}
+	padding := []OpenAIMessage{{Role: "user", Content: strings.Repeat("The report covers the build pipeline. ", 150)}, {Role: "assistant", Content: "Noted."}}
+	for name, content := range map[string][]interface{}{"with text": {text, file}, "alone": {file}} {
+		documentOnly := 0
+		if name == "alone" {
+			documentOnly = estimateApproxTokens(documentOnlyUserContent)
+		}
+		for _, tc := range []struct {
+			role     string
+			messages []OpenAIMessage
+			added    int // what the translator adds to the history around the message
+		}{
+			{"user", []OpenAIMessage{{Role: "user", Content: content}, {Role: "assistant", Content: "Read."}}, documentOnly},
+			{"assistant", []OpenAIMessage{{Role: "user", Content: "Send the report."}, {Role: "assistant", Content: content}}, 0},
+			{"tool", []OpenAIMessage{{Role: "user", Content: "Read the report."}, {Role: "assistant", ToolCalls: []ToolCall{call}}, {Role: "tool", ToolCallID: call.ID, Content: content}},
+				estimateApproxTokens(minimalFallbackUserContent)},
+			{"system", []OpenAIMessage{{Role: "system", Content: content}}, estimateApproxTokens("I will follow these instructions.")},
+		} {
+			messages := append(append(append([]OpenAIMessage(nil), padding...), tc.messages...), current)
+			req := &OpenAIRequest{Model: "claude-sonnet-4.5", Messages: messages, Tools: openAICodingTools()}
+			history := estimateOpenAIRequestInputTokens(req) - estimateOpenAIMessageTokens(current)
+			profile := newPromptCacheTracker(time.Hour).BuildOpenAIProfile(OpenAIToKiro(req, false), 1<<20)
+			if profile == nil {
+				t.Fatalf("%s %s: no cache profile", tc.role, name)
+			}
+			if counted := profile.Breakpoints[len(profile.Breakpoints)-1].CumulativeTokens; counted != history+tc.added {
+				t.Errorf("%s message, file %s: profile counts %d tokens, want the estimate's %d and %d the translator adds",
+					tc.role, name, counted, history, tc.added)
 			}
 		}
 	}
@@ -92,7 +134,7 @@ func TestOpenAICacheCountsHistoryFilesAsTheRequestEstimate(t *testing.T) {
 	priming := estimateApproxTokens("I will follow these instructions.")
 	for n := 1; n <= len(docs); n++ {
 		for name, req := range map[string]*OpenAIRequest{"chat file": openAIChatTurn(chatParts[:n]), "responses input_file": openAIResponsesFileTurn(t, docs[:n])} {
-			history := estimateOpenAIRequestInputTokens(req) - estimateOpenAIContentTokens(req.Messages[len(req.Messages)-1].Content)
+			history := estimateOpenAIRequestInputTokens(req) - estimateOpenAIMessageTokens(req.Messages[len(req.Messages)-1])
 			payload := OpenAIToKiro(req, false)
 			sent := 0
 			for _, msg := range payload.ConversationState.History {

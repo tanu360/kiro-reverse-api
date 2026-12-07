@@ -62,7 +62,7 @@ func replayOpenAITurns(turns []*OpenAIRequest) []reportedOpenAIUsage {
 	for _, req := range turns {
 		total := estimateOpenAIRequestInputTokens(req)
 		details := resolveOpenAICacheUsage(tracker, "acct-1", OpenAIToKiro(req, false), total)
-		u := reportedOpenAIUsage{total: total, current: estimateOpenAIContentTokens(req.Messages[len(req.Messages)-1].Content)}
+		u := reportedOpenAIUsage{total: total, current: estimateOpenAIMessageTokens(req.Messages[len(req.Messages)-1])}
 		if details != nil {
 			u.cached, u.written = details.CachedTokens, details.CacheWriteTokens
 		}
