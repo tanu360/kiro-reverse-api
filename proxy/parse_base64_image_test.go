@@ -111,3 +111,36 @@ func FuzzValidBase64(f *testing.F) {
 		checkValidBase64(t, s)
 	})
 }
+
+func TestParseDataURL(t *testing.T) {
+	cases := []struct {
+		url, format, data string
+	}{
+		{"data:image/png;base64,QUFB", "png", "QUFB"},
+		{"data:image/jpg;base64,QUFB", "jpeg", "QUFB"},
+		{"data:image/svg+xml;charset=utf-8;base64,QUFB", "svg+xml", "QUFB"},
+		{" data:image/webp;base64,QU\r\nFB\n ", "webp", "QUFB"},
+		{"data:image/png;base64,QUFB,QUFB", "", ""},
+		{"data:image/png;base64,", "", ""},
+		{"data:image/png,QUFB", "", ""},
+		{"data:application/pdf;base64,QUFB", "", ""},
+		{"data:image/png;base64,QU FB", "", ""},
+		{"[Image #1] data:image/png;base64,QUFB", "", ""},
+		{"https://example.com/a.png", "", ""},
+	}
+	for _, tc := range cases {
+		img := parseDataURL(tc.url)
+		if tc.format == "" {
+			if img != nil {
+				t.Errorf("parseDataURL(%q) = %+v, want nil", tc.url, img)
+			}
+			continue
+		}
+		if img == nil || img.Format != tc.format || img.Source.Bytes != tc.data {
+			t.Errorf("parseDataURL(%q) = %+v, want %s %q", tc.url, img, tc.format, tc.data)
+		}
+	}
+	if allocs := testing.AllocsPerRun(20, func() { parseDataURL("data:image/png;base64,QUFB") }); allocs > 10 {
+		t.Errorf("parseDataURL allocates %v times a call; is it compiling its pattern?", allocs)
+	}
+}

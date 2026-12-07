@@ -2106,13 +2106,14 @@ func normalizeUserContent(text string, hasImages bool) string {
 	return trimmed
 }
 
+var imageDataURLPattern = regexp.MustCompile(`^data:image/([a-zA-Z0-9+.-]+)(;[a-zA-Z0-9=._:+-]+)*;base64,(.+)$`)
+
 func parseDataURL(url string) *KiroImage {
 	cleaned := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(url, "\n", ""), "\r", ""))
 	if strings.Contains(cleaned, "[Image") {
 		return nil
 	}
-	re := regexp.MustCompile(`^data:image/([a-zA-Z0-9+.-]+)(;[a-zA-Z0-9=._:+-]+)*;base64,(.+)$`)
-	matches := re.FindStringSubmatch(cleaned)
+	matches := imageDataURLPattern.FindStringSubmatch(cleaned)
 	if len(matches) == 4 {
 		return parseBase64Image(matches[3], matches[1])
 	}
