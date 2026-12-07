@@ -83,6 +83,9 @@ func TestBatchRefreshAndRefreshModelsReportUnknownIDs(t *testing.T) {
 }
 
 func TestBatchRejectsUnknownAction(t *testing.T) {
+	if err := config.Init(tempDBPath(t)); err != nil {
+		t.Fatalf("config.Init: %v", err)
+	}
 	h := &Handler{pool: accountpool.GetPool()}
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/admin/api/accounts/batch", strings.NewReader(`{"ids":["a"],"action":"explode"}`))

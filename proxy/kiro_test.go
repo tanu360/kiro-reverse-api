@@ -362,6 +362,9 @@ func TestEndpointsForAccountUsesCLIForAPIKey(t *testing.T) {
 }
 
 func TestCallKiroAPIUsesCLIRuntimeForAPIKeyAccount(t *testing.T) {
+	if err := config.Init(tempDBPath(t)); err != nil {
+		t.Fatalf("config.Init: %v", err)
+	}
 	var captured *http.Request
 	var body []byte
 	oldClient := kiroHttpStore.Load()

@@ -28,6 +28,9 @@ func stubProfileRefreshServer(t *testing.T, calls *int32) {
 }
 
 func TestResolveProfileArnCachesNonTransientLookupFailure(t *testing.T) {
+	if err := config.Init(tempDBPath(t)); err != nil {
+		t.Fatalf("init config: %v", err)
+	}
 	clearProfileArnResolutionCooldowns()
 	t.Cleanup(clearProfileArnResolutionCooldowns)
 
@@ -112,6 +115,9 @@ func TestResolveProfileArnRefreshFallbackRunsOncePerSuppressionWindow(t *testing
 }
 
 func TestListAvailableModelsFollowsNextToken(t *testing.T) {
+	if err := config.Init(tempDBPath(t)); err != nil {
+		t.Fatalf("init config: %v", err)
+	}
 	var pages []string
 	stubRestTransport(t, func(req *http.Request) (*http.Response, error) {
 		if req.URL.Path != "/ListAvailableModels" {

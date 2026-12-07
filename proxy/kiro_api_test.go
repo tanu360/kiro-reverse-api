@@ -90,6 +90,9 @@ func TestResolveProfileArnFetchesAndCachesProfile(t *testing.T) {
 }
 
 func TestRefreshAccountInfoUsesPrecisionUsageFields(t *testing.T) {
+	if err := config.Init(tempDBPath(t)); err != nil {
+		t.Fatalf("init config: %v", err)
+	}
 	kiroRestHttpStore.Store(&http.Client{
 		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 			if req.URL.Path != "/getUsageLimits" {
@@ -168,6 +171,9 @@ func TestParseSubscriptionTypeReadsEveryPlanSpelling(t *testing.T) {
 }
 
 func TestRefreshAccountInfoReadsSubscriptionTypeField(t *testing.T) {
+	if err := config.Init(tempDBPath(t)); err != nil {
+		t.Fatalf("init config: %v", err)
+	}
 	// The shape Kiro returns for a Pro Max account (captured from getUsageLimits):
 	// the plan enum is in `type`, next to the display title.
 	for name, subscription := range map[string]string{

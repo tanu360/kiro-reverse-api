@@ -168,6 +168,9 @@ func TestResolveProfileArnFallsBackToSecondRegion(t *testing.T) {
 }
 
 func TestListAvailableProfilesFollowsNextToken(t *testing.T) {
+	if err := config.Init(tempDBPath(t)); err != nil {
+		t.Fatalf("init config: %v", err)
+	}
 	var pages int32
 	stubRestTransport(t, func(req *http.Request) (*http.Response, error) {
 		var body map[string]interface{}

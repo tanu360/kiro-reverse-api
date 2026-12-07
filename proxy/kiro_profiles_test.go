@@ -122,6 +122,9 @@ func TestKiroProfileRegionCandidatesRejectsUnsafeAccountRegion(t *testing.T) {
 }
 
 func TestDiscoverKiroProfilesAcrossRegionsDeduplicatesAndPreservesAuthRegion(t *testing.T) {
+	if err := config.Init(tempDBPath(t)); err != nil {
+		t.Fatalf("config.Init: %v", err)
+	}
 	const (
 		usARN = "arn:aws:codewhisperer:us-east-1:123456789012:profile/US_PROFILE"
 		euARN = "arn:aws:codewhisperer:eu-central-1:123456789012:profile/EU_PROFILE"
@@ -185,6 +188,9 @@ func TestDiscoverKiroProfilesAcrossRegionsDeduplicatesAndPreservesAuthRegion(t *
 }
 
 func TestDiscoverKiroProfilesReturnsPartialSuccess(t *testing.T) {
+	if err := config.Init(tempDBPath(t)); err != nil {
+		t.Fatalf("config.Init: %v", err)
+	}
 	const euARN = "arn:aws:codewhisperer:eu-central-1:123456789012:profile/EU_PROFILE"
 	kiroRestHttpStore.Store(&http.Client{
 		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
@@ -217,6 +223,9 @@ func TestDiscoverKiroProfilesReturnsPartialSuccess(t *testing.T) {
 }
 
 func TestDiscoverKiroProfilesReportsAllRegionFailures(t *testing.T) {
+	if err := config.Init(tempDBPath(t)); err != nil {
+		t.Fatalf("config.Init: %v", err)
+	}
 	kiroRestHttpStore.Store(&http.Client{
 		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 			return &http.Response{
@@ -244,6 +253,9 @@ func TestDiscoverKiroProfilesReportsAllRegionFailures(t *testing.T) {
 }
 
 func TestDiscoverKiroProfilesReportsEmptyDiscovery(t *testing.T) {
+	if err := config.Init(tempDBPath(t)); err != nil {
+		t.Fatalf("config.Init: %v", err)
+	}
 	kiroRestHttpStore.Store(&http.Client{
 		Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 			return &http.Response{
@@ -266,6 +278,9 @@ func TestDiscoverKiroProfilesReportsEmptyDiscovery(t *testing.T) {
 }
 
 func TestResolveProfileArnExternalIDPSkipsRefreshFallback(t *testing.T) {
+	if err := config.Init(tempDBPath(t)); err != nil {
+		t.Fatalf("config.Init: %v", err)
+	}
 	var authCalls int32
 	oldAuthClient := auth.SetGlobalAuthClientForTest(&http.Client{
 		Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
