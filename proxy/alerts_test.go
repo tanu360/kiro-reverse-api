@@ -14,6 +14,7 @@ import (
 
 	"kiro-proxy/config"
 	"kiro-proxy/db"
+	accountpool "kiro-proxy/pool"
 )
 
 func initAlertsTest(t *testing.T) string {
@@ -234,9 +235,54 @@ func TestPoolUsageCountsOnlyEligibleAccounts(t *testing.T) {
 	active := usageAccount("ok2", 10, 100, "")
 	active.BanStatus = "ACTIVE"
 	noLimit := usageAccount("n", 5, 0, "")
-	used, limit, n := poolUsage([]config.Account{usageAccount("ok", 50, 100, ""), active, disabled, silent, banned, suspended, noLimit})
-	if used != 60 || limit != 200 || n != 2 {
+	//! An account out of quota stays in the pool's usage, with or without overage.
+	exhausted := usageAccount("e", 100, 100, "")
+	overage := usageAccount("o", 120, 100, "")
+	overage.OverageStatus = "ENABLED"
+	used, limit, n := poolUsage([]config.Account{usageAccount("ok", 50, 100, ""), active, disabled, silent, banned, suspended, noLimit, exhausted, overage})
+	if used != 280 || limit != 400 || n != 4 {
 		t.Fatalf("poolUsage = %v / %v over %d", used, limit, n)
+	}
+}
+
+// An account the pool takes out of rotation for exhausting its quota still
+// counts for the pool usage alert (ZyphrZero/kiro.rs#183): dropping it would
+// lower the pool percentage and delay the alert.
+func TestPoolUsageAlertCountsAnExhaustedAccountInQuotaCooldown(t *testing.T) {
+	exhausted := usageAccount("pool183-exhausted", 100, 100, "")
+	disabled := usageAccount("pool183-off", 0, 100, "")
+	disabled.Enabled = false
+	silent := usageAccount("pool183-silent", 0, 100, "")
+	silent.Silent = true
+	banned := usageAccount("pool183-banned", 0, 100, "")
+	banned.Enabled, banned.BanStatus = false, "BANNED"
+	p := setupHealTest(t, exhausted, usageAccount("pool183-b", 60, 100, ""), disabled, silent, banned)
+	p.RecordError(exhausted.ID, true) // what a "monthly limit reached" reply records (handleRequestError)
+	t.Cleanup(func() { p.ClearCooldown(exhausted.ID) })
+	if kind := p.CooldownKindOf(exhausted.ID); kind != accountpool.CooldownQuota {
+		t.Fatalf("cooldown kind = %q, want %q", kind, accountpool.CooldownQuota)
+	}
+
+	accounts := config.GetAccounts()
+	for _, acc := range accounts {
+		if acc.ID == exhausted.ID && !acc.Enabled {
+			t.Fatal("quota exhaustion switched the account off")
+		}
+	}
+	h := &Handler{pool: p}
+	_, available := h.accountAvailabilityNow()
+	if available != 1 {
+		t.Fatalf("available = %d, want 1 (the exhausted account is out of rotation)", available)
+	}
+
+	cfg := usageOnly(testAlertsConfig(), alertEventPoolUsage)
+	cfg.PoolThresholds = []int{80}
+	msgs, _ := mustEvaluate(t, newAlerter(), cfg, accounts, alertPoolSize(accounts), available, 1_800_000_000)
+	if len(msgs) != 1 || msgs[0].Event != alertEventPoolUsage {
+		t.Fatalf("messages = %+v, want one pool usage alert", msgs)
+	}
+	if got := msgs[0].Data; got["threshold"] != 80 || got["accounts"] != 2 || got["used"] != 160.0 || got["limit"] != 200.0 {
+		t.Fatalf("pool alert data = %+v, want threshold 80 over 2 accounts, 160 of 200", got)
 	}
 }
 
