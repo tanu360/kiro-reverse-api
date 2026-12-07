@@ -266,13 +266,19 @@ func newStreamTestHandler(t *testing.T, upstream http.HandlerFunc) *Handler {
 	kiroHttpStore.Store(&http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{}})
 	t.Cleanup(func() { kiroHttpStore.Store(oldClient) })
 
-	oldWait := streamRetryWait
-	streamRetryWait = func(context.Context, time.Duration) error { return nil }
-	t.Cleanup(func() { streamRetryWait = oldWait })
+	skipRetryWaits(t)
 
 	p := accountpool.GetPool()
 	p.Reload()
 	return &Handler{pool: p, promptCache: newPromptCacheTracker(defaultPromptCacheTTL)}
+}
+
+// skipRetryWaits retries at once: no stream retry wait, no backoff before the next try.
+func skipRetryWaits(t *testing.T) {
+	t.Helper()
+	oldWait := streamRetryWait
+	streamRetryWait = func(context.Context, time.Duration) error { return nil }
+	t.Cleanup(func() { streamRetryWait = oldWait })
 }
 
 func testAccount(t *testing.T) *config.Account {

@@ -1015,11 +1015,11 @@ func (s *observeStore) pruneAccountRings(accounts []config.Account) int {
 	return removed
 }
 
-const (
-	observeTickInterval = time.Second
-	// observePruneEvery is how many ticks pass between account-ring prunes.
-	observePruneEvery = 30
-)
+// observeTickInterval paces backgroundObserveTick. A variable so tests can shorten it.
+var observeTickInterval = time.Second
+
+// observePruneEvery is how many ticks pass between account-ring prunes.
+const observePruneEvery = 30
 
 // observeTickState remembers what the last observe_tick reflected.
 type observeTickState struct {

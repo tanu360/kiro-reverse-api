@@ -32,6 +32,8 @@ const (
 	maxEventStreamMessageSize    = 16 * 1024 * 1024
 )
 
+// streamRetryWait is every wait before a retry: a stream retry on one endpoint and the
+// backoff before the next try of a request. Tests replace it to skip the waits.
 var streamRetryWait = waitForStreamRetry
 
 type kiroEndpoint struct {

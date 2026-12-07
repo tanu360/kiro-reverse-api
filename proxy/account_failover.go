@@ -94,7 +94,7 @@ func isTerminalAccountErrorMessage(msg string) bool {
 func (rp requestRetryPlan) waitBeforeRetry(ctx context.Context, totalAttempts int) {
 	delay := rp.backoff.CalculateBackoff(totalAttempts - 1)
 	if delay > 0 {
-		_ = waitForStreamRetry(ctx, delay)
+		_ = streamRetryWait(ctx, delay)
 	}
 }
 

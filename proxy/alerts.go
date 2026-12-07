@@ -23,11 +23,13 @@ import (
  * evaluation, and never delays another channel.
  */
 
+// alertDebounceQuiet is how long kicks must stop before an evaluation runs.
+// A variable so tests can shorten it.
+var alertDebounceQuiet = 3 * time.Second
+
 const (
 	// alertSafetyTick re-evaluates without a kick: cooldowns expire silently.
 	alertSafetyTick = 5 * time.Minute
-	// alertDebounceQuiet is how long kicks must stop before an evaluation runs.
-	alertDebounceQuiet = 3 * time.Second
 	// alertDebounceMax caps how long a stream of kicks can hold one off.
 	alertDebounceMax = 30 * time.Second
 	// alertOutboxLimit is how many messages may wait for one channel. Only a

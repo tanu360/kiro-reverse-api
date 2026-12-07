@@ -90,6 +90,7 @@ func TestClaudeNonStreamRetriesNextAccountAfterPreResponseFailure(t *testing.T) 
 	oldClient := kiroHttpStore.Load()
 	kiroHttpStore.Store(&http.Client{Timeout: time.Second, Transport: &http.Transport{}})
 	defer kiroHttpStore.Store(oldClient)
+	skipRetryWaits(t)
 
 	p := accountpool.GetPool()
 	p.Reload()

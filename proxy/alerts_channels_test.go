@@ -222,6 +222,8 @@ func TestAlertAttemptTimeout(t *testing.T) {
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
+		//! Draining the body lets the server notice the client hang up and cancel r.Context().
+		_, _ = io.Copy(io.Discard, r.Body)
 		select {
 		case <-r.Context().Done():
 		case <-time.After(2 * time.Second):

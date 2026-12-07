@@ -331,6 +331,9 @@ func TestObserveTickPublishesOnlyOnChange(t *testing.T) {
 	s := newObserveStoreForTest(t)
 	//! A frozen clock keeps a minute rollover from publishing mid-test.
 	pinObserveClock(t, time.Now())
+	interval := observeTickInterval
+	observeTickInterval = 20 * time.Millisecond
+	t.Cleanup(func() { observeTickInterval = interval })
 	if err := config.Init(tempDBPath(t)); err != nil {
 		t.Fatalf("init config: %v", err)
 	}
@@ -360,7 +363,11 @@ func TestObserveTickPublishesOnlyOnChange(t *testing.T) {
 			}
 		}
 	}
-	if evt, ok := nextTick(1500 * time.Millisecond); ok {
+	//! A quiet window spans 5 ticks; the wait for a publish returns at its first tick.
+	//! The whole test stays well under observePruneEvery ticks: the 30th tick prunes the
+	//! ring of account "a", which is not configured, and that prune publishes on its own.
+	quiet := 5 * observeTickInterval
+	if evt, ok := nextTick(quiet); ok {
 		t.Fatalf("idle store sent %+v", evt)
 	}
 	s.RecordFailure("a", "m")
@@ -371,7 +378,7 @@ func TestObserveTickPublishesOnlyOnChange(t *testing.T) {
 	if want := strconv.FormatUint(s.Seq(), 10); evt.Payload != want {
 		t.Fatalf("payload = %q, want seq %s", evt.Payload, want)
 	}
-	if evt, ok := nextTick(1500 * time.Millisecond); ok {
+	if evt, ok := nextTick(quiet); ok {
 		t.Fatalf("unchanged store sent %+v", evt)
 	}
 }

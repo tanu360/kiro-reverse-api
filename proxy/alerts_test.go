@@ -25,6 +25,14 @@ func initAlertsTest(t *testing.T) string {
 	return path
 }
 
+// shortAlertDebounce runs the alerter's debounce in milliseconds instead of seconds.
+func shortAlertDebounce(t *testing.T) {
+	t.Helper()
+	quiet := alertDebounceQuiet
+	alertDebounceQuiet = 20 * time.Millisecond
+	t.Cleanup(func() { alertDebounceQuiet = quiet })
+}
+
 func testAlertsConfig() config.AlertsConfig {
 	return config.AlertsConfig{
 		AccountThresholds:   []int{80, 90, 100},
@@ -586,6 +594,7 @@ func TestAlertOutboxDropsOnlyItsOldest(t *testing.T) {
 
 func TestBackgroundAlertsEvaluatesAfterAccountChange(t *testing.T) {
 	initAlertsTest(t)
+	shortAlertDebounce(t)
 	srv, received := alertReceiver(t)
 	off := false
 	if err := config.UpdateAlertsConfig(func(c *config.AlertsConfig) error {
@@ -629,6 +638,7 @@ func TestBackgroundAlertsEvaluatesAfterAccountChange(t *testing.T) {
 // restore's own event instead of waiting for its safety tick.
 func TestBackgroundAlertsEvaluatesAfterRestore(t *testing.T) {
 	initAlertsTest(t)
+	shortAlertDebounce(t)
 	srv, received := alertReceiver(t)
 	off := false
 	if err := config.UpdateAlertsConfig(func(c *config.AlertsConfig) error {

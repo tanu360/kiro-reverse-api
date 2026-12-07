@@ -136,7 +136,8 @@ func TestDetourStaysWithoutAnotherProxy(t *testing.T) {
 
 func TestSwitchedOffProxyIsNeverUsedOrRecovered(t *testing.T) {
 	live := poolProxy("px_live", fakeProxy(t, http.StatusForbidden))
-	m := setupPool(t, live, poolProxy("px_b", "http://10.0.0.2:3128"))
+	//! px_b refuses at once: the check-all below checks it, and an unroutable address would hold it to the dial timeout.
+	m := setupPool(t, live, poolProxy("px_b", closedPortURL(t)))
 	acc := addAccount(t, "a1", "")
 	if r := m.Resolve(acc); r.ProxyID != "px_live" {
 		t.Fatalf("first pick %s", r.ProxyID)
