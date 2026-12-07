@@ -88,6 +88,24 @@ func BenchmarkClaudeDocumentProfile(b *testing.B) {
 	}
 }
 
+// BenchmarkOpenAIScreenshotProfile builds the cache profile of a Chat
+// Completions request whose history holds ten screenshots.
+func BenchmarkOpenAIScreenshotProfile(b *testing.B) {
+	var parts []interface{}
+	for i := 0; i < 10; i++ {
+		parts = append(parts, map[string]interface{}{"type": "image_url", "image_url": map[string]interface{}{"url": openAIDataURL("image/png", benchScreenshot())}})
+	}
+	req := openAIChatTurn(parts)
+	payload := OpenAIToKiro(req, false)
+	total := estimateOpenAIRequestInputTokens(req)
+	tracker := newPromptCacheTracker(0)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		tracker.BuildOpenAIProfile(payload, total)
+	}
+}
+
 func BenchmarkParseBase64Screenshot(b *testing.B) {
 	data := benchScreenshot()
 	b.ReportAllocs()

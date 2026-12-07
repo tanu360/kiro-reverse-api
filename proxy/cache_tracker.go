@@ -172,7 +172,12 @@ func (t *promptCacheTracker) BuildOpenAIProfile(payload *KiroPayload, totalInput
 	}
 	appendBreakpoint()
 	for _, historyMessage := range payload.ConversationState.History {
-		appendStableBlock(historyMessage)
+		message, inline := historyWithoutInlineData(historyMessage)
+		appendStableBlock(message)
+		for _, sum := range inline.sums {
+			hasher.Write(sum[:])
+		}
+		cumulativeTokens += inline.tokens
 		appendBreakpoint()
 	}
 	if len(breakpoints) == 0 {
@@ -184,6 +189,31 @@ func (t *promptCacheTracker) BuildOpenAIProfile(payload *KiroPayload, totalInput
 		TotalInputTokens: totalInputTokens,
 		Model:            current.ModelID,
 	}
+}
+
+// historyWithoutInlineData returns msg with the base64 of its images and
+// documents left out of its text and collected instead. An image counts as
+// estimateImageDataTokens, as in the request estimate; a document as its base64
+// text, as the request estimate counts a file sent without text.
+func historyWithoutInlineData(msg KiroHistoryMessage) (KiroHistoryMessage, cacheInlineData) {
+	var inline cacheInlineData
+	user := msg.UserInputMessage
+	if user == nil || len(user.Images)+len(user.Documents) == 0 {
+		return msg, inline
+	}
+	stripped := *user
+	stripped.Images = make([]KiroImage, len(user.Images))
+	for i, img := range user.Images {
+		inline.add(img.Source.Bytes, estimateImageDataTokens(img.Source.Bytes))
+		stripped.Images[i].Format = img.Format
+	}
+	stripped.Documents = make([]KiroDocument, len(user.Documents))
+	for i, doc := range user.Documents {
+		inline.add(doc.Source.Bytes, estimateApproxTokens(doc.Source.Bytes))
+		stripped.Documents[i] = KiroDocument{Format: doc.Format, Name: doc.Name}
+	}
+	msg.UserInputMessage = &stripped
+	return msg, inline
 }
 
 func (t *promptCacheTracker) Compute(accountID string, profile *promptCacheProfile) promptCacheUsage {
