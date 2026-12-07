@@ -1109,7 +1109,7 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 	var lastErr error
 	var lastAccount *config.Account
 	messageStarted := false
-	var messageStartUsage promptCacheUsage
+	var cacheUsage promptCacheUsage
 
 	ensureMessageStart := func() {
 		if messageStarted {
@@ -1125,7 +1125,7 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 				"model":         model,
 				"stop_reason":   nil,
 				"stop_sequence": nil,
-				"usage":         buildClaudeUsageMap(startInputTokens, 0, messageStartUsage, cacheProfile != nil),
+				"usage":         buildClaudeUsageMap(startInputTokens, 0, cacheUsage, cacheProfile != nil),
 			},
 		})
 		messageStarted = true
@@ -1159,8 +1159,12 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 				}
 				break
 			}
-			cacheUsage := h.promptCache.Compute(account.ID, cacheProfile)
-			messageStartUsage = cacheUsage
+			//! Once message_start went out, a retry on another account keeps its cache split: Claude Code
+			//! keeps message_start's value for every usage field message_delta reports as 0, so a new
+			//! split double-counts the prompt.
+			if !messageStarted {
+				cacheUsage = h.promptCache.Compute(account.ID, cacheProfile)
+			}
 
 			var inputTokens, outputTokens int
 			var credits float64
