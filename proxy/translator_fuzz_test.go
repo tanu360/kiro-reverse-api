@@ -73,9 +73,6 @@ func checkKiroPayloadInvariants(t *testing.T, payload *KiroPayload, bodyLen int)
 				t.Fatalf("current toolResult ID %q is one Kiro rejects", tr.ToolUseID)
 			}
 		}
-		if !currentToolResultsMatchLastAssistant(history, currentIDs) {
-			t.Fatalf("current toolResults do not answer the last assistant turn: %s", mustJSON(t, payload.ConversationState))
-		}
 	}
 	//! Upstream rejects structured toolUse / toolResult blocks without a tool list (TOOL_CONFIG_MISSING).
 	if len(declared) == 0 {
@@ -91,6 +88,7 @@ func checkKiroPayloadInvariants(t *testing.T, payload *KiroPayload, bodyLen int)
 			}
 		}
 	}
+	assertCurrentToolResultsAnswerLastTurn(t, payload)
 	//! JSON escaping can grow text sixfold; below this the request must fit without the
 	//! recent-turn floor that truncation keeps however large it is.
 	if bodyLen <= 64<<10 {

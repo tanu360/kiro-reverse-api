@@ -8,6 +8,7 @@ import (
 	"kiro-proxy/config"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -679,44 +680,44 @@ func currentTurnResponsesPayload(t *testing.T, c currentTurnCase) *KiroPayload {
 	return OpenAIToKiro(&prepared.OpenAIRequest, false)
 }
 
-// assertCurrentTurnPaired checks that the current turn sends exactly the results that answer the
-// last assistant turn's calls as structured toolResults, that every other result still reaches
-// the model as text, and that the CreateResponse input never answers a call nobody made.
-func assertCurrentTurnPaired(t *testing.T, payload *KiroPayload, c currentTurnCase) {
-	t.Helper()
-	var want []string
-	for _, id := range c.structured {
-		want = append(want, kiroToolUseID(id))
-	}
-	current := payload.ConversationState.CurrentMessage.UserInputMessage
-	var got []string
-	if ctx := current.UserInputMessageContext; ctx != nil {
-		if c.noTools {
-			t.Fatalf("a request without tools sent tool context %+v", ctx)
-		}
+// currentToolResultIDs returns the IDs of the current turn's structured toolResults, in order.
+func currentToolResultIDs(payload *KiroPayload) []string {
+	var ids []string
+	if ctx := payload.ConversationState.CurrentMessage.UserInputMessage.UserInputMessageContext; ctx != nil {
 		for _, tr := range ctx.ToolResults {
-			got = append(got, tr.ToolUseID)
+			ids = append(ids, tr.ToolUseID)
 		}
 	}
-	if fmt.Sprint(got) != fmt.Sprint(want) {
-		t.Fatalf("structured toolResults %q, want %q", got, want)
-	}
-	history := payload.ConversationState.History
-	var lastUses []string
-	if last := history[len(history)-1].AssistantResponseMessage; last != nil {
-		for _, tu := range last.ToolUses {
-			lastUses = append(lastUses, tu.ToolUseID)
+	return ids
+}
+
+// assertCurrentToolResultsAnswerLastTurn fails when the current turn's structured toolResults and
+// the toolUses of the last history turn are not the same distinct, non-empty IDs, in either
+// request body Kiro takes: generateAssistantResponse, or CreateResponse, where every
+// function_call_output needs an earlier function_call with its ID.
+func assertCurrentToolResultsAnswerLastTurn(t *testing.T, payload *KiroPayload) {
+	t.Helper()
+	results := currentToolResultIDs(payload)
+	var uses []string
+	if history := payload.ConversationState.History; len(history) > 0 {
+		if last := history[len(history)-1].AssistantResponseMessage; last != nil {
+			for _, tu := range last.ToolUses {
+				uses = append(uses, tu.ToolUseID)
+			}
 		}
 	}
-	if fmt.Sprint(lastUses) != fmt.Sprint(want) {
-		t.Fatalf("last assistant turn sends toolUses %q, want %q", lastUses, want)
+	sortedResults, sortedUses := append([]string(nil), results...), append([]string(nil), uses...)
+	sort.Strings(sortedResults)
+	sort.Strings(sortedUses)
+	if fmt.Sprint(sortedResults) != fmt.Sprint(sortedUses) {
+		t.Fatalf("current toolResults %q do not answer the last turn's toolUses %q", results, uses)
+	}
+	for i, id := range sortedUses {
+		if id == "" || i > 0 && sortedUses[i-1] == id {
+			t.Fatalf("last turn's toolUses %q repeat an ID or have an empty one", uses)
+		}
 	}
 	assertToolHistoryPaired(t, payload)
-	for i, id := range c.results {
-		if out := currentTurnOutput(i, id); !strings.Contains(current.Content, out) {
-			t.Fatalf("result %s missing from the current turn's text %q", out, current.Content)
-		}
-	}
 
 	input := buildKiroResponsesRequest(payload).Input
 	open := map[string]int{}
@@ -737,12 +738,45 @@ func assertCurrentTurnPaired(t *testing.T, payload *KiroPayload, c currentTurnCa
 			t.Fatalf("CreateResponse function_call %q has no function_call_output", id)
 		}
 	}
-	raw, _ := json.Marshal(input)
-	for i, id := range c.results {
-		if out := currentTurnOutput(i, id); !strings.Contains(string(raw), out) {
-			t.Fatalf("result %s missing from the CreateResponse input %s", out, raw)
+}
+
+// assertTextCarries fails unless the current turn's text and the CreateResponse input both hold
+// each of outputs.
+func assertTextCarries(t *testing.T, payload *KiroPayload, outputs ...string) {
+	t.Helper()
+	content := payload.ConversationState.CurrentMessage.UserInputMessage.Content
+	raw, _ := json.Marshal(buildKiroResponsesRequest(payload).Input)
+	for _, out := range outputs {
+		if !strings.Contains(content, out) {
+			t.Fatalf("%s missing from the current turn's text %q", out, content)
+		}
+		if !strings.Contains(string(raw), out) {
+			t.Fatalf("%s missing from the CreateResponse input %s", out, raw)
 		}
 	}
+}
+
+// assertCurrentTurnPaired checks that the current turn sends exactly the results that answer the
+// last assistant turn's calls as structured toolResults, that every other result still reaches
+// the model as text, and that the CreateResponse input never answers a call nobody made.
+func assertCurrentTurnPaired(t *testing.T, payload *KiroPayload, c currentTurnCase) {
+	t.Helper()
+	var want []string
+	for _, id := range c.structured {
+		want = append(want, kiroToolUseID(id))
+	}
+	if ctx := payload.ConversationState.CurrentMessage.UserInputMessage.UserInputMessageContext; ctx != nil && c.noTools {
+		t.Fatalf("a request without tools sent tool context %+v", ctx)
+	}
+	if got := currentToolResultIDs(payload); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("structured toolResults %q, want %q", got, want)
+	}
+	assertCurrentToolResultsAnswerLastTurn(t, payload)
+	var outputs []string
+	for i, id := range c.results {
+		outputs = append(outputs, currentTurnOutput(i, id))
+	}
+	assertTextCarries(t, payload, outputs...)
 }
 
 // Kiro answers 400 (TOOL_USE_RESULT_MISMATCH, "Invalid tool use format") when the current turn's
@@ -788,5 +822,271 @@ func TestCurrentToolResultImageSurvivesNarration(t *testing.T) {
 	raw, _ := json.Marshal(buildKiroResponsesRequest(payload).Input)
 	if !strings.Contains(string(raw), "input_image") || !strings.Contains(string(raw), toolResultImagePlaceholder) {
 		t.Fatalf("CreateResponse input lost the unpaired image result: %s", raw)
+	}
+}
+
+// With the Tool History setting off, earlier tool turns are narrated, but the turn the current
+// results answer stays structured and must pair the same way.
+func TestCurrentToolResultsPairWithStructuredHistoryOff(t *testing.T) {
+	setStructuredToolHistoryForTest(t, false)
+	for _, c := range currentTurnCases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Run("claude", func(t *testing.T) { assertCurrentTurnPaired(t, currentTurnClaudePayload(c), c) })
+			t.Run("openai chat", func(t *testing.T) { assertCurrentTurnPaired(t, currentTurnOpenAIPayload(c), c) })
+			t.Run("openai responses", func(t *testing.T) { assertCurrentTurnPaired(t, currentTurnResponsesPayload(t, c), c) })
+		})
+	}
+}
+
+// The narrated retry after Kiro rejects structured history keeps the current turn as it was.
+func TestFlattenedToolHistoryKeepsCurrentToolResultsPaired(t *testing.T) {
+	setStructuredToolHistoryForTest(t, true)
+	flattened := 0
+	for _, c := range currentTurnCases {
+		t.Run(c.name, func(t *testing.T) {
+			for _, format := range []struct {
+				name    string
+				payload *KiroPayload
+			}{
+				{"claude", currentTurnClaudePayload(c)},
+				{"openai chat", currentTurnOpenAIPayload(c)},
+				{"openai responses", currentTurnResponsesPayload(t, c)},
+			} {
+				flat := flattenedToolHistory(format.payload)
+				if flat == nil {
+					continue
+				}
+				flattened++
+				t.Run(format.name, func(t *testing.T) {
+					if payloadHasStructuredToolHistory(flat) {
+						t.Fatalf("flattened history still structured: %s", mustJSON(t, flat.ConversationState.History))
+					}
+					assertCurrentTurnPaired(t, flat, c)
+				})
+			}
+		})
+	}
+	if flattened == 0 {
+		t.Fatal("no case had structured history to flatten")
+	}
+}
+
+// CreateResponse carries the structured results as function_call_output items and takes their
+// summary out of the user text; the client's text, the narrated unpaired results and the
+// tool_choice directive stay.
+func TestCreateResponseKeepsTextBesideMixedToolResults(t *testing.T) {
+	setStructuredToolHistoryForTest(t, true)
+	payload := ClaudeToKiro(&ClaudeRequest{
+		Model: "claude-sonnet-4.5", MaxTokens: 100,
+		Tools:      []ClaudeTool{{Name: "read_file", InputSchema: map[string]interface{}{"type": "object"}}},
+		ToolChoice: map[string]interface{}{"type": "any"},
+		Messages: []ClaudeMessage{
+			{Role: "user", Content: "read it"},
+			{Role: "assistant", Content: []interface{}{map[string]interface{}{"type": "tool_use", "id": "call_a", "name": "read_file", "input": map[string]interface{}{}}}},
+			{Role: "user", Content: []interface{}{
+				map[string]interface{}{"type": "tool_result", "tool_use_id": "call_a", "content": "ANSWER_OUTPUT"},
+				map[string]interface{}{"type": "tool_result", "tool_use_id": "call_x", "content": "EXTRA_OUTPUT"},
+				map[string]interface{}{"type": "text", "text": "Now explain."},
+			}},
+		},
+	}, false)
+	assertCurrentToolResultsAnswerLastTurn(t, payload)
+	if ids := currentToolResultIDs(payload); fmt.Sprint(ids) != "[call_a]" {
+		t.Fatalf("structured toolResults %q, want [call_a]", ids)
+	}
+	directive := toolChoiceDirective("any", "")
+	content := payload.ConversationState.CurrentMessage.UserInputMessage.Content
+	for _, want := range []string{"Now explain.", "EXTRA_OUTPUT", "ANSWER_OUTPUT", directive} {
+		if !strings.Contains(content, want) {
+			t.Fatalf("generateAssistantResponse text lost %q: %q", want, content)
+		}
+	}
+	input := buildKiroResponsesRequest(payload).Input
+	output, last := input[len(input)-2], input[len(input)-1]
+	if output["type"] != "function_call_output" || output["call_id"] != "call_a" || output["output"] != "ANSWER_OUTPUT" {
+		t.Fatalf("structured result item = %v", output)
+	}
+	text, _ := last["content"].(string)
+	if !strings.HasPrefix(text, "Now explain.") || !strings.Contains(text, "EXTRA_OUTPUT") || !strings.HasSuffix(text, directive) || strings.Contains(text, "ANSWER_OUTPUT") {
+		t.Fatalf("CreateResponse user text = %q", text)
+	}
+}
+
+// A structured result with no text has the stand-in for its summary; CreateResponse drops the
+// stand-in and keeps the narrated unpaired result.
+func TestEmptyPairedToolResultBesideUnpairedResult(t *testing.T) {
+	setStructuredToolHistoryForTest(t, true)
+	payload := ClaudeToKiro(&ClaudeRequest{
+		Model: "claude-sonnet-4.5", MaxTokens: 100,
+		Tools: []ClaudeTool{{Name: "read_file", InputSchema: map[string]interface{}{"type": "object"}}},
+		Messages: []ClaudeMessage{
+			{Role: "user", Content: "read it"},
+			{Role: "assistant", Content: []interface{}{map[string]interface{}{"type": "tool_use", "id": "call_a", "name": "read_file", "input": map[string]interface{}{}}}},
+			{Role: "user", Content: []interface{}{
+				map[string]interface{}{"type": "tool_result", "tool_use_id": "call_a", "content": ""},
+				map[string]interface{}{"type": "tool_result", "tool_use_id": "call_x", "content": "UNPAIRED_OUTPUT"},
+			}},
+		},
+	}, false)
+	assertCurrentToolResultsAnswerLastTurn(t, payload)
+	if ids := currentToolResultIDs(payload); fmt.Sprint(ids) != "[call_a]" {
+		t.Fatalf("structured toolResults %q, want [call_a]", ids)
+	}
+	assertTextCarries(t, payload, "UNPAIRED_OUTPUT")
+	input := buildKiroResponsesRequest(payload).Input
+	output, last := input[len(input)-2], input[len(input)-1]
+	if output["type"] != "function_call_output" || output["call_id"] != "call_a" || output["output"] != "" {
+		t.Fatalf("structured result item = %v", output)
+	}
+	if text, _ := last["content"].(string); strings.Contains(text, minimalFallbackUserContent) {
+		t.Fatalf("CreateResponse user text kept the stand-in: %q", text)
+	}
+}
+
+// Truncation keeps the newest turns but drops the assistant turns at the head of what it keeps.
+// When every kept turn is an assistant turn, the call the current results answer goes too.
+func TestTruncationNarratesCurrentToolResultsWhoseCallItCut(t *testing.T) {
+	setStructuredToolHistoryForTest(t, true)
+	huge := strings.Repeat("x", maxPayloadBytes+1024)
+	claude := ClaudeToKiro(&ClaudeRequest{
+		Model: "claude-sonnet-4.5", MaxTokens: 100,
+		Tools: []ClaudeTool{{Name: "read_file", InputSchema: map[string]interface{}{"type": "object"}}},
+		Messages: []ClaudeMessage{
+			{Role: "user", Content: huge},
+			{Role: "assistant", Content: "first"},
+			{Role: "assistant", Content: "second"},
+			{Role: "assistant", Content: "third"},
+			{Role: "assistant", Content: []interface{}{map[string]interface{}{"type": "tool_use", "id": "call_a", "name": "read_file", "input": map[string]interface{}{}}}},
+			{Role: "user", Content: []interface{}{map[string]interface{}{"type": "tool_result", "tool_use_id": "call_a", "content": "CUT_CALL_OUTPUT"}}},
+		},
+	}, false)
+	openai := OpenAIToKiro(&OpenAIRequest{
+		Model: "claude-sonnet-4.5",
+		Tools: []OpenAITool{testOpenAIFunctionTool("read_file")},
+		Messages: []OpenAIMessage{
+			{Role: "user", Content: huge},
+			{Role: "assistant", Content: "first"},
+			{Role: "assistant", Content: "second"},
+			{Role: "assistant", Content: "third"},
+			{Role: "assistant", ToolCalls: []ToolCall{testToolCall("call_a", "read_file", `{}`)}},
+			{Role: "tool", ToolCallID: "call_a", Content: "CUT_CALL_OUTPUT"},
+		},
+	}, false)
+	for _, format := range []struct {
+		name    string
+		payload *KiroPayload
+	}{{"claude", claude}, {"openai chat", openai}} {
+		t.Run(format.name, func(t *testing.T) {
+			if !strings.Contains(string(mustJSON(t, format.payload.ConversationState.History)), truncationPlaceholder) {
+				t.Fatal("history was not truncated")
+			}
+			assertCurrentToolResultsAnswerLastTurn(t, format.payload)
+			assertTextCarries(t, format.payload, "CUT_CALL_OUTPUT")
+			content := format.payload.ConversationState.CurrentMessage.UserInputMessage.Content
+			if !strings.Contains(content, "[read_file] CUT_CALL_OUTPUT") {
+				t.Fatalf("result not narrated under the client's tool name: %q", content)
+			}
+		})
+	}
+}
+
+// With turns that alternate, what truncation keeps starts with a user turn before the call the
+// current results answer, so that call and its results stay structured.
+func TestTruncationKeepsTheCallTheCurrentToolResultsAnswer(t *testing.T) {
+	setStructuredToolHistoryForTest(t, true)
+	use := func(id string) []interface{} {
+		return []interface{}{map[string]interface{}{"type": "tool_use", "id": id, "name": "read_file", "input": map[string]interface{}{}}}
+	}
+	result := func(id, output string) []interface{} {
+		return []interface{}{map[string]interface{}{"type": "tool_result", "tool_use_id": id, "content": output}}
+	}
+	payload := ClaudeToKiro(&ClaudeRequest{
+		Model: "claude-sonnet-4.5", MaxTokens: 100,
+		Tools: []ClaudeTool{{Name: "read_file", InputSchema: map[string]interface{}{"type": "object"}}},
+		Messages: []ClaudeMessage{
+			{Role: "user", Content: "start"},
+			{Role: "assistant", Content: use("call_0")},
+			{Role: "user", Content: result("call_0", strings.Repeat("x", maxPayloadBytes+1024))},
+			{Role: "assistant", Content: use("call_1")},
+			{Role: "user", Content: result("call_1", "small")},
+			{Role: "assistant", Content: "noted"},
+			{Role: "user", Content: "go on"},
+			{Role: "assistant", Content: use("call_a")},
+			{Role: "user", Content: result("call_a", "ACTIVE_OUTPUT")},
+		},
+	}, false)
+	if !strings.Contains(string(mustJSON(t, payload.ConversationState.History)), truncationPlaceholder) {
+		t.Fatal("history was not truncated")
+	}
+	if ids := currentToolResultIDs(payload); fmt.Sprint(ids) != "[call_a]" {
+		t.Fatalf("structured toolResults %q, want [call_a]", ids)
+	}
+	assertCurrentToolResultsAnswerLastTurn(t, payload)
+	assertTextCarries(t, payload, "ACTIVE_OUTPUT")
+}
+
+// Kiro history cannot open with an assistant turn, so translation drops one; tool results that
+// answer it have no call left and travel as text.
+func TestOpenAILeadingAssistantToolCallIsNarrated(t *testing.T) {
+	setStructuredToolHistoryForTest(t, true)
+	call := OpenAIMessage{Role: "assistant", ToolCalls: []ToolCall{testToolCall("call_a", "read_file", `{}`)}}
+	result := OpenAIMessage{Role: "tool", ToolCallID: "call_a", Content: "LEADING_CALL_OUTPUT"}
+	for _, c := range []struct {
+		name     string
+		messages []OpenAIMessage
+		// validates reports that the request passes the Chat request checks, so HTTP reaches it.
+		validates bool
+	}{
+		{name: "no user turn", messages: []OpenAIMessage{call, result}},
+		//! Validation trims the role, so " user " passes it; the translator matches roles exactly.
+		{name: "user role with spaces", messages: []OpenAIMessage{{Role: " user ", Content: "read it"}, call, result}, validates: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			req := &OpenAIRequest{Model: "claude-sonnet-4.5", Messages: c.messages, Tools: []OpenAITool{testOpenAIFunctionTool("read_file")}}
+			if msg := validateOpenAIRequestShape(req); (msg == "") != c.validates {
+				t.Fatalf("validateOpenAIRequestShape = %q, want it to pass: %v", msg, c.validates)
+			}
+			payload := OpenAIToKiro(req, false)
+			if ids := currentToolResultIDs(payload); len(ids) != 0 {
+				t.Fatalf("structured toolResults %q answer a dropped call", ids)
+			}
+			assertCurrentToolResultsAnswerLastTurn(t, payload)
+			assertTextCarries(t, payload, "[read_file] LEADING_CALL_OUTPUT")
+		})
+	}
+}
+
+func TestCurrentToolResultsMatchLastAssistantIsExact(t *testing.T) {
+	turn := func(ids ...string) []KiroHistoryMessage {
+		var uses []KiroToolUse
+		for _, id := range ids {
+			uses = append(uses, KiroToolUse{ToolUseID: id, Name: "read_file"})
+		}
+		return []KiroHistoryMessage{{UserInputMessage: &KiroUserInputMessage{Content: "go"}}, {AssistantResponseMessage: &KiroAssistantResponseMessage{ToolUses: uses}}}
+	}
+	set := func(ids ...string) map[string]bool {
+		out := map[string]bool{}
+		for _, id := range ids {
+			out[id] = true
+		}
+		return out
+	}
+	for _, c := range []struct {
+		name    string
+		history []KiroHistoryMessage
+		results map[string]bool
+		want    bool
+	}{
+		{"exact", turn("a", "b"), set("b", "a"), true},
+		{"extra result", turn("a"), set("a", "x"), false},
+		{"missing result", turn("a", "b"), set("a"), false},
+		{"repeated call id", turn("a", "a"), set("a"), false},
+		{"call without id", turn(""), set(""), false},
+		{"no call", turn(), set("a"), false},
+		{"no results", turn("a"), nil, false},
+	} {
+		if got := currentToolResultsMatchLastAssistant(c.history, c.results); got != c.want {
+			t.Errorf("%s: currentToolResultsMatchLastAssistant = %v, want %v", c.name, got, c.want)
+		}
 	}
 }

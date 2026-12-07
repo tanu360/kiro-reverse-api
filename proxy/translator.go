@@ -1518,20 +1518,42 @@ func collectToolResultIDs(toolResults []KiroToolResult) map[string]bool {
 	return ids
 }
 
+// currentToolResultsMatchLastAssistant reports whether currentToolResultIDs are exactly the
+// toolUse IDs of the last history turn, the one current tool results answer.
 func currentToolResultsMatchLastAssistant(history []KiroHistoryMessage, currentToolResultIDs map[string]bool) bool {
-	if len(currentToolResultIDs) == 0 || len(history) == 0 {
+	ids := lastTurnToolUseIDs(history)
+	if len(ids) == 0 || len(ids) != len(currentToolResultIDs) {
 		return false
 	}
-	last := history[len(history)-1]
-	if last.AssistantResponseMessage == nil || len(last.AssistantResponseMessage.ToolUses) == 0 {
-		return false
-	}
-	for _, tu := range last.AssistantResponseMessage.ToolUses {
-		if !currentToolResultIDs[tu.ToolUseID] {
+	for _, id := range ids {
+		if !currentToolResultIDs[id] {
 			return false
 		}
 	}
 	return true
+}
+
+// lastTurnToolUseIDs returns the toolUse IDs of the last history turn when it is an assistant
+// turn whose calls have distinct, non-empty IDs: Kiro takes current tool results only as answers
+// to such a turn. It is nil otherwise.
+func lastTurnToolUseIDs(history []KiroHistoryMessage) []string {
+	if len(history) == 0 {
+		return nil
+	}
+	last := history[len(history)-1].AssistantResponseMessage
+	if last == nil {
+		return nil
+	}
+	var ids []string
+	seen := make(map[string]bool, len(last.ToolUses))
+	for _, tu := range last.ToolUses {
+		if tu.ToolUseID == "" || seen[tu.ToolUseID] {
+			return nil
+		}
+		seen[tu.ToolUseID] = true
+		ids = append(ids, tu.ToolUseID)
+	}
+	return ids
 }
 
 var pollutedToolCallTextPattern = regexp.MustCompile(`\[Called tool [^\]]*\]`)
@@ -1600,20 +1622,8 @@ func sanitizeKiroHistoryKeeping(history []KiroHistoryMessage, currentToolResultI
 	toolNames := historyToolNames(history)
 
 	activeIdx := -1
-	if len(currentToolResultIDs) > 0 {
-		last := history[len(history)-1]
-		if last.AssistantResponseMessage != nil && len(last.AssistantResponseMessage.ToolUses) > 0 {
-			allCovered := true
-			for _, tu := range last.AssistantResponseMessage.ToolUses {
-				if !currentToolResultIDs[tu.ToolUseID] {
-					allCovered = false
-					break
-				}
-			}
-			if allCovered {
-				activeIdx = len(history) - 1
-			}
-		}
+	if currentToolResultsMatchLastAssistant(history, currentToolResultIDs) {
+		activeIdx = len(history) - 1
 	}
 
 	for i := range history {
@@ -1769,10 +1779,44 @@ func truncatePayloadToLimit(payload *KiroPayload, hasPriming bool) {
 	rebuilt = append(rebuilt, tail...)
 	//! The cut can separate a structured toolUse turn from the toolResults that answer it.
 	payload.ConversationState.History = ensureToolHistoryPaired(rebuilt, currentPayloadToolResultIDs(payload))
+	//! dropLeadingAssistant can also take the turn the current tool results answer, when every
+	//! kept turn is an assistant turn.
+	narrateUnansweredCurrentToolResults(payload, history)
 
 	if payloadByteSize(payload) > maxPayloadBytes {
 		truncateCurrentMessage(payload)
 	}
+}
+
+// narrateUnansweredCurrentToolResults moves the current turn's structured tool results into its
+// text when the history no longer ends with the assistant turn they answer. untruncated is the
+// history before truncation, which still names their tools.
+func narrateUnansweredCurrentToolResults(payload *KiroPayload, untruncated []KiroHistoryMessage) {
+	cur := &payload.ConversationState.CurrentMessage.UserInputMessage
+	ctx := cur.UserInputMessageContext
+	if ctx == nil || len(ctx.ToolResults) == 0 {
+		return
+	}
+	if paired, unpaired := pairCurrentToolResults(payload.ConversationState.History, ctx.ToolResults); len(paired) > 0 && len(unpaired) == 0 {
+		return
+	}
+	names := historyToolNames(untruncated)
+	for id, name := range names {
+		//! Narration names the tool the way the client knows it.
+		if clientName, ok := payload.ToolNameMap[name]; ok {
+			names[id] = clientName
+		}
+	}
+	//! The text held only the capped summary of these results; it now carries them whole, where
+	//! the summary was, so a tool_choice directive after it stays last.
+	summary := strings.TrimSpace(buildToolResultsContinuation(ctx.ToolResults))
+	narrated := narrateToolResults(ctx.ToolResults, names)
+	if i := strings.LastIndex(cur.Content, summary); i >= 0 {
+		cur.Content = cur.Content[:i] + narrated + cur.Content[i+len(summary):]
+	} else {
+		cur.Content = joinHistoryText(cur.Content, narrated)
+	}
+	ctx.ToolResults = nil
 }
 
 func historyEntryByteSize(entry KiroHistoryMessage) int {
@@ -1847,13 +1891,16 @@ func truncateCurrentMessage(payload *KiroPayload) {
 // sends a tool list; declared comes from structuredToolHistoryNames, nil narrates all earlier
 // tool turns.
 func attachCurrentToolResults(history []KiroHistoryMessage, currentContent string, currentToolResults []KiroToolResult, toolsDeclared bool, declared map[string]string) ([]KiroHistoryMessage, string, []KiroToolResult) {
+	names := historyToolNames(history)
+	//! Sanitizing drops leading assistant turns (an OpenAI chat may open with one); drop them
+	//! first, so the results are paired against the history that is sent.
+	history = trimLeadingAssistantHistory(history)
 	paired, unpaired := pairCurrentToolResults(history, currentToolResults)
 	//! Without a tool list (none declared, or tool_choice none) upstream rejects structured
 	//! toolUse / toolResult blocks (TOOL_CONFIG_MISSING), so narrate that turn instead.
 	if !toolsDeclared {
 		paired, unpaired = nil, currentToolResults
 	}
-	names := historyToolNames(history)
 	history = sanitizeKiroHistoryForTools(history, collectToolResultIDs(paired), declared)
 	//! Text is the only carrier of unpaired results (e.g. a partially answered parallel batch),
 	//! so it must not get the short summary cap; truncatePayloadToLimit bounds the total.
@@ -1870,21 +1917,15 @@ func attachCurrentToolResults(history []KiroHistoryMessage, currentContent strin
 // toolUse of the last assistant turn in that turn's order, and unpaired, the rest in client
 // order: a result no such toolUse waits for, a repeat, an empty ID. Kiro rejects a toolResult
 // that does not answer exactly the toolUses before it, so paired is nil, and every result
-// unpaired, unless each toolUse there has a distinct, non-empty ID and an answer.
+// unpaired, unless that turn is one lastTurnToolUseIDs accepts and each of its calls is answered.
 func pairCurrentToolResults(history []KiroHistoryMessage, results []KiroToolResult) (paired, unpaired []KiroToolResult) {
-	if len(results) == 0 || len(history) == 0 {
+	ids := lastTurnToolUseIDs(history)
+	if len(ids) == 0 || len(results) == 0 {
 		return nil, results
 	}
-	last := history[len(history)-1].AssistantResponseMessage
-	if last == nil || len(last.ToolUses) == 0 {
-		return nil, results
-	}
-	answer := make(map[string]int, len(last.ToolUses))
-	for _, tu := range last.ToolUses {
-		if _, repeated := answer[tu.ToolUseID]; tu.ToolUseID == "" || repeated {
-			return nil, results
-		}
-		answer[tu.ToolUseID] = -1
+	answer := make(map[string]int, len(ids))
+	for _, id := range ids {
+		answer[id] = -1
 	}
 	for i, tr := range results {
 		if j, ok := answer[tr.ToolUseID]; ok && j < 0 {
@@ -1893,8 +1934,8 @@ func pairCurrentToolResults(history []KiroHistoryMessage, results []KiroToolResu
 		}
 		unpaired = append(unpaired, tr)
 	}
-	for _, tu := range last.ToolUses {
-		j := answer[tu.ToolUseID]
+	for _, id := range ids {
+		j := answer[id]
 		if j < 0 {
 			return nil, results
 		}
