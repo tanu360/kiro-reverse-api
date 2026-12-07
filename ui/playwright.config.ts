@@ -16,6 +16,10 @@ export default defineConfig({
   // github reporter annotates failures on the pull request.
   forbidOnly: CI,
   reporter: CI ? [["github"], ["list"]] : "list",
+  // The specs run against the dev server, which compiles each route on its first request. With
+  // the whole suite in parallel on one server, a first load and its mock data can take longer
+  // than the default 5 s, so assertions waiting on loaded pages get 15 s.
+  expect: { timeout: 15_000 },
   use: {
     baseURL: `${origin}/`,
     // The browser mock draws a random 8-digit first-run password, as the server does

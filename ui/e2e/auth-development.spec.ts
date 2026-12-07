@@ -5,6 +5,9 @@ test("mock sign-in survives reloads and new tabs, and re-login returns to Accoun
   page,
   context,
 }) => {
+  // Two sign-ins, three loads of the Accounts page and a second tab: about 20 s alone, and past
+  // the default 30 s when the whole suite shares one dev server.
+  test.setTimeout(90_000);
   await page.route("https://raw.githubusercontent.com/**", (route) => route.abort());
   await page.goto("/accounts?plan=pro");
   await expect(page).toHaveURL(/\/setup\?redirect=/);
