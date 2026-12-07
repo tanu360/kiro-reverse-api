@@ -268,7 +268,11 @@ func newStreamTestHandler(t *testing.T, upstream http.HandlerFunc) *Handler {
 
 	skipRetryWaits(t)
 
+	//! The account pool outlives the test: a cooldown an earlier test's failures left on "only"
+	//! answered this one "No available accounts", and this test's own must not reach the next.
 	p := accountpool.GetPool()
+	p.ClearCooldown("only")
+	t.Cleanup(func() { p.ClearCooldown("only") })
 	p.Reload()
 	return &Handler{pool: p, promptCache: newPromptCacheTracker(defaultPromptCacheTTL)}
 }
