@@ -3,9 +3,12 @@ package proxy
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"kiro-proxy/config"
@@ -251,5 +254,147 @@ func TestRequestsWithoutAnOutputLimitAnswerWhole(t *testing.T) {
 	responses := post("/v1/responses", `{"model":"claude-sonnet-4.5","input":"hi","store":false}`)
 	if !strings.Contains(responses, essay) || !strings.Contains(responses, `"status":"completed"`) {
 		t.Fatalf("responses: %s", responses)
+	}
+}
+
+// Validation reads a role without the spaces around it, so " user " passes; every step after it
+// matches roles exactly and skipped such a message, text and tool calls included.
+func TestRolesWithSpacesKeepEveryMessage(t *testing.T) {
+	var mu sync.Mutex
+	var sent []KiroPayload
+	h := newResponsesTestHandler(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		var p KiroPayload
+		if json.Unmarshal(body, &p) == nil && p.ConversationState.CurrentMessage.UserInputMessage.Content != "" {
+			mu.Lock()
+			sent = append(sent, p)
+			mu.Unlock()
+		}
+		writeKiroTextResponse(t, w, "ok")
+	})
+	for _, c := range []struct {
+		path, body string
+		texts      []string
+	}{
+		{"/v1/messages", `{"model":"claude-sonnet-4.5","max_tokens":100,
+			"tools":[{"name":"read_file","input_schema":{"type":"object"}}],
+			"messages":[
+				{"role":" system ","content":"MID_SYSTEM_TEXT"},
+				{"role":" user ","content":"FIRST_USER_TEXT"},
+				{"role":"assistant ","content":[{"type":"text","text":"ASSISTANT_TEXT"},{"type":"tool_use","id":"call_a","name":"read_file","input":{}}]},
+				{"role":" user ","content":[{"type":"tool_result","tool_use_id":"call_a","content":"TOOL_OUTPUT"},{"type":"text","text":"LAST_USER_TEXT"}]}]}`,
+			[]string{"MID_SYSTEM_TEXT", "FIRST_USER_TEXT", "ASSISTANT_TEXT", "TOOL_OUTPUT", "LAST_USER_TEXT"}},
+		{"/v1/chat/completions", `{"model":"claude-sonnet-4.5",
+			"tools":[{"type":"function","function":{"name":"read_file","parameters":{"type":"object"}}}],
+			"messages":[
+				{"role":" system ","content":"SYSTEM_TEXT"},
+				{"role":" user ","content":"FIRST_USER_TEXT"},
+				{"role":"assistant ","content":"ASSISTANT_TEXT","tool_calls":[{"id":"call_a","type":"function","function":{"name":"read_file","arguments":"{}"}}]},
+				{"role":" tool","tool_call_id":"call_a","content":"TOOL_OUTPUT"}]}`,
+			[]string{"SYSTEM_TEXT", "FIRST_USER_TEXT", "ASSISTANT_TEXT", "TOOL_OUTPUT"}},
+	} {
+		t.Run(c.path, func(t *testing.T) {
+			mu.Lock()
+			sent = nil
+			mu.Unlock()
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, c.path, strings.NewReader(c.body)))
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status %d: %s", rec.Code, rec.Body)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if len(sent) != 1 {
+				t.Fatalf("upstream got %d conversation requests, want 1", len(sent))
+			}
+			payload := &sent[0]
+			raw := string(mustJSON(t, payload.ConversationState))
+			for _, text := range c.texts {
+				if !strings.Contains(raw, text) {
+					t.Fatalf("%s lost on the way to Kiro: %s", text, raw)
+				}
+			}
+			if ids := currentToolResultIDs(payload); len(ids) != 1 || ids[0] != "call_a" {
+				t.Fatalf("structured toolResults %q, want [call_a]: %s", ids, raw)
+			}
+			assertCurrentToolResultsAnswerLastTurn(t, payload)
+		})
+	}
+}
+
+// The token estimate, the prompt cache profile and the translators read the roles validation
+// accepted, so a request whose roles carry spaces counts, caches and translates like the same
+// request without them.
+func TestRolesWithSpacesEstimateAndCacheLikeTheirTrimmedForm(t *testing.T) {
+	claudeRequest := func(user, assistant string) *ClaudeRequest {
+		return &ClaudeRequest{Model: "claude-sonnet-4.5", MaxTokens: 100, Messages: []ClaudeMessage{
+			{Role: user, Content: "first"},
+			{Role: assistant, Content: "answer"},
+			{Role: user, Content: []interface{}{map[string]interface{}{"type": "text", "text": "next", "cache_control": map[string]interface{}{"type": "ephemeral"}}}},
+		}}
+	}
+	padded, trimmed := claudeRequest(" user ", "assistant "), claudeRequest("user", "assistant")
+	for _, req := range []*ClaudeRequest{padded, trimmed} {
+		if msg := validateClaudeRequestShape(req); msg != "" {
+			t.Fatalf("validate: %q", msg)
+		}
+	}
+	cacheValues := func(req *ClaudeRequest) []string {
+		var out []string
+		for _, block := range flattenClaudeCacheBlocks(req) {
+			out = append(out, block.Canonical)
+		}
+		return out
+	}
+	if got, want := cacheValues(padded), cacheValues(trimmed); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("cache profile blocks differ:\n%v\nwant\n%v", got, want)
+	}
+	if got, want := estimateClaudeRequestInputTokens(padded), estimateClaudeRequestInputTokens(trimmed); got != want {
+		t.Fatalf("Claude estimate %d, want %d", got, want)
+	}
+	if got, want := mustJSON(t, ClaudeToKiro(padded, false).ConversationState.History), mustJSON(t, ClaudeToKiro(trimmed, false).ConversationState.History); string(got) != string(want) {
+		t.Fatalf("Claude history %s, want %s", got, want)
+	}
+
+	openAIRequest := func(user, assistant string) *OpenAIRequest {
+		return &OpenAIRequest{Model: "claude-sonnet-4.5", Messages: []OpenAIMessage{
+			{Role: user, Content: "first"}, {Role: assistant, Content: "answer"}, {Role: user, Content: "next"},
+		}}
+	}
+	paddedChat, trimmedChat := openAIRequest(" user ", "assistant "), openAIRequest("user", "assistant")
+	for _, req := range []*OpenAIRequest{paddedChat, trimmedChat} {
+		if msg := validateOpenAIRequestShape(req); msg != "" {
+			t.Fatalf("validate: %q", msg)
+		}
+	}
+	if got, want := estimateOpenAIRequestInputTokens(paddedChat), estimateOpenAIRequestInputTokens(trimmedChat); got != want {
+		t.Fatalf("chat estimate %d, want %d", got, want)
+	}
+	if got, want := mustJSON(t, OpenAIToKiro(paddedChat, false).ConversationState.History), mustJSON(t, OpenAIToKiro(trimmedChat, false).ConversationState.History); string(got) != string(want) {
+		t.Fatalf("chat history %s, want %s", got, want)
+	}
+}
+
+// A role validation refuses keeps its error, spaces and case as the client sent them: roles are
+// case-sensitive, as in the APIs.
+func TestRolesValidationRefusesStayTheSame(t *testing.T) {
+	for role, want := range map[string]string{
+		"User":    `messages.0.role must be "user" or "assistant", got "User"`,
+		" robot ": `messages.0.role must be "user" or "assistant", got " robot "`,
+	} {
+		if got := validateClaudeRequestShape(&ClaudeRequest{Model: "m", MaxTokens: 8, Messages: []ClaudeMessage{{Role: role, Content: "hi"}}}); got != want {
+			t.Errorf("Claude role %q: got %q, want %q", role, got, want)
+		}
+		if got := validateClaudeCountTokensShape(&ClaudeRequest{Model: "m", Messages: []ClaudeMessage{{Role: role, Content: "hi"}}}); got != want {
+			t.Errorf("count_tokens role %q: got %q, want %q", role, got, want)
+		}
+	}
+	for role, want := range map[string]string{
+		"User":     `messages[0].role must be one of system, developer, user, assistant or tool, got "User"`,
+		" wizard ": `messages[0].role must be one of system, developer, user, assistant or tool, got " wizard "`,
+	} {
+		if got := validateOpenAIRequestShape(&OpenAIRequest{Messages: []OpenAIMessage{{Role: role, Content: "hi"}}}); got != want {
+			t.Errorf("chat role %q: got %q, want %q", role, got, want)
+		}
 	}
 }

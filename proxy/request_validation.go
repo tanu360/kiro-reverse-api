@@ -14,14 +14,18 @@ import (
 )
 
 // validateClaudeMessageRoles names a message whose role the Messages API does not have. A
-// mid-conversation "system" entry is Claude Code's and is folded into a user turn.
+// mid-conversation "system" entry is Claude Code's and is folded into a user turn. Each role it
+// accepts is written back without the spaces around it: everything after validation (the
+// translator, the token estimate, the cache profile, web search) matches roles exactly.
 func validateClaudeMessageRoles(messages []ClaudeMessage) string {
-	for i, message := range messages {
-		switch strings.TrimSpace(message.Role) {
+	for i := range messages {
+		role := strings.TrimSpace(messages[i].Role)
+		switch role {
 		case "user", "assistant", "system":
 		default:
-			return fmt.Sprintf("messages.%d.role must be \"user\" or \"assistant\", got %q", i, message.Role)
+			return fmt.Sprintf("messages.%d.role must be \"user\" or \"assistant\", got %q", i, messages[i].Role)
 		}
+		messages[i].Role = role
 	}
 	return ""
 }
@@ -41,18 +45,21 @@ func validateClaudeMessageContent(messages []ClaudeMessage) string {
 }
 
 // validateOpenAIMessageRoles names a message whose role Chat Completions does not have, or
-// whose content is neither a string nor an array of content parts.
+// whose content is neither a string nor an array of content parts. Each role it accepts is
+// written back without the spaces around it, as validateClaudeMessageRoles does.
 func validateOpenAIMessageRoles(messages []OpenAIMessage) string {
-	for i, message := range messages {
-		switch strings.TrimSpace(message.Role) {
+	for i := range messages {
+		role := strings.TrimSpace(messages[i].Role)
+		switch role {
 		case "system", "developer", "user", "assistant", "tool", "function":
 		default:
-			return fmt.Sprintf("messages[%d].role must be one of system, developer, user, assistant or tool, got %q", i, message.Role)
+			return fmt.Sprintf("messages[%d].role must be one of system, developer, user, assistant or tool, got %q", i, messages[i].Role)
 		}
-		if !isTextOrList(message.Content) {
-			return fmt.Sprintf("messages[%d].content must be a string or an array of content parts, not %s", i, jsonValueKind(message.Content))
+		messages[i].Role = role
+		if !isTextOrList(messages[i].Content) {
+			return fmt.Sprintf("messages[%d].content must be a string or an array of content parts, not %s", i, jsonValueKind(messages[i].Content))
 		}
-		if j, part := firstNonObjectPart(message.Content); j >= 0 {
+		if j, part := firstNonObjectPart(messages[i].Content); j >= 0 {
 			return fmt.Sprintf("messages[%d].content[%d] must be an object, not %s", i, j, jsonValueKind(part))
 		}
 	}

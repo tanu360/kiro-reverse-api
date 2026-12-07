@@ -1029,31 +1029,19 @@ func TestTruncationKeepsTheCallTheCurrentToolResultsAnswer(t *testing.T) {
 // answer it have no call left and travel as text.
 func TestOpenAILeadingAssistantToolCallIsNarrated(t *testing.T) {
 	setStructuredToolHistoryForTest(t, true)
-	call := OpenAIMessage{Role: "assistant", ToolCalls: []ToolCall{testToolCall("call_a", "read_file", `{}`)}}
-	result := OpenAIMessage{Role: "tool", ToolCallID: "call_a", Content: "LEADING_CALL_OUTPUT"}
-	for _, c := range []struct {
-		name     string
-		messages []OpenAIMessage
-		// validates reports that the request passes the Chat request checks, so HTTP reaches it.
-		validates bool
-	}{
-		{name: "no user turn", messages: []OpenAIMessage{call, result}},
-		//! Validation trims the role, so " user " passes it; the translator matches roles exactly.
-		{name: "user role with spaces", messages: []OpenAIMessage{{Role: " user ", Content: "read it"}, call, result}, validates: true},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			req := &OpenAIRequest{Model: "claude-sonnet-4.5", Messages: c.messages, Tools: []OpenAITool{testOpenAIFunctionTool("read_file")}}
-			if msg := validateOpenAIRequestShape(req); (msg == "") != c.validates {
-				t.Fatalf("validateOpenAIRequestShape = %q, want it to pass: %v", msg, c.validates)
-			}
-			payload := OpenAIToKiro(req, false)
-			if ids := currentToolResultIDs(payload); len(ids) != 0 {
-				t.Fatalf("structured toolResults %q answer a dropped call", ids)
-			}
-			assertCurrentToolResultsAnswerLastTurn(t, payload)
-			assertTextCarries(t, payload, "[read_file] LEADING_CALL_OUTPUT")
-		})
+	payload := OpenAIToKiro(&OpenAIRequest{
+		Model: "claude-sonnet-4.5",
+		Tools: []OpenAITool{testOpenAIFunctionTool("read_file")},
+		Messages: []OpenAIMessage{
+			{Role: "assistant", ToolCalls: []ToolCall{testToolCall("call_a", "read_file", `{}`)}},
+			{Role: "tool", ToolCallID: "call_a", Content: "LEADING_CALL_OUTPUT"},
+		},
+	}, false)
+	if ids := currentToolResultIDs(payload); len(ids) != 0 {
+		t.Fatalf("structured toolResults %q answer a dropped call", ids)
 	}
+	assertCurrentToolResultsAnswerLastTurn(t, payload)
+	assertTextCarries(t, payload, "[read_file] LEADING_CALL_OUTPUT")
 }
 
 func TestCurrentToolResultsMatchLastAssistantIsExact(t *testing.T) {

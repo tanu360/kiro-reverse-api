@@ -57,7 +57,7 @@ func unreadableType(field string, value interface{}, readable map[string]bool) s
 // Messages API's field names. A mid-conversation "system" entry is folded into a user turn.
 func unreadableClaudeBlock(messages []ClaudeMessage) string {
 	for i, message := range messages {
-		if role := strings.TrimSpace(message.Role); role != "user" && role != "system" {
+		if message.Role != "user" && message.Role != "system" {
 			continue
 		}
 		blocks, _ := message.Content.([]interface{})
@@ -73,7 +73,7 @@ func unreadableClaudeBlock(messages []ClaudeMessage) string {
 // unreadableChatPart names the first content part of a user message that the proxy skipped.
 func unreadableChatPart(messages []OpenAIMessage) string {
 	for i, message := range messages {
-		if strings.TrimSpace(message.Role) != "user" {
+		if message.Role != "user" {
 			continue
 		}
 		parts, _ := message.Content.([]interface{})

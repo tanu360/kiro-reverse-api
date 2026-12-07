@@ -120,12 +120,8 @@ func validateClaudeRequestShape(req *ClaudeRequest) string {
 	hasUserContext := false
 	lastRole := ""
 	for _, msg := range normalizeClaudeMessageRoles(req.Messages) {
-		role := strings.TrimSpace(msg.Role)
-		if role == "" {
-			continue
-		}
-		lastRole = role
-		if role != "user" {
+		lastRole = msg.Role
+		if msg.Role != "user" {
 			continue
 		}
 
@@ -259,16 +255,12 @@ func validateOpenAIRequestShapeAs(req *OpenAIRequest, checks openAIRequestChecks
 	hasUserContext := false
 	lastRole := ""
 	for _, msg := range req.Messages {
-		role := strings.TrimSpace(msg.Role)
-		if role == "" {
-			continue
-		}
-		if role != "system" && role != "developer" {
+		if msg.Role != "system" && msg.Role != "developer" {
 			hasNonSystem = true
-			lastRole = role
+			lastRole = msg.Role
 		}
 
-		if role != "user" {
+		if msg.Role != "user" {
 			continue
 		}
 		text, images := extractOpenAIUserContent(msg.Content)

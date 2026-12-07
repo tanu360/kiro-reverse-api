@@ -121,7 +121,7 @@ func claudeWebSearchModeFor(req *ClaudeRequest) (claudeWebSearchMode, string) {
 
 func claudeCodeSearchQuery(messages []ClaudeMessage) string {
 	for i := len(messages) - 1; i >= 0; i-- {
-		if strings.TrimSpace(messages[i].Role) != "user" {
+		if messages[i].Role != "user" {
 			continue
 		}
 		for _, text := range claudeTextBlocks(messages[i].Content) {
