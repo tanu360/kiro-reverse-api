@@ -1,5 +1,5 @@
 {
-  "version": "4.2.8",
-  "changelog": "🧹 Deleting every model mapping now sticks: the empty list is saved, so a restart or an update no longer brings the default mappings back.",
+  "version": "4.2.9",
+  "changelog": "🧭 Claude Code and Codex run on a free account without setup: the default model mappings send Claude Code's opus, fable, sonnet and haiku models and Codex's gpt-5 models to claude-sonnet-4.5 and claude-haiku-4.5, which every free account serves. A newer model one of your accounts lists is still used as is.\n🧹 Model mappings you delete stay deleted: a backup and its restore no longer bring the defaults back.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
