@@ -4,11 +4,15 @@ import (
 	"bytes"
 	"io/fs"
 	"kiro-proxy/ui"
+	"mime"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/klauspost/compress/gzip"
 )
 
 const (
@@ -17,6 +21,9 @@ const (
 
 	cacheNoCache   = "no-cache"
 	cacheImmutable = "public, max-age=31536000, immutable"
+
+	// adminUIGzipMinSize is gzhttp's default threshold: below it the gzip framing eats the gain.
+	adminUIGzipMinSize = 1024
 )
 
 // defaultAdminUI serves the admin UI embedded in the binary. Tests replace it with a fixture.
@@ -29,20 +36,102 @@ var defaultAdminUI = sync.OnceValue(func() http.Handler {
 // /assets/ are cached for a year; any other page a browser asks for falls back to index.html
 // so the client router can resolve deep links. The proxy API, /admin/api/* and /health are
 // routed before this handler, which only sees what nothing else matched.
+//
+// Text files are sent gzip-coded to clients that accept it. Each file is read and compressed
+// once, on its first request, and kept in memory: the build is fixed for the life of the binary,
+// and compressing all of it up front would slow the first page load for chunks (syntax
+// highlighting grammars) most sessions never fetch.
 type adminUIHandler struct {
-	dist  fs.FS
-	index []byte
+	files map[string]func() (*adminUIFile, error)
+	index *adminUIFile
+}
+
+// adminUIFile is one build file as served: its bytes, its type, and its gzip coding when that is
+// smaller. gzip is nil for files already compressed (images, fonts) or too small to gain.
+type adminUIFile struct {
+	contentType string
+	raw         []byte
+	gzip        []byte
 }
 
 func newAdminUIHandler(dist fs.FS, built bool) http.Handler {
 	if !built {
 		return adminUINotBuiltHandler{}
 	}
-	index, err := fs.ReadFile(dist, adminUIIndexFile)
+	files := map[string]func() (*adminUIFile, error){}
+	err := fs.WalkDir(dist, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type().IsRegular() {
+			files[name] = sync.OnceValues(func() (*adminUIFile, error) { return loadAdminUIFile(dist, name) })
+		}
+		return nil
+	})
+	load, ok := files[adminUIIndexFile]
+	if err != nil || !ok {
+		return adminUINotBuiltHandler{}
+	}
+	index, err := load()
 	if err != nil {
 		return adminUINotBuiltHandler{}
 	}
-	return &adminUIHandler{dist: dist, index: index}
+	return &adminUIHandler{files: files, index: index}
+}
+
+func loadAdminUIFile(dist fs.FS, name string) (*adminUIFile, error) {
+	raw, err := fs.ReadFile(dist, name)
+	if err != nil {
+		return nil, err
+	}
+	// The type comes from the file's own name, as ServeContent would have chosen it: ServeContent
+	// would otherwise sniff the gzip bytes and call a script application/x-gzip.
+	contentType := mime.TypeByExtension(path.Ext(name))
+	if name == adminUIIndexFile {
+		contentType = "text/html; charset=utf-8"
+	}
+	if contentType == "" {
+		contentType = http.DetectContentType(raw)
+	}
+	f := &adminUIFile{contentType: contentType, raw: raw}
+	if len(raw) >= adminUIGzipMinSize && compressibleType(contentType) {
+		f.gzip = gzipIfSmaller(raw)
+	}
+	return f, nil
+}
+
+// compressibleType reports whether a file of this type gains from gzip. Images other than SVG,
+// fonts and archives are compressed formats already.
+func compressibleType(contentType string) bool {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		return false
+	}
+	if strings.HasPrefix(mediaType, "text/") {
+		return true
+	}
+	switch mediaType {
+	case "application/javascript", "application/json", "application/manifest+json", "application/xml", "image/svg+xml":
+		return true
+	}
+	return false
+}
+
+// gzipIfSmaller compresses raw at the best level, which costs only once per file, and returns nil
+// when the result is not smaller.
+func gzipIfSmaller(raw []byte) []byte {
+	var buf bytes.Buffer
+	zw, err := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+	if err != nil {
+		return nil
+	}
+	if _, err := zw.Write(raw); err != nil {
+		return nil
+	}
+	if err := zw.Close(); err != nil || buf.Len() >= len(raw) {
+		return nil
+	}
+	return buf.Bytes()
 }
 
 // apiNotFound is the proxy's plain 404 for a path nothing serves, the body it always had.
@@ -95,27 +184,43 @@ func (h *adminUIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // serveFile writes the named file if it is a regular file in the build and reports whether it did.
 func (h *adminUIHandler) serveFile(w http.ResponseWriter, r *http.Request, name, cacheControl string) bool {
-	info, err := fs.Stat(h.dist, name)
-	if err != nil || !info.Mode().IsRegular() {
+	load, ok := h.files[name]
+	if !ok {
 		return false
 	}
-	data, err := fs.ReadFile(h.dist, name)
+	f, err := load()
 	if err != nil {
 		return false
 	}
-	if name == adminUIIndexFile {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	}
-	w.Header().Set("Cache-Control", cacheControl)
-	//! ServeContent, not ServeFile: ServeFile redirects requests for index.html to the directory.
-	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
+	serveAdminUIFile(w, r, name, f, cacheControl)
 	return true
 }
 
 func (h *adminUIHandler) serveIndex(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", cacheNoCache)
-	http.ServeContent(w, r, adminUIIndexFile, time.Time{}, bytes.NewReader(h.index))
+	serveAdminUIFile(w, r, adminUIIndexFile, h.index, cacheNoCache)
+}
+
+// serveAdminUIFile writes f, gzip-coded when the file has a gzip coding and the client accepts
+// it. HEAD gets the same headers as GET. A Range request is applied by ServeContent to the bytes
+// actually sent, the coded ones for a gzip response: a range selects from the representation,
+// and its content coding is part of it (RFC 9110 sections 8.4 and 14).
+func serveAdminUIFile(w http.ResponseWriter, r *http.Request, name string, f *adminUIFile, cacheControl string) {
+	header := w.Header()
+	header.Set("Content-Type", f.contentType)
+	header.Set("Cache-Control", cacheControl)
+	body := f.raw
+	if f.gzip != nil {
+		header.Add("Vary", "Accept-Encoding")
+		if acceptsGzipResponse(r.Header) {
+			header.Set("Content-Encoding", "gzip")
+			//! ServeContent leaves Content-Length out once Content-Encoding is set, expecting a
+			//! writer that compresses on the fly. The coded bytes are final, so their length is known.
+			header.Set("Content-Length", strconv.Itoa(len(f.gzip)))
+			body = f.gzip
+		}
+	}
+	//! ServeContent, not ServeFile: ServeFile redirects requests for index.html to the directory.
+	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(body))
 }
 
 // adminUINotBuiltHandler answers browser page loads when the binary was built without ui/dist.

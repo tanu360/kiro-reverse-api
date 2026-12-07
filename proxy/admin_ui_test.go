@@ -1,10 +1,15 @@
 package proxy
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/json"
+	"fmt"
+	"io"
 	"kiro-proxy/config"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -334,5 +339,275 @@ func TestAdminAPIUnaffected(t *testing.T) {
 	}
 	if _, ok := firstRun["password"]; !ok {
 		t.Fatalf("/admin/api/first-run: body %v has no password field", firstRun)
+	}
+}
+
+func TestAcceptsGzipResponse(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		values []string // nil: no Accept-Encoding header at all
+		want   bool
+	}{
+		{"missing header", nil, false},
+		{"empty header", []string{""}, false},
+		{"browser", []string{"gzip, deflate, br, zstd"}, true},
+		{"gzip only", []string{"gzip"}, true},
+		{"x-gzip alias", []string{"x-gzip"}, true},
+		{"case-insensitive", []string{"GZip;Q=0.8"}, true},
+		{"gzip refused", []string{"gzip;q=0"}, false},
+		{"gzip refused with decimals", []string{"gzip;q=0.000, deflate"}, false},
+		{"identity only", []string{"identity"}, false},
+		{"other codings only", []string{"deflate, br"}, false},
+		{"wildcard", []string{"*"}, true},
+		{"wildcard refused", []string{"*;q=0"}, false},
+		{"wildcard refused, identity named", []string{"*;q=0, identity"}, false},
+		{"wildcard refused, gzip named", []string{"*;q=0, gzip"}, true},
+		{"gzip named refused beats wildcard", []string{"gzip;q=0, *"}, false},
+		{"identity ranked above gzip", []string{"gzip;q=0.5, identity"}, false},
+		{"gzip ranked above identity", []string{"gzip, identity;q=0.5"}, true},
+		{"tie prefers gzip", []string{"gzip;q=0.5, identity;q=0.5"}, true},
+		{"low gzip, identity unranked", []string{"gzip;q=0.3"}, true},
+		{"identity refused", []string{"identity;q=0, gzip"}, true},
+		{"everything refused", []string{"identity;q=0, gzip;q=0"}, false},
+		{"malformed q", []string{"gzip;q=abc"}, false},
+		{"out-of-range q", []string{"gzip;q=2"}, false},
+		{"NaN q", []string{"gzip;q=NaN"}, false},
+		{"extra params", []string{"gzip; level=9 ; q=0.7"}, true},
+		{"split across header lines", []string{"deflate", "gzip"}, true},
+		{"blank entries", []string{" , ,gzip,"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			header := http.Header{}
+			for _, v := range tc.values {
+				header.Add("Accept-Encoding", v)
+			}
+			if got := acceptsGzipResponse(header); got != tc.want {
+				t.Fatalf("Accept-Encoding %q: got %v, want %v", tc.values, got, tc.want)
+			}
+		})
+	}
+}
+
+var (
+	gzipTestIndexHTML = `<!doctype html><html><head><title>Kiro admin</title></head><body><div id="root"></div>` + strings.Repeat("<!-- padding -->", 100) + `</body></html>`
+	gzipTestScript    = strings.Repeat("console.log('a compressible line of script');\n", 100)
+	gzipTestStyle     = strings.Repeat("body{color:red}\n", 100)
+	gzipTestPNG       = strings.Repeat("compressible but already a PNG ", 100)
+)
+
+// noiseBytes is n bytes gzip cannot shrink, standing in for a compressed font or image.
+func noiseBytes(n int) []byte {
+	b := make([]byte, n)
+	state := uint32(2463534242)
+	for i := range b {
+		state ^= state << 13
+		state ^= state >> 17
+		state ^= state << 5
+		b[i] = byte(state)
+	}
+	return b
+}
+
+func gzipTestDist() fstest.MapFS {
+	return fstest.MapFS{
+		"index.html":               {Data: []byte(gzipTestIndexHTML)},
+		"manifest.json":            {Data: []byte(`{"name":"Kiro"}`)},
+		"assets/app-abc123.js":     {Data: []byte(gzipTestScript)},
+		"assets/app-abc123.css":    {Data: []byte(gzipTestStyle)},
+		"assets/tiny-abc123.js":    {Data: []byte("console.log(1)")},
+		"assets/noise-abc123.js":   {Data: noiseBytes(4096)},
+		"assets/font-abc123.woff2": {Data: noiseBytes(4096)},
+		"assets/image-abc123.png":  {Data: []byte(gzipTestPNG)},
+	}
+}
+
+func decodeGzip(t *testing.T, body []byte) []byte {
+	t.Helper()
+	zr, err := gzip.NewReader(bytes.NewReader(body))
+	if err != nil {
+		t.Fatalf("body is not gzip: %v", err)
+	}
+	out, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatalf("gzip body does not decode: %v", err)
+	}
+	return out
+}
+
+func TestAdminUIContentEncoding(t *testing.T) {
+	h := newAdminUIHandler(gzipTestDist(), true)
+	const browserEncodings = "gzip, deflate, br, zstd"
+	const html = "text/html; charset=utf-8"
+
+	for _, tc := range []struct {
+		name           string
+		method         string
+		target         string
+		accept         string
+		acceptEncoding string // "-" sends no Accept-Encoding header
+		wantGzip       bool
+		wantVary       bool
+		wantType       string
+		wantCache      string
+		wantBody       string
+	}{
+		{"script gzip", http.MethodGet, "/assets/app-abc123.js", "", browserEncodings, true, true, "javascript", cacheImmutable, gzipTestScript},
+		{"script no header", http.MethodGet, "/assets/app-abc123.js", "", "-", false, true, "javascript", cacheImmutable, gzipTestScript},
+		{"script empty header", http.MethodGet, "/assets/app-abc123.js", "", "", false, true, "javascript", cacheImmutable, gzipTestScript},
+		{"script gzip refused", http.MethodGet, "/assets/app-abc123.js", "", "gzip;q=0, deflate", false, true, "javascript", cacheImmutable, gzipTestScript},
+		{"script identity only", http.MethodGet, "/assets/app-abc123.js", "", "identity", false, true, "javascript", cacheImmutable, gzipTestScript},
+		{"script identity refused", http.MethodGet, "/assets/app-abc123.js", "", "identity;q=0, gzip", true, true, "javascript", cacheImmutable, gzipTestScript},
+		{"script wildcard", http.MethodGet, "/assets/app-abc123.js", "", "*", true, true, "javascript", cacheImmutable, gzipTestScript},
+		{"stylesheet gzip", http.MethodGet, "/assets/app-abc123.css", "", browserEncodings, true, true, "text/css", cacheImmutable, gzipTestStyle},
+		{"script HEAD gzip", http.MethodHead, "/assets/app-abc123.js", "", browserEncodings, true, true, "javascript", cacheImmutable, ""},
+		{"script HEAD identity", http.MethodHead, "/assets/app-abc123.js", "", "-", false, true, "javascript", cacheImmutable, ""},
+		{"index gzip", http.MethodGet, "/", browserAccept, browserEncodings, true, true, html, cacheNoCache, gzipTestIndexHTML},
+		{"index HEAD gzip", http.MethodHead, "/", browserAccept, browserEncodings, true, true, html, cacheNoCache, ""},
+		{"index file gzip", http.MethodGet, "/index.html", "", browserEncodings, true, true, html, cacheNoCache, gzipTestIndexHTML},
+		{"deep link fallback gzip", http.MethodGet, "/accounts/abc", browserAccept, browserEncodings, true, true, html, cacheNoCache, gzipTestIndexHTML},
+		{"deep link fallback identity", http.MethodGet, "/accounts/abc", browserAccept, "-", false, true, html, cacheNoCache, gzipTestIndexHTML},
+		{"tiny file stays identity", http.MethodGet, "/assets/tiny-abc123.js", "", browserEncodings, false, false, "javascript", cacheImmutable, "console.log(1)"},
+		{"tiny root file stays identity", http.MethodGet, "/manifest.json", "", browserEncodings, false, false, "application/json", cacheNoCache, `{"name":"Kiro"}`},
+		{"incompressible script stays identity", http.MethodGet, "/assets/noise-abc123.js", "", browserEncodings, false, false, "javascript", cacheImmutable, string(noiseBytes(4096))},
+		{"font stays identity", http.MethodGet, "/assets/font-abc123.woff2", "", browserEncodings, false, false, "font/woff2", cacheImmutable, string(noiseBytes(4096))},
+		{"image stays identity", http.MethodGet, "/assets/image-abc123.png", "", browserEncodings, false, false, "image/png", cacheImmutable, gzipTestPNG},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, tc.target, nil)
+			if tc.accept != "" {
+				req.Header.Set("Accept", tc.accept)
+			}
+			if tc.acceptEncoding != "-" {
+				req.Header.Set("Accept-Encoding", tc.acceptEncoding)
+			}
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			res := rec.Result()
+
+			if res.StatusCode != http.StatusOK {
+				t.Fatalf("status %d, want 200", res.StatusCode)
+			}
+			if got := res.Header.Get("Content-Type"); !strings.Contains(got, tc.wantType) {
+				t.Fatalf("Content-Type %q, want %q", got, tc.wantType)
+			}
+			if got := res.Header.Get("Cache-Control"); got != tc.wantCache {
+				t.Fatalf("Cache-Control %q, want %q", got, tc.wantCache)
+			}
+			if got := res.Header.Values("Vary"); tc.wantVary != (len(got) == 1 && got[0] == "Accept-Encoding") || (!tc.wantVary && len(got) != 0) {
+				t.Fatalf("Vary %q, want Accept-Encoding: %v", got, tc.wantVary)
+			}
+			encoding := res.Header.Get("Content-Encoding")
+			if (tc.wantGzip && encoding != "gzip") || (!tc.wantGzip && encoding != "") {
+				t.Fatalf("Content-Encoding %q, want gzip: %v", encoding, tc.wantGzip)
+			}
+
+			// HEAD advertises the length GET sends.
+			wantLength := rec.Body.Len()
+			if tc.method == http.MethodHead {
+				if rec.Body.Len() != 0 {
+					t.Fatalf("HEAD wrote a %d-byte body", rec.Body.Len())
+				}
+				getReq := req.Clone(req.Context())
+				getReq.Method = http.MethodGet
+				getRec := httptest.NewRecorder()
+				h.ServeHTTP(getRec, getReq)
+				wantLength = getRec.Body.Len()
+			}
+			if got := res.Header.Get("Content-Length"); got != strconv.Itoa(wantLength) {
+				t.Fatalf("Content-Length %q, want %d", got, wantLength)
+			}
+			if tc.method == http.MethodHead {
+				return
+			}
+
+			body := rec.Body.Bytes()
+			if tc.wantGzip {
+				if len(body) >= len(tc.wantBody) {
+					t.Fatalf("gzip body is %d bytes, not smaller than the %d-byte file", len(body), len(tc.wantBody))
+				}
+				body = decodeGzip(t, body)
+			}
+			if !bytes.Equal(body, []byte(tc.wantBody)) {
+				t.Fatalf("body differs from the file (%d bytes, want %d)", len(body), len(tc.wantBody))
+			}
+		})
+	}
+}
+
+func TestAdminUIContentEncodingNotFound(t *testing.T) {
+	h := newAdminUIHandler(gzipTestDist(), true)
+
+	// A missing hashed asset is still a 404, never the index, coded or not.
+	for _, target := range []string{"/assets/missing.js", "/assets/"} {
+		req := httptest.NewRequest(http.MethodGet, target, nil)
+		req.Header.Set("Accept", browserAccept)
+		req.Header.Set("Accept-Encoding", "gzip")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("%s: status %d, want 404", target, rec.Code)
+		}
+		if got := rec.Header().Get("Content-Encoding"); got != "" {
+			t.Fatalf("%s: Content-Encoding %q on a 404", target, got)
+		}
+	}
+
+	// An API client that hits an unknown path keeps the plain 404, uncoded.
+	req := httptest.NewRequest(http.MethodGet, "/unknown", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	assertPlainNotFound(t, rec, "/unknown (gzip)")
+	if got := rec.Header().Get("Content-Encoding"); got != "" {
+		t.Fatalf("/unknown: Content-Encoding %q on a 404", got)
+	}
+
+	// POST is the API's plain 404 whatever the client accepts.
+	req = httptest.NewRequest(http.MethodPost, "/assets/app-abc123.js", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	assertPlainNotFound(t, rec, "POST /assets/app-abc123.js")
+}
+
+func TestAdminUIRangeOnGzipResponse(t *testing.T) {
+	h := newAdminUIHandler(gzipTestDist(), true)
+
+	full := httptest.NewRequest(http.MethodGet, "/assets/app-abc123.js", nil)
+	full.Header.Set("Accept-Encoding", "gzip")
+	fullRec := httptest.NewRecorder()
+	h.ServeHTTP(fullRec, full)
+	coded := fullRec.Body.Bytes()
+
+	// The range selects from the coded bytes, the representation this response carries.
+	req := httptest.NewRequest(http.MethodGet, "/assets/app-abc123.js", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	req.Header.Set("Range", "bytes=0-9")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusPartialContent {
+		t.Fatalf("status %d, want 206", rec.Code)
+	}
+	if got := rec.Header().Get("Content-Encoding"); got != "gzip" {
+		t.Fatalf("Content-Encoding %q, want gzip", got)
+	}
+	if want := fmt.Sprintf("bytes 0-9/%d", len(coded)); rec.Header().Get("Content-Range") != want {
+		t.Fatalf("Content-Range %q, want %q", rec.Header().Get("Content-Range"), want)
+	}
+	if rec.Header().Get("Content-Length") != "10" || !bytes.Equal(rec.Body.Bytes(), coded[:10]) {
+		t.Fatalf("range body %x (Content-Length %q), want the first 10 coded bytes", rec.Body.Bytes(), rec.Header().Get("Content-Length"))
+	}
+
+	// An unsatisfiable range is an uncoded error.
+	req = httptest.NewRequest(http.MethodGet, "/assets/app-abc123.js", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	req.Header.Set("Range", "bytes=999999-")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusRequestedRangeNotSatisfiable {
+		t.Fatalf("status %d, want 416", rec.Code)
+	}
+	if got := rec.Header().Get("Content-Encoding"); got != "" {
+		t.Fatalf("416: Content-Encoding %q", got)
 	}
 }
