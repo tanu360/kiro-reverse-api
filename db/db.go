@@ -111,8 +111,14 @@ CREATE INDEX IF NOT EXISTS idx_requests_ts ON requests(ts DESC, id DESC);
 -- idx_requests_success_ts below serves every status query; the old one-column index only cost
 -- every logged request a write.
 DROP INDEX IF EXISTS idx_requests_success;
+-- No filter reads idx_requests_lookup (search is LIKE '%...%'); the account and model sorts scan
+-- it in place of the table, which reads every column of every row.
 CREATE INDEX IF NOT EXISTS idx_requests_lookup ON requests(email, account_id, model);
-CREATE INDEX IF NOT EXISTS idx_requests_api_key ON requests(api_key_id, api_key);
+-- One key's requests (the Requests page's key filter, the value a deleted key last sent) read
+-- newest first from idx_requests_api_key_ts instead of sorting every row of that key. api_key at
+-- the end keeps the key sort, the key counts and the start-up key masking off the table.
+DROP INDEX IF EXISTS idx_requests_api_key;
+CREATE INDEX IF NOT EXISTS idx_requests_api_key_ts ON requests(api_key_id, ts DESC, id DESC, api_key);
 -- A Requests status tab (proxy/observe_persist.go) reads its newest rows in order from this
 -- instead of sorting every row of that status, and counts them without reading the table.
 -- Each index on requests adds to every logged request's write (about 2 ms while the rollback
