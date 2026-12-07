@@ -153,12 +153,14 @@ func estimateClaudeRequestInputTokens(req *ClaudeRequest) int {
 	}
 
 	for _, tool := range req.Tools {
-		total += estimateApproxTokens(tool.Name)
-		total += estimateApproxTokens(tool.Description)
-		total += estimateJSONTokens(tool.InputSchema)
+		total += estimateClaudeToolTokens(tool)
 	}
 
 	return total
+}
+
+func estimateClaudeToolTokens(tool ClaudeTool) int {
+	return estimateApproxTokens(tool.Name) + estimateApproxTokens(tool.Description) + estimateJSONTokens(tool.InputSchema)
 }
 
 func estimateClaudeOutputTokens(content, thinkingContent string, toolUses []KiroToolUse) int {
@@ -298,6 +300,44 @@ func estimateOpenAIContentTokens(content interface{}) int {
 		}
 		return estimateJSONTokens(value)
 	}
+}
+
+// estimateKiroToolTokens counts a translated tool as the OpenAI request estimate counts the
+// tool it came from.
+func estimateKiroToolTokens(tool KiroToolWrapper) int {
+	spec := tool.ToolSpecification
+	return estimateApproxTokens(spec.Name) + estimateApproxTokens(spec.Description) + estimateJSONTokens(spec.InputSchema.JSON)
+}
+
+// estimateKiroHistoryTokens counts a translated history message as the OpenAI request estimate
+// counts the messages it came from: their text, tool calls and results, images and documents,
+// and not the wire JSON around them.
+func estimateKiroHistoryTokens(msg KiroHistoryMessage) int {
+	total := 0
+	if user := msg.UserInputMessage; user != nil {
+		total += estimateApproxTokens(user.Content)
+		for _, img := range user.Images {
+			total += estimateImageDataTokens(img.Source.Bytes)
+		}
+		for _, doc := range user.Documents {
+			total += estimateApproxTokens(doc.Source.Bytes)
+		}
+		if ctx := user.UserInputMessageContext; ctx != nil {
+			for _, result := range ctx.ToolResults {
+				total += estimateApproxTokens(result.ToolUseID)
+				for _, content := range result.Content {
+					total += estimateApproxTokens(content.Text)
+				}
+			}
+		}
+	}
+	if assistant := msg.AssistantResponseMessage; assistant != nil {
+		total += estimateApproxTokens(assistant.Content)
+		for _, use := range assistant.ToolUses {
+			total += estimateApproxTokens(use.Name) + estimateJSONTokens(use.Input)
+		}
+	}
+	return total
 }
 
 func estimateOpenAIOutputTokens(content, reasoningContent string, toolUses []KiroToolUse) int {

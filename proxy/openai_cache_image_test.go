@@ -116,7 +116,7 @@ func TestOpenAICacheUsageWithHistoryScreenshotsMatchesTheirTokens(t *testing.T) 
 			t.Logf("%s turn %d: screenshots cached=%d written=%d (estimate %d, current message %d); text cached=%d written=%d (estimate %d)",
 				name, i+1, s.cached, s.written, s.total, s.current, x.cached, x.written, x.total)
 
-			// The profile counts the history's JSON keys too, but far less than the current message.
+			// The profile counts the history, never the current message.
 			if s.cached+s.written > s.total-s.current/2 {
 				t.Errorf("%s turn %d: %d cached and written tokens include the %d-token current message of a %d-token prompt", name, i+1, s.cached+s.written, s.current, s.total)
 			}

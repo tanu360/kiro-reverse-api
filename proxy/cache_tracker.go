@@ -81,7 +81,9 @@ func (t *promptCacheTracker) BuildClaudeProfile(req *ClaudeRequest, totalInputTo
 	var activeTTL time.Duration
 
 	for _, block := range blocks {
-		writeHashChunk(hasher, block.Canonical)
+		if block.Canonical != "" {
+			writeHashChunk(hasher, block.Canonical)
+		}
 		cumulativeTokens += block.Tokens
 
 		//! After an explicit cache marker, message ends become reusable prefix boundaries.
@@ -146,14 +148,16 @@ func (t *promptCacheTracker) BuildOpenAIProfile(payload *KiroPayload, totalInput
 	// Keep a cumulative breakpoint after every historic message. A follow-up
 	// request may append new history, but it can still reuse an earlier stable
 	// prefix. The current dynamic message is intentionally never appended.
+	//! Each part counts as the request estimate counts what it came from. Counted as its JSON,
+	//! keys and escapes included, a text-only history came to about a third more.
 	hasher := sha256.New()
+	writeHashChunk(hasher, canonicalizeCacheValue(stable))
 	cumulativeTokens := 0
-	appendStableBlock := func(value interface{}) {
-		canonical := canonicalizeCacheValue(value)
-		writeHashChunk(hasher, canonical)
-		cumulativeTokens += estimateApproxTokens(canonical)
+	if current.UserInputMessageContext != nil {
+		for _, tool := range current.UserInputMessageContext.Tools {
+			cumulativeTokens += estimateKiroToolTokens(tool)
+		}
 	}
-	appendStableBlock(stable)
 
 	breakpoints := make([]promptCacheBreakpoint, 0, len(payload.ConversationState.History)+1)
 	appendBreakpoint := func() {
@@ -171,13 +175,13 @@ func (t *promptCacheTracker) BuildOpenAIProfile(payload *KiroPayload, totalInput
 	appendBreakpoint()
 	for _, historyMessage := range payload.ConversationState.History {
 		message, inline := historyWithoutInlineData(historyMessage)
-		appendStableBlock(message)
+		writeHashChunk(hasher, canonicalizeCacheValue(message))
 		//! Every image and document is left out, in order, so the message's text
 		//! fixes how many sums follow it.
 		for _, ref := range inline.refs {
 			hasher.Write(ref[:])
 		}
-		cumulativeTokens += inline.tokens
+		cumulativeTokens += estimateKiroHistoryTokens(historyMessage)
 		appendBreakpoint()
 	}
 	if len(breakpoints) == 0 {
@@ -192,9 +196,7 @@ func (t *promptCacheTracker) BuildOpenAIProfile(payload *KiroPayload, totalInput
 }
 
 // historyWithoutInlineData returns msg with the base64 of its images and
-// documents left out of its text and collected instead. An image counts as
-// estimateImageDataTokens, as in the request estimate; a document as its base64
-// text, as the request estimate counts a file sent without text.
+// documents left out of its text and collected instead.
 func historyWithoutInlineData(msg KiroHistoryMessage) (KiroHistoryMessage, cacheInlineData) {
 	var inline cacheInlineData
 	user := msg.UserInputMessage
@@ -204,12 +206,12 @@ func historyWithoutInlineData(msg KiroHistoryMessage) (KiroHistoryMessage, cache
 	stripped := *user
 	stripped.Images = make([]KiroImage, len(user.Images))
 	for i, img := range user.Images {
-		inline.ref(img.Source.Bytes, estimateImageDataTokens(img.Source.Bytes))
+		inline.ref(img.Source.Bytes)
 		stripped.Images[i].Format = img.Format
 	}
 	stripped.Documents = make([]KiroDocument, len(user.Documents))
 	for i, doc := range user.Documents {
-		inline.ref(doc.Source.Bytes, estimateApproxTokens(doc.Source.Bytes))
+		inline.ref(doc.Source.Bytes)
 		stripped.Documents[i] = KiroDocument{Format: doc.Format, Name: doc.Name}
 	}
 	msg.UserInputMessage = &stripped
@@ -326,24 +328,24 @@ func (t *promptCacheTracker) pruneExpiredLocked(now time.Time) {
 
 type cacheablePromptBlock struct {
 	// Canonical is the text the block is fingerprinted by: its JSON, with a
-	// cacheDataRef where it carried base64 inline.
-	Canonical    string
+	// cacheDataRef where it carried base64 inline. It is empty for a block that
+	// counts but is not fingerprinted.
+	Canonical string
+	// Tokens is the block's share of the request estimate.
 	Tokens       int
 	TTL          time.Duration
 	IsMessageEnd bool
 }
 
-// newCacheablePromptBlock fingerprints value, whose refs stand for base64 that
-// the request estimate counts as inline.tokens.
-func newCacheablePromptBlock(value interface{}, inline cacheInlineData, ttl time.Duration, isMessageEnd bool) cacheablePromptBlock {
-	canonical := canonicalizeCacheValue(value)
-	text := canonical
-	if len(inline.refs) > 0 {
-		text = canonicalCacheText(value)
-	}
+//! Blocks used to count as their canonical JSON, keys and escapes included, so a text-only
+//! Claude Code turn reported about a quarter more input and cache tokens than its estimate.
+
+// newCacheablePromptBlock fingerprints value, a block the request estimate
+// counts as tokens.
+func newCacheablePromptBlock(value interface{}, tokens int, ttl time.Duration, isMessageEnd bool) cacheablePromptBlock {
 	return cacheablePromptBlock{
-		Canonical:    canonical,
-		Tokens:       estimateApproxTokens(text) + inline.tokens,
+		Canonical:    canonicalizeCacheValue(value),
+		Tokens:       tokens,
 		TTL:          ttl,
 		IsMessageEnd: isMessageEnd,
 	}
@@ -354,20 +356,17 @@ func newCacheablePromptBlock(value interface{}, inline cacheInlineData, ttl time
 //! and building the profile took over half a second for ten.
 
 // cacheDataRef stands where a prompt carried base64 inline: the fingerprint has
-// the base64's SHA-256 there, and the prompt's text leaves it out.
+// the base64's SHA-256 there.
 type cacheDataRef [sha256.Size]byte
 
-// cacheInlineData collects the base64 that a prompt's text leaves out, each
-// payload counted as the request estimate counts it.
+// cacheInlineData collects the refs that stand for a prompt's inline base64.
 type cacheInlineData struct {
-	refs   []cacheDataRef
-	tokens int
+	refs []cacheDataRef
 }
 
-func (c *cacheInlineData) ref(data string, tokens int) cacheDataRef {
+func (c *cacheInlineData) ref(data string) cacheDataRef {
 	ref := cacheDataRef(sumString(data))
 	c.refs = append(c.refs, ref)
-	c.tokens += tokens
 	return ref
 }
 
@@ -389,7 +388,7 @@ func withInlineDataRefs(value interface{}, inline *cacheInlineData) interface{} 
 			return map[string]interface{}{
 				"type":   "image",
 				"format": img.Format,
-				"data":   inline.ref(img.Source.Bytes, estimateImageDataTokens(img.Source.Bytes)),
+				"data":   inline.ref(img.Source.Bytes),
 			}
 		}
 	case "tool_result":
@@ -410,11 +409,8 @@ func withInlineDataRefs(value interface{}, inline *cacheInlineData) interface{} 
 	if sourceType, _ := source["type"].(string); !ok || sourceType != "base64" {
 		return block
 	}
-	//! Documents have no estimate of their own: the request estimate counts their
-	//! JSON, base64 included, as text, and so does the profile.
-	tokens := estimateClaudeValueTokens(block)
 	source = maps.Clone(source)
-	source["data"] = inline.ref(data, tokens)
+	source["data"] = inline.ref(data)
 	block = maps.Clone(block)
 	block["source"] = source
 	return block
@@ -446,7 +442,7 @@ func flattenClaudeCacheBlocks(req *ClaudeRequest) []cacheablePromptBlock {
 			"description":  tool.Description,
 			"input_schema": tool.InputSchema,
 		}
-		blocks = append(blocks, newCacheablePromptBlock(stripCachePositionKeys(toolValue), cacheInlineData{}, normalizePromptCacheTTL(extractPromptCacheTTL(tool)), false))
+		blocks = append(blocks, newCacheablePromptBlock(stripCachePositionKeys(toolValue), estimateClaudeToolTokens(tool), normalizePromptCacheTTL(extractPromptCacheTTL(tool)), false))
 	}
 
 	appendSystemCacheBlocks(&blocks, req.System)
@@ -464,7 +460,8 @@ func buildCachePreludeBlock(req *ClaudeRequest) cacheablePromptBlock {
 		"model":       req.Model,
 		"tool_choice": req.ToolChoice,
 	}
-	return newCacheablePromptBlock(prelude, cacheInlineData{}, 0, false)
+	//! The request estimate does not count the model or tool_choice.
+	return newCacheablePromptBlock(prelude, 0, 0, false)
 }
 
 func appendSystemCacheBlocks(blocks *[]cacheablePromptBlock, system interface{}) {
@@ -542,15 +539,19 @@ func appendPromptBlock(blocks *[]cacheablePromptBlock, wrapper map[string]interf
 	blockValue := wrapper["block"]
 	ttl := normalizePromptCacheTTL(extractPromptCacheTTL(blockValue))
 
-	//! Billing headers drift per request and must not affect prompt-cache fingerprints.
+	tokens := estimateClaudeValueTokens(blockValue)
+
+	//! Billing headers drift per request and must not affect prompt-cache fingerprints; they
+	//! still count, as the request estimate counts them.
 	if isAnthropicBillingHeaderBlock(blockValue) {
+		*blocks = append(*blocks, cacheablePromptBlock{Tokens: tokens})
 		return
 	}
 
 	var inline cacheInlineData
 	wrapper = stripCachePositionKeys(wrapper)
 	wrapper["block"] = withInlineDataRefs(blockValue, &inline)
-	*blocks = append(*blocks, newCacheablePromptBlock(wrapper, inline, ttl, isMessageEnd))
+	*blocks = append(*blocks, newCacheablePromptBlock(wrapper, tokens, ttl, isMessageEnd))
 }
 
 func stripCachePositionKeys(value map[string]interface{}) map[string]interface{} {
@@ -706,21 +707,13 @@ func buildClaudeUsageMap(inputTokens, outputTokens int, usage promptCacheUsage, 
 
 func canonicalizeCacheValue(value interface{}) string {
 	var buf bytes.Buffer
-	writeCanonicalJSON(&buf, value, true)
-	return buf.String()
-}
-
-// canonicalCacheText is canonicalizeCacheValue without the keys whose value is a
-// cacheDataRef: the text the request estimate counts.
-func canonicalCacheText(value interface{}) string {
-	var buf bytes.Buffer
-	writeCanonicalJSON(&buf, value, false)
+	writeCanonicalJSON(&buf, value)
 	return buf.String()
 }
 
 // writeCanonicalJSON writes value as JSON with sorted keys and no cache_control,
-// and its refs as their SHA-256, or not at all.
-func writeCanonicalJSON(buf *bytes.Buffer, value interface{}, withRefs bool) {
+// and its refs as their SHA-256.
+func writeCanonicalJSON(buf *bytes.Buffer, value interface{}) {
 	switch v := value.(type) {
 	case cacheDataRef:
 		//! Written bare, which no JSON value is, so no block a client sends writes
@@ -746,17 +739,14 @@ func writeCanonicalJSON(buf *bytes.Buffer, value interface{}, withRefs bool) {
 			if i > 0 {
 				buf.WriteByte(',')
 			}
-			writeCanonicalJSON(buf, item, withRefs)
+			writeCanonicalJSON(buf, item)
 		}
 		buf.WriteByte(']')
 	case map[string]interface{}:
 		buf.WriteByte('{')
 		keys := make([]string, 0, len(v))
-		for key, item := range v {
+		for key := range v {
 			if key == "cache_control" {
-				continue
-			}
-			if _, isRef := item.(cacheDataRef); isRef && !withRefs {
 				continue
 			}
 			keys = append(keys, key)
@@ -769,7 +759,7 @@ func writeCanonicalJSON(buf *bytes.Buffer, value interface{}, withRefs bool) {
 			encoded, _ := json.Marshal(key)
 			buf.Write(encoded)
 			buf.WriteByte(':')
-			writeCanonicalJSON(buf, v[key], withRefs)
+			writeCanonicalJSON(buf, v[key])
 		}
 		buf.WriteByte('}')
 	default:

@@ -35,9 +35,10 @@ func ephemeralCacheControl() map[string]interface{} {
 
 // claudeCodeScreenshotTurn is the request Claude Code sends after len(results)
 // screenshot tool calls: the system prompt and the newest block carry cache
-// markers, and every earlier tool result is sent again.
+// markers, and every earlier tool result is sent again. The system prompt alone
+// is over the 1024 tokens a cache prefix needs.
 func claudeCodeScreenshotTurn(results []interface{}) *ClaudeRequest {
-	system := strings.Repeat("You are Claude Code, an interactive CLI tool that helps users with software engineering tasks. ", 40)
+	system := strings.Repeat("You are Claude Code, an interactive CLI tool that helps users with software engineering tasks. ", 60)
 	msgs := []ClaudeMessage{{Role: "user", Content: []interface{}{map[string]interface{}{"type": "text", "text": "Open the settings page and check that the layout is not broken on a narrow window."}}}}
 	for i, result := range results {
 		id := fmt.Sprintf("toolu_%02d", i)
@@ -214,9 +215,9 @@ func TestPromptCacheCountsImagesWithTheImageEstimate(t *testing.T) {
 		if got := largeTokens - smallTokens; got != want {
 			t.Errorf("%s: the larger image adds %d tokens, want %d (the image estimate)", name, got, want)
 		}
-		textOnly := lastBreakpoint(t, wrap(map[string]interface{}{"type": "text", "text": "x"})).CumulativeTokens
-		if extra := smallTokens - textOnly; extra < estimateImageDataTokens(small) || extra > estimateImageDataTokens(small)+50 {
-			t.Errorf("%s: the image counts %d tokens, want about %d", name, extra, estimateImageDataTokens(small))
+		textOnly := lastBreakpoint(t, wrap(map[string]interface{}{"type": "text", "text": ""})).CumulativeTokens
+		if extra := smallTokens - textOnly; extra != estimateImageDataTokens(small) {
+			t.Errorf("%s: the image counts %d tokens, want %d", name, extra, estimateImageDataTokens(small))
 		}
 	}
 }
