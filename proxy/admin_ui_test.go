@@ -611,3 +611,31 @@ func TestAdminUIRangeOnGzipResponse(t *testing.T) {
 		t.Fatalf("416: Content-Encoding %q", got)
 	}
 }
+
+// A failed precondition is a 412 with no body: it must not keep the gzip response's coding and
+// length, or the server closes the connection short of the length it announced.
+func TestAdminUIPreconditionFailedOnGzipResponse(t *testing.T) {
+	srv := httptest.NewServer(newAdminUIHandler(gzipTestDist(), true))
+	defer srv.Close()
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/assets/app-abc123.js", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	req.Header.Set("If-Match", `"v1"`)
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("reading the 412 body: %v", err)
+	}
+	if resp.StatusCode != http.StatusPreconditionFailed {
+		t.Fatalf("status %d, want 412", resp.StatusCode)
+	}
+	if got := resp.Header.Get("Content-Encoding"); got != "" {
+		t.Fatalf("412: Content-Encoding %q", got)
+	}
+	if len(body) != 0 || resp.ContentLength > 0 {
+		t.Fatalf("412: body %d bytes, Content-Length %d", len(body), resp.ContentLength)
+	}
+}

@@ -213,15 +213,38 @@ func serveAdminUIFile(w http.ResponseWriter, r *http.Request, name string, f *ad
 		header.Add("Vary", "Accept-Encoding")
 		if acceptsGzipResponse(r.Header) {
 			header.Set("Content-Encoding", "gzip")
-			//! ServeContent leaves Content-Length out once Content-Encoding is set, expecting a
-			//! writer that compresses on the fly. The coded bytes are final, so their length is known.
-			header.Set("Content-Length", strconv.Itoa(len(f.gzip)))
 			body = f.gzip
+			w = gzipFileWriter{ResponseWriter: w, length: len(f.gzip)}
 		}
 	}
 	//! ServeContent, not ServeFile: ServeFile redirects requests for index.html to the directory.
 	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(body))
 }
+
+// gzipFileWriter settles the headers of a gzip-coded file once ServeContent picks the status.
+type gzipFileWriter struct {
+	http.ResponseWriter
+	length int
+}
+
+func (w gzipFileWriter) WriteHeader(code int) {
+	switch code {
+	case http.StatusOK:
+		//! ServeContent leaves Content-Length out once Content-Encoding is set, expecting a
+		//! writer that compresses on the fly. The coded bytes are final, so their length is known.
+		w.Header().Set("Content-Length", strconv.Itoa(w.length))
+	case http.StatusPartialContent:
+		// ServeContent sets the length of the range it sends.
+	default:
+		//! A bodyless answer (412 from If-Match) carries neither the coding nor its length, or the
+		//! server would close the connection short of the length it announced.
+		w.Header().Del("Content-Encoding")
+		w.Header().Del("Content-Length")
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w gzipFileWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // adminUINotBuiltHandler answers browser page loads when the binary was built without ui/dist.
 type adminUINotBuiltHandler struct{}
