@@ -218,6 +218,16 @@ func historyWithoutInlineData(msg KiroHistoryMessage) (KiroHistoryMessage, []cac
 	return msg, refs
 }
 
+// withTotal is the profile of the same prompt counted as total tokens.
+func (p *promptCacheProfile) withTotal(total int) *promptCacheProfile {
+	if p == nil {
+		return nil
+	}
+	counted := *p
+	counted.TotalInputTokens = total
+	return &counted
+}
+
 func (t *promptCacheTracker) Compute(accountID string, profile *promptCacheProfile) promptCacheUsage {
 	if t == nil || profile == nil || len(profile.Breakpoints) == 0 || accountID == "" {
 		return promptCacheUsage{}
@@ -261,12 +271,12 @@ func (t *promptCacheTracker) Compute(accountID string, profile *promptCacheProfi
 		if breakpoint.CumulativeTokens < minTokens {
 			continue
 		}
+		//! Only read: Update refreshes what a prompt reused once its response succeeds. Refreshed
+		//! here, an attempt that failed over kept its account's cache alive.
 		entry, ok := entries[breakpoint.Fingerprint]
 		if !ok || entry.ExpiresAt.Before(now) {
 			continue
 		}
-		entry.ExpiresAt = now.Add(entry.TTL)
-		entries[breakpoint.Fingerprint] = entry
 		matchedTokens = minInt(breakpoint.CumulativeTokens, profile.TotalInputTokens)
 		if matchedTokens > lastTokens {
 			matchedTokens = lastTokens

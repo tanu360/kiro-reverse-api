@@ -143,9 +143,12 @@ func TestClaudeStreamInputTokensStayAboveZeroWhateverKiroCounts(t *testing.T) {
 	}
 }
 
-// A response without a message_start reports the split and input_tokens a stream's
-// message_delta does, and the log and the API key count the same prompt.
-func TestClaudeNonStreamInputTokensStayAboveZeroWhateverKiroCounts(t *testing.T) {
+// A response without a message_start has Kiro's count before it reports usage, so its split
+// is computed against that count, as the OpenAI handlers compute theirs: input_tokens and the
+// split add up to Kiro's input, at least 1 uncached. Computed against the estimate, a split
+// above Kiro's count reported more prompt than Kiro counted. The log and the API key count
+// the same prompt.
+func TestClaudeNonStreamSplitAddsUpToKiroInput(t *testing.T) {
 	for _, kiro := range kiroCountCases {
 		t.Run(kiro.name, func(t *testing.T) {
 			var context int
@@ -153,11 +156,12 @@ func TestClaudeNonStreamInputTokensStayAboveZeroWhateverKiroCounts(t *testing.T)
 			ids := pinPickOrder(t)
 			h.promptCache.Update(ids[0], cacheTurnProfile(t, h, cacheTurnBody(t, 1, false, true)))
 			body := cacheTurnBody(t, 2, false, true)
-			expected := h.promptCache.Compute(ids[0], cacheTurnProfile(t, h, body))
-			split := expected.CacheReadInputTokens + expected.CacheCreationInputTokens
+			estimated := h.promptCache.Compute(ids[0], cacheTurnProfile(t, h, body))
 			_, estimate := kiroInputFor(t, body, 0)
-			context = kiro.count(split, estimate)
+			context = kiro.count(estimated.CacheReadInputTokens+estimated.CacheCreationInputTokens, estimate)
 			kiroInput, _ := kiroInputFor(t, body, context)
+			expected := h.promptCache.Compute(ids[0], cacheTurnProfile(t, h, body).withTotal(kiroInput))
+			split := expected.CacheReadInputTokens + expected.CacheCreationInputTokens
 
 			rec, keyID := postClaudeMessagesWithKey(t, h, body)
 
@@ -167,8 +171,10 @@ func TestClaudeNonStreamInputTokensStayAboveZeroWhateverKiroCounts(t *testing.T)
 			if err := json.Unmarshal(rec.Body.Bytes(), &resp); rec.Code != http.StatusOK || err != nil {
 				t.Fatalf("status=%d err=%v body=%s", rec.Code, err, rec.Body.String())
 			}
-			if got := usageInt(t, resp.Usage, "cache_read_input_tokens"); got != expected.CacheReadInputTokens {
-				t.Fatalf("cache_read_input_tokens = %d, want %d", got, expected.CacheReadInputTokens)
+			t.Logf("estimate %d, Kiro's input %d: split %d against the estimate, %d against Kiro's input; usage %v",
+				estimate, kiroInput, estimated.CacheReadInputTokens+estimated.CacheCreationInputTokens, split, resp.Usage)
+			if got := usageInt(t, resp.Usage, "cache_read_input_tokens"); got != expected.CacheReadInputTokens || split >= kiroInput {
+				t.Fatalf("cache_read_input_tokens = %d, want %d of a %d-token split under Kiro's %d", got, expected.CacheReadInputTokens, split, kiroInput)
 			}
 			requireReportedPrompt(t, resp.Usage, split, kiroInput, keyID)
 		})

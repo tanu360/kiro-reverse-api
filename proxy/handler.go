@@ -1648,7 +1648,6 @@ func (h *Handler) handleClaudeNonStream(w http.ResponseWriter, r *http.Request, 
 				}
 				break
 			}
-			cacheUsage := h.promptCache.Compute(account.ID, cacheProfile)
 
 			var content string
 			var thinkingContent string
@@ -1740,8 +1739,9 @@ func (h *Handler) handleClaudeNonStream(w http.ResponseWriter, r *http.Request, 
 
 			estimatedOutputTokens := estimateClaudeOutputTokens(finalContent, rawThinkingContent, toolUses)
 			inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), cut, inputTokens, outputTokens, estimatedInputTokens, realInputTokens, estimatedOutputTokens)
-			//! The log and the API key count the prompt the response reports with its cache split.
-			inputTokens = reportedClaudeInputTokens(inputTokens, cacheUsage)
+			//! Without a message_start sent before Kiro counted, the split is computed against
+			//! Kiro's count, as the OpenAI handlers compute theirs, so the usage adds up to it.
+			cacheUsage := h.promptCache.Compute(account.ID, cacheProfile.withTotal(inputTokens))
 
 			h.recordSuccessForApiKey(apiKeyReservation, inputTokens, outputTokens, credits)
 			recordObservedSuccess(r.Context(), apiKeyReservation, account, model, inputTokens, outputTokens, credits,
