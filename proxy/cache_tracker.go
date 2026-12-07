@@ -174,11 +174,11 @@ func (t *promptCacheTracker) BuildOpenAIProfile(payload *KiroPayload, totalInput
 	}
 	appendBreakpoint()
 	for _, historyMessage := range payload.ConversationState.History {
-		message, inline := historyWithoutInlineData(historyMessage)
+		message, refs := historyWithoutInlineData(historyMessage)
 		writeHashChunk(hasher, canonicalizeCacheValue(message))
 		//! Every image and document is left out, in order, so the message's text
 		//! fixes how many sums follow it.
-		for _, ref := range inline.refs {
+		for _, ref := range refs {
 			hasher.Write(ref[:])
 		}
 		cumulativeTokens += estimateKiroHistoryTokens(historyMessage)
@@ -196,26 +196,26 @@ func (t *promptCacheTracker) BuildOpenAIProfile(payload *KiroPayload, totalInput
 }
 
 // historyWithoutInlineData returns msg with the base64 of its images and
-// documents left out of its text and collected instead.
-func historyWithoutInlineData(msg KiroHistoryMessage) (KiroHistoryMessage, cacheInlineData) {
-	var inline cacheInlineData
+// documents left out of its text, and the refs that stand for them, in order.
+func historyWithoutInlineData(msg KiroHistoryMessage) (KiroHistoryMessage, []cacheDataRef) {
 	user := msg.UserInputMessage
 	if user == nil || len(user.Images)+len(user.Documents) == 0 {
-		return msg, inline
+		return msg, nil
 	}
+	refs := make([]cacheDataRef, 0, len(user.Images)+len(user.Documents))
 	stripped := *user
 	stripped.Images = make([]KiroImage, len(user.Images))
 	for i, img := range user.Images {
-		inline.ref(img.Source.Bytes)
+		refs = append(refs, sumString(img.Source.Bytes))
 		stripped.Images[i].Format = img.Format
 	}
 	stripped.Documents = make([]KiroDocument, len(user.Documents))
 	for i, doc := range user.Documents {
-		inline.ref(doc.Source.Bytes)
+		refs = append(refs, sumString(doc.Source.Bytes))
 		stripped.Documents[i] = KiroDocument{Format: doc.Format, Name: doc.Name}
 	}
 	msg.UserInputMessage = &stripped
-	return msg, inline
+	return msg, refs
 }
 
 func (t *promptCacheTracker) Compute(accountID string, profile *promptCacheProfile) promptCacheUsage {
@@ -359,61 +359,57 @@ func newCacheablePromptBlock(value interface{}, tokens int, ttl time.Duration, i
 // the base64's SHA-256 there.
 type cacheDataRef [sha256.Size]byte
 
-// cacheInlineData collects the refs that stand for a prompt's inline base64.
-type cacheInlineData struct {
-	refs []cacheDataRef
-}
-
-func (c *cacheInlineData) ref(data string) cacheDataRef {
-	ref := cacheDataRef(sumString(data))
-	c.refs = append(c.refs, ref)
-	return ref
-}
-
 // withInlineDataRefs returns a content block with refs where it carries base64
-// inline. An image block becomes the image the translator reads from it, in
-// whichever shape, as Kiro is sent it: a format and its bytes. Any other block
-// whose source is base64, such as a PDF document, keeps its shape. A tool
-// result's content blocks are read the same way. Nothing else is: base64 in a
-// tool's input or schema is JSON the model reads as text, and so the request
-// estimate counts it.
-func withInlineDataRefs(value interface{}, inline *cacheInlineData) interface{} {
+// inline, and its share of the request estimate (estimateClaudeValueTokens). An
+// image block becomes the image the translator reads from it, in whichever
+// shape, as Kiro is sent it: a format and its bytes. Any other block whose
+// source is base64, such as a PDF document, keeps its shape. A tool result's
+// content blocks are read the same way. Nothing else is: base64 in a tool's
+// input or schema is JSON the model reads as text, and so the request estimate
+// counts it.
+func withInlineDataRefs(value interface{}) (interface{}, int) {
 	block, ok := value.(map[string]interface{})
 	if !ok {
-		return value
+		return value, estimateClaudeValueTokens(value)
 	}
 	switch blockType, _ := block["type"].(string); blockType {
 	case "image", "image_url", "input_image":
+		//! Each image is read once for its ref and its tokens. Read again for its tokens, ten
+		//! screenshots took 60 ms to profile instead of 44 (BenchmarkClaudeScreenshotRequest).
 		if img := extractImageFromClaudeBlock(block); img != nil {
 			return map[string]interface{}{
 				"type":   "image",
 				"format": img.Format,
-				"data":   inline.ref(img.Source.Bytes),
-			}
+				"data":   cacheDataRef(sumString(img.Source.Bytes)),
+			}, estimateImageDataTokens(img.Source.Bytes)
 		}
 	case "tool_result":
 		items, ok := block["content"].([]interface{})
 		if !ok {
-			return block
+			return block, estimateClaudeValueTokens(block)
 		}
 		content := make([]interface{}, len(items))
+		tokens := 0
 		for i, item := range items {
-			content[i] = withInlineDataRefs(item, inline)
+			var itemTokens int
+			content[i], itemTokens = withInlineDataRefs(item)
+			tokens += itemTokens
 		}
 		block = maps.Clone(block)
 		block["content"] = content
-		return block
+		return block, tokens
 	}
+	tokens := estimateClaudeValueTokens(block)
 	source, _ := block["source"].(map[string]interface{})
 	data, ok := source["data"].(string)
 	if sourceType, _ := source["type"].(string); !ok || sourceType != "base64" {
-		return block
+		return block, tokens
 	}
 	source = maps.Clone(source)
-	source["data"] = inline.ref(data)
+	source["data"] = cacheDataRef(sumString(data))
 	block = maps.Clone(block)
 	block["source"] = source
-	return block
+	return block, tokens
 }
 
 // sumString is sha256.Sum256 of s, fed through a small buffer instead of a
@@ -532,11 +528,9 @@ func appendPromptBlock(blocks *[]cacheablePromptBlock, wrapper map[string]interf
 	blockValue := wrapper["block"]
 	ttl := normalizePromptCacheTTL(extractPromptCacheTTL(blockValue))
 
-	tokens := estimateClaudeValueTokens(blockValue)
-
-	var inline cacheInlineData
 	wrapper = stripCachePositionKeys(wrapper)
-	wrapper["block"] = withInlineDataRefs(blockValue, &inline)
+	block, tokens := withInlineDataRefs(blockValue)
+	wrapper["block"] = block
 	*blocks = append(*blocks, newCacheablePromptBlock(wrapper, tokens, ttl, isMessageEnd))
 }
 
