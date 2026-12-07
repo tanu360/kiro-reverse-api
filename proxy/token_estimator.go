@@ -290,9 +290,15 @@ func estimateOpenAIContentTokens(content interface{}) int {
 	case string:
 		return estimateApproxTokens(value)
 	default:
-		if imageTokens, ok := estimateOpenAIImageTokens(value); ok {
+		//! A file used to count nothing beside text, and as its JSON without it. It counts as
+		//! the document the translator sends, as the cache profile counts it in the history.
+		documentTokens := 0
+		for _, doc := range extractDocuments(value) {
+			documentTokens += estimateDocumentTokens(doc)
+		}
+		if imageTokens, ok := estimateOpenAIImageTokens(value); ok || documentTokens > 0 {
 			text, _ := extractOpenAIUserContent(value)
-			return estimateApproxTokens(text) + imageTokens
+			return estimateApproxTokens(text) + imageTokens + documentTokens
 		}
 		text := extractOpenAIMessageText(value)
 		if text != "" {
@@ -300,6 +306,15 @@ func estimateOpenAIContentTokens(content interface{}) int {
 		}
 		return estimateJSONTokens(value)
 	}
+}
+
+//! A document counts as its base64 text, as a Claude document block counts as its JSON. Kiro
+//! counts a PDF by its pages, but the request log held one PDF Kiro counted (one page, about
+//! 2,050 tokens), too few to ground a per-page rule.
+
+// estimateDocumentTokens is what a document the translator sends Kiro counts.
+func estimateDocumentTokens(doc KiroDocument) int {
+	return estimateApproxTokens(doc.Source.Bytes)
 }
 
 // estimateKiroToolTokens counts a translated tool as the OpenAI request estimate counts the
@@ -320,7 +335,7 @@ func estimateKiroHistoryTokens(msg KiroHistoryMessage) int {
 			total += estimateImageDataTokens(img.Source.Bytes)
 		}
 		for _, doc := range user.Documents {
-			total += estimateApproxTokens(doc.Source.Bytes)
+			total += estimateDocumentTokens(doc)
 		}
 		if ctx := user.UserInputMessageContext; ctx != nil {
 			for _, result := range ctx.ToolResults {
