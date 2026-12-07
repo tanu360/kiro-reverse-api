@@ -1078,3 +1078,63 @@ func TestCurrentToolResultsMatchLastAssistantIsExact(t *testing.T) {
 		}
 	}
 }
+
+// ClaudeToKiro drops a leading assistant turn before the system priming goes in; tool results
+// answering it are narrated under the tool's name all the same, as OpenAIToKiro does.
+func TestClaudeLeadingAssistantToolCallIsNarratedByName(t *testing.T) {
+	setStructuredToolHistoryForTest(t, true)
+	for _, system := range []string{"", "be brief"} {
+		t.Run(fmt.Sprintf("system %q", system), func(t *testing.T) {
+			payload := ClaudeToKiro(&ClaudeRequest{
+				Model: "claude-sonnet-4.5", MaxTokens: 100, System: system,
+				Tools: []ClaudeTool{{Name: "read_file", InputSchema: map[string]interface{}{"type": "object"}}},
+				Messages: []ClaudeMessage{
+					{Role: "assistant", Content: []interface{}{map[string]interface{}{"type": "tool_use", "id": "call_a", "name": "read_file", "input": map[string]interface{}{}}}},
+					{Role: "user", Content: []interface{}{map[string]interface{}{"type": "tool_result", "tool_use_id": "call_a", "content": "LEADING_OUTPUT"}}},
+				},
+			}, false)
+			if ids := currentToolResultIDs(payload); len(ids) != 0 {
+				t.Fatalf("structured toolResults %q answer a dropped call", ids)
+			}
+			assertCurrentToolResultsAnswerLastTurn(t, payload)
+			assertTextCarries(t, payload, "[read_file] LEADING_OUTPUT")
+			//! The priming is unchanged: the leading assistant turn does not follow it.
+			if want := map[bool]int{true: 0, false: 2}[system == ""]; len(payload.ConversationState.History) != want {
+				t.Fatalf("history has %d turns, want %d: %s", len(payload.ConversationState.History), want, mustJSON(t, payload.ConversationState.History))
+			}
+		})
+	}
+}
+
+// Truncation narrates the results it cut from their call under the tool's client name, whether
+// or not structured tool history renamed that call to its declared Kiro name.
+func TestTruncationNarrationNamesTheClientTool(t *testing.T) {
+	for _, structured := range []bool{true, false} {
+		t.Run(fmt.Sprintf("structured history %v", structured), func(t *testing.T) {
+			setStructuredToolHistoryForTest(t, structured)
+			payload := ClaudeToKiro(&ClaudeRequest{
+				Model: "claude-sonnet-4.5", MaxTokens: 100,
+				Tools: []ClaudeTool{
+					{Name: "get_weather", InputSchema: map[string]interface{}{"type": "object"}},
+					{Name: "getWeather", InputSchema: map[string]interface{}{"type": "object"}},
+				},
+				Messages: []ClaudeMessage{
+					{Role: "user", Content: strings.Repeat("x", maxPayloadBytes+1024)},
+					{Role: "assistant", Content: "first"},
+					{Role: "assistant", Content: "second"},
+					{Role: "assistant", Content: "third"},
+					{Role: "assistant", Content: []interface{}{map[string]interface{}{"type": "tool_use", "id": "call_a", "name": "getWeather", "input": map[string]interface{}{}}}},
+					{Role: "user", Content: []interface{}{map[string]interface{}{"type": "tool_result", "tool_use_id": "call_a", "content": "WEATHER_OUTPUT"}}},
+				},
+			}, false)
+			if got := fmt.Sprint(payload.ToolNameMap); got != "map[getWeather:get_weather getWeather2:getWeather]" {
+				t.Fatalf("ToolNameMap = %s, want the colliding names renamed", got)
+			}
+			assertCurrentToolResultsAnswerLastTurn(t, payload)
+			content := payload.ConversationState.CurrentMessage.UserInputMessage.Content
+			if !strings.Contains(content, "[getWeather] WEATHER_OUTPUT") {
+				t.Fatalf("result not narrated under the client's tool name getWeather: %q", content)
+			}
+		})
+	}
+}

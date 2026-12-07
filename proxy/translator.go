@@ -265,6 +265,8 @@ func ClaudeToKiro(req *ClaudeRequest, thinking bool) *KiroPayload {
 		}
 	}
 
+	//! Read before the trim: narrated results of a dropped leading call keep its tool name.
+	toolNames := historyToolNames(history)
 	history = trimLeadingAssistantHistory(history)
 
 	if systemPrompt != "" {
@@ -299,7 +301,7 @@ func ClaudeToKiro(req *ClaudeRequest, thinking bool) *KiroPayload {
 		}
 	}
 	kiroTools, toolNameMap := convertClaudeTools(tools)
-	history, finalContent, attachToolResults := attachCurrentToolResults(history, currentContent, currentToolResults, len(kiroTools) > 0, structuredToolHistoryNames(kiroTools, toolNameMap))
+	history, finalContent, attachToolResults := attachCurrentToolResults(history, toolNames, currentContent, currentToolResults, len(kiroTools) > 0, structuredToolHistoryNames(kiroTools, toolNameMap))
 	if finalContent == "" {
 		if len(currentImages) > 0 {
 			finalContent = normalizeUserContent("", true)
@@ -1319,7 +1321,7 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 		}
 	}
 	kiroTools, toolNameMap := convertOpenAITools(tools)
-	history, finalContent, attachToolResults := attachCurrentToolResults(history, currentContent, currentToolResults, len(kiroTools) > 0, structuredToolHistoryNames(kiroTools, toolNameMap))
+	history, finalContent, attachToolResults := attachCurrentToolResults(history, historyToolNames(history), currentContent, currentToolResults, len(kiroTools) > 0, structuredToolHistoryNames(kiroTools, toolNameMap))
 	if finalContent == "" {
 		if len(currentImages) > 0 {
 			finalContent = normalizeUserContent("", true)
@@ -1801,10 +1803,14 @@ func narrateUnansweredCurrentToolResults(payload *KiroPayload, untruncated []Kir
 		return
 	}
 	names := historyToolNames(untruncated)
-	for id, name := range names {
-		//! Narration names the tool the way the client knows it.
-		if clientName, ok := payload.ToolNameMap[name]; ok {
-			names[id] = clientName
+	//! Narration names the tool the way the client knows it. History carries the declared Kiro
+	//! names only where sanitizeKiroHistoryForTools renamed them, which is when it got a declared
+	//! map; otherwise a client name such as getWeather can be another tool's Kiro name.
+	if structuredToolHistoryNames(ctx.Tools, payload.ToolNameMap) != nil {
+		for id, name := range names {
+			if clientName, ok := payload.ToolNameMap[name]; ok {
+				names[id] = clientName
+			}
 		}
 	}
 	//! The text held only the capped summary of these results; it now carries them whole, where
@@ -1887,11 +1893,11 @@ func truncateCurrentMessage(payload *KiroPayload) {
 
 // attachCurrentToolResults decides which of this turn's tool results travel as structured
 // toolResults, narrates the rest, and sanitizes history to match. It returns the history, the
-// current turn's text and the structured results. toolsDeclared reports whether the request
-// sends a tool list; declared comes from structuredToolHistoryNames, nil narrates all earlier
-// tool turns.
-func attachCurrentToolResults(history []KiroHistoryMessage, currentContent string, currentToolResults []KiroToolResult, toolsDeclared bool, declared map[string]string) ([]KiroHistoryMessage, string, []KiroToolResult) {
-	names := historyToolNames(history)
+// current turn's text and the structured results. names maps each tool call ID the client sent
+// to its tool name (historyToolNames, read before any turn was dropped) and labels narrated
+// results. toolsDeclared reports whether the request sends a tool list; declared comes from
+// structuredToolHistoryNames, nil narrates all earlier tool turns.
+func attachCurrentToolResults(history []KiroHistoryMessage, names map[string]string, currentContent string, currentToolResults []KiroToolResult, toolsDeclared bool, declared map[string]string) ([]KiroHistoryMessage, string, []KiroToolResult) {
 	//! Sanitizing drops leading assistant turns (an OpenAI chat may open with one); drop them
 	//! first, so the results are paired against the history that is sent.
 	history = trimLeadingAssistantHistory(history)
