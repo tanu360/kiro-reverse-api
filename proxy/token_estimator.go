@@ -8,6 +8,7 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
+	"maps"
 	"math"
 	"strings"
 )
@@ -210,7 +211,9 @@ func estimateClaudeValueTokens(v interface{}) int {
 			if content, ok := value["content"]; ok {
 				return estimateClaudeValueTokens(content)
 			}
-		case "image":
+		case "image", "image_url", "input_image":
+			//! image_url and input_image blocks used to count as their JSON, base64
+			//! included, though the translator sends them as images.
 			return estimateClaudeImageTokens(value)
 		}
 
@@ -228,6 +231,12 @@ func estimateClaudeValueTokens(v interface{}) int {
 			return total
 		}
 
+		//! The cache marker is not prompt text, and the next turn moves it on to a
+		//! later block: a document counted with it changed its count every turn.
+		if _, marked := value["cache_control"]; marked {
+			value = maps.Clone(value)
+			delete(value, "cache_control")
+		}
 		return estimateJSONTokens(value)
 	default:
 		return estimateJSONTokens(value)

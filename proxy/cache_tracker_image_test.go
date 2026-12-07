@@ -132,17 +132,21 @@ func TestPromptCacheUsageWithScreenshotsMatchesTheirTokens(t *testing.T) {
 	}
 }
 
-// lastBreakpoint builds the profile of a request whose message carries block
-// after a cached system prompt.
-func lastBreakpoint(t *testing.T, block map[string]interface{}) promptCacheBreakpoint {
-	t.Helper()
+// cachedBlockRequest is a request whose message carries block, marked for
+// caching, after a cached system prompt.
+func cachedBlockRequest(block map[string]interface{}) *ClaudeRequest {
 	block["cache_control"] = ephemeralCacheControl()
-	req := &ClaudeRequest{
+	return &ClaudeRequest{
 		Model:    "claude-sonnet-4.5",
 		System:   []interface{}{map[string]interface{}{"type": "text", "text": strings.Repeat("Stable system prompt. ", 300), "cache_control": ephemeralCacheControl()}},
 		Messages: []ClaudeMessage{{Role: "user", Content: []interface{}{block}}},
 	}
-	profile := newPromptCacheTracker(time.Hour).BuildClaudeProfile(req, 0)
+}
+
+// lastBreakpoint builds the profile of cachedBlockRequest(block).
+func lastBreakpoint(t *testing.T, block map[string]interface{}) promptCacheBreakpoint {
+	t.Helper()
+	profile := newPromptCacheTracker(time.Hour).BuildClaudeProfile(cachedBlockRequest(block), 0)
 	if profile == nil {
 		t.Fatal("no cache profile")
 	}
