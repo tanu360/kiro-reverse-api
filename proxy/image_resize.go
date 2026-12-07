@@ -5,6 +5,7 @@ import (
 	"container/list"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"image"
 	"image/color"
 	_ "image/gif"
@@ -39,7 +40,13 @@ const (
 	// resizeMinLongSide is the floor for the extra shrink steps that chase the byte limit.
 	resizeMinLongSide = 512
 	resizeShrinkSteps = 4
-	resizeCacheSize   = 32
+	// resizeCacheBytes bounds the result cache by what its entries hold, not by count:
+	// a conversation resends up to five over-limit images, each up to about 550 KB of base64
+	// at the default 400 KB limit, so 64 MB keeps over twenty conversations.
+	resizeCacheBytes = 64 << 20
+	// resizeCacheEntryOverhead is what an entry costs besides its base64: the key, the
+	// list element and the map slot. An unchanged entry costs only this.
+	resizeCacheEntryOverhead = 256
 )
 
 // resizeJPEGQualities is the ladder tried at the target size before shrinking further.
@@ -133,29 +140,118 @@ func resizeImage(img *KiroImage, lim imageResizeLimits, allow *resizeAllowance) 
 		return false
 	}
 
-	key := resizeCacheKey{sum: sha256.Sum256([]byte(data)), maxDim: lim.maxDim, maxBytes: lim.maxBytes}
-	if entry, ok := imageResizeCache.get(key); ok {
-		if entry.unchanged {
-			return false
-		}
+	key := resizeCacheKey{sum: sumString(data), maxDim: lim.maxDim, maxBytes: lim.maxBytes}
+	entry, ok := imageResizeCache.get(key)
+	if ok && !entry.unchanged {
 		logger.Debugf("[ImageResize] cache hit %dx%d -> %dx%d %s %d KB", w, h, entry.w, entry.h, entry.format, len(entry.data)*3/4/1024)
-		img.Source.Bytes, img.Format = entry.data, entry.format
-		return true
 	}
-
-	raw, err := decodeBase64Any(data)
-	if err != nil {
-		imageResizeCache.put(key, resizeCacheEntry{unchanged: true})
+	if !ok {
+		entry, ok = resizeShared(*img, w, h, key, lim, allow)
+	}
+	if !ok || entry.unchanged {
 		return false
+	}
+	img.Source.Bytes, img.Format = entry.data, entry.format
+	return true
+}
+
+// errResizeSkipped is a resize left out for the request's allowance or the memory budget.
+var errResizeSkipped = errors.New("image resize skipped")
+
+// resizeFlight is a resize running for one cache key. Requests missing on the same
+// image and limits wait for it instead of decoding the image again.
+//
+// It is singleflight's pattern, written out because a waiter here gives up at its own
+// request's deadline while the leader runs on its own goroutine: singleflight.Do cannot
+// bound a waiter, and DoChan moves the leader's work, which spends its request's
+// allowance, onto another goroutine the caller cannot tell it leads.
+type resizeFlight struct {
+	done  chan struct{} // closed once entry and err are final
+	entry resizeCacheEntry
+	err   error // errResizeSkipped until the leader returns, so a panic reads as skipped
+}
+
+var (
+	resizeFlightsMu sync.Mutex
+	resizeFlights   = map[resizeCacheKey]*resizeFlight{}
+)
+
+// startResizeFlight returns the resize running for key, or registers a new one; lead
+// is true for a new one, which the caller runs and then finishes.
+func startResizeFlight(key resizeCacheKey) (f *resizeFlight, lead bool) {
+	resizeFlightsMu.Lock()
+	defer resizeFlightsMu.Unlock()
+	if f, ok := resizeFlights[key]; ok {
+		return f, false
+	}
+	f = &resizeFlight{done: make(chan struct{}), err: errResizeSkipped}
+	resizeFlights[key] = f
+	return f, true
+}
+
+// finish hands f's result to its waiters; a request missing on key after this starts
+// a new resize, which finds the result in the cache.
+func (f *resizeFlight) finish(key resizeCacheKey) {
+	resizeFlightsMu.Lock()
+	if resizeFlights[key] == f {
+		delete(resizeFlights, key)
+	}
+	resizeFlightsMu.Unlock()
+	close(f.done)
+}
+
+// resizeShared resizes an image missing from the cache, once for every request missing
+// on it at the same time. Only the request that runs the resize spends its allowance and
+// memory budget. A request that waits does so until its own deadline at most; when the
+// resize it waited on was skipped, it tries once more on its own. ok is false when the
+// image was skipped.
+func resizeShared(img KiroImage, w, h int, key resizeCacheKey, lim imageResizeLimits, allow *resizeAllowance) (entry resizeCacheEntry, ok bool) {
+	for try := 0; try < 2; try++ {
+		f, lead := startResizeFlight(key)
+		if lead {
+			func() {
+				defer f.finish(key)
+				f.entry, f.err = resizeUncached(img, w, h, key, lim, allow)
+			}()
+			return f.entry, f.err == nil
+		}
+		timer := time.NewTimer(max(time.Until(allow.deadline), 0))
+		select {
+		case <-f.done:
+			timer.Stop()
+		case <-timer.C:
+			logger.Debugf("[ImageResize] %dx%d %s left as is: another request's resize of it ran past %s of this request", w, h, img.Format, resizeBudgetWait)
+			return resizeCacheEntry{}, false
+		}
+		if f.err == nil {
+			return f.entry, true
+		}
+	}
+	return resizeCacheEntry{}, false
+}
+
+// resizeUncached decodes, resizes and caches img. An image that cannot be decoded or
+// would get no smaller is cached as unchanged; one skipped for allow or the memory
+// budget is not cached, so a later request can still resize it.
+func resizeUncached(img KiroImage, w, h int, key resizeCacheKey, lim imageResizeLimits, allow *resizeAllowance) (resizeCacheEntry, error) {
+	//! A resize that finished between the caller's lookup and this flight is cached already.
+	if entry, ok := imageResizeCache.get(key); ok {
+		return entry, nil
+	}
+	unchanged := resizeCacheEntry{unchanged: true}
+	raw, err := decodeBase64Any(img.Source.Bytes)
+	if err != nil {
+		imageResizeCache.put(key, unchanged)
+		return unchanged, nil
 	}
 	cost, ok := resizeDecodeCost(raw, lim)
 	if !ok {
-		imageResizeCache.put(key, resizeCacheEntry{unchanged: true})
-		return false
+		imageResizeCache.put(key, unchanged)
+		return unchanged, nil
 	}
 	if allow.decodes <= 0 {
 		logger.Debugf("[ImageResize] %dx%d %s left as is: %d images already decoded for this request", w, h, img.Format, resizeMaxDecodesPerPayload)
-		return false
+		return resizeCacheEntry{}, errResizeSkipped
 	}
 	allow.decodes--
 	start := time.Now()
@@ -163,24 +259,27 @@ func resizeImage(img *KiroImage, lim imageResizeLimits, allow *resizeAllowance) 
 	//! resizeBudgetWait would hold the request for over a minute before it goes upstream.
 	if !resizeBudget.acquire(cost, max(time.Until(allow.deadline), 0)) {
 		logger.Debugf("[ImageResize] %dx%d %s left as is: no memory budget for %d MB within %s of the request", w, h, img.Format, cost>>20, resizeBudgetWait)
-		return false
+		return resizeCacheEntry{}, errResizeSkipped
 	}
-	out, format, ow, oh, ok := downscaleImage(raw, lim)
-	resizeBudget.release(cost)
+	//! Deferred: a decoder panic must not keep the budget, or every later resize waits.
+	defer resizeBudget.release(cost)
+	out, format, ow, oh, ok := resizeDownscale(raw, lim)
 	if !ok {
 		logger.Debugf("[ImageResize] %dx%d %s %d KB left as is", w, h, img.Format, len(raw)/1024)
-		imageResizeCache.put(key, resizeCacheEntry{unchanged: true})
-		return false
+		imageResizeCache.put(key, unchanged)
+		return unchanged, nil
 	}
-	encoded := base64.StdEncoding.EncodeToString(out)
-	imageResizeCache.put(key, resizeCacheEntry{data: encoded, format: format, w: ow, h: oh})
+	entry := resizeCacheEntry{data: base64.StdEncoding.EncodeToString(out), format: format, w: ow, h: oh}
+	imageResizeCache.put(key, entry)
 	logger.Debugf("[ImageResize] %dx%d %s %d KB -> %dx%d %s %d KB in %s", w, h, img.Format, len(raw)/1024, ow, oh, format, len(out)/1024, time.Since(start).Round(time.Millisecond))
-	img.Source.Bytes, img.Format = encoded, format
-	return true
+	return entry, nil
 }
 
 // resizeDecodes counts full image decodes; tests use it to prove the cache works.
 var resizeDecodes atomic.Int64
+
+// resizeDownscale is downscaleImage; tests replace it.
+var resizeDownscale = downscaleImage
 
 // resizeBudget is shared by every request's full decodes. resizeBudgetWait bounds
 // how long one payload's images wait for it, all together, before they go upstream
@@ -460,13 +559,20 @@ type resizeCacheEntry struct {
 	unchanged bool
 }
 
+// cost is what e counts against the cache's byte limit.
+func (e resizeCacheEntry) cost() int {
+	return len(e.data) + resizeCacheEntryOverhead
+}
+
 // resizeLRU remembers recent results: Claude Code replays the same screenshot
-// every turn, so each one is resized once per process.
+// every turn, so each one is resized once per process. It is bounded by the bytes
+// its entries cost, so many small unchanged entries do not push out resized ones.
 type resizeLRU struct {
-	mu    sync.Mutex
-	cap   int
-	order *list.List // front = most recent; values are *resizeLRUItem
-	items map[resizeCacheKey]*list.Element
+	mu       sync.Mutex
+	maxBytes int
+	used     int        // sum of the entries' cost
+	order    *list.List // front = most recent; values are *resizeLRUItem
+	items    map[resizeCacheKey]*list.Element
 }
 
 type resizeLRUItem struct {
@@ -474,11 +580,13 @@ type resizeLRUItem struct {
 	entry resizeCacheEntry
 }
 
-func newResizeLRU(capacity int) *resizeLRU {
-	return &resizeLRU{cap: capacity, order: list.New(), items: make(map[resizeCacheKey]*list.Element)}
+func newResizeLRU(maxBytes int) *resizeLRU {
+	return &resizeLRU{maxBytes: maxBytes, order: list.New(), items: make(map[resizeCacheKey]*list.Element)}
 }
 
-var imageResizeCache = newResizeLRU(resizeCacheSize)
+// Admin limit changes do not clear it: entries under the old limits age out, and are
+// hits again if the limits change back.
+var imageResizeCache = newResizeLRU(resizeCacheBytes)
 
 func (c *resizeLRU) get(key resizeCacheKey) (resizeCacheEntry, bool) {
 	c.mu.Lock()
@@ -491,19 +599,30 @@ func (c *resizeLRU) get(key resizeCacheKey) (resizeCacheEntry, bool) {
 	return el.Value.(*resizeLRUItem).entry, true
 }
 
+// put stores entry as the most recent and evicts the least recent entries until the
+// cache is within its byte limit. An entry that alone is over the limit is not stored
+// and evicts nothing.
 func (c *resizeLRU) put(key resizeCacheKey, entry resizeCacheEntry) {
+	cost := entry.cost()
+	if cost > c.maxBytes {
+		return
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if el, ok := c.items[key]; ok {
-		el.Value.(*resizeLRUItem).entry = entry
+		item := el.Value.(*resizeLRUItem)
+		c.used += cost - item.entry.cost()
+		item.entry = entry
 		c.order.MoveToFront(el)
-		return
+	} else {
+		c.items[key] = c.order.PushFront(&resizeLRUItem{key: key, entry: entry})
+		c.used += cost
 	}
-	c.items[key] = c.order.PushFront(&resizeLRUItem{key: key, entry: entry})
-	for c.order.Len() > c.cap {
-		oldest := c.order.Back()
-		c.order.Remove(oldest)
-		delete(c.items, oldest.Value.(*resizeLRUItem).key)
+	// The new entry is at the front and fits on its own, so it is never evicted here.
+	for c.used > c.maxBytes {
+		oldest := c.order.Remove(c.order.Back()).(*resizeLRUItem)
+		delete(c.items, oldest.key)
+		c.used -= oldest.entry.cost()
 	}
 }
 
@@ -512,4 +631,5 @@ func (c *resizeLRU) reset() {
 	defer c.mu.Unlock()
 	c.order.Init()
 	clear(c.items)
+	c.used = 0
 }

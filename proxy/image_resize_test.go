@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
@@ -227,6 +228,8 @@ func TestImageResizeTransparentNoisyPNGFlattensOnWhite(t *testing.T) {
 }
 
 func TestImageResizeTinyImageUntouched(t *testing.T) {
+	imageResizeCache.reset()
+	t.Cleanup(imageResizeCache.reset)
 	img := testKiroImage("png", encodeTestPNG(t, resizeTestPhoto(64, 64, 4, 30)))
 	before := img
 	if resizeKiroImage(&img, testResizeLimits) {
@@ -234,6 +237,9 @@ func TestImageResizeTinyImageUntouched(t *testing.T) {
 	}
 	if img != before {
 		t.Fatal("a 64x64 image changed")
+	}
+	if n, _ := resizeCacheStats(imageResizeCache); n != 0 {
+		t.Fatal("an image under both limits was cached")
 	}
 }
 
@@ -465,23 +471,499 @@ func TestImageResizeCacheReusesResult(t *testing.T) {
 	if out, _ := decodeKiroImage(t, third); out.Bounds().Dx() != 800 {
 		t.Fatalf("width %d, want 800", out.Bounds().Dx())
 	}
+
+	// Back to the first limits: the first entry is still there.
+	fourth := testKiroImage("png", raw)
+	if !resizeKiroImage(&fourth, testResizeLimits) {
+		t.Fatal("not resized after the limits changed back")
+	}
+	if got := resizeDecodes.Load() - before; got != 2 {
+		t.Fatalf("decoded %d times after the limits changed back, want twice", got)
+	}
+	if fourth != first {
+		t.Fatal("the result after the limits changed back differs from the first")
+	}
 }
 
-func TestImageResizeLRUEvictsOldest(t *testing.T) {
-	c := newResizeLRU(2)
-	key := func(b byte) resizeCacheKey { return resizeCacheKey{sum: [32]byte{b}} }
-	c.put(key(1), resizeCacheEntry{format: "a"})
-	c.put(key(2), resizeCacheEntry{format: "b"})
-	c.get(key(1))
-	c.put(key(3), resizeCacheEntry{format: "c"})
-	if _, ok := c.get(key(2)); ok {
-		t.Fatal("least recently used entry was kept")
+// resizeCacheStats is the cache's entry count and accounted bytes.
+func resizeCacheStats(c *resizeLRU) (entries, used int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.order.Len(), c.used
+}
+
+func resizeTestKey(b byte) resizeCacheKey { return resizeCacheKey{sum: [32]byte{b}} }
+
+func resizeTestEntry(n int) resizeCacheEntry {
+	return resizeCacheEntry{data: strings.Repeat("A", n), format: "jpeg"}
+}
+
+func TestImageResizeLRUEvictsLeastRecentlyUsedByBytes(t *testing.T) {
+	const cost = 1000 + resizeCacheEntryOverhead
+	c := newResizeLRU(3 * cost)
+	for k := byte(1); k <= 3; k++ {
+		c.put(resizeTestKey(k), resizeTestEntry(1000))
 	}
-	for _, k := range []byte{1, 3} {
-		if _, ok := c.get(key(k)); !ok {
+	c.get(resizeTestKey(1)) // 2 is now the least recently used
+	c.put(resizeTestKey(4), resizeTestEntry(1000))
+	if _, ok := c.get(resizeTestKey(2)); ok {
+		t.Fatal("the least recently used entry was kept")
+	}
+	for _, k := range []byte{1, 3, 4} {
+		if _, ok := c.get(resizeTestKey(k)); !ok {
 			t.Fatalf("entry %d was evicted", k)
 		}
 	}
+
+	// Recency is now 4, 3, 1 (newest first). An entry worth two evicts 1, then 3.
+	c.put(resizeTestKey(5), resizeTestEntry(2000))
+	for _, k := range []byte{1, 3} {
+		if _, ok := c.get(resizeTestKey(k)); ok {
+			t.Fatalf("entry %d was kept past the byte limit", k)
+		}
+	}
+	for _, k := range []byte{4, 5} {
+		if _, ok := c.get(resizeTestKey(k)); !ok {
+			t.Fatalf("entry %d was evicted", k)
+		}
+	}
+	if n, used := resizeCacheStats(c); n != 2 || used != cost+2000+resizeCacheEntryOverhead {
+		t.Fatalf("%d entries, %d bytes; want 2, %d", n, used, cost+2000+resizeCacheEntryOverhead)
+	}
+}
+
+func TestImageResizeLRUCountsBytes(t *testing.T) {
+	const o = resizeCacheEntryOverhead
+	c := newResizeLRU(1000 + 3*o)
+	check := func(step string, entries, used int) {
+		t.Helper()
+		if n, u := resizeCacheStats(c); n != entries || u != used {
+			t.Fatalf("after %s: %d entries, %d bytes; want %d, %d", step, n, u, entries, used)
+		}
+	}
+	c.put(resizeTestKey(1), resizeTestEntry(500))
+	check("an insert", 1, 500+o)
+	c.put(resizeTestKey(2), resizeCacheEntry{unchanged: true})
+	check("an unchanged entry", 2, 500+2*o)
+	c.put(resizeTestKey(1), resizeTestEntry(300))
+	check("a smaller re-insert", 2, 300+2*o)
+	c.put(resizeTestKey(1), resizeTestEntry(300))
+	check("the same re-insert", 2, 300+2*o)
+	c.put(resizeTestKey(3), resizeTestEntry(700))
+	check("filling the limit exactly", 3, 1000+3*o)
+
+	// Recency is 3, 1, 2 (newest first): the unchanged entry 2 goes.
+	c.put(resizeTestKey(4), resizeCacheEntry{unchanged: true})
+	check("an eviction", 3, 1000+3*o)
+	if _, ok := c.get(resizeTestKey(2)); ok {
+		t.Fatal("the least recently used entry was kept")
+	}
+	c.reset()
+	check("reset", 0, 0)
+}
+
+func TestImageResizeLRULargerReinsertEvicts(t *testing.T) {
+	const o = resizeCacheEntryOverhead
+	c := newResizeLRU(1000 + 3*o)
+	for k := byte(1); k <= 3; k++ {
+		c.put(resizeTestKey(k), resizeTestEntry(100))
+	}
+	// Recency becomes 1, 3, 2 (newest first): growing 1 to 900 pushes out 2 only.
+	c.put(resizeTestKey(1), resizeTestEntry(900))
+	if n, used := resizeCacheStats(c); n != 2 || used != 1000+2*o {
+		t.Fatalf("%d entries, %d bytes; want 2, %d", n, used, 1000+2*o)
+	}
+	if _, ok := c.get(resizeTestKey(2)); ok {
+		t.Fatal("the least recently used entry was kept")
+	}
+	// Recency is 3, 1: growing 1 to the whole limit pushes out 3 as well.
+	c.put(resizeTestKey(1), resizeTestEntry(1000+2*o))
+	if n, used := resizeCacheStats(c); n != 1 || used != 1000+3*o {
+		t.Fatalf("%d entries, %d bytes; want 1, %d", n, used, 1000+3*o)
+	}
+	if got, ok := c.get(resizeTestKey(1)); !ok || len(got.data) != 1000+2*o {
+		t.Fatal("the grown entry was not kept")
+	}
+}
+
+func TestImageResizeLRUSkipsEntryOverLimit(t *testing.T) {
+	c := newResizeLRU(1000)
+	small := resizeTestEntry(100)
+	c.put(resizeTestKey(1), small)
+	c.put(resizeTestKey(2), resizeTestEntry(1000))
+	if _, ok := c.get(resizeTestKey(2)); ok {
+		t.Fatal("an entry over the whole limit was stored")
+	}
+	c.put(resizeTestKey(1), resizeTestEntry(1000))
+	if got, ok := c.get(resizeTestKey(1)); !ok || got != small {
+		t.Fatal("an entry over the whole limit replaced or evicted a stored one")
+	}
+	if n, used := resizeCacheStats(c); n != 1 || used != 100+resizeCacheEntryOverhead {
+		t.Fatalf("%d entries, %d bytes; want 1, %d", n, used, 100+resizeCacheEntryOverhead)
+	}
+}
+
+// Claude Code resends the current image and the newest four history images every turn.
+// Conversations served in turn used to thrash a cache that held 32 entries.
+func TestImageResizeCacheHoldsManyConversations(t *testing.T) {
+	c := newResizeLRU(resizeCacheBytes)
+	// A resized image at the default 400 KB limit, as base64.
+	resized := resizeTestEntry(testResizeLimits.maxBytes * 4 / 3)
+	const conversations, images = 20, 1 + maxHistoryImages
+	for round := 0; round < 3; round++ {
+		for conv := byte(0); conv < conversations; conv++ {
+			for i := byte(0); i < images; i++ {
+				key := resizeCacheKey{sum: [32]byte{conv, i}, maxDim: testResizeLimits.maxDim, maxBytes: testResizeLimits.maxBytes}
+				if _, ok := c.get(key); ok {
+					continue
+				}
+				if round > 0 {
+					t.Fatalf("round %d: conversation %d image %d was evicted", round, conv, i)
+				}
+				c.put(key, resized)
+			}
+		}
+	}
+}
+
+func TestImageResizeCachesUndecodableImagesAsUnchanged(t *testing.T) {
+	imageResizeCache.reset()
+	t.Cleanup(imageResizeCache.reset)
+	strip := base64.StdEncoding.EncodeToString(wideStripPNG(t))
+	blob := make([]byte, 600<<10)
+	rand.New(rand.NewSource(5)).Read(blob)
+
+	cases := []struct {
+		name    string
+		data    string
+		cached  bool
+		decodes int64
+	}{
+		// The header reads, a full decode fails.
+		{"truncated png", base64.StdEncoding.EncodeToString(pngHeaderOnly(4000, 3000, 8, 2)), true, 1},
+		// The header reads, the whole base64 does not decode.
+		{"corrupt base64", strip[:len(strip)-8] + "!!!!!!!!", true, 0},
+		// No header: not hashed, not cached.
+		{"non-image bytes", base64.StdEncoding.EncodeToString(blob), false, 0},
+	}
+	for _, tc := range cases {
+		for try := 1; try <= 2; try++ {
+			img := KiroImage{Format: "png"}
+			img.Source.Bytes = tc.data
+			before := img
+			start := resizeDecodes.Load()
+			if resizeKiroImage(&img, testResizeLimits) || img != before {
+				t.Fatalf("%s: try %d changed the image", tc.name, try)
+			}
+			want := tc.decodes
+			if try == 2 {
+				want = 0
+			}
+			if got := resizeDecodes.Load() - start; got != want {
+				t.Fatalf("%s: try %d made %d full decodes, want %d", tc.name, try, got, want)
+			}
+		}
+		key := resizeCacheKey{sum: sha256.Sum256([]byte(tc.data)), maxDim: testResizeLimits.maxDim, maxBytes: testResizeLimits.maxBytes}
+		entry, ok := imageResizeCache.get(key)
+		if ok != tc.cached || (ok && entry != resizeCacheEntry{unchanged: true}) {
+			t.Fatalf("%s: cache entry %+v present=%v, want present=%v and unchanged", tc.name, entry, ok, tc.cached)
+		}
+	}
+	if n, used := resizeCacheStats(imageResizeCache); n != 2 || used != 2*resizeCacheEntryOverhead {
+		t.Fatalf("%d entries, %d bytes; want 2 unchanged entries", n, used)
+	}
+}
+
+// A cache hit gives exactly what a run with an empty cache gives, whatever format the
+// client labelled the bytes with.
+func TestImageResizeCacheHitMatchesUncachedRun(t *testing.T) {
+	imageResizeCache.reset()
+	t.Cleanup(imageResizeCache.reset)
+	jpg := encodeTestJPEG(t, resizeTestPhoto(2000, 300, 9, 10), 90)
+	for _, tc := range []struct {
+		name, label, otherLabel string
+		raw                     []byte
+	}{
+		{"png", "png", "png", wideStripPNG(t)},
+		{"jpeg labelled png", "png", "jpeg", jpg},
+	} {
+		imageResizeCache.reset()
+		uncached := testKiroImage(tc.label, tc.raw)
+		start := resizeDecodes.Load()
+		if !resizeKiroImage(&uncached, testResizeLimits) {
+			t.Fatalf("%s: not resized", tc.name)
+		}
+		for _, label := range []string{tc.label, tc.otherLabel} {
+			hit := testKiroImage(label, tc.raw)
+			if !resizeKiroImage(&hit, testResizeLimits) {
+				t.Fatalf("%s: not resized from the cache as %s", tc.name, label)
+			}
+			if hit != uncached {
+				t.Fatalf("%s: the cached result as %s differs from the uncached one", tc.name, label)
+			}
+		}
+		if got := resizeDecodes.Load() - start; got != 1 {
+			t.Fatalf("%s: %d full decodes, want 1", tc.name, got)
+		}
+	}
+}
+
+func TestImageResizeConcurrentMissesDecodeOnce(t *testing.T) {
+	imageResizeCache.reset()
+	t.Cleanup(imageResizeCache.reset)
+	src := testKiroImage("png", wideStripPNG(t))
+
+	//! The budget is held so every goroutine is past its cache lookup before a decode starts.
+	if !resizeBudget.acquire(resizeMemoryBudget, 0) {
+		t.Fatal("the resize budget is not free")
+	}
+	start := resizeDecodes.Load()
+	out := make([]KiroImage, 16)
+	var wg sync.WaitGroup
+	for i := range out {
+		wg.Go(func() {
+			out[i] = src
+			resizeKiroImage(&out[i], testResizeLimits)
+		})
+	}
+	time.Sleep(50 * time.Millisecond)
+	resizeBudget.release(resizeMemoryBudget)
+	wg.Wait()
+
+	if got := resizeDecodes.Load() - start; got != 1 {
+		t.Fatalf("%d goroutines decoded the same image %d times, want once", len(out), got)
+	}
+	for i := range out {
+		if out[i] == src || out[i] != out[0] {
+			t.Fatalf("goroutine %d got a different or unresized image", i)
+		}
+	}
+}
+
+// A request that waited on another's resize of the same image is not left without one
+// when that other request ran out of its budget wait: it tries on its own.
+func TestImageResizeWaiterRetriesAfterSkippedLeader(t *testing.T) {
+	imageResizeCache.reset()
+	t.Cleanup(imageResizeCache.reset)
+	wait := resizeBudgetWait
+	resizeBudgetWait = 400 * time.Millisecond
+	t.Cleanup(func() { resizeBudgetWait = wait })
+	src := testKiroImage("png", wideStripPNG(t))
+
+	if !resizeBudget.acquire(resizeMemoryBudget, 0) {
+		t.Fatal("the resize budget is not free")
+	}
+	leader := make(chan bool)
+	go func() {
+		img := src
+		leader <- resizeImage(&img, testResizeLimits, newResizeAllowance())
+	}()
+	time.Sleep(200 * time.Millisecond) // the leader waits for the budget until 400 ms
+	waiter := make(chan KiroImage)
+	go func() {
+		img := src
+		resizeImage(&img, testResizeLimits, newResizeAllowance()) // its own wait ends at 600 ms
+		waiter <- img
+	}()
+	if <-leader {
+		resizeBudget.release(resizeMemoryBudget)
+		t.Fatal("resized without the memory budget")
+	}
+	if n, _ := resizeCacheStats(imageResizeCache); n != 0 {
+		t.Fatal("the image skipped for the budget was cached")
+	}
+	resizeBudget.release(resizeMemoryBudget)
+	if img := <-waiter; img == src {
+		t.Fatal("the waiter was left without a resize while its own budget wait had time left")
+	}
+}
+
+// resizeFlightImage is an image over the limits with its header size and cache key.
+func resizeFlightImage(t *testing.T) (img KiroImage, w, h int, key resizeCacheKey) {
+	t.Helper()
+	img = testKiroImage("png", wideStripPNG(t))
+	w, h, _, err := imageHeader(img.Source.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return img, w, h, resizeCacheKey{sum: sha256.Sum256([]byte(img.Source.Bytes)), maxDim: testResizeLimits.maxDim, maxBytes: testResizeLimits.maxBytes}
+}
+
+// resizeInBackground resizes a copy of src on its own goroutine and sends the result.
+func resizeInBackground(src KiroImage, allow *resizeAllowance) <-chan KiroImage {
+	out := make(chan KiroImage, 1)
+	go func() {
+		img := src
+		resizeImage(&img, testResizeLimits, allow)
+		out <- img
+	}()
+	return out
+}
+
+func TestImageResizeWaiterRetriesOnItsOwnAllowance(t *testing.T) {
+	imageResizeCache.reset()
+	t.Cleanup(imageResizeCache.reset)
+	src, w, h, key := resizeFlightImage(t)
+
+	f, lead := startResizeFlight(key)
+	if !lead {
+		t.Fatal("a resize was already running for a new image")
+	}
+	allow := newResizeAllowance()
+	waiter := resizeInBackground(src, allow)
+	time.Sleep(100 * time.Millisecond) // the waiter joins f
+
+	// The leader's request has used up its decodes.
+	start := resizeDecodes.Load()
+	f.entry, f.err = resizeUncached(src, w, h, key, testResizeLimits, &resizeAllowance{deadline: time.Now().Add(time.Second)})
+	if f.err != errResizeSkipped {
+		t.Fatalf("leader with no decodes left: err %v, want errResizeSkipped", f.err)
+	}
+	f.finish(key)
+
+	if img := <-waiter; img == src {
+		t.Fatal("the waiter was not resized after its leader ran out of decodes")
+	}
+	if spent := resizeMaxDecodesPerPayload - allow.decodes; spent != 1 {
+		t.Fatalf("the waiter spent %d decodes, want 1", spent)
+	}
+	if got := resizeDecodes.Load() - start; got != 1 {
+		t.Fatalf("%d full decodes, want 1", got)
+	}
+}
+
+func TestImageResizeWaiterSpendsNothingOnSharedResult(t *testing.T) {
+	imageResizeCache.reset()
+	t.Cleanup(imageResizeCache.reset)
+	src, _, _, key := resizeFlightImage(t)
+	start := resizeDecodes.Load()
+
+	f, _ := startResizeFlight(key)
+	allow := newResizeAllowance()
+	waiter := resizeInBackground(src, allow)
+	time.Sleep(100 * time.Millisecond)
+	f.entry, f.err = resizeCacheEntry{data: "c2hhcmVk", format: "jpeg", w: 1, h: 1}, nil
+	imageResizeCache.put(key, f.entry) // as a leader does before it finishes
+	f.finish(key)
+
+	if img := <-waiter; img.Source.Bytes != "c2hhcmVk" || img.Format != "jpeg" {
+		t.Fatalf("the waiter got %q %s, want the leader's result", img.Source.Bytes, img.Format)
+	}
+	if allow.decodes != resizeMaxDecodesPerPayload || resizeDecodes.Load() != start {
+		t.Fatalf("the waiter spent %d decodes and %d full decodes ran, want none", resizeMaxDecodesPerPayload-allow.decodes, resizeDecodes.Load()-start)
+	}
+}
+
+func TestImageResizeWaiterTriesAtMostTwice(t *testing.T) {
+	imageResizeCache.reset()
+	t.Cleanup(imageResizeCache.reset)
+	src, _, _, key := resizeFlightImage(t)
+	start := resizeDecodes.Load()
+
+	first, _ := startResizeFlight(key)
+	allow := newResizeAllowance()
+	waiter := resizeInBackground(src, allow)
+	time.Sleep(100 * time.Millisecond)
+
+	// The first leader is skipped while a second request already leads the next resize.
+	second := &resizeFlight{done: make(chan struct{}), err: errResizeSkipped}
+	resizeFlightsMu.Lock()
+	resizeFlights[key] = second
+	resizeFlightsMu.Unlock()
+	first.finish(key)
+	time.Sleep(100 * time.Millisecond)
+	second.finish(key)
+
+	if img := <-waiter; img != src {
+		t.Fatal("the waiter tried a third time")
+	}
+	if allow.decodes != resizeMaxDecodesPerPayload || resizeDecodes.Load() != start {
+		t.Fatal("a waiter of two skipped leaders spent a decode")
+	}
+	if n, _ := resizeCacheStats(imageResizeCache); n != 0 {
+		t.Fatal("a skipped image was cached")
+	}
+}
+
+// A request waiting on another's resize stops at its own deadline, not the other's.
+func TestImageResizeWaiterStopsAtItsOwnDeadline(t *testing.T) {
+	imageResizeCache.reset()
+	t.Cleanup(imageResizeCache.reset)
+	wait := resizeBudgetWait
+	resizeBudgetWait = 5 * time.Second
+	t.Cleanup(func() { resizeBudgetWait = wait })
+	src, _, _, _ := resizeFlightImage(t)
+
+	if !resizeBudget.acquire(resizeMemoryBudget, 0) {
+		t.Fatal("the resize budget is not free")
+	}
+	leader := resizeInBackground(src, newResizeAllowance()) // waits up to 5 s for the budget
+	time.Sleep(100 * time.Millisecond)
+
+	allow := &resizeAllowance{decodes: resizeMaxDecodesPerPayload, deadline: time.Now().Add(100 * time.Millisecond)}
+	start := time.Now()
+	img := src
+	resized := resizeImage(&img, testResizeLimits, allow)
+	took := time.Since(start)
+	resizeBudget.release(resizeMemoryBudget)
+
+	if resized || img != src {
+		t.Fatal("the waiter was resized without the memory budget")
+	}
+	if took > 2*time.Second {
+		t.Fatalf("the waiter waited %s, past its own 100 ms deadline", took)
+	}
+	if allow.decodes != resizeMaxDecodesPerPayload {
+		t.Fatal("the waiter spent a decode")
+	}
+	if <-leader == src {
+		t.Fatal("the leader was not resized once the budget was free")
+	}
+}
+
+// A decoder panic gives the memory budget back and finishes the flight, so neither later
+// resizes nor the requests waiting on it are stuck; the waiter resizes on its own.
+func TestImageResizePanicReleasesBudgetAndFlight(t *testing.T) {
+	imageResizeCache.reset()
+	t.Cleanup(imageResizeCache.reset)
+	src, _, _, key := resizeFlightImage(t)
+	downscale := resizeDownscale
+	t.Cleanup(func() { resizeDownscale = downscale })
+	entered, unblock := make(chan struct{}), make(chan struct{})
+	resizeDownscale = func([]byte, imageResizeLimits) ([]byte, string, int, int, bool) {
+		entered <- struct{}{}
+		<-unblock
+		panic("decoder bug")
+	}
+
+	recovered := make(chan any)
+	go func() {
+		defer func() { recovered <- recover() }()
+		img := src
+		resizeKiroImage(&img, testResizeLimits)
+	}()
+	<-entered // the leader holds the budget
+	waiter := resizeInBackground(src, newResizeAllowance())
+	time.Sleep(100 * time.Millisecond)
+	resizeDownscale = downscale
+	close(unblock)
+
+	if <-recovered == nil {
+		t.Fatal("the leader's panic was swallowed")
+	}
+	if img := <-waiter; img == src {
+		t.Fatal("the waiter of a panicked resize was not resized on its own")
+	}
+	resizeFlightsMu.Lock()
+	_, running := resizeFlights[key]
+	resizeFlightsMu.Unlock()
+	if running {
+		t.Fatal("the panicked flight was left running")
+	}
+	if !resizeBudget.acquire(resizeMemoryBudget, 0) {
+		t.Fatal("the panic kept part of the memory budget")
+	}
+	resizeBudget.release(resizeMemoryBudget)
 }
 
 // pngHeaderOnly is a PNG signature and IHDR with no pixel data: DecodeConfig reads
@@ -639,6 +1121,9 @@ func TestImageResizeLeavesImageWhenBudgetStaysFull(t *testing.T) {
 	if changed || img != before {
 		t.Fatal("resized without the memory budget")
 	}
+	if n, _ := resizeCacheStats(imageResizeCache); n != 0 {
+		t.Fatal("the image skipped for the budget was cached")
+	}
 
 	// Not cached as unchanged: with the budget free it is resized.
 	if !resizeKiroImage(&img, testResizeLimits) {
@@ -688,6 +1173,9 @@ func TestImageResizeDisabledLeavesImages(t *testing.T) {
 
 	if payload.ConversationState.CurrentMessage.UserInputMessage.Images[0] != before {
 		t.Fatal("an image changed with resizing off")
+	}
+	if n, _ := resizeCacheStats(imageResizeCache); n != 0 {
+		t.Fatal("an image was cached with resizing off")
 	}
 	if got := estimateImageDataTokens(before.Source.Bytes); got != 534 {
 		t.Fatalf("estimate with resizing off = %d, want 534 (2000x200)", got)
@@ -900,5 +1388,72 @@ func TestImageResizeFlatPNGStaysTheSmallerPNG(t *testing.T) {
 	}
 	if img.Format != "png" || n > len(raw) {
 		t.Fatalf("output %s %d KB from a %d KB PNG; want the smaller PNG", img.Format, n>>10, len(raw)>>10)
+	}
+}
+
+// screenshotPNG is a 2880x1800 screenshot-like PNG of about 2.6 MB (3.5 MB as base64):
+// a gradient, flat panels, rows of sparse dark "text" pixels and a noisy photo.
+var screenshotPNG = sync.OnceValue(func() []byte {
+	const w, h = 2880, 1800
+	rng := rand.New(rand.NewSource(1))
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			copy(img.Pix[img.PixOffset(x, y):], []uint8{uint8(30 + x*80/w), uint8(40 + y*60/h), uint8(90 + (x+y)*40/(w+h)), 255})
+		}
+	}
+	for k := 0; k < 40; k++ {
+		x0, y0 := rng.Intn(w), rng.Intn(h)
+		panel := image.Rect(x0, y0, x0+100+rng.Intn(600), y0+40+rng.Intn(300))
+		draw.Draw(img, panel, image.NewUniform(color.NRGBA{uint8(rng.Intn(256)), uint8(rng.Intn(256)), uint8(rng.Intn(256)), 255}), image.Point{}, draw.Src)
+	}
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			if (y/14)%2 == 0 && rng.Intn(9) == 0 {
+				v := uint8(rng.Intn(60))
+				copy(img.Pix[img.PixOffset(x, y):], []uint8{v, v, v})
+			}
+		}
+	}
+	for y := 200; y < 560; y++ {
+		for x := 1400; x < 1960; x++ {
+			copy(img.Pix[img.PixOffset(x, y):], []uint8{uint8(rng.Intn(256)), uint8(rng.Intn(256)), uint8(rng.Intn(256))})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		panic(err)
+	}
+	return buf.Bytes()
+})
+
+// BenchmarkImageResizeCacheHit is the cost of a screenshot Claude Code resends every turn.
+func BenchmarkImageResizeCacheHit(b *testing.B) {
+	imageResizeCache.reset()
+	b.Cleanup(imageResizeCache.reset)
+	src := testKiroImage("png", screenshotPNG())
+	if img := src; !resizeKiroImage(&img, testResizeLimits) {
+		b.Fatal("not resized")
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		img := src
+		if !resizeKiroImage(&img, testResizeLimits) {
+			b.Fatal("not resized from the cache")
+		}
+	}
+}
+
+// BenchmarkImageResizeCacheMiss is the cost of a screenshot seen for the first time.
+func BenchmarkImageResizeCacheMiss(b *testing.B) {
+	b.Cleanup(imageResizeCache.reset)
+	src := testKiroImage("png", screenshotPNG())
+	b.ReportAllocs()
+	for b.Loop() {
+		imageResizeCache.reset()
+		img := src
+		if !resizeKiroImage(&img, testResizeLimits) {
+			b.Fatal("not resized")
+		}
 	}
 }
