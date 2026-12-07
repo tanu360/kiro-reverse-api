@@ -76,10 +76,20 @@ func checkKiroPayloadInvariants(t *testing.T, payload *KiroPayload, bodyLen int)
 		if !currentToolResultsMatchLastAssistant(history, currentIDs) {
 			t.Fatalf("current toolResults do not answer the last assistant turn: %s", mustJSON(t, payload.ConversationState))
 		}
-		//! Not asserted: that the request declares a tool. With no tools at all the answered call
-		//! still goes out structured, though tool_choice none narrates it because upstream
-		//! rejects structured blocks without a tool list (TOOL_CONFIG_MISSING), and
-		//! upstream_fixes_test.go expects it kept. Settle that before asserting it here.
+	}
+	//! Upstream rejects structured toolUse / toolResult blocks without a tool list (TOOL_CONFIG_MISSING).
+	if len(declared) == 0 {
+		if len(currentResults) > 0 {
+			t.Fatalf("current toolResults sent with no tool list: %s", mustJSON(t, payload.ConversationState))
+		}
+		for i, entry := range history {
+			if a := entry.AssistantResponseMessage; a != nil && len(a.ToolUses) > 0 {
+				t.Fatalf("history[%d] toolUses sent with no tool list", i)
+			}
+			if u := entry.UserInputMessage; u != nil && u.UserInputMessageContext != nil && len(u.UserInputMessageContext.ToolResults) > 0 {
+				t.Fatalf("history[%d] toolResults sent with no tool list", i)
+			}
+		}
 	}
 	//! JSON escaping can grow text sixfold; below this the request must fit without the
 	//! recent-turn floor that truncation keeps however large it is.
@@ -91,6 +101,7 @@ func checkKiroPayloadInvariants(t *testing.T, payload *KiroPayload, bodyLen int)
 }
 
 var claudeTranslationSeeds = []string{
+	`{"model":"claude-sonnet-4-5","messages":[{"role":"user","content":"go"},{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"a","input":{}}]},{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}]}`,
 	`{"model":"claude-sonnet-4-5","max_tokens":100,"messages":[{"role":"user","content":"hi"}]}`,
 	`{"model":"claude-sonnet-4-5","system":"be brief","messages":[{"role":"assistant","content":"lead"},{"role":"user","content":"hi"}]}`,
 	`{"model":"claude-opus-4-1","tools":[{"name":"get_weather","input_schema":{"type":"object"}}],"messages":[

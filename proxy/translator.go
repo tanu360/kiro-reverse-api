@@ -300,7 +300,7 @@ func ClaudeToKiro(req *ClaudeRequest, thinking bool) *KiroPayload {
 		}
 	}
 	kiroTools, toolNameMap := convertClaudeTools(tools)
-	history, finalContent, keepCurrentToolResults := attachCurrentToolResults(history, currentContent, currentToolResults, choice, structuredToolHistoryNames(kiroTools, toolNameMap))
+	history, finalContent, keepCurrentToolResults := attachCurrentToolResults(history, currentContent, currentToolResults, len(kiroTools) > 0, structuredToolHistoryNames(kiroTools, toolNameMap))
 	if finalContent == "" {
 		if len(currentImages) > 0 {
 			finalContent = normalizeUserContent("", true)
@@ -1324,7 +1324,7 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 		}
 	}
 	kiroTools, toolNameMap := convertOpenAITools(tools)
-	history, finalContent, keepCurrentToolResults := attachCurrentToolResults(history, currentContent, currentToolResults, choice, structuredToolHistoryNames(kiroTools, toolNameMap))
+	history, finalContent, keepCurrentToolResults := attachCurrentToolResults(history, currentContent, currentToolResults, len(kiroTools) > 0, structuredToolHistoryNames(kiroTools, toolNameMap))
 	if finalContent == "" {
 		if len(currentImages) > 0 {
 			finalContent = normalizeUserContent("", true)
@@ -1853,11 +1853,12 @@ func truncateCurrentMessage(payload *KiroPayload) {
 // attachCurrentToolResults decides whether this turn's tool results travel as
 // structured toolResults or as narrated text, and sanitizes history to match.
 // declared comes from structuredToolHistoryNames; nil narrates all earlier tool turns.
-func attachCurrentToolResults(history []KiroHistoryMessage, currentContent string, currentToolResults []KiroToolResult, toolChoice string, declared map[string]string) ([]KiroHistoryMessage, string, bool) {
+func attachCurrentToolResults(history []KiroHistoryMessage, currentContent string, currentToolResults []KiroToolResult, toolsSent bool, declared map[string]string) ([]KiroHistoryMessage, string, bool) {
 	currentToolResultIDs := collectToolResultIDs(currentToolResults)
-	//! tool_choice none sends no tool list, and upstream rejects structured toolUse /
-	//! toolResult blocks without one (TOOL_CONFIG_MISSING), so narrate that turn instead.
-	keep := toolChoice != "none" && currentToolResultsMatchLastAssistant(history, currentToolResultIDs)
+	//! Upstream rejects structured toolUse / toolResult blocks in a request with no tool list
+	//! (TOOL_CONFIG_MISSING): no tools declared, or tool_choice none, which sends none. That
+	//! turn is narrated instead.
+	keep := toolsSent && currentToolResultsMatchLastAssistant(history, currentToolResultIDs)
 	names := historyToolNames(history)
 	if keep {
 		history = sanitizeKiroHistoryForTools(history, currentToolResultIDs, declared)

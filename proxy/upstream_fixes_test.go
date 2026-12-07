@@ -6,10 +6,20 @@ import (
 	"testing"
 )
 
+var readToolClaude = ClaudeTool{Name: "read", InputSchema: map[string]interface{}{"type": "object"}}
+
+func readToolOpenAI() OpenAITool {
+	tool := OpenAITool{Type: "function"}
+	tool.Function.Name = "read"
+	tool.Function.Parameters = map[string]interface{}{"type": "object"}
+	return tool
+}
+
 func TestToolResultImagesAreAttached(t *testing.T) {
 	const imgData = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 	req := &ClaudeRequest{
 		Model: "claude-opus-4.8",
+		Tools: []ClaudeTool{readToolClaude},
 		Messages: []ClaudeMessage{
 			{Role: "user", Content: "read this image"},
 			{
@@ -87,6 +97,7 @@ func TestOpenAIToolResultImageAttachedToCurrentMessage(t *testing.T) {
 	const dataURL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 	req := &OpenAIRequest{
 		Model: "claude-sonnet-4.5",
+		Tools: []OpenAITool{readToolOpenAI()},
 		Messages: []OpenAIMessage{
 			{Role: "user", Content: "look at the file"},
 			{Role: "assistant", ToolCalls: []ToolCall{testToolCall("call_img", "read", `{"path":"a.png"}`)}},
@@ -114,6 +125,7 @@ func TestClaudeToolResultPreservesMixedTextAndImage(t *testing.T) {
 	const imgData = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 	req := &ClaudeRequest{
 		Model: "claude-opus-4.8",
+		Tools: []ClaudeTool{readToolClaude},
 		Messages: []ClaudeMessage{
 			{Role: "user", Content: "inspect"},
 			{
@@ -376,4 +388,75 @@ func testToolCall(id, name, args string) ToolCall {
 	tc.Function.Name = name
 	tc.Function.Arguments = args
 	return tc
+}
+
+// Kiro answers 400 TOOL_CONFIG_MISSING to toolUse / toolResult blocks in a request with no tool
+// list, as a client sends when it summarizes or compacts a conversation that used tools. The
+// whole exchange is narrated instead, and a tool result's image still rides on the current message.
+func TestToolHistoryWithoutToolsIsNarrated(t *testing.T) {
+	const imgData = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+	const dataURL = "data:image/png;base64," + imgData
+	claude := func(tools []ClaudeTool, choice interface{}) *KiroPayload {
+		return ClaudeToKiro(&ClaudeRequest{
+			Model:      "claude-sonnet-4.5",
+			Tools:      tools,
+			ToolChoice: choice,
+			Messages: []ClaudeMessage{
+				{Role: "user", Content: "inspect"},
+				{Role: "assistant", Content: []interface{}{
+					map[string]interface{}{"type": "tool_use", "id": "tool_1", "name": "read", "input": map[string]interface{}{"path": "a.png"}},
+				}},
+				{Role: "user", Content: []interface{}{
+					map[string]interface{}{"type": "tool_result", "tool_use_id": "tool_1", "content": []interface{}{
+						map[string]interface{}{"type": "text", "text": "OCR_MARKER_42"},
+						map[string]interface{}{"type": "image", "source": map[string]interface{}{"type": "base64", "media_type": "image/png", "data": imgData}},
+					}},
+				}},
+			},
+		}, false)
+	}
+	openai := func(tools []OpenAITool, choice interface{}) *KiroPayload {
+		return OpenAIToKiro(&OpenAIRequest{
+			Model:      "claude-sonnet-4.5",
+			Tools:      tools,
+			ToolChoice: choice,
+			Messages: []OpenAIMessage{
+				{Role: "user", Content: "inspect"},
+				{Role: "assistant", ToolCalls: []ToolCall{testToolCall("tool_1", "read", `{"path":"a.png"}`)}},
+				{Role: "tool", ToolCallID: "tool_1", Content: []interface{}{
+					map[string]interface{}{"type": "text", "text": "OCR_MARKER_42"},
+					map[string]interface{}{"type": "image_url", "image_url": map[string]interface{}{"url": dataURL}},
+				}},
+			},
+		}, false)
+	}
+	cases := []struct {
+		name    string
+		payload *KiroPayload
+	}{
+		{"claude, no tools", claude(nil, nil)},
+		{"claude, tool_choice none", claude([]ClaudeTool{readToolClaude}, map[string]interface{}{"type": "none"})},
+		{"openai, no tools", openai(nil, nil)},
+		{"openai, tool_choice none", openai([]OpenAITool{readToolOpenAI()}, "none")},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := json.Marshal(tc.payload)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, field := range []string{`"toolUses"`, `"toolResults"`, `"tools"`} {
+				if strings.Contains(string(raw), field) {
+					t.Fatalf("payload without a tool list carries %s: %s", field, raw)
+				}
+			}
+			cur := tc.payload.ConversationState.CurrentMessage.UserInputMessage
+			if len(cur.Images) != 1 || cur.Images[0].Source.Bytes != imgData {
+				t.Fatalf("tool result image not on the current message: %+v", cur.Images)
+			}
+			if n := strings.Count(string(raw), "OCR_MARKER_42"); n != 1 {
+				t.Fatalf("tool result text appears %d times, want 1: %s", n, raw)
+			}
+		})
+	}
 }
