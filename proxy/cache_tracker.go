@@ -467,34 +467,27 @@ func buildCachePreludeBlock(req *ClaudeRequest) cacheablePromptBlock {
 func appendSystemCacheBlocks(blocks *[]cacheablePromptBlock, system interface{}) {
 	switch v := system.(type) {
 	case string:
-		appendPromptBlock(blocks, map[string]interface{}{
-			"kind":         "system",
-			"system_index": 0,
-			"block": map[string]interface{}{
-				"type": "text",
-				"text": v,
-			},
-		}, false)
+		appendSystemPromptBlock(blocks, 0, map[string]interface{}{"type": "text", "text": v})
 	case []interface{}:
 		for i, block := range v {
-			appendPromptBlock(blocks, map[string]interface{}{
-				"kind":         "system",
-				"system_index": i,
-				"block":        block,
-			}, false)
-		}
-	case []string:
-		for i, block := range v {
-			appendPromptBlock(blocks, map[string]interface{}{
-				"kind":         "system",
-				"system_index": i,
-				"block": map[string]interface{}{
-					"type": "text",
-					"text": block,
-				},
-			}, false)
+			appendSystemPromptBlock(blocks, i, block)
 		}
 	}
+}
+
+func appendSystemPromptBlock(blocks *[]cacheablePromptBlock, index int, block interface{}) {
+	//! Billing headers drift per request and must not affect prompt-cache fingerprints; they
+	//! still count, as the request estimate counts them. Only the system prompt's: a message
+	//! block that starts like one is the user's text, and Kiro gets it.
+	if isAnthropicBillingHeaderBlock(block) {
+		*blocks = append(*blocks, cacheablePromptBlock{Tokens: estimateClaudeValueTokens(block)})
+		return
+	}
+	appendPromptBlock(blocks, map[string]interface{}{
+		"kind":         "system",
+		"system_index": index,
+		"block":        block,
+	}, false)
 }
 
 func appendMessageCacheBlocks(blocks *[]cacheablePromptBlock, messageIndex int, msg ClaudeMessage) {
@@ -540,13 +533,6 @@ func appendPromptBlock(blocks *[]cacheablePromptBlock, wrapper map[string]interf
 	ttl := normalizePromptCacheTTL(extractPromptCacheTTL(blockValue))
 
 	tokens := estimateClaudeValueTokens(blockValue)
-
-	//! Billing headers drift per request and must not affect prompt-cache fingerprints; they
-	//! still count, as the request estimate counts them.
-	if isAnthropicBillingHeaderBlock(blockValue) {
-		*blocks = append(*blocks, cacheablePromptBlock{Tokens: tokens})
-		return
-	}
 
 	var inline cacheInlineData
 	wrapper = stripCachePositionKeys(wrapper)

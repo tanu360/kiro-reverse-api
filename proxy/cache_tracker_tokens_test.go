@@ -73,8 +73,24 @@ func TestPromptCacheProfileCountsTheRequestEstimate(t *testing.T) {
 			{Role: "user", Content: "And with \"-v\"?"},
 		},
 	}
+	thinkingHistory := claudeCodeTextTurn(3)
+	thinkingHistory.Messages[1].Content = append([]interface{}{
+		map[string]interface{}{"type": "thinking", "thinking": "The loop runs \"twice\": once here, once in init().", "signature": "EqQBCkYIBxgCKkDx"},
+		map[string]interface{}{"type": "redacted_thinking", "data": "EmwKAhgBEgy3va3pzix/LafPsn4aDFIT2Xlxh0L5L8rLVyIwxtE3rAFBa8cr"},
+	}, thinkingHistory.Messages[1].Content.([]interface{})...)
+	//! A marker only mid-history: the message ends after it are breakpoints too.
+	midHistory := claudeCodeTextTurn(3)
+	midHistory.System = midHistory.System.([]interface{})[1].(map[string]interface{})["text"]
+	for _, msg := range midHistory.Messages {
+		for _, block := range msg.Content.([]interface{}) {
+			delete(block.(map[string]interface{}), "cache_control")
+		}
+	}
+	midHistory.Messages[2].Content.([]interface{})[0].(map[string]interface{})["cache_control"] = ephemeralCacheControl()
 	cases := map[string]*ClaudeRequest{
 		"string system and content": stringSystem,
+		"thinking in history":       thinkingHistory,
+		"marker only mid-history":   midHistory,
 		"thinking":                  cloneClaudeRequestForThinking(claudeCodeTextTurn(2), true),
 		"screenshots":               claudeCodeScreenshotTurn([]interface{}{cacheImageBlock("image/png", seededPNG(t, 600, 400, 1))}),
 		"documents":                 claudeCodeScreenshotTurn([]interface{}{cacheDocumentBlock("application/pdf", seededPDF(10<<10, 1))}),

@@ -106,6 +106,9 @@ func validateClaudeRequestShape(req *ClaudeRequest) string {
 	if msg := validateClaudeMessageRoles(req.Messages); msg != "" {
 		return msg
 	}
+	if msg := validateClaudeSystem(req.System); msg != "" {
+		return msg
+	}
 	if msg := validateClaudeMessageContent(req.Messages); msg != "" {
 		return msg
 	}

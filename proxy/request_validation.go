@@ -44,6 +44,20 @@ func validateClaudeMessageContent(messages []ClaudeMessage) string {
 	return ""
 }
 
+// validateClaudeSystem names a system prompt that is neither a string nor an array of blocks,
+// as the Messages API does. The translator and the cache profile read only those shapes: a
+// single block object, or a bare string in the array, was dropped without a word, yet counted
+// in the input estimate.
+func validateClaudeSystem(system interface{}) string {
+	if !isTextOrList(system) {
+		return fmt.Sprintf("system must be a string or an array of text blocks, not %s", jsonValueKind(system))
+	}
+	if j, part := firstNonObjectPart(system); j >= 0 {
+		return fmt.Sprintf("system.%d must be an object, not %s", j, jsonValueKind(part))
+	}
+	return ""
+}
+
 // validateOpenAIMessageRoles names a message whose role Chat Completions does not have, or
 // whose content is neither a string nor an array of content parts. Each role it accepts is
 // written back without the spaces around it, as validateClaudeMessageRoles does.
@@ -137,6 +151,9 @@ func validateClaudeCountTokensShape(req *ClaudeRequest) string {
 		return "messages must not be empty"
 	}
 	if msg := validateClaudeMessageRoles(req.Messages); msg != "" {
+		return msg
+	}
+	if msg := validateClaudeSystem(req.System); msg != "" {
 		return msg
 	}
 	return validateClaudeMessageContent(req.Messages)

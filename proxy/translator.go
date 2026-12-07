@@ -572,16 +572,6 @@ func prependThinkingSystem(system interface{}) interface{} {
 		blocks = append(blocks, thinkingBlock)
 		blocks = append(blocks, v...)
 		return blocks
-	case []string:
-		blocks := make([]interface{}, 0, len(v)+1)
-		blocks = append(blocks, thinkingBlock)
-		for _, block := range v {
-			blocks = append(blocks, map[string]interface{}{
-				"type": "text",
-				"text": block,
-			})
-		}
-		return blocks
 	default:
 		return []interface{}{thinkingBlock}
 	}
@@ -594,8 +584,6 @@ func hasClaudeSystemContent(system interface{}) bool {
 	case string:
 		return v != ""
 	case []interface{}:
-		return len(v) > 0
-	case []string:
 		return len(v) > 0
 	default:
 		return true
