@@ -13,7 +13,9 @@ import (
 //! into the tools form before the checks, as LiteLLM maps it for providers without it, so the
 //! checks, the translator and the token estimate read one shape. LiteLLM gives each call and
 //! result a random ID, which never pair; here a call's ID comes from its message's position,
-//! and the function message after it with the same name answers it.
+//! and a function message with the same name in the run of function messages right after the
+//! call answers it. Names are compared trimmed, as convertOpenAITools trims tool names, and an
+//! empty name never pairs.
 
 // OpenAIFunctionCall is an assistant message's legacy function_call.
 type OpenAIFunctionCall struct {
@@ -25,7 +27,7 @@ type OpenAIFunctionCall struct {
 // assistant function_call into a tool call and a function message into its tool result. A
 // function message no call waits for keeps no ID and is narrated with its name. It returns a
 // validation message for a request that mixes the two forms or sends a function_call OpenAI
-// never took.
+// never took. An assistant function_call with no name is kept, as a tool call with no name is.
 func applyLegacyFunctionCalling(req *OpenAIRequest) string {
 	if len(req.Functions) > 0 {
 		//! With both, the reply could hold function_call or tool_calls; the client could not
@@ -52,27 +54,39 @@ func applyLegacyFunctionCalling(req *OpenAIRequest) string {
 		req.FunctionCall = nil
 	}
 
+	// waitingID and waitingName are the call the function messages right after it may answer.
 	var waitingID, waitingName string
 	for i := range req.Messages {
 		msg := &req.Messages[i]
-		switch strings.TrimSpace(msg.Role) {
-		case "assistant":
+		role := strings.TrimSpace(msg.Role)
+		if msg.FunctionCall != nil && role != "assistant" {
+			return fmt.Sprintf("messages[%d].function_call is only allowed on an assistant message", i)
+		}
+		if role != "function" {
 			waitingID, waitingName = "", ""
-			if call := msg.FunctionCall; call != nil {
-				tc := ToolCall{ID: fmt.Sprintf("call_function_%d", i), Type: "function"}
-				tc.Function.Name, tc.Function.Arguments = call.Name, call.Arguments
-				msg.ToolCalls = append(msg.ToolCalls, tc)
-				msg.FunctionCall = nil
-				waitingID, waitingName = tc.ID, call.Name
+		}
+		switch role {
+		case "assistant":
+			call := msg.FunctionCall
+			if call == nil {
+				continue
+			}
+			//! The call's ID would sit among the client's own and could repeat one of them.
+			if len(msg.ToolCalls) > 0 {
+				return fmt.Sprintf("messages[%d].function_call and tool_calls cannot both be set", i)
+			}
+			tc := ToolCall{ID: fmt.Sprintf("call_function_%d", i), Type: "function"}
+			tc.Function.Name, tc.Function.Arguments = strings.TrimSpace(call.Name), call.Arguments
+			msg.ToolCalls = []ToolCall{tc}
+			msg.FunctionCall = nil
+			if tc.Function.Name != "" {
+				waitingID, waitingName = tc.ID, tc.Function.Name
 			}
 		case "function":
 			msg.Role = "tool"
+			msg.Name = strings.TrimSpace(msg.Name)
 			if msg.ToolCallID == "" && waitingID != "" && msg.Name == waitingName {
 				msg.ToolCallID, waitingID = waitingID, ""
-			}
-		default:
-			if msg.FunctionCall != nil {
-				return fmt.Sprintf("messages[%d].function_call is only allowed on an assistant message", i)
 			}
 		}
 	}

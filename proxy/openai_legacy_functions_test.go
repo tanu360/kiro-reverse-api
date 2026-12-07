@@ -199,6 +199,8 @@ func TestLegacyFunctionCallingRejectsWhatItCannotMap(t *testing.T) {
 		{"function_call required", legacyWeatherFunctions + `,"function_call":"required",` + question, "function_call", "function_call must be"},
 		{"function_call undeclared", legacyWeatherFunctions + `,"function_call":{"name":"get_time"},` + question, "function_call", "function_call names an undeclared function"},
 		{"function_call on a user message", `"messages":[{"role":"user","content":"hi","function_call":{"name":"get_weather","arguments":"{}"}}]`, "messages", "messages[0].function_call is only allowed on an assistant message"},
+		{"function_call on a function message", legacyWeatherFunctions + `,"messages":[{"role":"user","content":"hi"},{"role":"function","name":"get_weather","content":"31C","function_call":{"name":"get_weather","arguments":"{}"}}]`, "messages", "messages[1].function_call is only allowed on an assistant message"},
+		{"function_call with tool_calls", legacyWeatherFunctions + `,"messages":[{"role":"user","content":"hi"},{"role":"assistant","function_call":{"name":"get_weather","arguments":"{}"},"tool_calls":[{"id":"call_function_1","type":"function","function":{"name":"get_weather","arguments":"{}"}}]},{"role":"user","content":"go"}]`, "messages", "messages[1].function_call and tool_calls cannot both be set"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -338,34 +340,191 @@ func TestToolsReplyKeepsToolCalls(t *testing.T) {
 }
 
 // The legacy form and the tools form it maps onto are the same request to every reader: the
-// translator and the token estimate.
+// translator and the token estimate. Bad arguments, a reply's text next to its call and a
+// result that is null or a list of parts read as they do in the tools form.
 func TestLegacyFunctionCallingReadsLikeTheToolsForm(t *testing.T) {
-	legacy := `{"model":"claude-sonnet-4.5",` + legacyWeatherFunctions + `,"function_call":"auto","messages":[` + legacyWeatherRound + `]}`
-	tools := `{"model":"claude-sonnet-4.5","tools":[{"type":"function","function":{"name":"get_weather","description":"Current weather","parameters":{"type":"object","properties":{"city":{"type":"string"}}}}}],"tool_choice":"auto","messages":[
+	cases := []struct {
+		name               string
+		reply              interface{}
+		arguments          string
+		result             interface{}
+		wantResultInKiroAs string
+	}{
+		{"result", nil, `{"city":"Delhi"}`, "WEATHER_RESULT_31C", "WEATHER_RESULT_31C"},
+		{"text next to the call", "Let me check.", `{"city":"Delhi"}`, "WEATHER_RESULT_31C", "WEATHER_RESULT_31C"},
+		{"arguments not JSON", nil, `not json`, "WEATHER_RESULT_31C", "WEATHER_RESULT_31C"},
+		{"null result", nil, `{"city":"Delhi"}`, nil, ""},
+		{"result in parts", nil, `{"city":"Delhi"}`, []interface{}{map[string]interface{}{"type": "text", "text": "WEATHER_"}, map[string]interface{}{"type": "text", "text": "31C"}}, "WEATHER_31C"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			legacy := map[string]interface{}{
+				"model":         "claude-sonnet-4.5",
+				"function_call": "auto",
+				"functions":     []interface{}{map[string]interface{}{"name": "get_weather", "description": "Current weather", "parameters": map[string]interface{}{"type": "object"}}},
+				"messages": []interface{}{
+					map[string]interface{}{"role": "user", "content": "Weather in Delhi?"},
+					map[string]interface{}{"role": "assistant", "content": tc.reply, "function_call": map[string]interface{}{"name": "get_weather", "arguments": tc.arguments}},
+					map[string]interface{}{"role": "function", "name": "get_weather", "content": tc.result},
+				},
+			}
+			tools := map[string]interface{}{
+				"model":       "claude-sonnet-4.5",
+				"tool_choice": "auto",
+				"tools":       []interface{}{map[string]interface{}{"type": "function", "function": map[string]interface{}{"name": "get_weather", "description": "Current weather", "parameters": map[string]interface{}{"type": "object"}}}},
+				"messages": []interface{}{
+					map[string]interface{}{"role": "user", "content": "Weather in Delhi?"},
+					map[string]interface{}{"role": "assistant", "content": tc.reply, "tool_calls": []interface{}{map[string]interface{}{"id": "call_function_1", "type": "function", "function": map[string]interface{}{"name": "get_weather", "arguments": tc.arguments}}}},
+					map[string]interface{}{"role": "tool", "tool_call_id": "call_function_1", "content": tc.result},
+				},
+			}
+			var legacyReq, toolsReq OpenAIRequest
+			if err := json.Unmarshal(mustJSON(t, legacy), &legacyReq); err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(mustJSON(t, tools), &toolsReq); err != nil {
+				t.Fatal(err)
+			}
+			if msg := applyLegacyFunctionCalling(&legacyReq); msg != "" {
+				t.Fatal(msg)
+			}
+			if msg := validateOpenAIRequestShape(&legacyReq); msg != "" {
+				t.Fatalf("validate: %s", msg)
+			}
+			if got, want := estimateOpenAIRequestInputTokens(&legacyReq), estimateOpenAIRequestInputTokens(&toolsReq); got != want {
+				t.Fatalf("legacy estimate %d, tools estimate %d", got, want)
+			}
+			legacyPayload, toolsPayload := OpenAIToKiro(&legacyReq, false), OpenAIToKiro(&toolsReq, false)
+			if got, want := mustJSON(t, legacyPayload.ConversationState.History), mustJSON(t, toolsPayload.ConversationState.History); string(got) != string(want) {
+				t.Fatalf("legacy history %s\ntools history %s", got, want)
+			}
+			legacyCtx := legacyPayload.ConversationState.CurrentMessage.UserInputMessage.UserInputMessageContext
+			toolsCtx := toolsPayload.ConversationState.CurrentMessage.UserInputMessage.UserInputMessageContext
+			if got, want := mustJSON(t, legacyCtx), mustJSON(t, toolsCtx); string(got) != string(want) {
+				t.Fatalf("legacy context %s\ntools context %s", got, want)
+			}
+			if len(legacyCtx.ToolResults) != 1 || legacyCtx.ToolResults[0].Content[0].Text != tc.wantResultInKiroAs {
+				t.Fatalf("result reached Kiro as %s, want %q", mustJSON(t, legacyCtx.ToolResults), tc.wantResultInKiroAs)
+			}
+		})
+	}
+}
+
+// Only function messages right after the call answer it: one after another turn is narrated
+// with its name, and the call is left unanswered.
+func TestLegacyFunctionResultAfterAnotherTurnIsNarrated(t *testing.T) {
+	body := `{"model":"claude-sonnet-4.5",` + legacyWeatherFunctions + `,"messages":[
 		{"role":"user","content":"Weather in Delhi?"},
-		{"role":"assistant","content":null,"tool_calls":[{"id":"call_function_1","type":"function","function":{"name":"get_weather","arguments":"{\"city\":\"Delhi\"}"}}]},
-		{"role":"tool","tool_call_id":"call_function_1","name":"get_weather","content":"WEATHER_RESULT_31C"}]}`
-	var legacyReq, toolsReq OpenAIRequest
-	if err := json.Unmarshal([]byte(legacy), &legacyReq); err != nil {
+		{"role":"assistant","content":null,"function_call":{"name":"get_weather","arguments":"{}"}},
+		{"role":"user","content":"wait"},
+		{"role":"function","name":"get_weather","content":"LATE_RESULT"}]}`
+	var req OpenAIRequest
+	if err := json.Unmarshal([]byte(body), &req); err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal([]byte(tools), &toolsReq); err != nil {
-		t.Fatal(err)
-	}
-	if msg := applyLegacyFunctionCalling(&legacyReq); msg != "" {
+	if msg := applyLegacyFunctionCalling(&req); msg != "" {
 		t.Fatal(msg)
 	}
-	if got, want := estimateOpenAIRequestInputTokens(&legacyReq), estimateOpenAIRequestInputTokens(&toolsReq); got != want {
-		t.Fatalf("legacy estimate %d, tools estimate %d", got, want)
+	if id := req.Messages[3].ToolCallID; id != "" {
+		t.Fatalf("function message after a user turn answers %q", id)
 	}
-	legacyPayload, toolsPayload := OpenAIToKiro(&legacyReq, false), OpenAIToKiro(&toolsReq, false)
-	if got, want := mustJSON(t, legacyPayload.ConversationState.History), mustJSON(t, toolsPayload.ConversationState.History); string(got) != string(want) {
-		t.Fatalf("legacy history %s\ntools history %s", got, want)
+	current := chatRequestToKiro(t, body).ConversationState.CurrentMessage.UserInputMessage
+	if !strings.Contains(current.Content, "[get_weather] LATE_RESULT") {
+		t.Fatalf("late result missing or unnamed: %q", current.Content)
 	}
-	legacyCtx := legacyPayload.ConversationState.CurrentMessage.UserInputMessage.UserInputMessageContext
-	toolsCtx := toolsPayload.ConversationState.CurrentMessage.UserInputMessage.UserInputMessageContext
-	if got, want := mustJSON(t, legacyCtx), mustJSON(t, toolsCtx); string(got) != string(want) {
-		t.Fatalf("legacy context %s\ntools context %s", got, want)
+	if ctx := current.UserInputMessageContext; ctx != nil && len(ctx.ToolResults) > 0 {
+		t.Fatalf("late result sent as a structured result: %s", mustJSON(t, current))
+	}
+}
+
+// Names are compared without the spaces around them, and an empty name never pairs. An
+// assistant function_call with no name is accepted, as a tool call with no name is.
+func TestLegacyFunctionNamesPairTrimmedAndNeverEmpty(t *testing.T) {
+	req := OpenAIRequest{Messages: []OpenAIMessage{
+		{Role: "user", Content: "q"},
+		{Role: "assistant", FunctionCall: &OpenAIFunctionCall{Name: " get_weather ", Arguments: "{}"}},
+		{Role: "function", Name: "get_weather ", Content: "31C"},
+		{Role: "assistant", FunctionCall: &OpenAIFunctionCall{Name: "", Arguments: "{}"}},
+		{Role: "function", Content: "nameless"},
+	}}
+	if msg := applyLegacyFunctionCalling(&req); msg != "" {
+		t.Fatal(msg)
+	}
+	if call := req.Messages[1].ToolCalls[0]; call.Function.Name != "get_weather" || req.Messages[2].ToolCallID != call.ID || req.Messages[2].Name != "get_weather" {
+		t.Fatalf("trimmed names did not pair: call %+v result %+v", call, req.Messages[2])
+	}
+	if id := req.Messages[4].ToolCallID; id != "" {
+		t.Fatalf("a nameless result answers the nameless call %q", id)
+	}
+}
+
+// With functions declared, a reply without a call is plain text with finish_reason "stop".
+func TestLegacyFunctionsTextReply(t *testing.T) {
+	h, _ := capturingKiroHandler(t, func() [][]byte {
+		return [][]byte{answerFrame(t, "Hello."), meteringFrame(t)}
+	})
+	question := `"messages":[{"role":"user","content":"Hi"}]`
+
+	rec := postOK(t, h, "/v1/chat/completions", `{"model":"claude-sonnet-4.5",`+legacyWeatherFunctions+`,`+question+`}`)
+	var resp struct {
+		Choices []struct {
+			Message      map[string]interface{} `json:"message"`
+			FinishReason string                 `json:"finish_reason"`
+		} `json:"choices"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	message := resp.Choices[0].Message
+	_, hasCall := message["function_call"]
+	_, hasTools := message["tool_calls"]
+	if resp.Choices[0].FinishReason != "stop" || message["content"] != "Hello." || hasCall || hasTools {
+		t.Fatalf("text reply changed: %s", rec.Body.String())
+	}
+
+	rec = postOK(t, h, "/v1/chat/completions", `{"model":"claude-sonnet-4.5","stream":true,`+legacyWeatherFunctions+`,`+question+`}`)
+	chunks, done := chatStreamChunks(t, rec.Body.String())
+	finish, text := "", ""
+	for _, chunk := range chunks {
+		for _, choice := range chunk.Choices {
+			if _, ok := choice.Delta["function_call"]; ok {
+				t.Fatalf("text stream sent function_call: %s", rec.Body.String())
+			}
+			if content, ok := choice.Delta["content"].(string); ok {
+				text += content
+			}
+			if choice.FinishReason != nil {
+				finish = *choice.FinishReason
+			}
+		}
+	}
+	if !done || finish != "stop" || text != "Hello." {
+		t.Fatalf("done %v finish %q text %q: %s", done, finish, text, rec.Body.String())
+	}
+}
+
+// stream_options.include_usage still sends the usage chunk after a legacy function_call.
+func TestLegacyFunctionsStreamIncludeUsage(t *testing.T) {
+	h, _ := capturingKiroHandler(t, twoWeatherCallsUpstream(t))
+	rec := postOK(t, h, "/v1/chat/completions", `{"model":"claude-sonnet-4.5","stream":true,"stream_options":{"include_usage":true},`+legacyWeatherFunctions+`,"messages":[{"role":"user","content":"Weather in Delhi?"}]}`)
+	chunks, done := chatStreamChunks(t, rec.Body.String())
+	if !done || len(chunks) < 2 {
+		t.Fatalf("stream did not finish: %s", rec.Body.String())
+	}
+	calls, finish := 0, ""
+	for _, chunk := range chunks {
+		for _, choice := range chunk.Choices {
+			if _, ok := choice.Delta["function_call"]; ok {
+				calls++
+			}
+			if choice.FinishReason != nil {
+				finish = *choice.FinishReason
+			}
+		}
+	}
+	last := chunks[len(chunks)-1]
+	if calls != 1 || finish != "function_call" || len(last.Choices) != 0 || last.Usage == nil || last.Usage.TotalTokens == 0 {
+		t.Fatalf("calls %d finish %q last chunk %+v: %s", calls, finish, last, rec.Body.String())
 	}
 }
 
