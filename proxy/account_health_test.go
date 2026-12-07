@@ -586,6 +586,10 @@ func TestAuthFailureOnAdminDisabledAccountStaysAdminDisabled(t *testing.T) {
 // stayed silent read as on while no request reached it.
 func TestEnablingSilencedAccountClearsSilent(t *testing.T) {
 	p := setupHealTest(t, config.Account{ID: "quiet", Email: "q@example.com", AccessToken: "t", Silent: true, SilentReason: "manual", SilentTime: 1})
+	//! Turning it on starts a model refresh, which must not reach the real Kiro.
+	stubRestTransport(t, func(*http.Request) (*http.Response, error) {
+		return jsonResponse(http.StatusUnauthorized, `{"message":"The bearer token included in the request is invalid."}`), nil
+	})
 	h := &Handler{pool: p}
 	rec := httptest.NewRecorder()
 	h.apiUpdateAccount(rec, httptest.NewRequest(http.MethodPut, "/admin/api/accounts/quiet", strings.NewReader(`{"enabled":true}`)), "quiet")

@@ -542,7 +542,9 @@ func (h *Handler) replaceRelogin(ctx context.Context, targetID string, incoming 
 	forgetProfileLookups(&before)
 	forgetProfileLookups(&saved)
 	logger.Infof("[Relogin] %s (%s) replaced=%t", saved.Email, saved.ID, outcome.identityReplaced)
-	go reloginVerify(h, saved)
+	//! Read before the goroutine starts: a test puts its stand-in back once this request returns.
+	verify := reloginVerify
+	backgroundAccountWork.Go(func() { verify(h, saved) })
 	return outcome, nil
 }
 

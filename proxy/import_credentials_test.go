@@ -108,8 +108,8 @@ func TestApiImportCredentialsUsesUpstreamExpiresAt(t *testing.T) {
 
 // stubImportNetwork blocks every outbound call an API key import could make.
 // OAuth refresh must never run for an API key, so reaching it fails the test.
-// The returned channel receives the Authorization header of the background
-// model-list request, which lets a test wait for that goroutine to finish.
+// The returned channel receives the Authorization header of each Kiro REST
+// call, which is the background model-list request of an import.
 func stubImportNetwork(t *testing.T) <-chan string {
 	t.Helper()
 	t.Cleanup(installCleanAuthClient(t))
@@ -122,9 +122,7 @@ func stubImportNetwork(t *testing.T) <-chan string {
 	auth.SetOIDCTokenURLForTest(func(string) string { return refresh.URL })
 	t.Cleanup(func() { auth.SetOIDCTokenURLForTest(oldOIDC) })
 
-	//! The stub is the package's one REST client, so a background refresh another test started can
-	//! land here too. The send never blocks on a full buffer, and waitForModelRefresh skips calls
-	//! it is not waiting for.
+	//! The send never blocks: a test that never waits for its refreshes leaves the calls unread.
 	modelCalls := make(chan string, 64)
 	stubRestTransport(t, func(req *http.Request) (*http.Response, error) {
 		select {
@@ -143,32 +141,21 @@ func importCredentials(h *Handler, body string) *httptest.ResponseRecorder {
 	return rec
 }
 
-// waitForModelRefresh waits for a REST call that carries wantAuth. Calls with another
-// Authorization are a refresh some earlier test left running, and are skipped.
+// waitForModelRefresh waits for the background model refresh of an import and checks that
+// every REST call since the last wait carried wantAuth.
 func waitForModelRefresh(t *testing.T, calls <-chan string, wantAuth string) {
 	t.Helper()
-	deadline := time.After(5 * time.Second)
-	var others []string
-	for {
-		select {
-		case got := <-calls:
-			if got == wantAuth {
-				return
-			}
-			others = append(others, got)
-		case <-deadline:
-			t.Fatalf("expected a background model refresh with Authorization %q; saw only %q", wantAuth, others)
-		}
+	backgroundAccountWork.Wait()
+	var got []string
+	for len(calls) > 0 {
+		got = append(got, <-calls)
 	}
-}
-
-// drainModelCalls drops the calls received so far, so the next wait sees only later ones.
-func drainModelCalls(calls <-chan string) {
-	for {
-		select {
-		case <-calls:
-		default:
-			return
+	if len(got) == 0 {
+		t.Fatalf("expected a background model refresh with Authorization %q; saw none", wantAuth)
+	}
+	for _, call := range got {
+		if call != wantAuth {
+			t.Fatalf("background model refresh calls carried %q, want only %q", got, wantAuth)
 		}
 	}
 }

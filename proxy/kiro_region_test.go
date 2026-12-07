@@ -23,10 +23,16 @@ func clearProfileArnResolutionCooldowns() {
 	})
 }
 
+// stubRestTransport answers the test's Kiro REST calls with fn until the test ends, including
+// the calls of account work its requests left running in the background.
 func stubRestTransport(t *testing.T, fn roundTripFunc) {
 	t.Helper()
 	kiroRestHttpStore.Store(&http.Client{Transport: fn})
-	t.Cleanup(func() { InitKiroHttpClient("") })
+	t.Cleanup(func() {
+		//! Wait before putting the real client back: it would carry a refresh still running to Kiro.
+		backgroundAccountWork.Wait()
+		InitKiroHttpClient("")
+	})
 }
 
 func jsonResponse(status int, body string) *http.Response {

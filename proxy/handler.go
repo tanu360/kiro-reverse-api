@@ -792,6 +792,22 @@ func (h *Handler) sweepModelsCache() {
 	}
 }
 
+// backgroundAccountWork tracks the account work an admin request starts and does not wait
+// for: the model list fetched after an add, an enable or an import, and the check after a
+// re-login. It talks to Kiro through the package's shared clients and writes the config, so
+// tests wait for it before they put back the clients and remove the data folder.
+var backgroundAccountWork sync.WaitGroup
+
+// refreshAccountModelsInBackground fetches the account's model list without making the
+// request wait for it. what names the account in the failure log ("new account").
+func (h *Handler) refreshAccountModelsInBackground(account config.Account, what string) {
+	backgroundAccountWork.Go(func() {
+		if err := h.fetchAndCacheAccountModels(&account); err != nil {
+			logger.Warnf("[ModelsCache] Auto-refresh failed for %s %s: %v", what, account.Email, err)
+		}
+	})
+}
+
 func (h *Handler) fetchAndCacheAccountModels(account *config.Account) error {
 	if err := h.ensureValidToken(account); err != nil {
 		return &tokenRefreshError{prefix: "token refresh failed", err: err}
@@ -2905,11 +2921,7 @@ func (h *Handler) apiAddAccount(w http.ResponseWriter, r *http.Request) {
 	h.pool.Reload()
 
 	if stored.Enabled && stored.AccessToken != "" {
-		go func(acc config.Account) {
-			if err := h.fetchAndCacheAccountModels(&acc); err != nil {
-				logger.Warnf("[ModelsCache] Auto-refresh failed for new account %s: %v", acc.Email, err)
-			}
-		}(stored)
+		h.refreshAccountModelsInBackground(stored, "new account")
 	}
 	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "id": stored.ID, "updated": updated})
 }
@@ -3028,11 +3040,7 @@ func (h *Handler) apiUpdateAccount(w http.ResponseWriter, r *http.Request, id st
 	h.pool.Reload()
 
 	if !wasInRotation && config.InRotation(*existing) && existing.AccessToken != "" {
-		go func(acc config.Account) {
-			if err := h.fetchAndCacheAccountModels(&acc); err != nil {
-				logger.Warnf("[ModelsCache] Auto-refresh failed for re-enabled account %s: %v", acc.Email, err)
-			}
-		}(*existing)
+		h.refreshAccountModelsInBackground(*existing, "re-enabled account")
 	}
 	json.NewEncoder(w).Encode(map[string]bool{"success": true})
 }
@@ -3241,11 +3249,7 @@ func (h *Handler) batchSetEnabled(w http.ResponseWriter, ids []string, enabled b
 	h.pool.Reload()
 
 	for _, acc := range toRefreshModels {
-		go func(a config.Account) {
-			if err := h.fetchAndCacheAccountModels(&a); err != nil {
-				logger.Warnf("[ModelsCache] Auto-refresh failed for batch-enabled account %s: %v", a.Email, err)
-			}
-		}(acc)
+		h.refreshAccountModelsInBackground(acc, "batch-enabled account")
 	}
 	count, failed := countResults(results)
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -3854,11 +3858,7 @@ func (h *Handler) importKiroAPIKeyAccount(w http.ResponseWriter, account config.
 	}
 
 	h.pool.Reload()
-	go func(acc config.Account) {
-		if err := h.fetchAndCacheAccountModels(&acc); err != nil {
-			logger.Warnf("[ModelsCache] Auto-refresh failed for new API key account %s: %v", acc.Email, err)
-		}
-	}(stored)
+	h.refreshAccountModelsInBackground(stored, "new API key account")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"account": accountSavedRef(stored, updated),
