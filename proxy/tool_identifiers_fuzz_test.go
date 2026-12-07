@@ -92,6 +92,8 @@ func FuzzConvertToolNames(f *testing.F) {
 		"mcp__server__" + strings.Repeat("x", 60) + "\nmcp__other__" + strings.Repeat("x", 60),
 		strings.Repeat("a", 70) + "_first\n" + strings.Repeat("a", 70) + "_second",
 		"@\nweb_search\nwebSearch",
+		"web_search\n@\n@",
+		"@\n@",
 		"!\nweb_search",
 		"get_évent\nget_Évent",
 		strings.Repeat("é", 40),
@@ -126,22 +128,28 @@ func FuzzConvertToolNames(f *testing.F) {
 		}
 
 		var openAITools []OpenAITool
-		var openAINames []string
-		for i, name := range names {
+		for _, name := range names {
 			tool := OpenAITool{Type: "function"}
-			switch {
-			//! Known bug, left out on purpose: a hosted web_search after a function whose name
-			//! sanitizes to webSearch (or a second hosted one) declares webSearch twice.
-			case name == "@" && i == 0:
+			if name == "@" {
 				tool.Type = "web_search"
-				openAINames = append(openAINames, webSearchToolName)
-			case strings.TrimSpace(name) == "":
-				//! Nameless functions are skipped by the translator.
-			default:
-				openAINames = append(openAINames, strings.TrimSpace(name))
 			}
 			tool.Function.Name = name
 			openAITools = append(openAITools, tool)
+		}
+		//! The hosted search is declared once, and not at all when a client function takes its Kiro name.
+		declaredSearches := declaredOpenAIHostedSearches(openAITools)
+		var openAINames []string
+		for i, tool := range openAITools {
+			switch {
+			case tool.Type == "web_search":
+				if declaredSearches[i] {
+					openAINames = append(openAINames, webSearchToolName)
+				}
+			case strings.TrimSpace(tool.Function.Name) == "":
+				//! Nameless functions are skipped by the translator.
+			default:
+				openAINames = append(openAINames, strings.TrimSpace(tool.Function.Name))
+			}
 		}
 		kiroTools, nameMap = convertOpenAITools(openAITools)
 		checkDistinctKiroNames(t, kiroTools)

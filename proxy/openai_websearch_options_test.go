@@ -196,3 +196,51 @@ func TestChatWebSearchOptionsContextSizeSetsResultsKept(t *testing.T) {
 		})
 	}
 }
+
+func TestOpenAIHostedSearchIsDeclaredOnceAndYieldsToAClientTool(t *testing.T) {
+	cases := []struct {
+		name, tools  string
+		hosted       bool
+		wantKiroName map[string]string // Kiro name -> client name it maps back to
+	}{
+		{"two hosted tools", `[{"type":"web_search"},{"type":"web_search_preview"}]`, true,
+			map[string]string{kiroWebSearchToolName: webSearchToolName}},
+		{"client function after hosted", `[{"type":"web_search"},{"type":"function","function":{"name":"web_search","parameters":{"type":"object"}}}]`, false,
+			map[string]string{kiroWebSearchToolName: webSearchToolName}},
+		{"client function before hosted", `[{"type":"function","function":{"name":"webSearch","parameters":{"type":"object"}}},{"type":"web_search"}]`, false,
+			map[string]string{kiroWebSearchToolName: "webSearch"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var req OpenAIRequest
+			if err := json.Unmarshal([]byte(`{"model":"claude-sonnet-4.5","messages":[{"role":"user","content":"news?"}],"tools":`+tc.tools+`}`), &req); err != nil {
+				t.Fatal(err)
+			}
+			if msg := validateOpenAIRequestShape(&req); msg != "" {
+				t.Fatalf("validate: %s", msg)
+			}
+			payload := OpenAIToKiro(&req, false)
+			if got := payload.HostedSearchTools[webSearchToolName]; got != tc.hosted {
+				t.Fatalf("hosted search = %v, want %v (tools %v)", got, tc.hosted, payload.HostedSearchTools)
+			}
+			tools := payload.ConversationState.CurrentMessage.UserInputMessage.UserInputMessageContext.Tools
+			if len(tools) != len(tc.wantKiroName) {
+				t.Fatalf("declared %d tools, want %d", len(tools), len(tc.wantKiroName))
+			}
+			for _, tool := range tools {
+				kiroName := tool.ToolSpecification.Name
+				want, ok := tc.wantKiroName[kiroName]
+				if !ok {
+					t.Fatalf("unexpected Kiro tool %q", kiroName)
+				}
+				got := kiroName
+				if original, mapped := payload.ToolNameMap[kiroName]; mapped {
+					got = original
+				}
+				if got != want {
+					t.Fatalf("Kiro tool %q maps back to %q, want %q", kiroName, got, want)
+				}
+			}
+		})
+	}
+}

@@ -1379,8 +1379,9 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 	limitHistoryImages(payload.ConversationState.History)
 	truncatePayloadToLimit(payload, systemPrompt != "")
 
-	for _, tool := range req.Tools {
-		if tool.HostedWebSearch || isHostedWebSearchToolType(tool.Type) {
+	declaredSearches := declaredOpenAIHostedSearches(req.Tools)
+	for i, tool := range req.Tools {
+		if declaredSearches[i] {
 			if payload.HostedSearchTools == nil {
 				payload.HostedSearchTools = make(map[string]bool)
 			}
@@ -2154,10 +2155,14 @@ func convertOpenAITools(tools []OpenAITool) ([]KiroToolWrapper, map[string]strin
 		return nil, nil
 	}
 
+	declaredSearches := declaredOpenAIHostedSearches(tools)
 	result := make([]KiroToolWrapper, 0, len(tools))
 	nameMap := make(map[string]string)
 	usedNames := make(map[string]bool)
-	for _, tool := range tools {
+	for i, tool := range tools {
+		if isOpenAIHostedSearchTool(tool) && !declaredSearches[i] {
+			continue
+		}
 		if isHostedWebSearchToolType(tool.Type) {
 			wrapper := KiroToolWrapper{}
 			wrapper.ToolSpecification.Name = kiroWebSearchToolName
@@ -2194,6 +2199,43 @@ func convertOpenAITools(tools []OpenAITool) ([]KiroToolWrapper, map[string]strin
 		nameMap = nil
 	}
 	return result, nameMap
+}
+
+func isOpenAIHostedSearchTool(tool OpenAITool) bool {
+	return tool.HostedWebSearch || isHostedWebSearchToolType(tool.Type)
+}
+
+// declaredOpenAIHostedSearches reports, by index into tools, the hosted searches to declare to
+// Kiro: the first one for each Kiro name, and none whose Kiro name a client function takes.
+// Kiro rejects a name declared twice, and the client's own calls would otherwise come back as
+// hosted searches; the client's tool wins, as on the Anthropic path.
+func declaredOpenAIHostedSearches(tools []OpenAITool) map[int]bool {
+	clientNames := make(map[string]bool)
+	for _, tool := range tools {
+		if tool.Type != "function" || tool.HostedWebSearch {
+			continue
+		}
+		if name := strings.TrimSpace(tool.Function.Name); name != "" {
+			clientNames[shortenToolName(sanitizeToolName(name))] = true
+		}
+	}
+	declared := make(map[int]bool)
+	seen := make(map[string]bool)
+	for i, tool := range tools {
+		if !isOpenAIHostedSearchTool(tool) {
+			continue
+		}
+		kiroName := kiroWebSearchToolName
+		if !isHostedWebSearchToolType(tool.Type) {
+			kiroName = shortenToolName(sanitizeToolName(strings.TrimSpace(tool.Function.Name)))
+		}
+		if clientNames[kiroName] || seen[kiroName] {
+			continue
+		}
+		seen[kiroName] = true
+		declared[i] = true
+	}
+	return declared
 }
 
 func uniqueKiroToolName(name string, used map[string]bool) string {
