@@ -465,14 +465,14 @@ export const handlers: HttpHandler[] = [
     const sessionId = text(body.sessionId);
     const session = builderIdState(sessionId);
     if (!session) {
-      return HttpResponse.json(
-        { success: false, error: "session not found or expired" },
-        { status: 400 },
-      );
+      return jsonError(400, "session not found or expired", {
+        success: false,
+        code: "sso_session_expired",
+      });
     }
     if (session.region === BUILDER_ID_EXPIRED_REGION) {
       delete mockDb.pending.builderId[sessionId];
-      return HttpResponse.json({ success: false, error: "authorization expired" }, { status: 400 });
+      return jsonError(400, "authorization expired", { success: false, code: "sso_timeout" });
     }
     session.polls += 1;
     if (session.polls <= BUILDER_ID_PENDING_POLLS) {

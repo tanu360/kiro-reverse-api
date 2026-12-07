@@ -252,7 +252,7 @@ describe("Builder ID", () => {
     await untilPolls(polls, 1);
 
     // Back on the first step, which says why.
-    await expectFlowError("authorization expired");
+    await expectFlowError("The sign-in timed out. Start again.");
     expect(await screen.findByRole("button", { name: "Start sign-in" })).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(5000));
     expect(polls.count).toBe(1);
@@ -748,7 +748,7 @@ describe("Focus after a failed submit or a step change", () => {
 
       // eu-west-9 makes the mock report an expired authorization on the first poll.
       await act(() => vi.advanceTimersByTimeAsync(6000));
-      await expectFlowError("authorization expired");
+      await expectFlowError("The sign-in timed out. Start again.");
       await waitFor(() => expect(screen.getByRole("textbox", { name: "Region" })).toHaveFocus());
     } finally {
       vi.runOnlyPendingTimers(); // queued Motion frames, see the Builder ID block
