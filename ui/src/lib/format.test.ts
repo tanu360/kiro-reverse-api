@@ -13,7 +13,6 @@ import {
   formatNumber,
   formatPercent,
   formatRelativeTime,
-  formatUptime,
   formatUsd,
 } from "./format";
 
@@ -197,15 +196,6 @@ describe("other formatters", () => {
     expect(formatCredits(0)).toBe("0.00");
     expect(formatCreditsExact(0.0001)).toBe("0.0001");
     expect(formatCreditsExact(0.000123456789)).toBe("0.000123457");
-  });
-
-  it("formats uptime", () => {
-    expect(formatUptime(3 * 86_400 + 4 * 3600 + 59, "en")).toBe("3d 4h");
-    expect(formatUptime(4 * 3600 + 12 * 60, "en")).toBe("4h 12m");
-    expect(formatUptime(12 * 60 + 30, "en")).toBe("12m");
-    expect(formatUptime(4 * 3600 + 12 * 60, "zh")).toBe("4小时 12分钟");
-    expect(formatUptime(4 * 3600 + 12 * 60, "vi")).toBe("4 giờ 12 phút");
-    expect(formatUptime(3 * 86_400 + 4 * 3600, "pt-BR")).toBe("3 dias 4 h");
   });
 
   it("formats relative time", () => {

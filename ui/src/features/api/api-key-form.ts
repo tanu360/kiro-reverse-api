@@ -267,10 +267,6 @@ export function limitReachedReason(apiKey: ApiKey): "disabled" | "calls" | null 
   return null;
 }
 
-export function isLimitReached(apiKey: ApiKey): boolean {
-  return limitReachedReason(apiKey) !== null;
-}
-
 /**
  * The used share of a limit, floored to `digits` decimals of a percent, so a key short of its
  * limit never reads 100 %. The small epsilon absorbs float error: 29 / 100 * 100 is

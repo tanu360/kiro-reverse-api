@@ -287,7 +287,7 @@
    *                   KPI labels and deltas (badges use text-xs, the same 12 px)
    *   (sm)     14 px  body: table cells and heads, card descriptions, control labels, row names
    *   heading  16 px  card, section, empty and error state titles (semibold)
-   *   subtitle 16 px  dialog, alert dialog, sheet and drawer titles (semibold)
+   *   subtitle 16 px  dialog, alert dialog and sheet titles (semibold)
    *   title    20 px  a page's h1 (semibold)
    *   kpi      24 px  a KPI or live tile figure (semibold)
    *   display  28 px  the sign-in h1 and the device code; nothing else
@@ -372,10 +372,10 @@
   --popup-border: var(--border);
   --popup-shadow: var(--floating-shadow);
   /*
-   * Phones (below sm): every modal (dialog, alert dialog, sheet, drawer) floats clear of the
+   * Phones (below sm): every modal (dialog, alert dialog, sheet) floats clear of the
    * screen edge, at most 90 % of the screen wide and 90 % tall. These are the gaps it keeps: 5vw
-   * at the sides (a bottom drawer keeps the same 5vw under it, plus the home-indicator inset) and
-   * 5dvh above and below a centred panel. Anchored popups stay within 90vw (popup-width).
+   * at the sides and 5dvh above and below a centred panel. Anchored popups stay within 90vw
+   * (popup-width).
    */
   --modal-gap-x: 5vw;
   --modal-gap-y: 5dvh;

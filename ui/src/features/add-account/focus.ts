@@ -7,7 +7,7 @@ type FocusTarget = RefObject<HTMLElement | null> | (() => HTMLElement | null | u
 function focusField(element: HTMLElement | null | undefined): void {
   if (!element) return;
   element.focus();
-  // On phones the drawer body scrolls; keep the error under the control in view as well.
+  // On phones the dialog body scrolls; keep the error under the control in view as well.
   element.closest<HTMLElement>('[data-slot="field"]')?.scrollIntoView?.({ block: "nearest" });
 }
 
@@ -19,7 +19,7 @@ function isCoarsePointer(): boolean {
 /**
  * The target for a step change inside a flow: `control` with a mouse or keyboard; on touch
  * screens the step's form itself (it needs `tabIndex={-1}`). A focused text field there would
- * open the keyboard over the drawer just as the user has to tap the sign-in link above it, the
+ * open the keyboard over the dialog just as the user has to tap the sign-in link above it, the
  * same rule the dialog follows when a flow opens. Errors still focus the field to fix.
  */
 export function stepFocus(formId: string, control: FocusTarget): FocusTarget {

@@ -101,7 +101,7 @@ export const DIALOG_POPUP_CLASS =
   "dialog-glass relative row-start-2 flex max-h-full min-h-0 w-full min-w-0 translate-y-[calc(-1.25rem*var(--nested-dialogs))] scale-[calc(1-0.1*var(--nested-dialogs))] flex-col rounded-2xl border text-popover-foreground opacity-[calc(1-0.1*var(--nested-dialogs))] outline-none transition-[scale,opacity,translate] duration-200 ease-in-out will-change-transform data-nested:data-ending-style:translate-y-8 data-nested:data-starting-style:translate-y-8 data-nested-dialog-open:origin-top data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0";
 
 /**
- * The close X of a dialog, sheet or drawer: centred on the 24 px title line under the 16 px top
+ * The close X of a dialog or sheet: centred on the 24 px title line under the 16 px top
  * padding, its glyph on the 16 px content edge (the 32 px phone button 12 px down and 8 px in;
  * 36 px from sm up, 10 and 6; 40 px on a coarse pointer, 8 and 4).
  */

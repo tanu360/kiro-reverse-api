@@ -141,7 +141,7 @@ export async function startUpdate(version: string): Promise<UpdateStatus> {
 }
 
 /** POST /update/restart: the server answers, then restarts on the release it has in place. */
-export async function restartForUpdate(): Promise<UpdateStatus> {
+async function restartForUpdate(): Promise<UpdateStatus> {
   return normalizeUpdateStatus(await apiRequest("/update/restart", { method: "POST" }));
 }
 

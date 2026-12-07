@@ -3,10 +3,8 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test/render";
 import { AlertDialog, AlertDialogPopup, AlertDialogTitle } from "./alert-dialog";
-import { Autocomplete, AutocompleteInput } from "./autocomplete";
 import { Button } from "./button";
 import { Dialog, DialogPopup, DialogTitle } from "./dialog";
-import { Drawer, DrawerPopup, DrawerTitle } from "./drawer";
 import { Input } from "./input";
 import {
   NumberField,
@@ -172,37 +170,6 @@ describe("SelectTrigger", () => {
   });
 });
 
-describe("AutocompleteInput", () => {
-  it("names the icon-only trigger and clear buttons", () => {
-    renderWithProviders(
-      <Autocomplete items={["claude-sonnet-4.6"]}>
-        <AutocompleteInput aria-label="Test model" showTrigger />
-      </Autocomplete>,
-    );
-    expect(screen.getByRole("button", { name: "Show options" })).toBeInTheDocument();
-  });
-
-  it("translates the trigger name and lets the caller override it", () => {
-    renderWithProviders(
-      <>
-        <Autocomplete items={["a"]}>
-          <AutocompleteInput aria-label="模型" showTrigger />
-        </Autocomplete>
-        <Autocomplete items={["b"]}>
-          <AutocompleteInput
-            aria-label="Other"
-            showTrigger
-            triggerProps={{ "aria-label": "Show models" }}
-          />
-        </Autocomplete>
-      </>,
-      { lang: "zh" },
-    );
-    expect(screen.getByRole("button", { name: "显示选项" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show models" })).toBeInTheDocument();
-  });
-});
-
 describe("NumberField", () => {
   it("labels the steppers in the UI language", () => {
     renderWithProviders(
@@ -266,22 +233,5 @@ describe("Modal surfaces on phones", () => {
     const popup = slot("sheet-popup");
     expect(popup).toContain("max-sm:rounded-2xl");
     expect(popup).toContain("max-sm:border");
-  });
-
-  it("keeps the bottom drawer as far above the screen edge as it is from the sides", () => {
-    renderWithProviders(
-      <Drawer open>
-        <DrawerPopup>
-          <DrawerTitle>Add account</DrawerTitle>
-        </DrawerPopup>
-      </Drawer>,
-    );
-    const viewport = slot("drawer-viewport");
-    expect(viewport).toContain("max-sm:[--inset:var(--modal-gap-x)]");
-    expect(viewport).toContain("max-sm:px-(--inset)");
-    expect(viewport).toContain("max-sm:pb-[calc(var(--inset)+env(safe-area-inset-bottom,0px))]");
-    const popup = slot("drawer-popup");
-    expect(popup).toContain("max-sm:rounded-2xl");
-    expect(popup).toContain("max-sm:after:hidden");
   });
 });

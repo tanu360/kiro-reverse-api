@@ -10,7 +10,6 @@ import {
   flooredShare,
   formValuesFromKey,
   isKeyExpired,
-  isLimitReached,
   limitReachedReason,
   parseApiKeyForm,
   uniqueModels,
@@ -225,15 +224,15 @@ describe("call limit and accounts", () => {
   });
 });
 
-describe("isLimitReached", () => {
+describe("limitReachedReason", () => {
   it("is false for unlimited keys", () => {
-    expect(isLimitReached(key({ tokensUsed: 10_000, creditsUsed: 99 }))).toBe(false);
+    expect(limitReachedReason(key({ tokensUsed: 10_000, creditsUsed: 99 }))).toBeNull();
   });
 
   it("detects a token or credit limit that was reached", () => {
-    expect(isLimitReached(key({ tokenLimit: 100, tokensUsed: 100 }))).toBe(true);
-    expect(isLimitReached(key({ creditLimit: 5, creditsUsed: 5.01 }))).toBe(true);
-    expect(isLimitReached(key({ tokenLimit: 100, tokensUsed: 99, creditLimit: 5 }))).toBe(false);
+    expect(limitReachedReason(key({ tokenLimit: 100, tokensUsed: 100 }))).toBe("disabled");
+    expect(limitReachedReason(key({ creditLimit: 5, creditsUsed: 5.01 }))).toBe("disabled");
+    expect(limitReachedReason(key({ tokenLimit: 100, tokensUsed: 99, creditLimit: 5 }))).toBeNull();
   });
 
   it("tells a used-up call limit from a limit that disabled the key", () => {
@@ -243,7 +242,6 @@ describe("isLimitReached", () => {
     expect(
       limitReachedReason(key({ tokenLimit: 1, tokensUsed: 1, callLimit: 1, successfulCalls: 1 })),
     ).toBe("disabled");
-    expect(isLimitReached(key({ callLimit: 1, successfulCalls: 1 }))).toBe(true);
   });
 });
 

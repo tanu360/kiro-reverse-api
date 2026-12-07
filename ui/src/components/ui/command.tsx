@@ -5,7 +5,6 @@ import { Dialog as CommandDialogPrimitive } from "@base-ui/react/dialog";
 import { Search01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type * as React from "react";
-import { AutocompleteCollection } from "@/components/ui/autocomplete";
 import { KeepLabels } from "@/components/ui/compact-actions";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
@@ -193,7 +192,8 @@ export function CommandGroupLabel({
   );
 }
 
-export const CommandCollection = AutocompleteCollection;
+export const CommandCollection: typeof AutocompletePrimitive.Collection =
+  AutocompletePrimitive.Collection;
 
 /** A 40 px row: 20 px icon, 12 px gap, 14 px label, 8 px corners inside the 8 px list inset; the highlight takes the popup accent. */
 export function CommandItem({

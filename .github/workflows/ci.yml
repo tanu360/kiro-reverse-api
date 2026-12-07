@@ -34,6 +34,12 @@ jobs:
         working-directory: ui
         run: npm run lint
 
+      # Unused files, exports and dependencies. The production pass also fails on code that only
+      # its own tests still import.
+      - name: Find dead UI code
+        working-directory: ui
+        run: npm run knip
+
       - name: Typecheck UI
         working-directory: ui
         run: npm run typecheck

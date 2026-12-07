@@ -2,11 +2,10 @@
 
 // Vendored from bklit @bklit/y-axis (ui.bklit.com/r/y-axis.json). Kiro changes: `side`
 // instead of `orientation`, explicit `tickValues`, chart-tick labels (mono, tabular,
-// chart-label grey), the UI-language number format, and the `niceTicks` helper.
+// chart-label grey) and the UI-language number format.
 // The labels are HTML portalled into the chart container, and the component is named
 // `YAxis`, so the chart shells keep it outside the series reveal clip with no extra wiring.
 
-import { scaleLinear } from "d3-scale";
 import { AnimatePresence, m, type Variants } from "motion/react";
 import { memo, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -30,34 +29,6 @@ const Y_AXIS_LABEL_CLIP_BLEED_PX = 12;
 const Y_AXIS_LABEL_STAGGER_S = 0.05;
 /** Space between the plot edge and a label. */
 const Y_AXIS_LABEL_GAP_PX = 8;
-
-/**
- * Zero-anchored "nice" ticks for a non-negative series whose busiest value is
- * `max`: `scaleLinear().domain([0, max * 1.1]).nice(count).ticks(count)`. The
- * last tick is the nice domain top (35 gives 0, 10, 20, 30, 40), so pass
- * `yDomain={[0, ticks.at(-1)]}` to the chart and the top label sits on the top
- * gridline. `integer` keeps whole-number steps for counts (max 2 gives 0-3).
- * No data (max <= 0) gives `[0, 1]`.
- */
-export function niceTicks(
-  max: number,
-  count = 4,
-  { integer = false }: { integer?: boolean } = {},
-): number[] {
-  if (!(Number.isFinite(max) && max > 0)) {
-    return [0, 1];
-  }
-  const hint = resolveYAxisTickCount(count);
-  const ticks = scaleLinear()
-    .domain([0, max * 1.1])
-    .nice(hint)
-    .ticks(hint);
-  if (integer && ticks.some((tick) => !Number.isInteger(tick))) {
-    const top = Math.max(1, Math.ceil(max * 1.1));
-    return Array.from({ length: top + 1 }, (_, tick) => tick);
-  }
-  return ticks;
-}
 
 /**
  * Direction labels travel while the y-domain tweens: `-1` (up) when the
@@ -92,8 +63,8 @@ interface YAxisProps {
   /** Which side of the plot the labels sit on, inside that chart margin. Default: `"left"`. */
   side?: "left" | "right";
   /**
-   * Explicit tick values (e.g. from {@link niceTicks}, shared with
-   * `<Grid rowTickValues>`). Default: the settled scale's d3 ticks.
+   * Explicit tick values (shared with `<Grid rowTickValues>`). Default: the
+   * settled scale's d3 ticks.
    */
   tickValues?: readonly number[];
   /**

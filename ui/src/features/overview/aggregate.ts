@@ -105,11 +105,6 @@ export function withPreviousWindow(
   return current.map((point, index) => ({ ...point, previous: previous[index]?.succeeded ?? 0 }));
 }
 
-/** The busiest bucket of any series (succeeded, failed or previous), for the y-axis ticks. */
-export function peakCount(points: readonly TrafficPoint[]): number {
-  return points.reduce((top, p) => Math.max(top, p.succeeded, p.failed, p.previous ?? 0), 0);
-}
-
 interface HourDelta {
   current: number;
   previous: number;

@@ -103,7 +103,7 @@ export function useMediaQuery(query: BreakpointQuery | MediaQueryInput | (string
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
-/** Phone layout (below md): dialogs become drawers, tables become cards. */
+/** Phone layout (below md): tables become cards. */
 export function useIsMobile(): boolean {
   return useMediaQuery("max-md");
 }

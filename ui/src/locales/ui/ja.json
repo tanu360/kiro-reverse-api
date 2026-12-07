@@ -1,6 +1,4 @@
 {
-  "autocomplete.showOptions": "候補を表示",
-  "autocomplete.clear": "クリア",
   "numberField.decrease": "減らす",
   "numberField.increase": "増やす",
   "numberField.roleDescription": "数値入力",

@@ -23,7 +23,6 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
-  useSyncExternalStore,
 } from "react";
 import type { ChartPhase, ChartStatus } from "./chart-phase";
 import type { ReferenceAreaConfig } from "./reference-area-config";
@@ -265,28 +264,6 @@ const ChartStableContext = createContext<ChartStableContextValue | null>(null);
 const ChartHoverContext = createContext<ChartHoverContextValue | null>(null);
 
 /**
- * Subscribable hover/selection state. Time-series charts keep hover in one of
- * these instead of React state, so a pointer move re-renders only the
- * components that read hover — not the chart shell and its layers.
- */
-interface ChartHoverStore {
-  getSnapshot: () => ChartHoverContextValue;
-  subscribe: (listener: () => void) => () => void;
-}
-
-const ChartHoverStoreContext = createContext<ChartHoverStore | null>(null);
-
-const noop = () => undefined;
-
-/** Read-only store over a plain hover value (re-created when it changes). */
-function staticChartHoverStore(value: ChartHoverContextValue): ChartHoverStore {
-  return {
-    getSnapshot: () => value,
-    subscribe: () => noop,
-  };
-}
-
-/**
  * Splits the merged `value` into a stable slice and a volatile hover slice,
  * publishing each to its own context. Each slice is memoized on its own
  * field identities, so changing `tooltipData` does not bust the stable
@@ -419,13 +396,9 @@ export function ChartProvider({
     ],
   );
 
-  const hoverStore = useMemo(() => staticChartHoverStore(hover), [hover]);
-
   return (
     <ChartStableContext.Provider value={stable}>
-      <ChartHoverStoreContext.Provider value={hoverStore}>
-        <ChartHoverContext.Provider value={hover}>{children}</ChartHoverContext.Provider>
-      </ChartHoverStoreContext.Provider>
+      <ChartHoverContext.Provider value={hover}>{children}</ChartHoverContext.Provider>
     </ChartStableContext.Provider>
   );
 }
@@ -519,29 +492,6 @@ export function useChartHover(): ChartHoverContextValue {
     );
   }
   return context;
-}
-
-/**
- * One derived value from the hover slice; re-renders only when it changes
- * (by `Object.is`). Return a primitive or a reference taken from the hover
- * state (e.g. `s.tooltipData`), not a fresh object or array. Prefer this over
- * `useChartHover()` for components that only care about part of hover, such
- * as "is the chart hovered" or "which index".
- */
-export function useChartHoverSelector<T>(selector: (hover: ChartHoverContextValue) => T): T {
-  const store = useContext(ChartHoverStoreContext);
-  if (!store) {
-    throw new Error(
-      "useChartHoverSelector must be used within a ChartProvider. " +
-        "Make sure your component is wrapped in <LineChart>, <AreaChart>, <BarChart>, or <ComposedChart>.",
-    );
-  }
-  const getSelected = () => selector(store.getSnapshot());
-  return useSyncExternalStore(store.subscribe, getSelected, getSelected);
-}
-
-export function selectTooltipData(hover: ChartHoverContextValue): TooltipData | null {
-  return hover.tooltipData;
 }
 
 /**

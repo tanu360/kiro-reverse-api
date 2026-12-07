@@ -119,7 +119,7 @@ export function isBanned(account: Pick<Account, "banStatus">): boolean {
 }
 
 /** The ban reasons the proxy writes with BANNED (proxy/account_failover.go). */
-export const BAN_REASON_SUSPENDED = "AWS temporarily suspended - unusual user activity detected";
+const BAN_REASON_SUSPENDED = "AWS temporarily suspended - unusual user activity detected";
 export const BAN_REASON_AUTH_FAILED = "Authentication failed - token invalid or expired";
 
 /**

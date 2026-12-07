@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { renderWithProviders } from "@/test/render";
 import { AlertDialog, AlertDialogPopup, AlertDialogTitle } from "./alert-dialog";
 import { Dialog, DialogPopup, DialogTitle } from "./dialog";
-import { Drawer, DrawerPopup, DrawerTitle } from "./drawer";
 import { Sheet, SheetPopup, SheetTitle } from "./sheet";
 
 function Page({ children }: { children: React.ReactNode }) {
@@ -54,19 +53,6 @@ const cases = [
           <button type="button">Run test</button>
         </AlertDialogPopup>
       </AlertDialog>
-    ),
-    last: "Run test",
-  },
-  {
-    name: "Drawer",
-    ui: (
-      <Drawer open>
-        <DrawerPopup>
-          <DrawerTitle>Add account</DrawerTitle>
-          <input aria-label="Model" />
-          <button type="button">Run test</button>
-        </DrawerPopup>
-      </Drawer>
     ),
     last: "Run test",
   },

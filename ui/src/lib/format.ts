@@ -284,33 +284,6 @@ export function formatDuration(
   return joinUnits(parts, lang, display);
 }
 
-/** "3d 4h", "4h 12m" or "12m" in English; the units follow the UI language. */
-export function formatUptime(seconds: number, lang?: Lang): string {
-  const total = Math.max(0, Math.floor(finite(seconds)));
-  const days = Math.floor(total / 86_400);
-  const hours = Math.floor((total % 86_400) / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  if (days > 0) {
-    return joinUnits(
-      [
-        [days, "day"],
-        [hours, "hour"],
-      ],
-      lang,
-    );
-  }
-  if (hours > 0) {
-    return joinUnits(
-      [
-        [hours, "hour"],
-        [minutes, "minute"],
-      ],
-      lang,
-    );
-  }
-  return joinUnits([[minutes, "minute"]], lang);
-}
-
 export function unixToDate(unixSec: number): Date {
   return new Date(unixSec * 1000);
 }

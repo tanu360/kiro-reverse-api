@@ -6,7 +6,6 @@ import {
   busyAccounts,
   hourDelta,
   modelSlices,
-  peakCount,
   RANGE_WINDOWS,
   withPreviousWindow,
 } from "./aggregate";
@@ -260,25 +259,6 @@ describe("withPreviousWindow", () => {
   it("gives a flat zero comparison without an earlier hour", () => {
     const points = withPreviousWindow([{ offset: 3, reqs: 1, failures: 0 }], now, 2, 60);
     expect(points.every((p) => p.previous === 0)).toBe(true);
-  });
-});
-
-describe("peakCount", () => {
-  const at = (succeeded: number, failed = 0, previous?: number) => ({
-    date: new Date(0),
-    succeeded,
-    failed,
-    previous,
-  });
-
-  it("is 0 without traffic", () => {
-    expect(peakCount([])).toBe(0);
-    expect(peakCount([at(0), at(0)])).toBe(0);
-  });
-
-  it("takes the busiest bucket of any series, the comparison included", () => {
-    expect(peakCount([at(2), at(0, 3)])).toBe(3);
-    expect(peakCount([at(9, 1, 12)])).toBe(12);
   });
 });
 

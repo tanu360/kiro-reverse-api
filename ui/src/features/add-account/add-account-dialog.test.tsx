@@ -693,7 +693,7 @@ describe("Focus after a failed submit or a step change", () => {
   });
 
   it("on touch screens, a step change focuses the step, not its text field", async () => {
-    // A focused text field opens the on-screen keyboard over the drawer.
+    // A focused text field opens the on-screen keyboard over the dialog.
     const matchMedia = vi.spyOn(window, "matchMedia").mockImplementation(
       (query: string) =>
         ({
