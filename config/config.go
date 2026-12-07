@@ -230,7 +230,7 @@ type Config struct {
 
 	PromptFilterRules []PromptFilterRule `json:"promptFilterRules,omitempty"`
 
-	ModelMappings []ModelMappingRule `json:"modelMappings,omitempty"`
+	ModelMappings []ModelMappingRule `json:"modelMappings"`
 
 	ResponseHeaders []ResponseHeaderRule `json:"responseHeaders,omitempty"`
 

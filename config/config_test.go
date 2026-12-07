@@ -81,6 +81,12 @@ func TestModelMappingsDefaultAndUpdate(t *testing.T) {
 	if got := GetModelMappings(); len(got) != 0 {
 		t.Fatalf("expected explicit empty mappings to be preserved, got %#v", got)
 	}
+	if err := Load(); err != nil {
+		t.Fatalf("reload config: %v", err)
+	}
+	if got := GetModelMappings(); len(got) != 0 {
+		t.Fatalf("expected explicit empty mappings to survive a restart, got %#v", got)
+	}
 }
 
 func TestUpdateBackupSchedulePreservesLastRun(t *testing.T) {
