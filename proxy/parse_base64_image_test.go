@@ -3,6 +3,7 @@ package proxy
 import (
 	"encoding/base64"
 	"math/rand"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -143,4 +144,84 @@ func TestParseDataURL(t *testing.T) {
 	if allocs := testing.AllocsPerRun(20, func() { parseDataURL("data:image/png;base64,QUFB") }); allocs > 10 {
 		t.Errorf("parseDataURL allocates %v times a call; is it compiling its pattern?", allocs)
 	}
+}
+
+var oldImageDataURLPattern = regexp.MustCompile(`^data:image/([a-zA-Z0-9+.-]+)(;[a-zA-Z0-9=._:+-]+)*;base64,(.+)$`)
+
+// oldParseDataURL is parseDataURL as it was when the whole URL, payload
+// included, went through one pattern.
+func oldParseDataURL(url string) *KiroImage {
+	cleaned := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(url, "\n", ""), "\r", ""))
+	if strings.Contains(cleaned, "[Image") {
+		return nil
+	}
+	matches := oldImageDataURLPattern.FindStringSubmatch(cleaned)
+	if len(matches) == 4 {
+		return parseBase64Image(matches[3], matches[1])
+	}
+	if len(matches) != 3 {
+		return nil
+	}
+
+	return parseBase64Image(matches[2], matches[1])
+}
+
+// checkParseDataURL fails when parseDataURL and oldParseDataURL disagree about url.
+func checkParseDataURL(t *testing.T, url string) {
+	t.Helper()
+	got, want := parseDataURL(url), oldParseDataURL(url)
+	if (got == nil) != (want == nil) || got != nil && (got.Format != want.Format || got.Source.Bytes != want.Source.Bytes) {
+		t.Fatalf("parseDataURL(%q) = %+v, the old pattern gives %+v", url, got, want)
+	}
+}
+
+var dataURLCases = []string{
+	"", "data:", "data:image/", "data:image/png", "data:image/png;base64", "data:image/png;base64,",
+	"data:image/png;base64,QUFB", "data:image/png,QUFB", "data:image/png;base64;base64,QUFB",
+	"data:image/png;charset=utf-8;base64,QUFB", "data:image/svg+xml;name=a.b_c:d-e=f;base64,QUFB",
+	"data:image/png;;base64,QUFB", "data:image/;base64,QUFB", "data:image/png;base64,QUFB,QUFB",
+	"data:image/png;base64,,QUFB", "data:image/png,;base64,QUFB", "data:image/png;a,b;base64,QUFB",
+	"DATA:image/png;base64,QUFB", "data:IMAGE/png;base64,QUFB", "data:image/PNG;BASE64,QUFB", "data:image/PNG;base64,QUFB",
+	"data:image/jpg;base64,QUFB", "data:image/png;base64, QUFB", "data:image/png;base64,QUFB ", " data:image/png;base64,QUFB\t",
+	"data:image/png ;base64,QUFB", "data:image/png; base64,QUFB", "data :image/png;base64,QUFB",
+	"data:image/png;base64,QU\nFB", "data:image/png;base64,QU\r\nFB\r\n", "data:image/png;ba\nse64,QUFB", "da\rta:image/png;base64,QUFB",
+	"\ndata:image/png;base64,QUFB\n", "data:image/png;base64,\n", "data:image/png;base64,\r\n\r\n",
+	"data:image/pñg;base64,QUFB", "data:image/png;base64,QUFBé", "data:image/png;base64,QUFB\xff", "data:image/png;x=\xff;base64,QUFB",
+	"data:image/png;base64,QUFB ", "data:image/png;base64,\x00QUFB", " data:image/png;base64,QUFB ",
+	"data:image/png;base64,[Image #1]", "[Image #1]", "data:application/pdf;base64,QUFB", "https://example.com/a.png",
+	"xdata:image/png;base64,QUFB", "data:image/png;base64,QUFB\ndata:image/png;base64,QUFB",
+}
+
+func TestParseDataURLMatchesOldPattern(t *testing.T) {
+	for _, url := range dataURLCases {
+		checkParseDataURL(t, url)
+	}
+	data := seededPNG(t, 300, 250, 1)
+	for _, url := range []string{
+		openAIDataURL("image/png", data),
+		openAIDataURL("image/png", strings.Join(strings.SplitAfter(data, "Q"), "\r\n")),
+		openAIDataURL("image/png", data[:len(data)/2]+","+data[len(data)/2:]),
+		openAIDataURL("image/png", data[:len(data)/2]+" "+data[len(data)/2:]),
+	} {
+		checkParseDataURL(t, url)
+	}
+}
+
+// FuzzParseDataURL runs each input as it is and as the header, the parameters
+// and the payload of an image data URL.
+func FuzzParseDataURL(f *testing.F) {
+	for _, url := range dataURLCases {
+		f.Add(url)
+	}
+	f.Fuzz(func(t *testing.T, s string) {
+		for _, url := range []string{
+			s,
+			"data:image/" + s,
+			"data:image/png" + s + ";base64,QUFB",
+			"data:image/png;base64," + s,
+			"data:image/png;base64,QUFB" + s,
+		} {
+			checkParseDataURL(t, url)
+		}
+	})
 }

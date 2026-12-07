@@ -2106,22 +2106,27 @@ func normalizeUserContent(text string, hasImages bool) string {
 	return trimmed
 }
 
-var imageDataURLPattern = regexp.MustCompile(`^data:image/([a-zA-Z0-9+.-]+)(;[a-zA-Z0-9=._:+-]+)*;base64,(.+)$`)
+// imageDataURLHeader matches what comes before the comma of an image data URL.
+// None of its characters is a comma, so the header ends at the first one.
+var imageDataURLHeader = regexp.MustCompile(`^data:image/([a-zA-Z0-9+.-]+)(?:;[a-zA-Z0-9=._:+-]+)*;base64$`)
 
 func parseDataURL(url string) *KiroImage {
 	cleaned := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(url, "\n", ""), "\r", ""))
 	if strings.Contains(cleaned, "[Image") {
 		return nil
 	}
-	matches := imageDataURLPattern.FindStringSubmatch(cleaned)
-	if len(matches) == 4 {
-		return parseBase64Image(matches[3], matches[1])
-	}
-	if len(matches) != 3 {
+	//! The whole URL used to go through one pattern ending in (.+)$, which took
+	//! ~200 ms for a screenshot's base64. Any payload is taken as it is: with
+	//! line breaks removed, that pattern's '.' matched every character left.
+	header, data, ok := strings.Cut(cleaned, ",")
+	if !ok || data == "" {
 		return nil
 	}
-
-	return parseBase64Image(matches[2], matches[1])
+	matches := imageDataURLHeader.FindStringSubmatch(header)
+	if matches == nil {
+		return nil
+	}
+	return parseBase64Image(data, matches[1])
 }
 
 func parseBase64Image(data, format string) *KiroImage {

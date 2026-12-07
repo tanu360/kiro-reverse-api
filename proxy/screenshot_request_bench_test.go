@@ -106,6 +106,18 @@ func BenchmarkOpenAIScreenshotProfile(b *testing.B) {
 	}
 }
 
+func BenchmarkParseDataURLScreenshot(b *testing.B) {
+	url := openAIDataURL("image/png", benchScreenshot())
+	b.ReportAllocs()
+	b.SetBytes(int64(len(url)))
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if parseDataURL(url) == nil {
+			b.Fatal("rejected")
+		}
+	}
+}
+
 func BenchmarkParseBase64Screenshot(b *testing.B) {
 	data := benchScreenshot()
 	b.ReportAllocs()
