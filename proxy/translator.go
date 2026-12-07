@@ -1379,8 +1379,10 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 	limitHistoryImages(payload.ConversationState.History)
 	truncatePayloadToLimit(payload, systemPrompt != "")
 
-	declaredSearches := declaredOpenAIHostedSearches(req.Tools)
-	for i, tool := range req.Tools {
+	//! The tools tool_choice kept, the list convertOpenAITools declared: a search Kiro was not
+	//! offered is never run, and one it was offered is never handed to the client.
+	declaredSearches := declaredOpenAIHostedSearches(tools)
+	for i, tool := range tools {
 		if declaredSearches[i] {
 			if payload.HostedSearchTools == nil {
 				payload.HostedSearchTools = make(map[string]bool)

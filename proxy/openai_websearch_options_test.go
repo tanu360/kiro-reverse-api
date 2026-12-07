@@ -244,3 +244,35 @@ func TestOpenAIHostedSearchIsDeclaredOnceAndYieldsToAClientTool(t *testing.T) {
 		})
 	}
 }
+
+func TestOpenAIHostedSearchFollowsToolChoice(t *testing.T) {
+	hosted := OpenAITool{Type: "function", HostedWebSearch: true}
+	hosted.Function.Name = webSearchToolName
+	client := OpenAITool{Type: "function"}
+	client.Function.Name = "webSearch"
+	client.Function.Parameters = map[string]interface{}{"type": "object"}
+	other := OpenAITool{Type: "function"}
+	other.Function.Name = "lookup"
+	other.Function.Parameters = map[string]interface{}{"type": "object"}
+
+	cases := []struct {
+		name       string
+		tools      []OpenAITool
+		toolChoice interface{}
+		wantHosted bool
+	}{
+		{"tool_choice none offers no search", []OpenAITool{{Type: "web_search"}}, "none", false},
+		{"forcing another tool offers no search", []OpenAITool{{Type: "web_search"}, other}, map[string]interface{}{"type": "function", "function": map[string]interface{}{"name": "lookup"}}, false},
+		{"forcing the hosted search past a client tool of its Kiro name", []OpenAITool{hosted, client}, map[string]interface{}{"type": "function", "name": webSearchToolName}, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := OpenAIRequest{Model: "claude-sonnet-4.5", Messages: []OpenAIMessage{{Role: "user", Content: "news?"}}, Tools: tc.tools, ToolChoice: tc.toolChoice}
+			payload := OpenAIToKiro(&req, false)
+			declared := len(webSearchTools(payload)) > 0
+			if declared != tc.wantHosted || payload.HostedSearchTools[webSearchToolName] != tc.wantHosted {
+				t.Fatalf("declared to Kiro %v, run as hosted %v; want both %v", declared, payload.HostedSearchTools[webSearchToolName], tc.wantHosted)
+			}
+		})
+	}
+}
