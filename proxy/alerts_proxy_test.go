@@ -25,6 +25,7 @@ func TestAlertDirectHost(t *testing.T) {
 func TestAlertClientSkipsTheProxyForALocalReceiver(t *testing.T) {
 	initAlertsTest(t)
 	fastAlertRetries(t)
+	isolateOutboundProxy(t)
 	if err := config.UpdateProxySettings("http://127.0.0.1:9"); err != nil {
 		t.Fatal(err)
 	}

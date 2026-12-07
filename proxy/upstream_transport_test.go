@@ -32,6 +32,7 @@ func postClientAPI(h *Handler, path, body string) *httptest.ResponseRecorder {
 
 func setTestAccountProxy(t *testing.T, h *Handler, proxyURL string) config.Account {
 	t.Helper()
+	isolateOutboundProxy(t)
 	acc := config.GetAccounts()[0]
 	acc.ProxyURL = proxyURL
 	if err := config.UpdateAccount(acc.ID, acc); err != nil {
@@ -129,10 +130,7 @@ func TestNoHealthyPoolGivesRPMStartsBack(t *testing.T) {
 	h := newStreamTestHandler(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("a request reached Kiro without a healthy pool proxy")
 	})
-	t.Cleanup(proxypool.SetCheckTargetForTest("http://kiro.test/", nil))
-	proxypool.Default().ResetForTest()
-	t.Cleanup(proxypool.Default().ResetForTest)
-	t.Cleanup(dropPoolClients)
+	isolateOutboundProxy(t)
 	dead := config.PoolProxy{ID: "px_dead", URL: "http://" + poolClosedPort(t)}
 	if err := config.SetProxyPool([]config.PoolProxy{dead}); err != nil {
 		t.Fatal(err)
@@ -311,7 +309,6 @@ func TestOwnProxyFailureMovesToTheNextAccountAtOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	proxyURL, accepted := countingDeadProxy(t)
-	t.Cleanup(func() { proxyClientCache.Delete(proxyURL) })
 	acc := setTestAccountProxy(t, h, proxyURL)
 	if acc.ID != "only" {
 		t.Fatalf("setup: own proxy on %s", acc.ID)

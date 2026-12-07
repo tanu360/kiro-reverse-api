@@ -137,13 +137,10 @@ func TestProxyFailuresLogAsProxyErrors(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			h := newStreamTestHandler(t, func(http.ResponseWriter, *http.Request) { t.Error("a request reached Kiro past a failed proxy") })
 			kiroEndpoints = []kiroEndpoint{{URL: "https://kiro.invalid/generateAssistantResponse", Origin: "AI_EDITOR", Name: "test"}}
+			isolateOutboundProxy(t)
 			if err := config.UpdateProxySettings(c.global); err != nil {
 				t.Fatal(err)
 			}
-			t.Cleanup(func() {
-				proxyClientCache.Delete(c.own)
-				proxyClientCache.Delete(c.global)
-			})
 			acc := setTestAccountProxy(t, h, c.own)
 
 			if rec := postClientAPI(h, "/v1/messages", transportPlainBody); rec.Code != http.StatusServiceUnavailable {
@@ -186,10 +183,7 @@ func TestProxyListedInPoolKeepsItsSource(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			h := newStreamTestHandler(t, func(http.ResponseWriter, *http.Request) { t.Error("a request reached Kiro past a failed proxy") })
 			kiroEndpoints = []kiroEndpoint{{URL: "https://kiro.invalid/generateAssistantResponse", Origin: "AI_EDITOR", Name: "test"}}
-			t.Cleanup(proxypool.SetCheckTargetForTest("http://kiro.test/", nil))
-			proxypool.Default().ResetForTest()
-			t.Cleanup(proxypool.Default().ResetForTest)
-			t.Cleanup(dropPoolClients)
+			isolateOutboundProxy(t)
 			listed := "http://" + poolClosedPort(t)
 			if err := config.SetProxyPool([]config.PoolProxy{{ID: "px_listed", URL: listed}}); err != nil {
 				t.Fatal(err)
@@ -202,10 +196,6 @@ func TestProxyListedInPoolKeepsItsSource(t *testing.T) {
 			if err := config.UpdateProxySettings(global); err != nil {
 				t.Fatal(err)
 			}
-			t.Cleanup(func() {
-				_ = config.UpdateProxySettings("")
-				proxyClientCache.Delete(listed)
-			})
 			own := ""
 			if c.own {
 				own = listed
@@ -233,10 +223,7 @@ func TestNoHealthyPoolLogsAsProxyError(t *testing.T) {
 	h := newStreamTestHandler(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("a request reached Kiro without a healthy pool proxy")
 	})
-	t.Cleanup(proxypool.SetCheckTargetForTest("http://kiro.test/", nil))
-	proxypool.Default().ResetForTest()
-	t.Cleanup(proxypool.Default().ResetForTest)
-	t.Cleanup(dropPoolClients)
+	isolateOutboundProxy(t)
 	dead := config.PoolProxy{ID: "px_dead", URL: "http://" + poolClosedPort(t)}
 	if err := config.SetProxyPool([]config.PoolProxy{dead}); err != nil {
 		t.Fatal(err)
@@ -261,10 +248,7 @@ func TestNoHealthyPoolLogsAsProxyError(t *testing.T) {
 // A pool proxy that refuses the connection is a pool proxy failure.
 func TestPoolProxyRefusedLogsAsProxyError(t *testing.T) {
 	h := newStreamTestHandler(t, func(http.ResponseWriter, *http.Request) { t.Error("a request reached Kiro past a dead pool proxy") })
-	t.Cleanup(proxypool.SetCheckTargetForTest("http://kiro.test/", nil))
-	proxypool.Default().ResetForTest()
-	t.Cleanup(proxypool.Default().ResetForTest)
-	t.Cleanup(dropPoolClients)
+	isolateOutboundProxy(t)
 	dead := config.PoolProxy{ID: "px_dead", URL: "http://" + poolClosedPort(t)}
 	if err := config.SetProxyPool([]config.PoolProxy{dead}); err != nil {
 		t.Fatal(err)

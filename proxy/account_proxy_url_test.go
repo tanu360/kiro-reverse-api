@@ -128,7 +128,7 @@ func TestAccountProxyURLMaskedAndKept(t *testing.T) {
 // The global proxy answers with its password masked, and the mask sent back keeps it.
 func TestGlobalProxyURLMaskedAndKept(t *testing.T) {
 	h := newRegionTestAdmin(t)
-	t.Cleanup(func() { applyProxyConfig("") })
+	isolateOutboundProxy(t)
 	const secretURL = "http://guser:s3cret@127.0.0.1:19406"
 	if rec := serveRegionTestAdmin(h, http.MethodPost, "/admin/api/proxy", `{"proxyURL":"`+secretURL+`"}`); rec.Code != http.StatusOK {
 		t.Fatalf("set: %d %s", rec.Code, rec.Body.String())
@@ -151,7 +151,7 @@ func TestGlobalProxyURLMaskedAndKept(t *testing.T) {
 // Account and global proxy URLs are checked like pool URLs: a host, and a port in range.
 func TestProxyURLsNeedAHostAndAValidPort(t *testing.T) {
 	h := newRegionTestAdmin(t)
-	t.Cleanup(func() { applyProxyConfig("") })
+	isolateOutboundProxy(t)
 	for _, bad := range []string{"http://", "http://127.0.0.1:99999", "http://exa mple.com:80", "http://1.2.3.4:8080:9"} {
 		rec := serveRegionTestAdmin(h, http.MethodPost, "/admin/api/proxy", `{"proxyURL":"`+bad+`"}`)
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"proxy_url_invalid"`) {

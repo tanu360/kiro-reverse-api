@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"kiro-proxy/auth"
 	"kiro-proxy/config"
 	"kiro-proxy/proxypool"
 )
@@ -21,12 +22,46 @@ import (
 func newPoolTestAdmin(t *testing.T) *Handler {
 	t.Helper()
 	h := newRegionTestAdmin(t)
+	isolateOutboundProxy(t)
+	return h
+}
+
+// isolateOutboundProxy lets a test change the outbound proxy: the global proxy, the proxy pool
+// with its mode and direct fallback, and the Kiro and auth clients bound to them. When the test
+// ends they are put back as they were when it called this, and the clients built for its
+// proxies are dropped. A test that never calls config.Init routes its calls on whatever config
+// an earlier test left, so a global proxy or a pool left on sent them to a closed port.
+// The pool itself starts with no health or assignments, and its checks go to a host the fake
+// proxies answer for.
+func isolateOutboundProxy(t *testing.T) {
+	t.Helper()
+	global, pool := config.GetProxyURL(), config.GetProxyPool()
+	mode, fallback, interval := config.GetProxyPoolMode(), config.GetProxyDirectFallback(), config.GetProxyPoolCheckIntervalMin()
+	stream, rest := kiroHttpStore.Load(), kiroRestHttpStore.Load()
+	authClient := auth.SetGlobalAuthClientForTest(nil)
 	t.Cleanup(proxypool.SetCheckTargetForTest("http://kiro.test/", nil))
 	proxypool.Default().ResetForTest()
-	//! Runs before the check target is restored: it ends this test's background checks first.
-	t.Cleanup(proxypool.Default().ResetForTest)
-	t.Cleanup(dropPoolClients)
-	return h
+	t.Cleanup(func() {
+		//! Before the check target is restored: it ends this test's background checks first.
+		proxypool.Default().ResetForTest()
+		if err := config.UpdateProxySettings(global); err != nil {
+			t.Errorf("restore the global proxy: %v", err)
+		}
+		if err := config.SetProxyPool(pool); err != nil {
+			t.Errorf("restore the proxy pool: %v", err)
+		}
+		if err := config.UpdateProxyPoolSettings(&mode, &fallback, &interval); err != nil {
+			t.Errorf("restore the proxy pool settings: %v", err)
+		}
+		dropPoolClients()
+		proxyClientCache.Range(func(key, _ any) bool {
+			proxyClientCache.Delete(key)
+			return true
+		})
+		kiroHttpStore.Store(stream)
+		kiroRestHttpStore.Store(rest)
+		auth.SetGlobalAuthClientForTest(authClient)
+	})
 }
 
 // poolFakeProxy answers every proxied plain-HTTP request itself, as the upstream would.
@@ -377,10 +412,7 @@ func TestNoHealthyProxyWebSearchIs503(t *testing.T) {
 	h := newStreamTestHandler(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("a request reached Kiro without a healthy pool proxy")
 	})
-	t.Cleanup(proxypool.SetCheckTargetForTest("http://kiro.test/", nil))
-	proxypool.Default().ResetForTest()
-	t.Cleanup(proxypool.Default().ResetForTest)
-	t.Cleanup(dropPoolClients)
+	isolateOutboundProxy(t)
 	dead := config.PoolProxy{ID: "px_dead", URL: "http://" + poolClosedPort(t)}
 	if err := config.SetProxyPool([]config.PoolProxy{dead}); err != nil {
 		t.Fatal(err)
