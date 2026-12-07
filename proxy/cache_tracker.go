@@ -316,10 +316,15 @@ func (t *promptCacheTracker) Update(accountID string, profile *promptCacheProfil
 		if breakpoint.CumulativeTokens < minTokens {
 			continue
 		}
-		entries[breakpoint.Fingerprint] = promptCacheEntry{
-			ExpiresAt: now.Add(breakpoint.TTL),
-			TTL:       breakpoint.TTL,
+		//! A read refreshes a cached prefix for the longer of its TTL and the breakpoint's, as
+		//! Anthropic's cache does: a 1h prefix read from a breakpoint marked 5m stays 1h. Stored
+		//! again for 5m, a read 10 minutes later missed. The entry expired no later than its TTL
+		//! from now, so the refresh never moves its expiry back.
+		ttl := breakpoint.TTL
+		if cached, ok := entries[breakpoint.Fingerprint]; ok {
+			ttl = max(ttl, cached.TTL)
 		}
+		entries[breakpoint.Fingerprint] = promptCacheEntry{ExpiresAt: now.Add(ttl), TTL: ttl}
 	}
 }
 

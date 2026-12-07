@@ -85,3 +85,26 @@ func TestClaudeFailedAttemptLeavesItsAccountsCacheAsItWas(t *testing.T) {
 		}
 	}
 }
+
+// A read refreshes a cached prefix for its own TTL and never shortens it, as Anthropic's
+// cache does. A prefix written for 1h and read from a breakpoint marked 5m (a client that
+// keeps 5m on the system prompt and moves its 1h marker forward) used to be stored again for
+// 5m, so a read 10 minutes later missed.
+func TestPromptCacheReadKeepsTheLongerTTL(t *testing.T) {
+	h := &Handler{promptCache: newPromptCacheTracker(time.Hour)}
+	written := minimumTestProfile("claude-sonnet-4.5", 6000, 2000)
+	written.Breakpoints[0].TTL = time.Hour
+	h.promptCache.Update("acct-1", written)
+	read := minimumTestProfile("claude-sonnet-4.5", 6000, 2000)
+	read.Breakpoints[0].Fingerprint = written.Breakpoints[0].Fingerprint
+
+	h.promptCache.Update("acct-1", read)
+
+	h.promptCache.mu.Lock()
+	got := h.promptCache.entriesByAccount["acct-1"][written.Breakpoints[0].Fingerprint]
+	h.promptCache.mu.Unlock()
+	if got.TTL != time.Hour || time.Until(got.ExpiresAt) < 55*time.Minute {
+		t.Fatalf("1h prefix read from a 5m breakpoint is kept for %v, expiring in %v; want 1h",
+			got.TTL, time.Until(got.ExpiresAt).Round(time.Minute))
+	}
+}
