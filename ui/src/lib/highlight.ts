@@ -5,13 +5,11 @@ export type CodeLanguage =
   | "bash"
   | "toml"
   | "python"
-  | "typescript"
   | "javascript"
   | "json"
   | "go"
   | "java"
   | "php"
-  | "ruby"
   | "csharp"
   | "yaml";
 
@@ -20,13 +18,11 @@ const GRAMMARS: Record<CodeLanguage, LanguageInput> = {
   bash: () => import("shiki/langs/bash.mjs"),
   toml: () => import("shiki/langs/toml.mjs"),
   python: () => import("shiki/langs/python.mjs"),
-  typescript: () => import("shiki/langs/typescript.mjs"),
   javascript: () => import("shiki/langs/javascript.mjs"),
   json: () => import("shiki/langs/json.mjs"),
   go: () => import("shiki/langs/go.mjs"),
   java: () => import("shiki/langs/java.mjs"),
   php: () => import("shiki/langs/php.mjs"),
-  ruby: () => import("shiki/langs/ruby.mjs"),
   csharp: () => import("shiki/langs/csharp.mjs"),
   yaml: () => import("shiki/langs/yaml.mjs"),
 };

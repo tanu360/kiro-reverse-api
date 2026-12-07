@@ -237,7 +237,6 @@
   "snippets.lang.go": "Go",
   "snippets.lang.java": "Java",
   "snippets.lang.php": "PHP",
-  "snippets.lang.ruby": "Ruby",
   "snippets.lang.csharp": "C#",
   "snippets.sdk": "{name} SDK",
   "snippets.request": "{language} リクエスト",

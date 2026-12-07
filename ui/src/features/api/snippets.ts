@@ -22,16 +22,7 @@ export const SNIPPET_KEY_ENV = "KIRO_API_KEY";
 export const SNIPPET_APIS = ["messages", "chat", "responses"] as const;
 export type SnippetApi = (typeof SNIPPET_APIS)[number];
 
-export const SNIPPET_LANGUAGES = [
-  "curl",
-  "python",
-  "node",
-  "go",
-  "java",
-  "php",
-  "ruby",
-  "csharp",
-] as const;
+export const SNIPPET_LANGUAGES = ["curl", "python", "node", "go", "java", "php", "csharp"] as const;
 export type SnippetLanguage = (typeof SNIPPET_LANGUAGES)[number];
 
 /** The official SDK, or the language's plain HTTP client. */
@@ -65,7 +56,6 @@ export const SNIPPET_LANGUAGE_INFO: Record<SnippetLanguage, LanguageInfo> = {
   go: { file: "main.go", highlight: "go", sdk: false },
   java: { file: "Main.java", highlight: "java", sdk: false },
   php: { file: "main.php", highlight: "php", sdk: false },
-  ruby: { file: "main.rb", highlight: "ruby", sdk: false },
   csharp: { file: "Program.cs", highlight: "csharp", sdk: false },
 };
 
@@ -138,7 +128,6 @@ const PHP_ARRAY: Brackets = {
   spaced: false,
   trailingComma: true,
 };
-const RUBY_HASH: Brackets = { open: "{", close: "}", pad: "  ", spaced: true, trailingComma: true };
 
 /** `head`, the bracketed entries and `tail`: on one line when it fits, else one entry per line. */
 function group(
@@ -163,7 +152,7 @@ function group(
 }
 
 /** Literal syntaxes a request body is written in. */
-type Syntax = "json" | "python" | "js" | "php" | "ruby";
+type Syntax = "json" | "python" | "js" | "php";
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
@@ -173,8 +162,6 @@ function fieldKey(key: string, syntax: Syntax): string {
       return `"${key}" => `;
     case "js":
       return `${IDENTIFIER.test(key) ? key : JSON.stringify(key)}: `;
-    case "ruby":
-      return `${key}: `;
     default:
       return `${JSON.stringify(key)}: `;
   }
@@ -188,7 +175,7 @@ function inline(value: Json, syntax: Syntax): string {
       .map(([key, item]) => fieldKey(key, syntax) + inline(item, syntax))
       .join(", ");
     if (syntax === "php") return `[${fields}]`;
-    return syntax === "js" || syntax === "ruby" ? `{ ${fields} }` : `{${fields}}`;
+    return syntax === "js" ? `{ ${fields} }` : `{${fields}}`;
   }
   if (typeof value === "boolean" && syntax === "python") return value ? "True" : "False";
   return JSON.stringify(value);
@@ -236,7 +223,7 @@ function requestHeaders(api: SnippetApi): Header[] {
 }
 
 /** A header value as an expression in the language, reading the key from the env var. */
-function headerValue(header: Header, language: "python" | "node" | "go" | "java" | "ruby"): string {
+function headerValue(header: Header, language: "python" | "node" | "go" | "java"): string {
   if (!header.secret) return JSON.stringify(header.value);
   const env = SNIPPET_KEY_ENV;
   const prefix = header.value;
@@ -249,8 +236,6 @@ function headerValue(header: Header, language: "python" | "node" | "go" | "java"
       return prefix ? `"${prefix}"+os.Getenv("${env}")` : `os.Getenv("${env}")`;
     case "java":
       return prefix ? `"${prefix}" + System.getenv("${env}")` : `System.getenv("${env}")`;
-    case "ruby":
-      return prefix ? `"${prefix}#{ENV.fetch("${env}")}"` : `ENV.fetch("${env}")`;
   }
 }
 
@@ -367,21 +352,6 @@ function phpSnippet({ url, headers, body }: Request): string {
     "]);",
     // Without CURLOPT_RETURNTRANSFER, curl_exec prints the response body itself.
     "curl_exec($ch);",
-  );
-}
-
-function rubySnippet({ url, headers, body }: Request): string {
-  const headerEntries = headers.map(
-    (header) => `"${header.name}" => ${headerValue(header, "ruby")}`,
-  );
-  return lines(
-    'require "json"',
-    'require "net/http"',
-    "",
-    `uri = URI("${url}")`,
-    group("", "headers = ", headerEntries, RUBY_HASH),
-    group("", "body = ", fields(body, "ruby"), RUBY_HASH),
-    "puts Net::HTTP.post(uri, body.to_json, headers).body",
   );
 }
 
@@ -560,8 +530,6 @@ export function buildRequestSnippet(
       return javaSnippet(request);
     case "php":
       return phpSnippet(request);
-    case "ruby":
-      return rubySnippet(request);
     case "csharp":
       return csharpSnippet(request);
   }

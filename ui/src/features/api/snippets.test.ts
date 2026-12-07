@@ -53,8 +53,8 @@ describe("buildRequestSnippet", () => {
     expect(SNIPPET_MODEL).toBe("auto");
   });
 
-  it("covers 30 combinations, each naming the origin once and reading the key from the env", () => {
-    expect(COMBINATIONS).toHaveLength(30);
+  it("covers 27 combinations, each naming the origin once and reading the key from the env", () => {
+    expect(COMBINATIONS).toHaveLength(27);
     for (const options of COMBINATIONS) {
       const code = buildRequestSnippet(ORIGIN, options);
       expect(count(code, ORIGIN), JSON.stringify(options)).toBe(1);

@@ -23,7 +23,6 @@ import {
   NodeLogo,
   PhpLogo,
   PythonLogo,
-  RubyLogo,
 } from "@/components/shared/language-logos";
 import { MakerLogo } from "@/components/shared/model-logo";
 import { SectionCard } from "@/components/shared/section-card";
@@ -79,7 +78,6 @@ const LANGUAGE_LOGOS: Record<SnippetLanguage, Mark> = {
   go: GoLogo,
   java: JavaLogo,
   php: PhpLogo,
-  ruby: RubyLogo,
   csharp: CSharpLogo,
 };
 
