@@ -69,6 +69,16 @@ var kiroCountCases = []struct {
 func requireReportedPrompt(t *testing.T, usage map[string]interface{}, split, kiroInput int, keyID string) {
 	t.Helper()
 	input := usageInt(t, usage, "input_tokens")
+	//! A non-streamed body leaves a zero cache field out.
+	reported := 0
+	for _, key := range []string{"cache_creation_input_tokens", "cache_read_input_tokens"} {
+		if _, ok := usage[key]; ok {
+			reported += usageInt(t, usage, key)
+		}
+	}
+	if reported != split {
+		t.Fatalf("cache_creation_input_tokens and cache_read_input_tokens add up to %d, want the %d-token split (usage=%v)", reported, split, usage)
+	}
 	want := max(kiroInput, split+1)
 	if input < 1 || input+split != want {
 		t.Fatalf("input_tokens %d on a %d-token split, want %d in all for Kiro's %d (usage=%v)", input, split, want, kiroInput, usage)
