@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -1011,13 +1012,19 @@ func sanitizeToolName(name string) string {
 		if part == "" {
 			continue
 		}
-		if i == 0 {
-			b.WriteString(strings.ToLower(part[:1]))
-			b.WriteString(part[1:])
-		} else {
-			b.WriteString(strings.ToUpper(part[:1]))
-			b.WriteString(part[1:])
+		//! Case the first character, not the first byte: a byte of a multi-byte rune became
+		//! U+FFFD, so the name Kiro called no longer matched the name map.
+		first, size := utf8.DecodeRuneInString(part)
+		if first == utf8.RuneError && size <= 1 {
+			b.WriteString(part)
+			continue
 		}
+		if i == 0 {
+			b.WriteRune(unicode.ToLower(first))
+		} else {
+			b.WriteRune(unicode.ToUpper(first))
+		}
+		b.WriteString(part[size:])
 	}
 	result := b.String()
 	if result == "" {
@@ -1040,7 +1047,7 @@ func shortenToolName(name string) string {
 			}
 		}
 	}
-	return name[:64]
+	return truncateUTF8(name, 64)
 }
 
 func KiroToClaudeResponse(content, thinkingContent string, includeEmptyThinkingBlock bool, toolUses []KiroToolUse, inputTokens, outputTokens int, model string) *ClaudeResponse {
@@ -2201,7 +2208,7 @@ func uniqueKiroToolName(name string, used map[string]bool) string {
 		suffix := fmt.Sprintf("%d", i)
 		base := name
 		if len(base)+len(suffix) > 64 {
-			base = base[:64-len(suffix)]
+			base = truncateUTF8(base, 64-len(suffix))
 		}
 		candidate := base + suffix
 		if !used[candidate] {
