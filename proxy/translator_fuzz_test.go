@@ -166,6 +166,16 @@ var openAITranslationSeeds = []string{
 		{"role":"tool","tool_call_id":"c1","content":"r1"}]}`,
 	`{"model":"gpt-4o","messages":[{"role":"assistant","content":"first"},{"role":"tool","tool_call_id":"zz","content":"stray"},{"role":"user","content":"q"}]}`,
 	`{"model":"gpt-4o","tools":[{"type":"web_search"},{"type":"function","function":{"name":"web_search"}}],"messages":[{"role":"user","content":"news"}]}`,
+	`{"model":"gpt-4o","functions":[{"name":"get_weather","parameters":{"type":"object"}}],"function_call":"auto","messages":[
+		{"role":"user","content":"weather?"},
+		{"role":"assistant","content":null,"function_call":{"name":"get_weather","arguments":"{\"city\":\"Delhi\"}"}},
+		{"role":"function","name":"get_weather","content":"31C"},
+		{"role":"assistant","content":"31C. Again?"},
+		{"role":"user","content":"yes"},
+		{"role":"assistant","function_call":{"name":"get_weather","arguments":"{}"}},
+		{"role":"function","name":"other","content":"stray"},
+		{"role":"function","name":"get_weather","content":"30C"}]}`,
+	`{"model":"gpt-4o","function_call":{"name":"get_weather"},"functions":[{"name":"get_weather"}],"messages":[{"role":"function","name":"get_weather","content":"orphan"},{"role":"user","content":"q"}]}`,
 }
 
 func FuzzOpenAIToKiro(f *testing.F) {
@@ -179,7 +189,7 @@ func FuzzOpenAIToKiro(f *testing.F) {
 		if json.Unmarshal(body, &req) != nil || len(req.Messages) > 64 {
 			return
 		}
-		if validateOpenAIRequestShape(&req) != "" {
+		if applyLegacyFunctionCalling(&req) != "" || validateOpenAIRequestShape(&req) != "" {
 			return
 		}
 		checkKiroPayloadInvariants(t, OpenAIToKiro(&req, thinking), len(body))

@@ -208,8 +208,12 @@ type KiroPayload struct {
 	// ForcedToolChoice is "any" or "tool" when the client's tool_choice requires a tool call;
 	// see tool_choice_call.go.
 	ForcedToolChoice string `json:"-"`
-	// SingleToolCall is set when the client turned parallel tool use off; see parallel_tool_calls.go.
+	// SingleToolCall is set when the client turned parallel tool use off or declared legacy
+	// functions; see parallel_tool_calls.go.
 	SingleToolCall bool `json:"-"`
+	// LegacyFunctionCall is set when a Chat client declared legacy functions: its reply carries
+	// function_call, not tool_calls; see openai_legacy_functions.go.
+	LegacyFunctionCall bool `json:"-"`
 }
 
 type KiroUserInputMessage struct {
@@ -242,6 +246,9 @@ type KiroToolResult struct {
 	ToolUseID string              `json:"toolUseId"`
 	Content   []KiroResultContent `json:"content"`
 	Status    string              `json:"status"`
+	// Name is the tool name the result itself carries (a legacy function message); narration
+	// uses it when no call in the history names the result.
+	Name string `json:"-"`
 }
 
 type KiroResultContent struct {

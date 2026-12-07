@@ -14,7 +14,8 @@ import (
 //!
 //! OpenAI's parallel_tool_calls false stays unenforced: Codex 0.146 sent it by default
 //! (see TestIssue151CodexPayloadRoundTripsThroughKiro) and handles several calls a turn,
-//! so one call per turn would only slow it down. Codex 0.171 sends true.
+//! so one call per turn would only slow it down. Codex 0.171 sends true. A Chat client that
+//! declares legacy functions gets one call a turn: its reply's function_call holds only one.
 
 // singleToolCallDirective asks the model for one tool call on this turn.
 const singleToolCallDirective = "The client accepts at most one tool call on this turn. Do not call tools in parallel."

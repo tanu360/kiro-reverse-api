@@ -1857,6 +1857,12 @@ func (h *Handler) handleOpenAIChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noteResponseModel(r.Context(), req.Model)
+	//! Before web_search_options adds its tool: legacy functions become the client's tools.
+	if msg := applyLegacyFunctionCalling(&req); msg != "" {
+		recordFinalRequestWithAPIKey(r.Context(), apiKeyID, apiKeyValue, nil, requestLogModel(req.Model), 0, 0, 0, false, http.StatusBadRequest, msg)
+		h.sendOpenAIError(w, 400, "invalid_request_error", msg)
+		return
+	}
 	//! Before the checks: web_search_options declares the hosted web_search tool, as the tools form does.
 	applyChatWebSearchOptions(&req)
 	if msg := validateOpenAIRequestShape(&req); msg != "" {
@@ -2161,18 +2167,8 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 						"created": time.Now().Unix(),
 						"model":   model,
 						"choices": []map[string]interface{}{{
-							"index": 0,
-							"delta": map[string]interface{}{
-								"tool_calls": []map[string]interface{}{{
-									"index": toolCallIndex,
-									"id":    tu.ToolUseID,
-									"type":  "function",
-									"function": map[string]string{
-										"name":      tu.Name,
-										"arguments": string(args),
-									},
-								}},
-							},
+							"index":         0,
+							"delta":         chatToolCallDelta(payload, toolCallIndex, tu, string(args)),
 							"finish_reason": nil,
 						}},
 					}
@@ -2269,7 +2265,7 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 			h.rememberAccount(r.Context(), payload, account)
 			h.pool.RecordOutcome(account.ID, true, inputTokens+outputTokens, credits)
 
-			finishReason := mapOpenAIFinishReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), len(toolCalls))
+			finishReason := chatFinishReason(payload, mapOpenAIFinishReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), len(toolCalls)))
 
 			if annotations := chatURLAnnotations(searchCitations(streamedContent.String(), searches.searches)); len(annotations) > 0 {
 				//! The cited search results, as OpenAI's search models stream them: in a delta after the text.
@@ -2436,11 +2432,14 @@ func (h *Handler) handleOpenAINonStream(w http.ResponseWriter, r *http.Request, 
 			resp := KiroToOpenAIResponseWithReasoning(finalContent, reasoningContent, toolUses, inputTokens, outputTokens, model, thinkingFormat)
 			resp["usage"] = buildOpenAIUsage(inputTokens, outputTokens, cacheDetails, reasoningTokenCount(reasoningContent, outputTokens))
 			if choices, ok := resp["choices"].([]map[string]interface{}); ok && len(choices) > 0 {
-				choices[0]["finish_reason"] = mapOpenAIFinishReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), len(toolUses))
-				if message, ok := choices[0]["message"].(map[string]interface{}); ok && len(searches.searches) > 0 {
-					//! As OpenAI's search models answer: the cited results as url_citation annotations.
-					text, _ := message["content"].(string)
-					message["annotations"] = chatURLAnnotations(searchCitations(text, searches.searches))
+				choices[0]["finish_reason"] = chatFinishReason(payload, mapOpenAIFinishReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), len(toolUses)))
+				if message, ok := choices[0]["message"].(map[string]interface{}); ok {
+					withLegacyFunctionCall(payload, message)
+					if len(searches.searches) > 0 {
+						//! As OpenAI's search models answer: the cited results as url_citation annotations.
+						text, _ := message["content"].(string)
+						message["annotations"] = chatURLAnnotations(searchCitations(text, searches.searches))
+					}
 				}
 			}
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")

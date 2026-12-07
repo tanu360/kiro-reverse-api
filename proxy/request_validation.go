@@ -51,7 +51,8 @@ func validateOpenAIMessageRoles(messages []OpenAIMessage) string {
 	for i := range messages {
 		role := strings.TrimSpace(messages[i].Role)
 		switch role {
-		case "system", "developer", "user", "assistant", "tool", "function":
+		//! A legacy "function" message is a tool message by now; see applyLegacyFunctionCalling.
+		case "system", "developer", "user", "assistant", "tool":
 		default:
 			return fmt.Sprintf("messages[%d].role must be one of system, developer, user, assistant or tool, got %q", i, messages[i].Role)
 		}

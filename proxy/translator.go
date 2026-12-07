@@ -1116,6 +1116,13 @@ type OpenAIRequest struct {
 	StreamOptions *OpenAIStreamOptions `json:"stream_options,omitempty"`
 	// WebSearchOptions turns on hosted web search; see openai_websearch_options.go.
 	WebSearchOptions *OpenAIWebSearchOptions `json:"web_search_options,omitempty"`
+	// Functions and FunctionCall are legacy function calling, which applyLegacyFunctionCalling
+	// turns into Tools and ToolChoice; see openai_legacy_functions.go. A function definition is
+	// the flat tool shape OpenAITool reads.
+	Functions    []OpenAITool `json:"functions,omitempty"`
+	FunctionCall interface{}  `json:"function_call,omitempty"`
+	// legacyFunctions is set when the client declared functions; its reply carries function_call.
+	legacyFunctions bool
 }
 
 type OpenAIMessage struct {
@@ -1123,6 +1130,12 @@ type OpenAIMessage struct {
 	Content    interface{} `json:"content"`
 	ToolCalls  []ToolCall  `json:"tool_calls,omitempty"`
 	ToolCallID string      `json:"tool_call_id,omitempty"`
+	// Name is, on a legacy function message (or a tool message that sends it), the function the
+	// result came from; narration shows it when no call names the result.
+	Name string `json:"name,omitempty"`
+	// FunctionCall is an assistant message's legacy call; applyLegacyFunctionCalling moves it
+	// into ToolCalls.
+	FunctionCall *OpenAIFunctionCall `json:"function_call,omitempty"`
 }
 
 type ToolCall struct {
@@ -1267,6 +1280,7 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 				ToolUseID: kiroToolUseID(msg.ToolCallID),
 				Content:   []KiroResultContent{{Text: content}},
 				Status:    "success",
+				Name:      msg.Name,
 			})
 
 			nextIdx := i + 1
@@ -1333,9 +1347,16 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 	if len(kiroTools) > 0 && (choice == "any" || choice == "tool") {
 		finalContent = joinHistoryText(finalContent, toolChoiceDirective(choice, kiroTools[0].ToolSpecification.Name))
 	}
+	//! A legacy reply has room for one function_call, as OpenAI's had.
+	singleToolCall := len(kiroTools) > 0 && req.legacyFunctions
+	if singleToolCall {
+		finalContent = joinHistoryText(finalContent, singleToolCallDirective)
+	}
 
 	payload := &KiroPayload{}
 	payload.ToolNameMap = toolNameMap
+	payload.SingleToolCall = singleToolCall
+	payload.LegacyFunctionCall = req.legacyFunctions
 	if len(kiroTools) > 0 && (choice == "any" || choice == "tool") {
 		payload.ForcedToolChoice = choice
 	}
@@ -1585,7 +1606,11 @@ func narrateToolResults(toolResults []KiroToolResult, names map[string]string) s
 		if strings.TrimSpace(body) == "" {
 			body = "(no output)"
 		}
-		if name := names[tr.ToolUseID]; name != "" {
+		name := names[tr.ToolUseID]
+		if name == "" {
+			name = tr.Name
+		}
+		if name != "" {
 			parts = append(parts, fmt.Sprintf("[%s] %s", name, body))
 		} else {
 			parts = append(parts, body)
