@@ -81,7 +81,7 @@ func (t *promptCacheTracker) BuildClaudeProfile(req *ClaudeRequest, totalInputTo
 
 	for _, block := range blocks {
 		writeHashChunk(hasher, block.Canonical)
-		for _, sum := range block.ImageSums {
+		for _, sum := range block.DataSums {
 			hasher.Write(sum[:])
 		}
 		cumulativeTokens += block.Tokens
@@ -295,10 +295,10 @@ func (t *promptCacheTracker) pruneExpiredLocked(now time.Time) {
 }
 
 type cacheablePromptBlock struct {
-	// Canonical is the block's JSON without the base64 of its inline images,
-	// whose SHA-256 sums follow it in the fingerprint as ImageSums.
+	// Canonical is the block's JSON without the base64 it carries inline, whose
+	// SHA-256 sums follow it in the fingerprint as DataSums.
 	Canonical    string
-	ImageSums    [][sha256.Size]byte
+	DataSums     [][sha256.Size]byte
 	Tokens       int
 	TTL          time.Duration
 	IsMessageEnd bool
@@ -306,43 +306,55 @@ type cacheablePromptBlock struct {
 
 func newCacheablePromptBlock(value interface{}, ttl time.Duration, isMessageEnd bool) cacheablePromptBlock {
 	var buf bytes.Buffer
-	var images cacheImages
-	writeCanonicalJSON(&buf, value, &images)
+	var inline cacheInlineData
+	writeCanonicalJSON(&buf, value, &inline)
 	canonical := buf.String()
 	return cacheablePromptBlock{
 		Canonical:    canonical,
-		ImageSums:    images.sums,
-		Tokens:       estimateApproxTokens(canonical) + images.tokens,
+		DataSums:     inline.sums,
+		Tokens:       estimateApproxTokens(canonical) + inline.tokens,
 		TTL:          ttl,
 		IsMessageEnd: isMessageEnd,
 	}
 }
 
-//! An inline image used to be fingerprinted and counted as its base64 text: a
-//! screenshot came to about a million tokens, so cache usage reported millions of
-//! prompt tokens, and building the profile took over half a second for ten.
+//! Inline base64 used to be fingerprinted and counted as text: a screenshot came
+//! to about a million tokens, so cache usage reported millions of prompt tokens,
+//! and building the profile took over half a second for ten.
 
-// cacheImages collects the inline images that writeCanonicalJSON leaves out of a
-// block's text: each one is fingerprinted by its SHA-256 and counted with the
-// image estimate.
-type cacheImages struct {
+// cacheInlineData collects the base64 that a prompt's text leaves out: each
+// payload is fingerprinted by its SHA-256 and counted as the request estimate
+// counts it.
+type cacheInlineData struct {
 	sums   [][sha256.Size]byte
 	tokens int
 }
 
-// take returns block without its base64 when it is an inline image, after
-// adding the image to the fingerprint and the token count.
-func (c *cacheImages) take(block map[string]interface{}) (map[string]interface{}, bool) {
-	if blockType, _ := block["type"].(string); blockType != "image" {
-		return nil, false
-	}
+func (c *cacheInlineData) add(data string, tokens int) {
+	c.sums = append(c.sums, sumString(data))
+	c.tokens += tokens
+}
+
+// take returns block without its base64 when it carries one inline: an image,
+// or any block whose source is base64, such as a PDF document.
+func (c *cacheInlineData) take(block map[string]interface{}) (map[string]interface{}, bool) {
 	source, _ := block["source"].(map[string]interface{})
 	data, ok := source["data"].(string)
 	if !ok {
 		return nil, false
 	}
-	c.sums = append(c.sums, sumString(data))
-	c.tokens += estimateImageDataTokens(data)
+	blockType, _ := block["type"].(string)
+	sourceType, _ := source["type"].(string)
+	switch {
+	case blockType == "image":
+		c.add(data, estimateImageDataTokens(data))
+	case sourceType == "base64":
+		//! Documents have no estimate of their own: the request estimate counts
+		//! their JSON, base64 included, as text, and so does the profile.
+		c.add(data, estimateClaudeValueTokens(block))
+	default:
+		return nil, false
+	}
 	source = maps.Clone(source)
 	delete(source, "data")
 	block = maps.Clone(block)
@@ -638,8 +650,8 @@ func canonicalizeCacheValue(value interface{}) string {
 }
 
 // writeCanonicalJSON writes value as JSON with sorted keys and no cache_control.
-// Given images, it leaves the base64 of inline images out and collects them there.
-func writeCanonicalJSON(buf *bytes.Buffer, value interface{}, images *cacheImages) {
+// Given inline, it leaves inline base64 out of the text and collects it there.
+func writeCanonicalJSON(buf *bytes.Buffer, value interface{}, inline *cacheInlineData) {
 	switch v := value.(type) {
 	case nil:
 		buf.WriteString("null")
@@ -661,12 +673,12 @@ func writeCanonicalJSON(buf *bytes.Buffer, value interface{}, images *cacheImage
 			if i > 0 {
 				buf.WriteByte(',')
 			}
-			writeCanonicalJSON(buf, item, images)
+			writeCanonicalJSON(buf, item, inline)
 		}
 		buf.WriteByte(']')
 	case map[string]interface{}:
-		if images != nil {
-			if block, ok := images.take(v); ok {
+		if inline != nil {
+			if block, ok := inline.take(v); ok {
 				v = block
 			}
 		}
@@ -686,7 +698,7 @@ func writeCanonicalJSON(buf *bytes.Buffer, value interface{}, images *cacheImage
 			encoded, _ := json.Marshal(key)
 			buf.Write(encoded)
 			buf.WriteByte(':')
-			writeCanonicalJSON(buf, v[key], images)
+			writeCanonicalJSON(buf, v[key], inline)
 		}
 		buf.WriteByte('}')
 	default:

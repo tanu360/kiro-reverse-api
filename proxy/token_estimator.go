@@ -103,22 +103,12 @@ func estimateOpenAIImageTokens(content interface{}) (int, bool) {
 	return total, found
 }
 
+// estimateApproxTokens ranges over text's runes without a []rune copy, which for
+// a document's base64 was four times its size.
 func estimateApproxTokens(text string) int {
-	if text == "" {
-		return 0
-	}
-
-	runes := []rune(text)
-	length := len(runes)
-	if length == 0 {
-		return 0
-	}
-	if length < 5 {
-		return max(1, int(math.Ceil(float64(length)/3.0)))
-	}
-
-	var regularAscii, digits, symbols, nonASCII int
-	for _, r := range runes {
+	var length, regularAscii, digits, symbols, nonASCII int
+	for _, r := range text {
+		length++
 		switch {
 		case r >= 0x80:
 			nonASCII++
@@ -129,6 +119,12 @@ func estimateApproxTokens(text string) int {
 		default:
 			regularAscii++
 		}
+	}
+	if length == 0 {
+		return 0
+	}
+	if length < 5 {
+		return max(1, int(math.Ceil(float64(length)/3.0)))
 	}
 
 	estimated := int(math.Ceil(

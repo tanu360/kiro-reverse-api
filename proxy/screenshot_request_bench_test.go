@@ -71,6 +71,23 @@ func BenchmarkClaudeScreenshotRequest(b *testing.B) {
 	})
 }
 
+// BenchmarkClaudeDocumentProfile builds the cache profile of a Claude Code
+// request that resends five 1 MB PDFs.
+func BenchmarkClaudeDocumentProfile(b *testing.B) {
+	var results []interface{}
+	for i := 0; i < 5; i++ {
+		results = append(results, cacheDocumentBlock("application/pdf", seededPDF(1<<20, int64(i+1))))
+	}
+	req := claudeCodeScreenshotTurn(results)
+	total := estimateClaudeRequestInputTokens(req)
+	tracker := newPromptCacheTracker(0)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		tracker.BuildClaudeProfile(req, total)
+	}
+}
+
 func BenchmarkParseBase64Screenshot(b *testing.B) {
 	data := benchScreenshot()
 	b.ReportAllocs()
