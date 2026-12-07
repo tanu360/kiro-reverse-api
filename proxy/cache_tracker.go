@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"maps"
 	"sort"
 	"strconv"
 	"strings"
@@ -79,8 +80,10 @@ func (t *promptCacheTracker) BuildClaudeProfile(req *ClaudeRequest, totalInputTo
 	var activeTTL time.Duration
 
 	for _, block := range blocks {
-		canonical := canonicalizeCacheValue(block.Value)
-		writeHashChunk(hasher, canonical)
+		writeHashChunk(hasher, block.Canonical)
+		for _, sum := range block.ImageSums {
+			hasher.Write(sum[:])
+		}
 		cumulativeTokens += block.Tokens
 
 		//! After an explicit cache marker, message ends become reusable prefix boundaries.
@@ -292,10 +295,73 @@ func (t *promptCacheTracker) pruneExpiredLocked(now time.Time) {
 }
 
 type cacheablePromptBlock struct {
-	Value        interface{}
+	// Canonical is the block's JSON without the base64 of its inline images,
+	// whose SHA-256 sums follow it in the fingerprint as ImageSums.
+	Canonical    string
+	ImageSums    [][sha256.Size]byte
 	Tokens       int
 	TTL          time.Duration
 	IsMessageEnd bool
+}
+
+func newCacheablePromptBlock(value interface{}, ttl time.Duration, isMessageEnd bool) cacheablePromptBlock {
+	var buf bytes.Buffer
+	var images cacheImages
+	writeCanonicalJSON(&buf, value, &images)
+	canonical := buf.String()
+	return cacheablePromptBlock{
+		Canonical:    canonical,
+		ImageSums:    images.sums,
+		Tokens:       estimateApproxTokens(canonical) + images.tokens,
+		TTL:          ttl,
+		IsMessageEnd: isMessageEnd,
+	}
+}
+
+//! An inline image used to be fingerprinted and counted as its base64 text: a
+//! screenshot came to about a million tokens, so cache usage reported millions of
+//! prompt tokens, and building the profile took over half a second for ten.
+
+// cacheImages collects the inline images that writeCanonicalJSON leaves out of a
+// block's text: each one is fingerprinted by its SHA-256 and counted with the
+// image estimate.
+type cacheImages struct {
+	sums   [][sha256.Size]byte
+	tokens int
+}
+
+// take returns block without its base64 when it is an inline image, after
+// adding the image to the fingerprint and the token count.
+func (c *cacheImages) take(block map[string]interface{}) (map[string]interface{}, bool) {
+	if blockType, _ := block["type"].(string); blockType != "image" {
+		return nil, false
+	}
+	source, _ := block["source"].(map[string]interface{})
+	data, ok := source["data"].(string)
+	if !ok {
+		return nil, false
+	}
+	c.sums = append(c.sums, sumString(data))
+	c.tokens += estimateImageDataTokens(data)
+	source = maps.Clone(source)
+	delete(source, "data")
+	block = maps.Clone(block)
+	block["source"] = source
+	return block, true
+}
+
+// sumString is sha256.Sum256 of s, fed through a small buffer instead of a
+// copy of megabytes of base64.
+func sumString(s string) (sum [sha256.Size]byte) {
+	h := sha256.New()
+	var chunk [32 << 10]byte
+	for len(s) > 0 {
+		n := copy(chunk[:], s)
+		h.Write(chunk[:n])
+		s = s[n:]
+	}
+	h.Sum(sum[:0])
+	return sum
 }
 
 func flattenClaudeCacheBlocks(req *ClaudeRequest) []cacheablePromptBlock {
@@ -310,12 +376,7 @@ func flattenClaudeCacheBlocks(req *ClaudeRequest) []cacheablePromptBlock {
 			"description":  tool.Description,
 			"input_schema": tool.InputSchema,
 		}
-		fingerprintValue := stripCachePositionKeys(toolValue)
-		blocks = append(blocks, cacheablePromptBlock{
-			Value:  fingerprintValue,
-			Tokens: estimateApproxTokens(canonicalizeCacheValue(fingerprintValue)),
-			TTL:    normalizePromptCacheTTL(extractPromptCacheTTL(tool)),
-		})
+		blocks = append(blocks, newCacheablePromptBlock(stripCachePositionKeys(toolValue), normalizePromptCacheTTL(extractPromptCacheTTL(tool)), false))
 	}
 
 	appendSystemCacheBlocks(&blocks, req.System)
@@ -333,10 +394,7 @@ func buildCachePreludeBlock(req *ClaudeRequest) cacheablePromptBlock {
 		"model":       req.Model,
 		"tool_choice": req.ToolChoice,
 	}
-	return cacheablePromptBlock{
-		Value:  prelude,
-		Tokens: estimateApproxTokens(canonicalizeCacheValue(prelude)),
-	}
+	return newCacheablePromptBlock(prelude, 0, false)
 }
 
 func appendSystemCacheBlocks(blocks *[]cacheablePromptBlock, system interface{}) {
@@ -419,14 +477,7 @@ func appendPromptBlock(blocks *[]cacheablePromptBlock, wrapper map[string]interf
 		return
 	}
 
-	fingerprintValue := stripCachePositionKeys(wrapper)
-	canonical := canonicalizeCacheValue(fingerprintValue)
-	*blocks = append(*blocks, cacheablePromptBlock{
-		Value:        fingerprintValue,
-		Tokens:       estimateApproxTokens(canonical),
-		TTL:          ttl,
-		IsMessageEnd: isMessageEnd,
-	})
+	*blocks = append(*blocks, newCacheablePromptBlock(stripCachePositionKeys(wrapper), ttl, isMessageEnd))
 }
 
 func stripCachePositionKeys(value map[string]interface{}) map[string]interface{} {
@@ -582,11 +633,13 @@ func buildClaudeUsageMap(inputTokens, outputTokens int, usage promptCacheUsage, 
 
 func canonicalizeCacheValue(value interface{}) string {
 	var buf bytes.Buffer
-	writeCanonicalJSON(&buf, value)
+	writeCanonicalJSON(&buf, value, nil)
 	return buf.String()
 }
 
-func writeCanonicalJSON(buf *bytes.Buffer, value interface{}) {
+// writeCanonicalJSON writes value as JSON with sorted keys and no cache_control.
+// Given images, it leaves the base64 of inline images out and collects them there.
+func writeCanonicalJSON(buf *bytes.Buffer, value interface{}, images *cacheImages) {
 	switch v := value.(type) {
 	case nil:
 		buf.WriteString("null")
@@ -608,10 +661,15 @@ func writeCanonicalJSON(buf *bytes.Buffer, value interface{}) {
 			if i > 0 {
 				buf.WriteByte(',')
 			}
-			writeCanonicalJSON(buf, item)
+			writeCanonicalJSON(buf, item, images)
 		}
 		buf.WriteByte(']')
 	case map[string]interface{}:
+		if images != nil {
+			if block, ok := images.take(v); ok {
+				v = block
+			}
+		}
 		buf.WriteByte('{')
 		keys := make([]string, 0, len(v))
 		for key := range v {
@@ -628,7 +686,7 @@ func writeCanonicalJSON(buf *bytes.Buffer, value interface{}) {
 			encoded, _ := json.Marshal(key)
 			buf.Write(encoded)
 			buf.WriteByte(':')
-			writeCanonicalJSON(buf, v[key])
+			writeCanonicalJSON(buf, v[key], images)
 		}
 		buf.WriteByte('}')
 	default:
