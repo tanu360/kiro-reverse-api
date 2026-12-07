@@ -271,7 +271,7 @@ SOFTWARE.
 - Sources: https://github.com/gilbarbara/logos and https://github.com/simple-icons/simple-icons (via Iconify `logos` and `simple-icons`)
 - License: CC0 1.0 (public domain dedication; no notice required, listed for provenance)
 
-The Python, Node.js, Java, PHP, Ruby and curl marks in `ui/src/components/shared/language-logos.tsx` come from these sets. The marks name the languages and tools a client snippet uses; the brands belong to their owners.
+The Python, Node.js, Java, PHP and curl marks in `ui/src/components/shared/language-logos.tsx` come from these sets. The marks name the languages and tools a client snippet uses; the brands belong to their owners.
 
 ## OpenAI Codex
 
