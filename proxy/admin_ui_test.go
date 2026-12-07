@@ -22,7 +22,7 @@ func testAdminDist() fstest.MapFS {
 		".keep":                   {Data: []byte{}},
 		"index.html":              {Data: []byte(testIndexHTML)},
 		"favicon.ico":             {Data: []byte("ICO-BYTES")},
-		"icon.png":                {Data: []byte("PNG-BYTES")},
+		"icon-512.webp":           {Data: []byte("WEBP-BYTES")},
 		"assets/index-abc123.js":  {Data: []byte("console.log('app')")},
 		"assets/index-def456.css": {Data: []byte("body{}")},
 	}
