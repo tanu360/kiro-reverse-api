@@ -397,10 +397,10 @@ func (h *Handler) handleClaudeDirectWebSearch(w http.ResponseWriter, r *http.Req
 	h.recordSuccessForApiKey(apiKeyReservation, inputTokens, outputTokens, 0)
 	recordFinalRequestForApiKey(r.Context(), apiKeyReservation, account, model, inputTokens, outputTokens, 0, true, 200, "")
 
-	h.writeClaudeWebSearchResponse(w, stream, model, content, "end_turn", inputTokens, outputTokens, 1)
+	h.writeClaudeWebSearchResponse(w, stream, model, content, "end_turn", inputTokens, outputTokens, 1, promptCacheUsage{})
 }
 
-func (h *Handler) runClaudeWebSearchLoop(w http.ResponseWriter, r *http.Request, req *ClaudeRequest, thinking bool, thinkingOpts claudeThinkingResponseOptions, estimatedInputTokens int, apiKeyReservation *apiKeyUsageReservation) {
+func (h *Handler) runClaudeWebSearchLoop(w http.ResponseWriter, r *http.Request, req *ClaudeRequest, thinking bool, thinkingOpts claudeThinkingResponseOptions, estimatedInputTokens int, cacheProfile *promptCacheProfile, apiKeyReservation *apiKeyUsageReservation) {
 	defer apiKeyReservation.release()
 	//! One client request, one RPM-limit start, however many rounds and searches it runs.
 	ctx := withRPMCarry(r.Context(), h.pool)
@@ -412,7 +412,8 @@ func (h *Handler) runClaudeWebSearchLoop(w http.ResponseWriter, r *http.Request,
 	presented := make([]map[string]interface{}, 0)
 	searches := 0
 	var usage webSearchLoopUsage
-	var lastAccount *config.Account
+	var lastAccount, firstAccount *config.Account
+	firstInputTokens := 0
 	finish := func(success bool, status int, message string) {
 		h.recordWebSearchLoop(r.Context(), apiKeyReservation, lastAccount, req.Model, &usage, success, status, message)
 	}
@@ -446,6 +447,9 @@ func (h *Handler) runClaudeWebSearchLoop(w http.ResponseWriter, r *http.Request,
 			return
 		}
 		carry.done(account.ID, since)
+		if firstAccount == nil {
+			firstAccount, firstInputTokens = account, round.inputTokens
+		}
 		usage.add(account.ID, round.inputTokens, round.outputTokens, round.credits)
 		//! The client request is counted once, by recordWebSearchLoop after the last round.
 		h.pool.RecordSuccess(account.ID)
@@ -512,10 +516,19 @@ func (h *Handler) runClaudeWebSearchLoop(w http.ResponseWriter, r *http.Request,
 		}
 
 		stopReason := mapClaudeStopReason(round.stopReason, len(clientUses))
+		//! The client's prompt is the first round's, so its split is computed against Kiro's
+		//! count of that round, on its account, as the plain path computes it. Every account
+		//! that answered a round read the prompt, and records it. Without this, a Claude Code
+		//! turn that declares web_search never cached.
+		cacheUsage := h.promptCache.Compute(firstAccount.ID, cacheProfile.withTotal(firstInputTokens))
+		usage.cache = resolveCacheTokens(cacheTokenCounts{}, cacheTokensFromPromptCache(cacheUsage), usage.inTokens)
+		for accountID := range usage.perAccount {
+			h.promptCache.Update(accountID, cacheProfile)
+		}
 		h.recordSuccessForApiKey(apiKeyReservation, usage.inTokens, usage.outTokens, usage.credits)
 		finish(true, http.StatusOK, "")
 
-		h.writeClaudeWebSearchResponse(w, req.Stream, req.Model, content, stopReason, usage.inTokens, usage.outTokens, searches)
+		h.writeClaudeWebSearchResponse(w, req.Stream, req.Model, content, stopReason, usage.inTokens, usage.outTokens, searches, cacheUsage)
 		return
 	}
 }
@@ -527,6 +540,8 @@ type webSearchLoopUsage struct {
 	inTokens, outTokens int
 	credits             float64
 	perAccount          map[string]webSearchAccountUsage
+	// cache is the prompt cache split of a loop that answered, within inTokens.
+	cache cacheTokenCounts
 }
 
 type webSearchAccountUsage struct {
@@ -554,7 +569,7 @@ func (u *webSearchLoopUsage) add(accountID string, inTokens, outTokens int, cred
 // rounds it served, and only the last account counts the request.
 func (h *Handler) recordWebSearchLoop(ctx context.Context, apiKeyReservation *apiKeyUsageReservation, last *config.Account, model string, usage *webSearchLoopUsage, success bool, status int, message string) {
 	accountID, email := accountIdentity(last)
-	getObserveStore().RecordTracedRequest(requestTraceFromContext(ctx), accountID, apiKeyReservation.apiKeyID(), apiKeyReservation.apiKeyValue(), email, model, usage.inTokens, usage.outTokens, usage.credits, success, status, message)
+	getObserveStore().RecordTracedRequestWithCache(requestTraceFromContext(ctx), accountID, apiKeyReservation.apiKeyID(), apiKeyReservation.apiKeyValue(), email, model, usage.inTokens, usage.outTokens, usage.credits, success, status, message, usage.cache)
 	for id, share := range usage.perAccount {
 		if id != accountID {
 			h.pool.AddUsage(id, share.tokens, share.credits)
@@ -713,17 +728,15 @@ func estimateWebSearchContentTokens(content []map[string]interface{}) int {
 	return total
 }
 
-func webSearchUsage(inputTokens, outputTokens, searches int) map[string]interface{} {
-	return map[string]interface{}{
-		"input_tokens":                inputTokens,
-		"output_tokens":               outputTokens,
-		"cache_creation_input_tokens": 0,
-		"cache_read_input_tokens":     0,
-		"server_tool_use":             map[string]interface{}{"web_search_requests": searches},
-	}
+// webSearchUsage is the usage the plain Messages path reports, cache split included, with the
+// searches the request ran.
+func webSearchUsage(inputTokens, outputTokens, searches int, cache promptCacheUsage) map[string]interface{} {
+	usage := buildClaudeUsageMap(inputTokens, outputTokens, cache, true)
+	usage["server_tool_use"] = map[string]interface{}{"web_search_requests": searches}
+	return usage
 }
 
-func (h *Handler) writeClaudeWebSearchResponse(w http.ResponseWriter, stream bool, model string, content []map[string]interface{}, stopReason string, inputTokens, outputTokens, searches int) {
+func (h *Handler) writeClaudeWebSearchResponse(w http.ResponseWriter, stream bool, model string, content []map[string]interface{}, stopReason string, inputTokens, outputTokens, searches int, cache promptCacheUsage) {
 	msgID := "msg_" + uuid.New().String()
 	if !stream {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -735,7 +748,7 @@ func (h *Handler) writeClaudeWebSearchResponse(w http.ResponseWriter, stream boo
 			"content":       content,
 			"stop_reason":   stopReason,
 			"stop_sequence": nil,
-			"usage":         webSearchUsage(inputTokens, outputTokens, searches),
+			"usage":         webSearchUsage(inputTokens, outputTokens, searches, cache),
 		})
 		return
 	}
@@ -759,7 +772,7 @@ func (h *Handler) writeClaudeWebSearchResponse(w http.ResponseWriter, stream boo
 			"content":       []interface{}{},
 			"stop_reason":   nil,
 			"stop_sequence": nil,
-			"usage":         webSearchUsage(inputTokens, 0, 0),
+			"usage":         webSearchUsage(inputTokens, 0, 0, cache),
 		},
 	})
 	for index, block := range content {
@@ -768,10 +781,8 @@ func (h *Handler) writeClaudeWebSearchResponse(w http.ResponseWriter, stream boo
 	h.sendSSE(w, flusher, "message_delta", map[string]interface{}{
 		"type":  "message_delta",
 		"delta": map[string]interface{}{"stop_reason": stopReason, "stop_sequence": nil},
-		"usage": map[string]interface{}{
-			"output_tokens":   outputTokens,
-			"server_tool_use": map[string]interface{}{"web_search_requests": searches},
-		},
+		//! The whole usage, as the plain stream's message_delta repeats message_start's split.
+		"usage": webSearchUsage(inputTokens, outputTokens, searches, cache),
 	})
 	h.sendSSE(w, flusher, "message_stop", map[string]interface{}{"type": "message_stop"})
 }

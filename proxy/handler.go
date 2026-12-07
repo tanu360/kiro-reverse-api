@@ -1057,7 +1057,12 @@ func (h *Handler) handleClaudeMessagesInternal(w http.ResponseWriter, r *http.Re
 	effectiveReq := cloneClaudeRequestForThinking(&req, thinking)
 	thinkingResponseOpts := resolveClaudeThinkingResponseOptions(req.Thinking, thinkingCfg.ClaudeFormat)
 	estimatedInputTokens := estimateClaudeRequestInputTokens(effectiveReq)
-	cacheProfile := h.promptCache.BuildClaudeProfile(effectiveReq, estimatedInputTokens)
+	webSearchMode, webSearchQuery := claudeWebSearchModeFor(&req)
+	var cacheProfile *promptCacheProfile
+	//! A direct web search answers from the search alone: no model reads the prompt to cache.
+	if webSearchMode != claudeWebSearchDirect {
+		cacheProfile = h.promptCache.BuildClaudeProfile(effectiveReq, estimatedInputTokens)
+	}
 	apiKeyReservation, err := reserveApiKeyUsage(apiKeyID, apiKeyValue, tokenBudget(estimatedInputTokens))
 	if err != nil {
 		recordFinalRequestWithAPIKey(r.Context(), apiKeyID, apiKeyValue, nil, req.Model, 0, 0, 0, false, http.StatusTooManyRequests, err.Error())
@@ -1066,12 +1071,12 @@ func (h *Handler) handleClaudeMessagesInternal(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	switch mode, query := claudeWebSearchModeFor(&req); mode {
+	switch webSearchMode {
 	case claudeWebSearchDirect:
-		h.handleClaudeDirectWebSearch(w, r, req.Model, query, estimatedInputTokens, apiKeyReservation, req.Stream)
+		h.handleClaudeDirectWebSearch(w, r, req.Model, webSearchQuery, estimatedInputTokens, apiKeyReservation, req.Stream)
 		return
 	case claudeWebSearchLoop:
-		h.runClaudeWebSearchLoop(w, r, &req, thinking, thinkingResponseOpts, estimatedInputTokens, apiKeyReservation)
+		h.runClaudeWebSearchLoop(w, r, &req, thinking, thinkingResponseOpts, estimatedInputTokens, cacheProfile, apiKeyReservation)
 		return
 	}
 
