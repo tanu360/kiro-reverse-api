@@ -391,7 +391,7 @@ func TestLegacyFunctionCallingReadsLikeTheToolsForm(t *testing.T) {
 			if msg := validateOpenAIRequestShape(&legacyReq); msg != "" {
 				t.Fatalf("validate: %s", msg)
 			}
-			if got, want := estimateOpenAIRequestInputTokens(&legacyReq), estimateOpenAIRequestInputTokens(&toolsReq); got != want {
+			if got, want := estimateOpenAIRequestInputTokens(&legacyReq, false), estimateOpenAIRequestInputTokens(&toolsReq, false); got != want {
 				t.Fatalf("legacy estimate %d, tools estimate %d", got, want)
 			}
 			legacyPayload, toolsPayload := OpenAIToKiro(&legacyReq, false), OpenAIToKiro(&toolsReq, false)

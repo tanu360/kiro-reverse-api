@@ -86,7 +86,7 @@ func TestOpenAIEstimateCountsImagesAtFixedCost(t *testing.T) {
 			map[string]interface{}{"type": "image_url", "image_url": map[string]interface{}{"url": "https://example.com/cat.png"}},
 		}},
 	}}
-	got := estimateOpenAIRequestInputTokens(req)
+	got := estimateOpenAIRequestInputTokens(req, false)
 	if got < 2*100+maxImageTokens || got > 2*100+maxImageTokens+100 {
 		t.Fatalf("estimate = %d, want two 100-token images plus one remote image (%d) plus a little text", got, maxImageTokens)
 	}
@@ -108,7 +108,7 @@ func TestResponsesEstimateCountsToolOutputImagesAtFixedCost(t *testing.T) {
 	if msg != "" {
 		t.Fatal(msg)
 	}
-	if got := estimateOpenAIRequestInputTokens(&prepared.OpenAIRequest); got < 200 || got > 300 {
+	if got := estimateOpenAIRequestInputTokens(&prepared.OpenAIRequest, false); got < 200 || got > 300 {
 		t.Fatalf("estimate = %d, want about two 100-token images", got)
 	}
 }

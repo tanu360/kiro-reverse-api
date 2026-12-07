@@ -367,7 +367,7 @@ func TestRolesWithSpacesEstimateAndCacheLikeTheirTrimmedForm(t *testing.T) {
 			t.Fatalf("validate: %q", msg)
 		}
 	}
-	if got, want := estimateOpenAIRequestInputTokens(paddedChat), estimateOpenAIRequestInputTokens(trimmedChat); got != want {
+	if got, want := estimateOpenAIRequestInputTokens(paddedChat, false), estimateOpenAIRequestInputTokens(trimmedChat, false); got != want {
 		t.Fatalf("chat estimate %d, want %d", got, want)
 	}
 	if got, want := mustJSON(t, OpenAIToKiro(paddedChat, false).ConversationState.History), mustJSON(t, OpenAIToKiro(trimmedChat, false).ConversationState.History); string(got) != string(want) {

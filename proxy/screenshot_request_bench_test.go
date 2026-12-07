@@ -97,7 +97,7 @@ func BenchmarkOpenAIScreenshotProfile(b *testing.B) {
 	}
 	req := openAIChatTurn(parts)
 	payload := OpenAIToKiro(req, false)
-	total := estimateOpenAIRequestInputTokens(req)
+	total := estimateOpenAIRequestInputTokens(req, false)
 	tracker := newPromptCacheTracker(0)
 	b.ReportAllocs()
 	b.ResetTimer()

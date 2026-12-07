@@ -72,7 +72,7 @@ func (h *Handler) handleOpenAIResponses(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	thinking = resolveThinkingWithEffort(thinking, prepared.OpenAIRequest.ReasoningEffort)
-	estimatedInputTokens := estimateOpenAIRequestInputTokens(&prepared.OpenAIRequest)
+	estimatedInputTokens := estimateOpenAIRequestInputTokens(&prepared.OpenAIRequest, thinking)
 	kiroPayload := OpenAIToKiro(&prepared.OpenAIRequest, thinking)
 	h.applyReasoningEffort(kiroPayload, prepared.OpenAIRequest.Model, prepared.OpenAIRequest.ReasoningEffort)
 	h.applyThinkingInstruction(kiroPayload)

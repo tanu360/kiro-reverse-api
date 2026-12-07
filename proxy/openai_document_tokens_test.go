@@ -85,7 +85,7 @@ func TestOpenAIEstimateCountsWhatEachRoleSends(t *testing.T) {
 		} {
 			messages := append(append(append([]OpenAIMessage(nil), padding...), tc.messages...), current)
 			req := &OpenAIRequest{Model: "claude-sonnet-4.5", Messages: messages, Tools: openAICodingTools()}
-			history := estimateOpenAIRequestInputTokens(req) - estimateOpenAIMessageTokens(current)
+			history := estimateOpenAIRequestInputTokens(req, false) - estimateOpenAIMessageTokens(current)
 			profile := newPromptCacheTracker(time.Hour).BuildOpenAIProfile(OpenAIToKiro(req, false), 1<<20)
 			if profile == nil {
 				t.Fatalf("%s %s: no cache profile", tc.role, name)
@@ -134,7 +134,7 @@ func TestOpenAICacheCountsHistoryFilesAsTheRequestEstimate(t *testing.T) {
 	priming := estimateApproxTokens("I will follow these instructions.")
 	for n := 1; n <= len(docs); n++ {
 		for name, req := range map[string]*OpenAIRequest{"chat file": openAIChatTurn(chatParts[:n]), "responses input_file": openAIResponsesFileTurn(t, docs[:n])} {
-			history := estimateOpenAIRequestInputTokens(req) - estimateOpenAIMessageTokens(req.Messages[len(req.Messages)-1])
+			history := estimateOpenAIRequestInputTokens(req, false) - estimateOpenAIMessageTokens(req.Messages[len(req.Messages)-1])
 			payload := OpenAIToKiro(req, false)
 			sent := 0
 			for _, msg := range payload.ConversationState.History {

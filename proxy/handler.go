@@ -1897,7 +1897,7 @@ func (h *Handler) handleOpenAIChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	thinking = resolveThinkingWithEffort(thinking, req.ReasoningEffort)
-	estimatedInputTokens := estimateOpenAIRequestInputTokens(&req)
+	estimatedInputTokens := estimateOpenAIRequestInputTokens(&req, thinking)
 	apiKeyReservation, err := reserveApiKeyUsage(apiKeyID, apiKeyValue, tokenBudget(estimatedInputTokens))
 	if err != nil {
 		recordFinalRequestWithAPIKey(r.Context(), apiKeyID, apiKeyValue, nil, req.Model, 0, 0, 0, false, http.StatusTooManyRequests, err.Error())

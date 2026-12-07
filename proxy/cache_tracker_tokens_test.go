@@ -175,22 +175,30 @@ func openAICodingTools() []OpenAITool {
 // openAITextHistoryTokens is the request estimate of turn n before its current message, plus
 // the text the translator adds to it: the reply to the system prompt, and the line standing
 // for the user's text in each message that only returns tool results.
-func openAITextHistoryTokens(n int) int {
+func openAITextHistoryTokens(n int, thinking bool) int {
 	req := openAITextTurn(n)
-	return estimateOpenAIRequestInputTokens(req) - estimateOpenAIMessageTokens(req.Messages[len(req.Messages)-1]) +
+	return estimateOpenAIRequestInputTokens(req, thinking) - estimateOpenAIMessageTokens(req.Messages[len(req.Messages)-1]) +
 		estimateApproxTokens("I will follow these instructions.") + (n-1)*estimateApproxTokens(minimalFallbackUserContent)
 }
 
 // The profile covers everything but the current message, each part counted as the request
 // estimate counts it. It used to count the history's JSON, keys and escapes included: about a
-// third more.
+// third more. With thinking on, the estimate counts the thinking prompt the translator puts
+// before the system prompt; joined to it, the two count within 2 tokens of their sum.
 func TestOpenAICacheProfileCountsTheRequestEstimate(t *testing.T) {
-	for n := 2; n <= 5; n++ {
-		profile := newPromptCacheTracker(time.Hour).BuildOpenAIProfile(OpenAIToKiro(openAITextTurn(n), false), 1<<20)
-		counted, want := profile.Breakpoints[len(profile.Breakpoints)-1].CumulativeTokens, openAITextHistoryTokens(n)
-		t.Logf("turn %d: profile counts %d tokens, the request estimate %d before the current message", n, counted, want)
-		if counted != want {
-			t.Errorf("turn %d: profile counts %d tokens, want the %d the request estimate counts before the current message", n, counted, want)
+	for _, thinking := range []bool{false, true} {
+		slack := 0
+		if thinking {
+			slack = 2
+		}
+		for n := 2; n <= 5; n++ {
+			profile := newPromptCacheTracker(time.Hour).BuildOpenAIProfile(OpenAIToKiro(openAITextTurn(n), thinking), 1<<20)
+			counted, want := profile.Breakpoints[len(profile.Breakpoints)-1].CumulativeTokens, openAITextHistoryTokens(n, thinking)
+			t.Logf("thinking %v, turn %d: profile counts %d tokens, the request estimate %d before the current message", thinking, n, counted, want)
+			if counted < want-slack || counted > want+slack {
+				t.Errorf("thinking %v, turn %d: profile counts %d tokens, want the %d the request estimate counts before the current message",
+					thinking, n, counted, want)
+			}
 		}
 	}
 }
@@ -204,9 +212,9 @@ func TestOpenAICacheUsageOfATextConversationMatchesTheEstimate(t *testing.T) {
 	previous := 0
 	for n := 2; n <= 5; n++ {
 		req := openAITextTurn(n)
-		input := estimateOpenAIRequestInputTokens(req) + kiroSystemPrompt
+		input := estimateOpenAIRequestInputTokens(req, false) + kiroSystemPrompt
 		details := resolveOpenAICacheUsage(tracker, "acct-1", OpenAIToKiro(req, false), input)
-		history := openAITextHistoryTokens(n)
+		history := openAITextHistoryTokens(n, false)
 		if details == nil {
 			t.Fatalf("turn %d: no cache usage", n)
 		}

@@ -258,17 +258,27 @@ func estimateJSONTokens(v interface{}) int {
 	return estimateApproxTokens(string(b))
 }
 
-func estimateOpenAIRequestInputTokens(req *OpenAIRequest) int {
+// estimateOpenAIRequestInputTokens counts a Chat Completions request as OpenAIToKiro sends it,
+// with the thinking prompt it puts before the system prompt when thinking is on.
+func estimateOpenAIRequestInputTokens(req *OpenAIRequest, thinking bool) int {
 	if req == nil {
 		return 0
 	}
 
 	total := 0
+	//! The thinking prompt went uncounted, as the Claude estimate counts it
+	//! (cloneClaudeRequestForThinking), so the cache profile came out above the estimate.
+	if thinking {
+		total += estimateApproxTokens(ThinkingModePrompt)
+	}
 
 	for _, msg := range req.Messages {
 		total += estimateOpenAIMessageTokens(msg)
 	}
 
+	//! Every tool counts, though OpenAIToKiro sends none for tool_choice "none" and only the
+	//! named one for a named tool_choice: with a long tool list such a request counts thousands
+	//! of tokens Kiro never gets. The Claude estimate counts its tools the same way.
 	for _, tool := range req.Tools {
 		total += estimateApproxTokens(tool.Function.Name)
 		total += estimateApproxTokens(tool.Function.Description)
