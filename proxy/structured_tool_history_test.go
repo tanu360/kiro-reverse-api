@@ -563,3 +563,230 @@ func TestKiroBadRequestRetryFailingForOtherReasonsIsNotRemembered(t *testing.T) 
 		})
 	}
 }
+
+// currentTurnCase is the last assistant turn's tool calls and the tool results the request's
+// last user turn sends back. Each result's output is currentTurnOutput(i, id).
+type currentTurnCase struct {
+	name     string
+	answered []string // calls an earlier turn made and answered, before the last assistant turn
+	uses     []string // tool call IDs of the last assistant turn
+	results  []string // tool call IDs the last user turn answers, in client order
+	noTools  bool
+	// structured are the client IDs the current turn sends as structured toolResults.
+	structured []string
+}
+
+func currentTurnOutput(i int, id string) string {
+	return fmt.Sprintf("OUTPUT_%d_%s", i, id)
+}
+
+var currentTurnCases = []currentTurnCase{
+	{name: "result for a call the turn did not make", uses: []string{"call_a"}, results: []string{"call_a", "call_x"}, structured: []string{"call_a"}},
+	{name: "repeated result", uses: []string{"call_a"}, results: []string{"call_a", "call_a"}, structured: []string{"call_a"}},
+	{name: "result without an id", uses: []string{"call_a"}, results: []string{"call_a", ""}, structured: []string{"call_a"}},
+	{name: "result for an earlier answered call", answered: []string{"call_a"}, uses: []string{"call_b"}, results: []string{"call_b", "call_a"}, structured: []string{"call_b"}},
+	{name: "repeated call id", uses: []string{"call_a", "call_a"}, results: []string{"call_a"}},
+	{name: "no tools declared", uses: []string{"call_a"}, results: []string{"call_a"}, noTools: true},
+	{name: "exact answer", uses: []string{"call_a"}, results: []string{"call_a"}, structured: []string{"call_a"}},
+	{name: "parallel calls answered out of order", uses: []string{"call_a", "call_b"}, results: []string{"call_b", "call_a"}, structured: []string{"call_a", "call_b"}},
+	{name: "partial answer", uses: []string{"call_a", "call_b"}, results: []string{"call_a"}},
+	{name: "remapped id", uses: []string{"functions.read:0"}, results: []string{"functions.read:0"}, structured: []string{"functions.read:0"}},
+	{name: "remapped id beside an extra result", uses: []string{"functions.read:0"}, results: []string{"functions.read:0", "functions.read:1"}, structured: []string{"functions.read:0"}},
+}
+
+func currentTurnClaudePayload(c currentTurnCase) *KiroPayload {
+	use := func(id string) interface{} {
+		return map[string]interface{}{"type": "tool_use", "id": id, "name": "read_file", "input": map[string]interface{}{}}
+	}
+	result := func(id, output string) interface{} {
+		return map[string]interface{}{"type": "tool_result", "tool_use_id": id, "content": output}
+	}
+	msgs := []ClaudeMessage{{Role: "user", Content: "start"}}
+	for _, id := range c.answered {
+		msgs = append(msgs,
+			ClaudeMessage{Role: "assistant", Content: []interface{}{use(id)}},
+			ClaudeMessage{Role: "user", Content: []interface{}{result(id, "EARLIER_"+id)}},
+		)
+	}
+	var uses, results []interface{}
+	for _, id := range c.uses {
+		uses = append(uses, use(id))
+	}
+	for i, id := range c.results {
+		results = append(results, result(id, currentTurnOutput(i, id)))
+	}
+	msgs = append(msgs, ClaudeMessage{Role: "assistant", Content: uses}, ClaudeMessage{Role: "user", Content: results})
+	req := &ClaudeRequest{Model: "claude-sonnet-4.5", MaxTokens: 100, Messages: msgs}
+	if !c.noTools {
+		req.Tools = []ClaudeTool{{Name: "read_file", InputSchema: map[string]interface{}{"type": "object"}}}
+	}
+	return ClaudeToKiro(req, false)
+}
+
+func currentTurnOpenAIPayload(c currentTurnCase) *KiroPayload {
+	msgs := []OpenAIMessage{{Role: "user", Content: "start"}}
+	for _, id := range c.answered {
+		msgs = append(msgs,
+			OpenAIMessage{Role: "assistant", ToolCalls: []ToolCall{testToolCall(id, "read_file", `{}`)}},
+			OpenAIMessage{Role: "tool", ToolCallID: id, Content: "EARLIER_" + id},
+		)
+	}
+	var calls []ToolCall
+	for _, id := range c.uses {
+		calls = append(calls, testToolCall(id, "read_file", `{}`))
+	}
+	msgs = append(msgs, OpenAIMessage{Role: "assistant", ToolCalls: calls})
+	for i, id := range c.results {
+		msgs = append(msgs, OpenAIMessage{Role: "tool", ToolCallID: id, Content: currentTurnOutput(i, id)})
+	}
+	req := &OpenAIRequest{Model: "claude-sonnet-4.5", Messages: msgs}
+	if !c.noTools {
+		req.Tools = []OpenAITool{testOpenAIFunctionTool("read_file")}
+	}
+	return OpenAIToKiro(req, false)
+}
+
+func currentTurnResponsesPayload(t *testing.T, c currentTurnCase) *KiroPayload {
+	t.Helper()
+	call := func(id string) map[string]interface{} {
+		return map[string]interface{}{"type": "function_call", "call_id": id, "name": "read_file", "arguments": "{}"}
+	}
+	output := func(id, text string) map[string]interface{} {
+		return map[string]interface{}{"type": "function_call_output", "call_id": id, "output": text}
+	}
+	items := []map[string]interface{}{{"type": "message", "role": "user", "content": "start"}}
+	for _, id := range c.answered {
+		items = append(items, call(id), output(id, "EARLIER_"+id))
+	}
+	for _, id := range c.uses {
+		items = append(items, call(id))
+	}
+	for i, id := range c.results {
+		items = append(items, output(id, currentTurnOutput(i, id)))
+	}
+	input, err := json.Marshal(items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := &OpenAIResponsesRequest{Model: "claude-sonnet-4.5", Input: input}
+	if !c.noTools {
+		req.Tools = []OpenAIResponsesTool{{Type: "function", Name: "read_file", Parameters: map[string]interface{}{"type": "object"}}}
+	}
+	prepared, msg := prepareResponsesRequest(req, nil)
+	if msg != "" {
+		t.Fatalf("prepareResponsesRequest: %s", msg)
+	}
+	return OpenAIToKiro(&prepared.OpenAIRequest, false)
+}
+
+// assertCurrentTurnPaired checks that the current turn sends exactly the results that answer the
+// last assistant turn's calls as structured toolResults, that every other result still reaches
+// the model as text, and that the CreateResponse input never answers a call nobody made.
+func assertCurrentTurnPaired(t *testing.T, payload *KiroPayload, c currentTurnCase) {
+	t.Helper()
+	var want []string
+	for _, id := range c.structured {
+		want = append(want, kiroToolUseID(id))
+	}
+	current := payload.ConversationState.CurrentMessage.UserInputMessage
+	var got []string
+	if ctx := current.UserInputMessageContext; ctx != nil {
+		if c.noTools {
+			t.Fatalf("a request without tools sent tool context %+v", ctx)
+		}
+		for _, tr := range ctx.ToolResults {
+			got = append(got, tr.ToolUseID)
+		}
+	}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("structured toolResults %q, want %q", got, want)
+	}
+	history := payload.ConversationState.History
+	var lastUses []string
+	if last := history[len(history)-1].AssistantResponseMessage; last != nil {
+		for _, tu := range last.ToolUses {
+			lastUses = append(lastUses, tu.ToolUseID)
+		}
+	}
+	if fmt.Sprint(lastUses) != fmt.Sprint(want) {
+		t.Fatalf("last assistant turn sends toolUses %q, want %q", lastUses, want)
+	}
+	assertToolHistoryPaired(t, payload)
+	for i, id := range c.results {
+		if out := currentTurnOutput(i, id); !strings.Contains(current.Content, out) {
+			t.Fatalf("result %s missing from the current turn's text %q", out, current.Content)
+		}
+	}
+
+	input := buildKiroResponsesRequest(payload).Input
+	open := map[string]int{}
+	for i, item := range input {
+		id, _ := item["call_id"].(string)
+		switch item["type"] {
+		case "function_call":
+			open[id]++
+		case "function_call_output":
+			if open[id] == 0 {
+				t.Fatalf("CreateResponse input[%d] answers call %q that no earlier function_call waits for: %v", i, id, input)
+			}
+			open[id]--
+		}
+	}
+	for id, n := range open {
+		if n > 0 {
+			t.Fatalf("CreateResponse function_call %q has no function_call_output", id)
+		}
+	}
+	raw, _ := json.Marshal(input)
+	for i, id := range c.results {
+		if out := currentTurnOutput(i, id); !strings.Contains(string(raw), out) {
+			t.Fatalf("result %s missing from the CreateResponse input %s", out, raw)
+		}
+	}
+}
+
+// Kiro answers 400 (TOOL_USE_RESULT_MISMATCH, "Invalid tool use format") when the current turn's
+// toolResults do not answer exactly the calls of the assistant turn before it, and
+// TOOL_CONFIG_MISSING for structured tool blocks in a request without tools.
+func TestCurrentToolResultsPairWithLastAssistantTurn(t *testing.T) {
+	setStructuredToolHistoryForTest(t, true)
+	for _, c := range currentTurnCases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Run("claude", func(t *testing.T) { assertCurrentTurnPaired(t, currentTurnClaudePayload(c), c) })
+			t.Run("openai chat", func(t *testing.T) { assertCurrentTurnPaired(t, currentTurnOpenAIPayload(c), c) })
+			t.Run("openai responses", func(t *testing.T) { assertCurrentTurnPaired(t, currentTurnResponsesPayload(t, c), c) })
+		})
+	}
+}
+
+func TestCurrentToolResultImageSurvivesNarration(t *testing.T) {
+	setStructuredToolHistoryForTest(t, true)
+	const imgData = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+	image := map[string]interface{}{"type": "image", "source": map[string]interface{}{"type": "base64", "media_type": "image/png", "data": imgData}}
+	payload := ClaudeToKiro(&ClaudeRequest{
+		Model: "claude-sonnet-4.5", MaxTokens: 100,
+		Tools: []ClaudeTool{{Name: "read_file", InputSchema: map[string]interface{}{"type": "object"}}},
+		Messages: []ClaudeMessage{
+			{Role: "user", Content: "read both"},
+			{Role: "assistant", Content: []interface{}{map[string]interface{}{"type": "tool_use", "id": "call_a", "name": "read_file", "input": map[string]interface{}{}}}},
+			{Role: "user", Content: []interface{}{
+				map[string]interface{}{"type": "tool_result", "tool_use_id": "call_a", "content": "TEXT_A"},
+				map[string]interface{}{"type": "tool_result", "tool_use_id": "call_x", "content": []interface{}{image}},
+			}},
+		},
+	}, false)
+	current := payload.ConversationState.CurrentMessage.UserInputMessage
+	if ctx := current.UserInputMessageContext; ctx == nil || len(ctx.ToolResults) != 1 || ctx.ToolResults[0].ToolUseID != "call_a" {
+		t.Fatalf("want only call_a structured, got %+v", current.UserInputMessageContext)
+	}
+	if len(current.Images) != 1 || current.Images[0].Source.Bytes != imgData {
+		t.Fatalf("image of the unpaired result lost: %+v", current.Images)
+	}
+	if !strings.Contains(current.Content, toolResultImagePlaceholder) {
+		t.Fatalf("unpaired image result not narrated: %q", current.Content)
+	}
+	raw, _ := json.Marshal(buildKiroResponsesRequest(payload).Input)
+	if !strings.Contains(string(raw), "input_image") || !strings.Contains(string(raw), toolResultImagePlaceholder) {
+		t.Fatalf("CreateResponse input lost the unpaired image result: %s", raw)
+	}
+}

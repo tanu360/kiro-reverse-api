@@ -299,7 +299,7 @@ func ClaudeToKiro(req *ClaudeRequest, thinking bool) *KiroPayload {
 		}
 	}
 	kiroTools, toolNameMap := convertClaudeTools(tools)
-	history, finalContent, keepCurrentToolResults := attachCurrentToolResults(history, currentContent, currentToolResults, len(kiroTools) > 0, structuredToolHistoryNames(kiroTools, toolNameMap))
+	history, finalContent, attachToolResults := attachCurrentToolResults(history, currentContent, currentToolResults, len(kiroTools) > 0, structuredToolHistoryNames(kiroTools, toolNameMap))
 	if finalContent == "" {
 		if len(currentImages) > 0 {
 			finalContent = normalizeUserContent("", true)
@@ -334,10 +334,6 @@ func ClaudeToKiro(req *ClaudeRequest, thinking bool) *KiroPayload {
 		Documents: currentDocuments,
 	}
 
-	var attachToolResults []KiroToolResult
-	if keepCurrentToolResults {
-		attachToolResults = currentToolResults
-	}
 	if len(kiroTools) > 0 || len(attachToolResults) > 0 {
 		payload.ConversationState.CurrentMessage.UserInputMessage.UserInputMessageContext = &UserInputMessageContext{
 			Tools:       kiroTools,
@@ -1323,7 +1319,7 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 		}
 	}
 	kiroTools, toolNameMap := convertOpenAITools(tools)
-	history, finalContent, keepCurrentToolResults := attachCurrentToolResults(history, currentContent, currentToolResults, len(kiroTools) > 0, structuredToolHistoryNames(kiroTools, toolNameMap))
+	history, finalContent, attachToolResults := attachCurrentToolResults(history, currentContent, currentToolResults, len(kiroTools) > 0, structuredToolHistoryNames(kiroTools, toolNameMap))
 	if finalContent == "" {
 		if len(currentImages) > 0 {
 			finalContent = normalizeUserContent("", true)
@@ -1351,10 +1347,6 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 		Documents: currentDocuments,
 	}
 
-	var attachToolResults []KiroToolResult
-	if keepCurrentToolResults {
-		attachToolResults = currentToolResults
-	}
 	if len(kiroTools) > 0 || len(attachToolResults) > 0 {
 		payload.ConversationState.CurrentMessage.UserInputMessage.UserInputMessageContext = &UserInputMessageContext{
 			Tools:       kiroTools,
@@ -1849,30 +1841,66 @@ func truncateCurrentMessage(payload *KiroPayload) {
 	}
 }
 
-// attachCurrentToolResults decides whether this turn's tool results travel as
-// structured toolResults or as narrated text, and sanitizes history to match.
-// declared comes from structuredToolHistoryNames; nil narrates all earlier tool turns.
-func attachCurrentToolResults(history []KiroHistoryMessage, currentContent string, currentToolResults []KiroToolResult, toolsSent bool, declared map[string]string) ([]KiroHistoryMessage, string, bool) {
-	currentToolResultIDs := collectToolResultIDs(currentToolResults)
-	//! Upstream rejects structured toolUse / toolResult blocks in a request with no tool list
-	//! (TOOL_CONFIG_MISSING): no tools declared, or tool_choice none, which sends none. That
-	//! turn is narrated instead.
-	keep := toolsSent && currentToolResultsMatchLastAssistant(history, currentToolResultIDs)
+// attachCurrentToolResults decides which of this turn's tool results travel as structured
+// toolResults, narrates the rest, and sanitizes history to match. It returns the history, the
+// current turn's text and the structured results. toolsDeclared reports whether the request
+// sends a tool list; declared comes from structuredToolHistoryNames, nil narrates all earlier
+// tool turns.
+func attachCurrentToolResults(history []KiroHistoryMessage, currentContent string, currentToolResults []KiroToolResult, toolsDeclared bool, declared map[string]string) ([]KiroHistoryMessage, string, []KiroToolResult) {
+	paired, unpaired := pairCurrentToolResults(history, currentToolResults)
+	//! Without a tool list (none declared, or tool_choice none) upstream rejects structured
+	//! toolUse / toolResult blocks (TOOL_CONFIG_MISSING), so narrate that turn instead.
+	if !toolsDeclared {
+		paired, unpaired = nil, currentToolResults
+	}
 	names := historyToolNames(history)
-	if keep {
-		history = sanitizeKiroHistoryForTools(history, currentToolResultIDs, declared)
-	} else {
-		history = sanitizeKiroHistoryForTools(history, nil, declared)
+	history = sanitizeKiroHistoryForTools(history, collectToolResultIDs(paired), declared)
+	//! Text is the only carrier of unpaired results (e.g. a partially answered parallel batch),
+	//! so it must not get the short summary cap; truncatePayloadToLimit bounds the total.
+	text := joinHistoryText(currentContent, narrateToolResults(unpaired, names))
+	if len(paired) == 0 {
+		return history, text, nil
 	}
-	if len(currentToolResults) == 0 {
-		return history, currentContent, keep
+	//! The summary of the structured results goes last: CreateResponse takes it back out
+	//! (withoutTextBlock), and the narrated unpaired results before it stay.
+	return history, joinHistoryText(text, buildToolResultsContinuation(paired)), paired
+}
+
+// pairCurrentToolResults splits this turn's tool results into paired, one result for each
+// toolUse of the last assistant turn in that turn's order, and unpaired, the rest in client
+// order: a result no such toolUse waits for, a repeat, an empty ID. Kiro rejects a toolResult
+// that does not answer exactly the toolUses before it, so paired is nil, and every result
+// unpaired, unless each toolUse there has a distinct, non-empty ID and an answer.
+func pairCurrentToolResults(history []KiroHistoryMessage, results []KiroToolResult) (paired, unpaired []KiroToolResult) {
+	if len(results) == 0 || len(history) == 0 {
+		return nil, results
 	}
-	if keep {
-		return history, joinHistoryText(currentContent, buildToolResultsContinuation(currentToolResults)), true
+	last := history[len(history)-1].AssistantResponseMessage
+	if last == nil || len(last.ToolUses) == 0 {
+		return nil, results
 	}
-	//! Text is the only carrier here (e.g. a partially answered parallel batch), so it
-	//! must not get the short summary cap; truncatePayloadToLimit bounds the total.
-	return history, joinHistoryText(currentContent, narrateToolResults(currentToolResults, names)), false
+	answer := make(map[string]int, len(last.ToolUses))
+	for _, tu := range last.ToolUses {
+		if _, repeated := answer[tu.ToolUseID]; tu.ToolUseID == "" || repeated {
+			return nil, results
+		}
+		answer[tu.ToolUseID] = -1
+	}
+	for i, tr := range results {
+		if j, ok := answer[tr.ToolUseID]; ok && j < 0 {
+			answer[tr.ToolUseID] = i
+			continue
+		}
+		unpaired = append(unpaired, tr)
+	}
+	for _, tu := range last.ToolUses {
+		j := answer[tu.ToolUseID]
+		if j < 0 {
+			return nil, results
+		}
+		paired = append(paired, results[j])
+	}
+	return paired, unpaired
 }
 
 func historyToolNames(history []KiroHistoryMessage) map[string]string {
