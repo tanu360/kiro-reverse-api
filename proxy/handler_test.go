@@ -3,7 +3,6 @@ package proxy
 import (
 	"encoding/json"
 	"kiro-proxy/config"
-	"kiro-proxy/db"
 	accountpool "kiro-proxy/pool"
 	"math"
 	"net/http"
@@ -613,9 +612,7 @@ func TestCodexModelsEndpointReturnsManifest(t *testing.T) {
 	if err := config.Init(tempDBPath(t)); err != nil {
 		t.Fatalf("config.Init: %v", err)
 	}
-	t.Cleanup(func() {
-		_ = db.Close()
-	})
+	closeDBOnCleanup(t)
 	require := true
 	if err := config.UpdateSettingsPatch(&require, ""); err != nil {
 		t.Fatalf("enable auth: %v", err)

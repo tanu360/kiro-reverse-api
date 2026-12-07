@@ -30,7 +30,7 @@ func stubRestTransport(t *testing.T, fn roundTripFunc) {
 	kiroRestHttpStore.Store(&http.Client{Transport: fn})
 	t.Cleanup(func() {
 		//! Wait before putting the real client back: it would carry a refresh still running to Kiro.
-		backgroundAccountWork.Wait()
+		waitForBackgroundWork()
 		InitKiroHttpClient("")
 	})
 }

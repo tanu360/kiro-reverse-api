@@ -80,7 +80,7 @@ func setupTraceTestStore(t *testing.T) *observeStore {
 	if err := config.Init(filepath.Join(dir, "kiro.db")); err != nil {
 		t.Fatalf("init config: %v", err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	closeDBOnCleanup(t)
 	return getObserveStore()
 }
 

@@ -44,7 +44,7 @@ func setupHealTest(t *testing.T, accounts ...config.Account) *accountpool.Accoun
 	if err := config.Init(filepath.Join(dir, "kiro.db")); err != nil {
 		t.Fatalf("config init: %v", err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	closeDBOnCleanup(t)
 	for _, acc := range accounts {
 		if err := config.AddAccount(acc); err != nil {
 			t.Fatalf("add account %s: %v", acc.ID, err)

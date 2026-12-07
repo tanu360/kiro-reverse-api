@@ -792,16 +792,10 @@ func (h *Handler) sweepModelsCache() {
 	}
 }
 
-// backgroundAccountWork tracks the account work an admin request starts and does not wait
-// for: the model list fetched after an add, an enable or an import, and the check after a
-// re-login. It talks to Kiro through the package's shared clients and writes the config, so
-// tests wait for it before they put back the clients and remove the data folder.
-var backgroundAccountWork sync.WaitGroup
-
 // refreshAccountModelsInBackground fetches the account's model list without making the
 // request wait for it. what names the account in the failure log ("new account").
 func (h *Handler) refreshAccountModelsInBackground(account config.Account, what string) {
-	backgroundAccountWork.Go(func() {
+	goBackground(func() {
 		if err := h.fetchAndCacheAccountModels(&account); err != nil {
 			logger.Warnf("[ModelsCache] Auto-refresh failed for %s %s: %v", what, account.Email, err)
 		}

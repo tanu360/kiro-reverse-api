@@ -106,10 +106,12 @@ func answerThenStop(w http.ResponseWriter, resp any, stop func()) {
 	if f, ok := w.(http.Flusher); ok {
 		f.Flush()
 	}
-	go func() {
-		time.Sleep(tunnelAnswerGrace)
+	//! Read before the goroutine starts: a test puts its own grace back when it ends.
+	grace := tunnelAnswerGrace
+	goBackground(func() {
+		time.Sleep(grace)
 		stop()
-	}()
+	})
 }
 
 func (h *Handler) handleTunnelAPI(w http.ResponseWriter, r *http.Request, path string) {

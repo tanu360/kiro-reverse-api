@@ -19,6 +19,10 @@ func setupTunnelTest(t *testing.T) *Handler {
 		t.Fatal(err)
 	}
 	config.SetPassword("admin-password")
+	//! A change made through the link applies after this grace, and the test's cleanup waits for it.
+	grace := tunnelAnswerGrace
+	tunnelAnswerGrace = 0
+	t.Cleanup(func() { tunnelAnswerGrace = grace })
 	return newHandlerWithoutBackgroundForTest(t)
 }
 

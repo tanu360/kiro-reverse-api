@@ -54,9 +54,7 @@ func TestVersionGateFailureDoesNotDisableAccount(t *testing.T) {
 	if err := config.Init(filepath.Join(dir, "kiro.db")); err != nil {
 		t.Fatalf("config init: %v", err)
 	}
-	t.Cleanup(func() {
-		_ = db.Close()
-	})
+	closeDBOnCleanup(t)
 
 	account := config.Account{
 		ID:      "acct-version-gate",
@@ -92,9 +90,7 @@ func TestProfileUnavailableFailureDoesNotDisableAccount(t *testing.T) {
 	if err := config.Init(filepath.Join(dir, "kiro.db")); err != nil {
 		t.Fatalf("config init: %v", err)
 	}
-	t.Cleanup(func() {
-		_ = db.Close()
-	})
+	closeDBOnCleanup(t)
 
 	account := config.Account{
 		ID:      "acct-profile",

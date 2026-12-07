@@ -80,7 +80,13 @@ func newReloginHandler(t *testing.T) (*Handler, *reloginFakeAWS, chan config.Acc
 
 	verified := make(chan config.Account, 8)
 	prevVerify := reloginVerify
-	reloginVerify = func(_ *Handler, account config.Account) { verified <- account }
+	//! The send never blocks: the test's cleanup waits for the verify, and most tests never read it.
+	reloginVerify = func(_ *Handler, account config.Account) {
+		select {
+		case verified <- account:
+		default:
+		}
+	}
 	t.Cleanup(func() { reloginVerify = prevVerify })
 
 	fake := &reloginFakeAWS{users: make(map[string][2]string)}

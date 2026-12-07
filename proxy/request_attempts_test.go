@@ -67,7 +67,7 @@ func newAttemptChainHandler(t *testing.T, maxPerAccount int, upstream http.Handl
 	if err := config.Init(filepath.Join(dir, "kiro.db")); err != nil {
 		t.Fatalf("config.Init: %v", err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	closeDBOnCleanup(t)
 	setRetryConfigForTest(t, maxPerAccount)
 	run := attemptChainRun.Add(1)
 	for _, id := range []string{fmt.Sprintf("first-%d", run), fmt.Sprintf("second-%d", run)} {

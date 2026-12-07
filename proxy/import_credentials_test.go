@@ -145,7 +145,7 @@ func importCredentials(h *Handler, body string) *httptest.ResponseRecorder {
 // every REST call since the last wait carried wantAuth.
 func waitForModelRefresh(t *testing.T, calls <-chan string, wantAuth string) {
 	t.Helper()
-	backgroundAccountWork.Wait()
+	waitForBackgroundWork()
 	var got []string
 	for len(calls) > 0 {
 		got = append(got, <-calls)
