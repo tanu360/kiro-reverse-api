@@ -68,7 +68,7 @@
   "serverError.callbackUrlWrongAddress": "This is not the expected callback URL. It must start with {expected}.",
   "serverError.kiroSignInFailed": "Kiro did not complete the sign-in. Start again.",
   "serverError.microsoftTooManySessions": "Too many Microsoft sign-ins are in progress. Cancel one and try again.",
-  "serverError.microsoftNotEnterprise": "This callback is not from a Microsoft Enterprise SSO sign-in. Start again and sign in with Microsoft.",
+  "serverError.microsoftNotEnterprise": "This callback is not from a Microsoft Enterprise SSO sign-in. Open the sign-in link again, choose “Your organization” and sign in with Microsoft.",
   "serverError.microsoftDenied": "Microsoft did not authorize the sign-in. Start again.",
   "serverError.microsoftTokenFailed": "Could not get a token from Microsoft. Start again.",
   "serverError.microsoftTenantMismatch": "The Microsoft account belongs to a different tenant than this sign-in. Start again.",

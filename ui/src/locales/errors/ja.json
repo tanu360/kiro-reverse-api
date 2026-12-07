@@ -68,7 +68,7 @@
   "serverError.callbackUrlWrongAddress": "想定されたコールバック URL ではありません。{expected} で始まる必要があります。",
   "serverError.kiroSignInFailed": "Kiro がサインインを完了しませんでした。最初からやり直してください。",
   "serverError.microsoftTooManySessions": "進行中の Microsoft サインインが多すぎます。いずれかをキャンセルして再試行してください。",
-  "serverError.microsoftNotEnterprise": "このコールバックは Microsoft Enterprise SSO のサインインからのものではありません。最初からやり直し、Microsoft でサインインしてください。",
+  "serverError.microsoftNotEnterprise": "このコールバックは Microsoft Enterprise SSO のサインインからのものではありません。サインインリンクをもう一度開き、「Your organization」を選んで Microsoft でサインインしてください。",
   "serverError.microsoftDenied": "Microsoft がサインインを承認しませんでした。最初からやり直してください。",
   "serverError.microsoftTokenFailed": "Microsoft からトークンを取得できませんでした。最初からやり直してください。",
   "serverError.microsoftTenantMismatch": "この Microsoft アカウントは、このサインインとは別のテナントに属しています。最初からやり直してください。",

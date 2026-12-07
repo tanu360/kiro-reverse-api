@@ -68,7 +68,7 @@
   "serverError.callbackUrlWrongAddress": "Đây không phải URL callback cần dùng. URL phải bắt đầu bằng {expected}.",
   "serverError.kiroSignInFailed": "Kiro chưa hoàn tất đăng nhập. Hãy bắt đầu lại.",
   "serverError.microsoftTooManySessions": "Có quá nhiều lượt đăng nhập Microsoft đang diễn ra. Hãy hủy một lượt rồi thử lại.",
-  "serverError.microsoftNotEnterprise": "Callback này không đến từ lần đăng nhập Microsoft Enterprise SSO. Hãy bắt đầu lại và đăng nhập bằng Microsoft.",
+  "serverError.microsoftNotEnterprise": "Callback này không đến từ lần đăng nhập Microsoft Enterprise SSO. Hãy mở lại liên kết đăng nhập, chọn “Your organization” rồi đăng nhập bằng Microsoft.",
   "serverError.microsoftDenied": "Microsoft không ủy quyền lần đăng nhập này. Hãy bắt đầu lại.",
   "serverError.microsoftTokenFailed": "Không thể lấy token từ Microsoft. Hãy bắt đầu lại.",
   "serverError.microsoftTenantMismatch": "Tài khoản Microsoft thuộc một tenant khác với lần đăng nhập này. Hãy bắt đầu lại.",

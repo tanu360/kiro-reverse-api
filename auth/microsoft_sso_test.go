@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"kiro-proxy/config"
@@ -58,6 +59,10 @@ func TestStartMicrosoftSSOLoginBuildsManualPortalRequestAndCancel(t *testing.T) 
 	}
 	if query.Get("redirect_from") != microsoftSSORedirectSource {
 		t.Errorf("redirect_from = %q, want %q", query.Get("redirect_from"), microsoftSSORedirectSource)
+	}
+	// The portal then lists only "Your organization", the option that leads to Microsoft.
+	if query.Get("signin_methods") != "external_idp" {
+		t.Errorf("signin_methods = %q, want external_idp", query.Get("signin_methods"))
 	}
 
 	session := mustMicrosoftSession(t, sessionID)
@@ -349,6 +354,105 @@ func TestMicrosoftSSOCallbackValidationCanBeRetried(t *testing.T) {
 	}
 	if discoveryCalls != 1 || tokenCalls != 1 {
 		t.Errorf("network calls = discovery %d, token %d; want 1 each", discoveryCalls, tokenCalls)
+	}
+}
+
+// Each address pasted at the portal step gets the error that names the actual
+// mistake: choosing Google, GitHub or Builder ID on the Kiro portal is "not
+// Enterprise", not a wrong callback address.
+func TestMicrosoftPortalCallbackErrorCodes(t *testing.T) {
+	resetMicrosoftSSOSessionsForTest(t)
+
+	issuer := testMicrosoftIssuer()
+	client := &http.Client{Transport: microsoftRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if request.Method != http.MethodGet {
+			return nil, fmt.Errorf("unexpected request: %s %s", request.Method, request.URL)
+		}
+		return microsoftJSONResponse(request, http.StatusOK, map[string]any{
+			"issuer":                 issuer,
+			"authorization_endpoint": issuerBase(issuer) + "/" + testMicrosoftTenantID + "/oauth2/v2.0/authorize",
+			"token_endpoint":         issuerBase(issuer) + "/" + testMicrosoftTenantID + "/oauth2/v2.0/token",
+		}), nil
+	})}
+	restoreMicrosoftAuthClient(t, client)
+
+	enterprise := func(state string) string {
+		return microsoftPortalCallbackURL(state, issuer, testMicrosoftClientID, testMicrosoftScopes(), "", true)
+	}
+	oauthCallback := microsoftLoopbackBaseURL + microsoftOAuthCallback
+	portalCallback := microsoftLoopbackBaseURL + microsoftPortalCallback
+	cases := []struct {
+		name     string
+		callback func(state string) string
+		want     string // FlowError code; empty when the portal step succeeds
+	}{
+		{"enterprise", enterprise, ""},
+		{"surrounding whitespace and newlines", func(s string) string { return " \t" + enterprise(s) + "\r\n" }, ""},
+		{"google", func(s string) string {
+			return oauthCallback + "?login_option=google&code=c&state=" + url.QueryEscape(s)
+		}, CodeMicrosoftNotEnterprise},
+		{"github", func(s string) string {
+			return oauthCallback + "?login_option=github&code=c&state=" + url.QueryEscape(s)
+		}, CodeMicrosoftNotEnterprise},
+		{"google in upper case without code or state", func(string) string {
+			return oauthCallback + "?login_option=GOOGLE"
+		}, CodeMicrosoftNotEnterprise},
+		{"github without code", func(s string) string {
+			return oauthCallback + "?login_option=GitHub&state=" + url.QueryEscape(s)
+		}, CodeMicrosoftNotEnterprise},
+		{"builder id", func(s string) string {
+			return portalCallback + "?login_option=builderid&code=c&state=" + url.QueryEscape(s)
+		}, CodeMicrosoftNotEnterprise},
+		{"google on another host", func(s string) string {
+			return "http://evil.example/oauth/callback?login_option=google&code=c&state=" + url.QueryEscape(s)
+		}, CodeCallbackURLWrongAddress},
+		{"127.0.0.1", func(s string) string {
+			return strings.Replace(enterprise(s), "localhost:3128", "127.0.0.1:3128", 1)
+		}, CodeCallbackURLWrongAddress},
+		{"https", func(s string) string {
+			return strings.Replace(enterprise(s), "http://", "https://", 1)
+		}, CodeCallbackURLWrongAddress},
+		{"fragment", func(s string) string {
+			return portalCallback + "#login_option=external_idp&state=" + url.QueryEscape(s)
+		}, CodeCallbackURLWrongAddress},
+		{"trailing slash", func(s string) string {
+			return strings.Replace(enterprise(s), microsoftPortalCallback+"?", microsoftPortalCallback+"/?", 1)
+		}, CodeCallbackURLWrongAddress},
+		{"enterprise on the OAuth callback path", func(s string) string {
+			return strings.Replace(enterprise(s), microsoftPortalCallback, microsoftOAuthCallback, 1)
+		}, CodeCallbackURLWrongAddress},
+		{"portal error", func(s string) string {
+			return portalCallback + "?error=access_denied&error_description=nope&state=" + url.QueryEscape(s)
+		}, CodeKiroSignInFailed},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			sessionID, _, _, err := StartMicrosoftSSOLogin()
+			if err != nil {
+				t.Fatalf("StartMicrosoftSSOLogin() error = %v", err)
+			}
+			t.Cleanup(func() { CancelMicrosoftSSOLogin(sessionID) })
+			session := mustMicrosoftSession(t, sessionID)
+			session.ProxyURL = ""
+
+			progress, err := ContinueMicrosoftSSOLogin(sessionID, testCase.callback(session.PortalState))
+			if testCase.want == "" {
+				if err != nil || progress == nil || progress.AuthorizationURL == "" {
+					t.Fatalf("ContinueMicrosoftSSOLogin() = %#v, %v; want the Microsoft authorization URL", progress, err)
+				}
+				return
+			}
+			var flowErr *FlowError
+			if !errors.As(err, &flowErr) || flowErr.Code != testCase.want {
+				t.Fatalf("ContinueMicrosoftSSOLogin() error = %v, want code %s", err, testCase.want)
+			}
+			if testCase.want == CodeMicrosoftNotEnterprise {
+				// The user can open the same link again and choose Your organization.
+				if current := getMicrosoftSSOSession(sessionID); current == nil || current.stage != microsoftSSOWaitingForPortal {
+					t.Fatalf("a wrong sign-in option consumed or advanced the portal session: %#v", current)
+				}
+			}
+		})
 	}
 }
 

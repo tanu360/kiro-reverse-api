@@ -68,7 +68,7 @@
   "serverError.callbackUrlWrongAddress": "这不是预期的回调 URL，它必须以 {expected} 开头。",
   "serverError.kiroSignInFailed": "Kiro 未完成登录，请重新开始。",
   "serverError.microsoftTooManySessions": "进行中的 Microsoft 登录过多，请取消其中一个后重试。",
-  "serverError.microsoftNotEnterprise": "该回调并非来自 Microsoft Enterprise SSO 登录，请重新开始并使用 Microsoft 登录。",
+  "serverError.microsoftNotEnterprise": "该回调并非来自 Microsoft Enterprise SSO 登录。请重新打开登录链接，选择“Your organization”，然后使用 Microsoft 登录。",
   "serverError.microsoftDenied": "Microsoft 未授权此次登录，请重新开始。",
   "serverError.microsoftTokenFailed": "无法从 Microsoft 获取 Token，请重新开始。",
   "serverError.microsoftTenantMismatch": "该 Microsoft 账号所属的租户与此次登录不同，请重新开始。",

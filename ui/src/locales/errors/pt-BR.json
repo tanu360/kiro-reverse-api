@@ -68,7 +68,7 @@
   "serverError.callbackUrlWrongAddress": "Esta não é a URL de callback esperada. Ela deve começar com {expected}.",
   "serverError.kiroSignInFailed": "O Kiro não concluiu o login. Comece novamente.",
   "serverError.microsoftTooManySessions": "Há muitos logins da Microsoft em andamento. Cancele um e tente novamente.",
-  "serverError.microsoftNotEnterprise": "Este callback não é de um login Microsoft Enterprise SSO. Comece novamente e entre com a Microsoft.",
+  "serverError.microsoftNotEnterprise": "Este callback não é de um login Microsoft Enterprise SSO. Abra o link de login de novo, escolha “Your organization” e entre com a Microsoft.",
   "serverError.microsoftDenied": "A Microsoft não autorizou o login. Comece novamente.",
   "serverError.microsoftTokenFailed": "Não foi possível obter um token da Microsoft. Comece novamente.",
   "serverError.microsoftTenantMismatch": "A conta Microsoft pertence a um tenant diferente do usado neste login. Comece novamente.",

@@ -153,6 +153,9 @@ func StartMicrosoftSSOLogin() (sessionID, authorizationURL string, expiresIn int
 	q.Set("code_challenge_method", "S256")
 	q.Set("redirect_uri", microsoftLoopbackBaseURL)
 	q.Set("redirect_from", microsoftSSORedirectSource)
+	// The portal then lists only "Your organization", the option that leads to
+	// Microsoft, instead of Google, GitHub and Builder ID as well.
+	q.Set("signin_methods", MicrosoftSSOAuthMethod)
 
 	return session.ID, microsoftPortalSignInURL + "?" + q.Encode(), int(microsoftSSOSessionTTL.Seconds()), nil
 }
@@ -203,6 +206,9 @@ func CancelMicrosoftSSOLogin(sessionID string) {
 func continueMicrosoftPortalLeg(session *microsoftSSOSession, rawURL string) (*MicrosoftSSOProgress, error) {
 	callback, err := parseMicrosoftLoopbackCallback(rawURL, microsoftPortalCallback)
 	if err != nil {
+		if isMicrosoftPortalSocialCallback(rawURL) {
+			return nil, flowError(CodeMicrosoftNotEnterprise, "this login method only accepts Microsoft Enterprise SSO callbacks")
+		}
 		return nil, err
 	}
 	q := callback.Query()
@@ -395,6 +401,22 @@ func parseMicrosoftLoopbackCallback(rawURL, expectedPath string) (*url.URL, erro
 		}
 	}
 	return u, nil
+}
+
+// isMicrosoftPortalSocialCallback reports whether rawURL is where the Kiro
+// portal sends a Google or GitHub sign-in: the OAuth callback path with
+// login_option=google or github. At the portal step that means the user chose
+// the wrong option, not that they pasted the wrong address.
+func isMicrosoftPortalSocialCallback(rawURL string) bool {
+	callback, err := parseMicrosoftLoopbackCallback(rawURL, microsoftOAuthCallback)
+	if err != nil {
+		return false
+	}
+	loginOption, err := optionalSingleQueryValue(callback.Query(), "login_option")
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(loginOption, "google") || strings.EqualFold(loginOption, "github")
 }
 
 func requiredSingleQueryValue(q url.Values, key string) (string, error) {
