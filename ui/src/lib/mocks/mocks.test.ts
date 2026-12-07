@@ -9,6 +9,7 @@ import {
   buildHeatmap,
   buildModelMix,
   buildOverview,
+  defaultModelMappings,
   makeAccount,
   makeObserveError,
   makeRequestRecord,
@@ -142,7 +143,7 @@ describe("mock database", () => {
     expect(mockDb.backups.some((b) => b.note?.startsWith("auto before restore "))).toBe(true);
     expect(mockDb.backups.some((b) => b.note === "upload kiro-backup-x.json")).toBe(true);
     expect(mockDb.schedule).toMatchObject({ enabled: true, cadence: "daily", keep: 14 });
-    expect(mockDb.modelMappings).toHaveLength(9);
+    expect(mockDb.modelMappings).toEqual(defaultModelMappings());
     expect(mockDb.proxy.proxyURL).toBe("socks5://user:p%40ss@127.0.0.1:1080");
     expect(mockDb.promptFilter.rules.map((r) => r.type)).toEqual(["regex", "lines-containing"]);
   });

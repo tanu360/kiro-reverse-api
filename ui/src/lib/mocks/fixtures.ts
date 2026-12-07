@@ -1485,18 +1485,14 @@ export function defaultThinking(): ThinkingConfig {
   return { suffix: "-thinking", openaiFormat: "reasoning_content", claudeFormat: "thinking" };
 }
 
-/** The nine built-in mappings (config/config.go), in order: order matters for substring matches. */
+/** The built-in mappings (config/config.go), in order: order matters for substring matches. */
 export function defaultModelMappings(): ModelMappingRule[] {
   return [
-    { key: "claude-sonnet-4-20250514", value: "claude-sonnet-5" },
-    { key: "claude-3-5-sonnet", value: "claude-sonnet-5" },
-    { key: "claude-3-sonnet", value: "claude-sonnet-5" },
-    { key: "claude-3-opus", value: "claude-opus-5" },
-    { key: "claude-3-haiku", value: "claude-haiku-4.5" },
-    { key: "gpt-5.4-mini", value: "claude-haiku-4.5" },
-    { key: "gpt-5", value: "claude-opus-5" },
-    { key: "gpt-4-turbo", value: "claude-sonnet-5" },
-    { key: "gpt-3.5-turbo", value: "claude-sonnet-5" },
+    { key: "claude-opus", value: "claude-sonnet-4.5" },
+    { key: "claude-fable", value: "claude-sonnet-4.5" },
+    { key: "claude-sonnet", value: "claude-sonnet-4.5" },
+    { key: "claude-haiku", value: "claude-haiku-4.5" },
+    { key: "gpt-5", value: "claude-sonnet-4.5" },
   ];
 }
 

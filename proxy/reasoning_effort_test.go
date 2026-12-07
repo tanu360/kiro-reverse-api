@@ -84,6 +84,7 @@ func captureAdditionalFields(t *testing.T, calls chan<- map[string]interface{}) 
 }
 
 func TestClaudeMessagesForwardsOutputConfigEffort(t *testing.T) {
+	seedNativeModels(t, "claude-opus-4.8")
 	cases := []struct {
 		name, body, want string
 	}{
@@ -119,6 +120,7 @@ func TestClaudeMessagesForwardsOutputConfigEffort(t *testing.T) {
 }
 
 func TestClaudeWebSearchLoopForwardsOutputConfigEffort(t *testing.T) {
+	seedNativeModels(t, "claude-opus-4.8")
 	calls := make(chan map[string]interface{}, 1)
 	h := newStreamTestHandler(t, captureAdditionalFields(t, calls))
 	h.cachedModels = []ModelInfo{effortSchemaModel("claude-opus-4.8", "low", "medium", "high")}
@@ -182,6 +184,7 @@ func TestApplyReasoningEffortUsesTheReasoningField(t *testing.T) {
 
 // Kiro lists the model's own id; the client may name a -thinking variant or an alias of it.
 func TestApplyReasoningEffortLooksUpTheKiroModel(t *testing.T) {
+	seedNativeModels(t, "claude-opus-4.8")
 	h := &Handler{cachedModels: []ModelInfo{effortSchemaModel("claude-opus-4.8", "low", "medium", "high")}}
 	payload := ClaudeToKiro(&ClaudeRequest{Model: "claude-opus-4.8-thinking", MaxTokens: 64, Messages: []ClaudeMessage{{Role: "user", Content: "hi"}}}, true)
 	h.applyReasoningEffort(payload, "claude-opus-4.8-thinking", "medium")

@@ -1944,6 +1944,7 @@ function modelMappingsFull(): ModelMappingRule[] {
     { key: "gpt-4o-mini", value: "claude-haiku-4.5" },
     { key: "o3", value: "claude-opus-4.8-thinking" },
     { key: "gemini-2.5-pro", value: "claude-opus-5" },
+    { key: "gemini-2.5-flash", value: "claude-haiku-4.5" },
     { key: "deepseek-chat", value: "claude-sonnet-4.5" },
     { key: "default", value: "auto" },
   ];

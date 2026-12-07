@@ -1,14 +1,21 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { mockDb } from "@/lib/mocks/db";
-import { defaultModelMappings } from "@/lib/mocks/fixtures";
 import { renderWithProviders } from "@/test/render";
 import { ModelMappingsCard } from "./model-mappings-card";
 
 describe("ModelMappingsCard", () => {
   it("keeps focus on screen when a filtered row is deleted", async () => {
     mockDb.modelMappings = [
-      ...defaultModelMappings(),
+      { key: "claude-sonnet-4-20250514", value: "claude-sonnet-5" },
+      { key: "claude-3-5-sonnet", value: "claude-sonnet-5" },
+      { key: "claude-3-sonnet", value: "claude-sonnet-5" },
+      { key: "claude-3-opus", value: "claude-opus-5" },
+      { key: "claude-3-haiku", value: "claude-haiku-4.5" },
+      { key: "gpt-5.4-mini", value: "claude-haiku-4.5" },
+      { key: "gpt-5", value: "claude-opus-5" },
+      { key: "gpt-4-turbo", value: "claude-sonnet-5" },
+      { key: "gpt-3.5-turbo", value: "claude-sonnet-5" },
       { key: "extra-model", value: "claude-opus-5" },
       { key: "other-model", value: "claude-haiku-4.5" },
     ];

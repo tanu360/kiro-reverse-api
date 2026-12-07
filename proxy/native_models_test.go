@@ -75,7 +75,7 @@ func TestNativeModelIDLookup(t *testing.T) {
 
 func TestParseModelAndThinkingKeepsNativeModelOverSubstringRule(t *testing.T) {
 	initDefaultMappingsConfig(t)
-	seedNativeModels(t, "gpt-5.6-sol", "claude-opus-5", "claude-sonnet-4.5", "gpt-5.4-mini")
+	seedNativeModels(t, "gpt-5.6-sol", "gpt-5", "claude-opus-5", "claude-sonnet-4.5", "gpt-5.4-mini")
 
 	for _, tc := range []struct {
 		name, in, wantModel string
@@ -84,12 +84,13 @@ func TestParseModelAndThinkingKeepsNativeModelOverSubstringRule(t *testing.T) {
 		{"native passes through", "gpt-5.6-sol", "gpt-5.6-sol", false},
 		{"native with thinking suffix", "gpt-5.6-sol-thinking", "gpt-5.6-sol", true},
 		{"native returns the listed spelling", "GPT-5.6-SOL", "gpt-5.6-sol", false},
-		{"exact default rule still wins", "gpt-5", "claude-opus-5", false},
-		{"exact default rule beats a native model", "gpt-5.4-mini", "claude-haiku-4.5", false},
-		{"unlisted name still uses the substring rule", "gpt-5-unlisted", "claude-opus-5", false},
-		{"prefixed native name is not native", "vendor/gpt-5.6-sol", "claude-opus-5", false},
-		{"unlisted legacy name still maps", "gpt-3.5-turbo-0125", "claude-sonnet-5", false},
-		{"claude dash version still normalises", "claude-opus-4-8", "claude-opus-4.8", false},
+		{"exact default rule beats a native model", "gpt-5", "claude-sonnet-4.5", false},
+		{"native model under a substring rule passes through", "gpt-5.4-mini", "gpt-5.4-mini", false},
+		{"unlisted name still uses the substring rule", "gpt-5-unlisted", "claude-sonnet-4.5", false},
+		{"prefixed native name is not native", "vendor/gpt-5.6-sol", "claude-sonnet-4.5", false},
+		{"listed claude model in dash form is served as is", "claude-sonnet-4-5-20250929", "claude-sonnet-4.5", false},
+		{"listed claude model in dot form is served as is", "claude-opus-5", "claude-opus-5", false},
+		{"unlisted claude version falls back to its family rule", "claude-opus-4-8", "claude-sonnet-4.5", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gotModel, gotThinking := ParseModelAndThinking(tc.in, "-thinking")
@@ -108,8 +109,8 @@ func TestParseModelAndThinkingWithoutNativeCacheKeepsSubstringMapping(t *testing
 	publishNativeModels(nil)
 	t.Cleanup(func() { publishNativeModels(nil) })
 
-	if got, thinking := ParseModelAndThinking("gpt-5.6-sol", "-thinking"); got != "claude-opus-5" || thinking {
-		t.Fatalf("ParseModelAndThinking(gpt-5.6-sol) with no model list = (%q, %v), want (claude-opus-5, false)", got, thinking)
+	if got, thinking := ParseModelAndThinking("gpt-5.6-sol", "-thinking"); got != "claude-sonnet-4.5" || thinking {
+		t.Fatalf("ParseModelAndThinking(gpt-5.6-sol) with no model list = (%q, %v), want (claude-sonnet-4.5, false)", got, thinking)
 	}
 }
 
@@ -394,5 +395,39 @@ func TestRestoreNativeModelsKeepsAPublishedSet(t *testing.T) {
 	restoreNativeModels()
 	if nativeModelIDs.Load() != nil {
 		t.Fatal("blank saved ids must leave the set unset")
+	}
+}
+
+// The default mappings let Claude Code and Codex run unchanged on a free account, which lists
+// only claude-sonnet-4.5 and claude-haiku-4.5 of the Claude models, and leave a newer model
+// an account does list alone.
+func TestDefaultModelMappingsServeClaudeCodeAndCodex(t *testing.T) {
+	initDefaultMappingsConfig(t)
+	free := []string{"auto", "claude-sonnet-4.5", "claude-haiku-4.5", "deepseek-3.2", "minimax-m2.5", "minimax-m2.1", "glm-5", "qwen3-coder-next"}
+	for _, tc := range []struct {
+		name, in, wantModel string
+		wantThinking        bool
+		extra               []string
+	}{
+		{"claude code opus", "claude-opus-5-5", "claude-sonnet-4.5", false, nil},
+		{"claude code fable", "claude-fable-5-2", "claude-sonnet-4.5", false, nil},
+		{"claude code sonnet", "claude-sonnet-5-5", "claude-sonnet-4.5", false, nil},
+		{"claude code haiku", "claude-haiku-5-5", "claude-haiku-4.5", false, nil},
+		{"claude code thinking suffix", "claude-opus-5-5-thinking", "claude-sonnet-4.5", true, nil},
+		{"dated sonnet snapshot", "claude-sonnet-4-5-20250929", "claude-sonnet-4.5", false, nil},
+		{"dated haiku snapshot", "claude-haiku-4-5-20251001", "claude-haiku-4.5", false, nil},
+		{"codex default", "gpt-5.5-codex", "claude-sonnet-4.5", false, nil},
+		{"other listed model", "glm-5", "glm-5", false, nil},
+		{"auto", "auto", "auto", false, nil},
+		{"listed newer sonnet", "claude-sonnet-5-5", "claude-sonnet-5.5", false, []string{"claude-sonnet-5.5"}},
+		{"listed newer opus", "claude-opus-5-5", "claude-opus-5.5", false, []string{"claude-opus-5.5"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			seedNativeModels(t, append(append([]string(nil), free...), tc.extra...)...)
+			gotModel, gotThinking := ParseModelAndThinking(tc.in, "-thinking")
+			if gotModel != tc.wantModel || gotThinking != tc.wantThinking {
+				t.Fatalf("ParseModelAndThinking(%q) = (%q, %v), want (%q, %v)", tc.in, gotModel, gotThinking, tc.wantModel, tc.wantThinking)
+			}
+		})
 	}
 }

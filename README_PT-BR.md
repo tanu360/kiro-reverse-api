@@ -262,7 +262,7 @@ curl http://localhost:8080/v1/responses \
   -d '{"model":"claude-sonnet-4.5","input":"Hello!"}'
 ```
 
-Contas gratuitas respondem aos modelos padrão `claude-*-5-5` do Claude Code com um 404, então defina `ANTHROPIC_MODEL` e as variáveis `ANTHROPIC_DEFAULT_*_MODEL` com um modelo que suas contas atendem, como `claude-sonnet-4.5`.
+O Claude Code e o Codex funcionam em uma conta gratuita sem configuração: os mapeamentos de modelo padrão enviam os modelos `claude-opus`, `claude-fable`, `claude-sonnet` e `claude-haiku` do Claude Code e os modelos `gpt-5` do Codex para `claude-sonnet-4.5` e `claude-haiku-4.5`, que toda conta gratuita atende. Um modelo que uma das suas contas lista é usado como está. Mapeamentos que você apaga continuam apagados após reinícios, atualizações e backups.
 
 Para o Codex, salve `/v1/codex/models` em um arquivo e defina `model_catalog_json` com o caminho dele no `~/.codex/config.toml`; sem isso, o Codex fica sem a ferramenta `apply_patch`.
 

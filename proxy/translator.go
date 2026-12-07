@@ -63,6 +63,16 @@ func ParseModelAndThinking(model string, thinkingSuffix string) (string, bool) {
 	if native, ok := nativeModelID(model); ok {
 		return native, thinking
 	}
+	//! Claude Code sends the dash form (claude-sonnet-5-5) of a model Kiro lists with a dot. A
+	//! listed one is served as is, so a family rule such as claude-sonnet only catches the
+	//! versions no account has.
+	normalized := ""
+	if matches := claudeVersionPattern.FindStringSubmatch(lower); matches != nil {
+		normalized = matches[1] + "." + matches[2]
+		if native, ok := nativeModelID(normalized); ok {
+			return native, thinking
+		}
+	}
 
 	for _, m := range config.GetModelMappings() {
 		key := strings.ToLower(strings.TrimSpace(m.Key))
@@ -72,14 +82,9 @@ func ParseModelAndThinking(model string, thinkingSuffix string) (string, bool) {
 		}
 	}
 
-	if matches := claudeVersionPattern.FindStringSubmatch(lower); matches != nil {
-		return matches[1] + "." + matches[2], thinking
+	if normalized != "" {
+		return normalized, thinking
 	}
-
-	if strings.HasPrefix(lower, "claude-") {
-		return model, thinking
-	}
-
 	return model, thinking
 }
 

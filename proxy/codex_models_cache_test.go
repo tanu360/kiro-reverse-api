@@ -22,7 +22,7 @@ func TestCodexModelsListsTheAccountsModelsBeforeTheFirstSweep(t *testing.T) {
 		if !strings.Contains(r.URL.Path, "ListAvailableModels") {
 			return jsonResponse(http.StatusNotFound, `{}`), nil
 		}
-		return jsonResponse(http.StatusOK, `{"models":[{"modelId":"claude-haiku-4.5"},{"modelId":"glm-5"}]}`), nil
+		return jsonResponse(http.StatusOK, `{"models":[{"modelId":"claude-sonnet-4.5"},{"modelId":"glm-5"}]}`), nil
 	})
 
 	rec := httptest.NewRecorder()
@@ -35,7 +35,7 @@ func TestCodexModelsListsTheAccountsModelsBeforeTheFirstSweep(t *testing.T) {
 	for _, m := range body.Models {
 		slugs = append(slugs, m.Slug)
 	}
-	if got := strings.Join(slugs, ","); got != "claude-haiku-4.5,glm-5,gpt-5.4-mini" {
+	if got := strings.Join(slugs, ","); got != "claude-sonnet-4.5,glm-5,gpt-5.4-mini,gpt-5" {
 		t.Fatalf("codex models = %s, want the listed models and the alias that maps to one", got)
 	}
 }

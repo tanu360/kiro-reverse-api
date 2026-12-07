@@ -758,6 +758,7 @@ func TestValidateClaudeRequestShapeRejectsAssistantPrefill(t *testing.T) {
 }
 
 func TestResolveClaudeThinkingModeHonorsRequestThinking(t *testing.T) {
+	seedNativeModels(t, "claude-sonnet-4.6", "claude-opus-4.5", "claude-opus-4.7", "claude-sonnet-4.5")
 	tests := []struct {
 		name         string
 		model        string
@@ -1044,10 +1045,10 @@ func TestBuildCodexModelsResponseUsesKiroModelMetadata(t *testing.T) {
 		InputTypes:     []string{"TEXT", "IMAGE"},
 		RateMultiplier: 2.2,
 		TokenLimits:    tokenLimits,
-	}, {ModelId: "claude-haiku-4.5", ModelName: "Claude Haiku 4.5"}})
+	}, {ModelId: "claude-sonnet-4.5", ModelName: "Claude Sonnet 4.5"}})
 
-	if len(models) != 3 {
-		t.Fatalf("expected two models and the gpt-5.4-mini alias, got %#v", models)
+	if len(models) != 4 {
+		t.Fatalf("expected two models and the gpt-5.4-mini and gpt-5 aliases, got %#v", models)
 	}
 	if models[0].Slug != "claude-opus-4.8" || models[0].DisplayName != "Claude Opus 4.8" {
 		t.Fatalf("unexpected base model identity: %#v", models[0])
@@ -1083,8 +1084,8 @@ func TestBuildCodexModelsResponseUsesKiroModelMetadata(t *testing.T) {
 	if !models[0].SupportsImageDetailOriginal || len(models[0].InputModalities) != 2 {
 		t.Fatalf("expected image capability to be preserved, got %#v", models[0])
 	}
-	if models[1].Slug != "claude-haiku-4.5" || models[2].Slug != "gpt-5.4-mini" {
-		t.Fatalf("expected only the alias to a served model at the end, got %#v", models)
+	if models[1].Slug != "claude-sonnet-4.5" || models[2].Slug != "gpt-5.4-mini" || models[3].Slug != "gpt-5" {
+		t.Fatalf("expected only the aliases to a served model at the end, got %#v", models)
 	}
 }
 

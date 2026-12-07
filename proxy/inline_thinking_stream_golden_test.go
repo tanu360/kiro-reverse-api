@@ -240,6 +240,7 @@ func readInlineThinkingGolden(t *testing.T) map[string]string {
 // deltas show every block start, continuation and end; the other formats render the same
 // pieces and run the coarser chunkings.
 func TestInlineThinkingStreamGolden(t *testing.T) {
+	seedNativeModels(t, "claude-sonnet-4.6", "claude-haiku-4.5")
 	var mu sync.Mutex
 	framesByTag := map[string][][]byte{}
 	h := newStreamTestHandler(t, func(w http.ResponseWriter, r *http.Request) {

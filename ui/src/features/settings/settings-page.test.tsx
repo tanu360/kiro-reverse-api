@@ -318,7 +318,7 @@ describe("SettingsPage", () => {
     it("adds a mapping at the top through the editor", async () => {
       const { user } = await renderPage();
       const card = section(SECTION_ID.modelMappings);
-      expect(within(card).getAllByRole("listitem")).toHaveLength(9);
+      expect(within(card).getAllByRole("listitem")).toHaveLength(defaultModelMappings().length);
 
       await user.click(within(card).getByRole("button", { name: "Add mapping" }));
       const dialog = await screen.findByRole("dialog", { name: "Add mapping" });
@@ -332,9 +332,9 @@ describe("SettingsPage", () => {
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
       const texts = mappingTexts(card);
-      expect(texts).toHaveLength(10);
+      expect(texts).toHaveLength(defaultModelMappings().length + 1);
       expect(texts[0]).toBe("my-model -> claude-opus-5");
-      expect(texts[1]).toBe("claude-sonnet-4-20250514 -> claude-sonnet-5");
+      expect(texts[1]).toBe("claude-opus -> claude-sonnet-4.5");
       expect(await writes()).toEqual([]);
     });
 
@@ -362,19 +362,19 @@ describe("SettingsPage", () => {
 
       const [write] = await writes("/model-mappings");
       const sent = (write.body as { mappings: unknown[] }).mappings;
-      expect(sent).toHaveLength(10);
+      expect(sent).toHaveLength(defaultModelMappings().length + 1);
       expect(sent[0]).toEqual({ key: "GPT-5", value: "claude-opus-5" });
 
-      // Sent index 7 is the built-in gpt-5 row, local row 7 after the added one.
+      // Sent index 5 is the built-in gpt-5 row, local row 5 after the added one.
       const rows = within(card).getAllByRole("listitem");
-      expect(rows[7]).toHaveAttribute("data-error", "true");
-      expect(rows[7]).toHaveTextContent("gpt-5");
+      expect(rows[5]).toHaveAttribute("data-error", "true");
+      expect(rows[5]).toHaveTextContent("gpt-5");
       await waitFor(() =>
-        expect(within(rows[7]).getByRole("button", { name: "Mapping 8 actions" })).toHaveFocus(),
+        expect(within(rows[5]).getByRole("button", { name: "Mapping 6 actions" })).toHaveFocus(),
       );
     });
 
-    it("resets to the nine defaults after confirmation, without a request", async () => {
+    it("resets to the defaults after confirmation, without a request", async () => {
       mockServer.use(
         http.get(apiUrl("/model-mappings"), () =>
           HttpResponse.json({
@@ -396,7 +396,9 @@ describe("SettingsPage", () => {
       await user.click(reset);
       const dialog = await screen.findByRole("alertdialog");
       expect(
-        within(dialog).getByText("Your 2 mappings are replaced by the 9 defaults when you save."),
+        within(dialog).getByText(
+          `Your 2 mappings are replaced by the ${defaultModelMappings().length} defaults when you save.`,
+        ),
       ).toBeInTheDocument();
       await user.click(within(dialog).getByRole("button", { name: "Reset" }));
 
@@ -459,22 +461,26 @@ describe("SettingsPage", () => {
     });
 
     it("filters the list by either side and keeps each row's number", async () => {
+      // The filter shows from nine rules on.
+      const rules = [
+        ...defaultModelMappings(),
+        { key: "gpt-4o", value: "claude-sonnet-4.5" },
+        { key: "gpt-4o-mini", value: "claude-haiku-4.5" },
+        { key: "o3", value: "claude-sonnet-4.5" },
+        { key: "default", value: "auto" },
+      ];
       mockServer.use(
         http.get(apiUrl("/model-mappings"), () =>
-          HttpResponse.json({
-            mappings: defaultModelMappings(),
-            defaults: defaultModelMappings(),
-          }),
+          HttpResponse.json({ mappings: rules, defaults: defaultModelMappings() }),
         ),
       );
       const { user } = await renderPage();
       const card = section(SECTION_ID.modelMappings);
-      const defaults = defaultModelMappings();
-      const needle = defaults[3].value;
+      const needle = "claude-haiku-4.5";
 
       await user.type(within(card).getByRole("searchbox", { name: "Filter mappings" }), needle);
 
-      const expected = defaults.filter(
+      const expected = rules.filter(
         (rule) => rule.key.includes(needle) || rule.value.includes(needle),
       );
       expect(mappingTexts(card)).toEqual(expected.map((rule) => `${rule.key} -> ${rule.value}`));

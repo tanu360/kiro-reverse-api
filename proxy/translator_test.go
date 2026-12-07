@@ -511,6 +511,10 @@ func schemaContainsKey(value interface{}, key string) bool {
 }
 
 func TestParseModelAndThinkingNormalizesClaudeDashVersions(t *testing.T) {
+	initDefaultMappingsConfig(t)
+	if err := config.UpdateModelMappings([]config.ModelMappingRule{}); err != nil {
+		t.Fatalf("UpdateModelMappings: %v", err)
+	}
 	tests := []struct {
 		name         string
 		input        string
@@ -521,13 +525,10 @@ func TestParseModelAndThinkingNormalizesClaudeDashVersions(t *testing.T) {
 		{"future opus dot form", "claude-opus-4.8", "claude-opus-4.8", false},
 		{"future sonnet major", "claude-sonnet-5-0", "claude-sonnet-5.0", false},
 		{"thinking suffix", "claude-opus-4-8-thinking", "claude-opus-4.8", true},
-		{"dated snapshot alias", "claude-sonnet-4-20250514", "claude-sonnet-5", false},
 		{"dated sonnet snapshot", "claude-sonnet-4-5-20250929", "claude-sonnet-4.5", false},
 		{"dated haiku snapshot", "claude-haiku-4-5-20251001", "claude-haiku-4.5", false},
 		{"dated snapshot with thinking suffix", "claude-opus-4-5-20251101-thinking", "claude-opus-4.5", true},
 		{"dot form with a date", "claude-haiku-4.5-20251001", "claude-haiku-4.5", false},
-		{"legacy alias", "claude-3-5-sonnet", "claude-sonnet-5", false},
-		{"gpt 5 compatibility alias", "gpt-5.4-mini", "claude-haiku-4.5", false},
 		{"kiro listed gpt 4o stays direct", "gpt-4o", "gpt-4o", false},
 		{"kiro listed gpt 4 stays direct", "gpt-4", "gpt-4", false},
 	}

@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defaultModelMappings } from "@/lib/mocks/fixtures";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { renderApp, renderWithProviders } from "@/test/render";
@@ -121,7 +122,7 @@ describe("settings focus", () => {
       await user.click(within(card).getByRole("button", { name: "Mapping 1 actions" }));
       await user.click(await screen.findByRole("menuitem", { name: "Delete mapping" }));
 
-      expect(within(card).getAllByRole("listitem")).toHaveLength(8);
+      expect(within(card).getAllByRole("listitem")).toHaveLength(defaultModelMappings().length - 1);
       await waitFor(() =>
         expect(within(card).getByRole("button", { name: "Mapping 1 actions" })).toHaveFocus(),
       );

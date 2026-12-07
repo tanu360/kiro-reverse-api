@@ -262,7 +262,7 @@ curl http://localhost:8080/v1/responses \
   -d '{"model":"claude-sonnet-4.5","input":"Hello!"}'
 ```
 
-Free accounts answer Claude Code's default `claude-*-5-5` models with a 404, so set `ANTHROPIC_MODEL` and the `ANTHROPIC_DEFAULT_*_MODEL` variables to a model your accounts serve, such as `claude-sonnet-4.5`.
+Claude Code and Codex work on a free account without setup: the default model mappings send Claude Code's `claude-opus`, `claude-fable`, `claude-sonnet` and `claude-haiku` models and Codex's `gpt-5` models to `claude-sonnet-4.5` and `claude-haiku-4.5`, which every free account serves. A model one of your accounts lists is used as is. Mappings you delete stay deleted through restarts, updates and backups.
 
 For Codex, save `/v1/codex/models` to a file and set `model_catalog_json` to its path in `~/.codex/config.toml`; without it Codex has no `apply_patch` tool.
 

@@ -502,6 +502,7 @@ func TestClaudeToKiroDropsFinishedTurnThinkingForOlderModels(t *testing.T) {
 }
 
 func TestClaudeToKiroKeepsPriorThinkingForNewerModels(t *testing.T) {
+	seedNativeModels(t, "claude-opus-4.6", "claude-sonnet-5", "claude-sonnet-4.5")
 	for _, model := range []string{"claude-opus-4.6", "claude-sonnet-5"} {
 		payload := ClaudeToKiro(finishedTurnRequest(model), true)
 		assistants := claudeHistoryAssistants(payload)
