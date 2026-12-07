@@ -141,14 +141,21 @@ func claudeStreamUsages(t *testing.T, body string) (start, delta map[string]inte
 	return start, delta
 }
 
-// claudePromptUsageKeys are the usage fields that describe the prompt, so message_delta
-// must repeat message_start's values: Claude Code keeps message_start's value for any of
-// them the delta reports as 0.
-var claudePromptUsageKeys = []string{"input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "cache_creation"}
+// claudeCacheUsageKeys are the usage fields of the cache split, which message_delta must
+// repeat from message_start: Claude Code keeps message_start's value for any of them the
+// delta reports as 0.
+var claudeCacheUsageKeys = []string{"cache_creation_input_tokens", "cache_read_input_tokens", "cache_creation"}
 
+// requireSamePromptUsage checks that message_delta repeats message_start's prompt usage,
+// which is the cache split and, while Kiro did not count the prompt, input_tokens too.
 func requireSamePromptUsage(t *testing.T, start, delta map[string]interface{}) {
 	t.Helper()
-	for _, key := range claudePromptUsageKeys {
+	requireSameUsage(t, start, delta, append([]string{"input_tokens"}, claudeCacheUsageKeys...))
+}
+
+func requireSameUsage(t *testing.T, start, delta map[string]interface{}, keys []string) {
+	t.Helper()
+	for _, key := range keys {
 		if !reflect.DeepEqual(start[key], delta[key]) {
 			t.Fatalf("message_delta %s = %v, message_start said %v\nstart=%v\ndelta=%v", key, delta[key], start[key], start, delta)
 		}
@@ -177,45 +184,101 @@ func requireCacheSplit(t *testing.T, usage map[string]interface{}, seeded bool) 
 	}
 }
 
+// pinPickOrder makes the pool pick accounts in list order (priority routing, equal
+// priorities) and returns their IDs in that order.
+func pinPickOrder(t *testing.T) []string {
+	t.Helper()
+	if err := config.UpdateRoutingMode(config.RoutingModePriority); err != nil {
+		t.Fatalf("UpdateRoutingMode: %v", err)
+	}
+	t.Cleanup(func() { _ = config.UpdateRoutingMode(config.RoutingModeWeighted) })
+	return enabledAccountIDs(t)
+}
+
 func TestClaudeStreamFailoverAfterOpenKeepsMessageStartUsage(t *testing.T) {
-	calls := &accountCalls{}
-	h := newAttemptChainHandler(t, 1, func(w http.ResponseWriter, r *http.Request) {
-		if account, first, _ := calls.add(r); account == first {
-			throttleAfterOpen(t, w)
-			return
-		}
-		answerOK(t, w)
-	})
-	//! Only one account has the earlier turn cached, so the two accounts' splits differ whichever is picked first.
-	seeded := enabledAccountIDs(t)[0]
-	h.promptCache.Update(seeded, cacheTurnProfile(t, h, cacheTurnBody(t, 1, true, true)))
-	body := cacheTurnBody(t, 2, true, true)
-	profile := cacheTurnProfile(t, h, body)
+	//! 5% of the context window is far above the test prompt, so Kiro's count wins over the estimate.
+	const kiroPromptPercent = 5.0
+	for _, tc := range []struct {
+		name string
+		// seedFailed caches the earlier turn for the account that fails instead of the one that answers.
+		seedFailed bool
+		// kiroCountsPrompt has the answering account report the prompt size (contextUsageEvent).
+		kiroCountsPrompt bool
+	}{
+		{"seeded account fails, fresh account answers", true, false},
+		{"fresh account fails, seeded account answers", false, false},
+		{"seeded account fails, fresh account answers with Kiro's prompt count", true, true},
+		{"fresh account fails, seeded account answers with Kiro's prompt count", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := &accountCalls{}
+			h := newAttemptChainHandler(t, 1, func(w http.ResponseWriter, r *http.Request) {
+				if account, first, _ := calls.add(r); account == first {
+					throttleAfterOpen(t, w)
+					return
+				}
+				if tc.kiroCountsPrompt {
+					writeFrames(w,
+						awsEventStreamFrame(t, "assistantResponseEvent", map[string]interface{}{"content": "ok"}),
+						awsEventStreamFrame(t, "contextUsageEvent", map[string]interface{}{"contextUsagePercentage": kiroPromptPercent}),
+						meteringFrame(t))
+					return
+				}
+				answerOK(t, w)
+			})
+			ids := pinPickOrder(t)
+			failed, served := ids[0], ids[1]
+			seeded := served
+			if tc.seedFailed {
+				seeded = failed
+			}
+			h.promptCache.Update(seeded, cacheTurnProfile(t, h, cacheTurnBody(t, 1, true, true)))
+			body := cacheTurnBody(t, 2, true, true)
+			profile := cacheTurnProfile(t, h, body)
 
-	rec := postClaudeMessages(t, h, string(body))
+			rec := postClaudeMessages(t, h, string(body))
 
-	got := calls.list()
-	failed, served := got[0], got[len(got)-1]
-	if rec.Code != http.StatusOK || failed == served {
-		t.Fatalf("status=%d calls=%v body=%s", rec.Code, got, rec.Body.String())
-	}
-	start, delta := claudeStreamUsages(t, rec.Body.String())
-	requireCacheSplit(t, start, failed == seeded)
-	requireSamePromptUsage(t, start, delta)
+			got := calls.list()
+			if rec.Code != http.StatusOK || got[0] != failed || got[len(got)-1] != served {
+				t.Fatalf("status=%d calls=%v, want %s to fail and %s to answer; body=%s", rec.Code, got, failed, served, rec.Body.String())
+			}
+			start, delta := claudeStreamUsages(t, rec.Body.String())
+			requireCacheSplit(t, start, tc.seedFailed)
+			logged := getObserveStore().RecentRequests(1)
+			if len(logged) != 1 || logged[0].AccountID != served {
+				t.Fatalf("logged requests = %#v, want one served by %s", logged, served)
+			}
+			if tc.kiroCountsPrompt {
+				//! Kiro's count replaces the estimate in message_delta. The cache split stays, and
+				//! input_tokens is the rest of Kiro's count, so the delta adds up to the logged input.
+				requireSameUsage(t, start, delta, claudeCacheUsageKeys)
+				counted := int(kiroPromptPercent*float64(getContextWindowSize("claude-sonnet-4.5"))/100.0) - usageInt(t, delta, "output_tokens")
+				deltaInput := usageInt(t, delta, "input_tokens")
+				deltaTotal := deltaInput + usageInt(t, delta, "cache_creation_input_tokens") + usageInt(t, delta, "cache_read_input_tokens")
+				if deltaInput == 0 || deltaTotal != counted || logged[0].InTokens != counted {
+					t.Fatalf("message_delta input %d adds up to %d, logged input %d, want %d from Kiro's count\nstart=%v\ndelta=%v",
+						deltaInput, deltaTotal, logged[0].InTokens, counted, start, delta)
+				}
+			} else {
+				requireSamePromptUsage(t, start, delta)
+			}
 
-	//! The tracker learns the prompt for the account that answered, never for the one that failed.
-	if !trackerHoldsPrompt(h, served, profile) {
-		t.Fatalf("tracker did not record the prompt for the serving account %s", served)
-	}
-	if trackerHoldsPrompt(h, failed, profile) {
-		t.Fatalf("tracker recorded the prompt for the failed account %s", failed)
-	}
-	//! The request log stores the split the client was told.
-	logged := getObserveStore().RecentRequests(1)
-	if len(logged) != 1 || logged[0].AccountID != served ||
-		logged[0].CacheRead != usageInt(t, start, "cache_read_input_tokens") ||
-		logged[0].CacheWrite != usageInt(t, start, "cache_creation_input_tokens") {
-		t.Fatalf("logged request = %#v, want account %s with the message_start split %v", logged, served, start)
+			//! The tracker learns the prompt for the account that answered, never for the one that failed.
+			if !trackerHoldsPrompt(h, served, profile) {
+				t.Fatalf("tracker did not record the prompt for the serving account %s", served)
+			}
+			if trackerHoldsPrompt(h, failed, profile) {
+				t.Fatalf("tracker recorded the prompt for the failed account %s", failed)
+			}
+			//! The request log stores the split the client was told, held within the logged input as every log row is.
+			want := resolveCacheTokens(cacheTokenCounts{}, cacheTokenCounts{
+				Read:  usageInt(t, start, "cache_read_input_tokens"),
+				Write: usageInt(t, start, "cache_creation_input_tokens"),
+			}, logged[0].InTokens)
+			if logged[0].CacheRead != want.Read || logged[0].CacheWrite != want.Write {
+				t.Fatalf("logged cache read %d write %d, want the message_start split %+v", logged[0].CacheRead, logged[0].CacheWrite, want)
+			}
+		})
 	}
 }
 
