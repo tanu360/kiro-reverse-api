@@ -225,7 +225,8 @@ func (t *promptCacheTracker) Compute(accountID string, profile *promptCacheProfi
 
 	minTokens := minCacheableTokensForModel(profile.Model)
 	last := profile.Breakpoints[len(profile.Breakpoints)-1]
-	lastTokens := minInt(last.CumulativeTokens, profile.TotalInputTokens)
+	//! One token always stays uncached, so input_tokens is never 0 (billedClaudeInputTokens).
+	lastTokens := minInt(last.CumulativeTokens, profile.TotalInputTokens-1)
 	now := time.Now()
 
 	t.mu.Lock()
@@ -684,8 +685,25 @@ func computePromptCacheTTLBreakdownLimited(profile *promptCacheProfile, matchedT
 	return cache5m, cache1h
 }
 
+//! Claude Code keeps message_start's input_tokens when message_delta reports 0
+//! (`o.input_tokens>0?o.input_tokens:e.input_tokens`). A Kiro count at or below the cache
+//! split message_start sent made message_delta report 0, and the client added
+//! message_start's uncached estimate to the split: 942 tokens on a 5335-token split.
+
+// billedClaudeInputTokens is the input_tokens a Claude response reports beside its cache
+// split: the rest of inputTokens, and at least 1 when there is a split.
 func billedClaudeInputTokens(inputTokens int, usage promptCacheUsage) int {
-	return maxInt(inputTokens-usage.CacheCreationInputTokens-usage.CacheReadInputTokens, 0)
+	cached := usage.CacheCreationInputTokens + usage.CacheReadInputTokens
+	if cached == 0 {
+		return maxInt(inputTokens, 0)
+	}
+	return maxInt(inputTokens-cached, 1)
+}
+
+// reportedClaudeInputTokens is the prompt a Claude response reports: input_tokens and the
+// cache split. It is inputTokens, or the split and 1 when the split covers inputTokens.
+func reportedClaudeInputTokens(inputTokens int, usage promptCacheUsage) int {
+	return billedClaudeInputTokens(inputTokens, usage) + usage.CacheCreationInputTokens + usage.CacheReadInputTokens
 }
 
 func buildClaudeUsageMap(inputTokens, outputTokens int, usage promptCacheUsage, includeCache bool) map[string]interface{} {
