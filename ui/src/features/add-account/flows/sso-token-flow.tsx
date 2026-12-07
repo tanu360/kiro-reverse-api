@@ -4,7 +4,7 @@ import { Code } from "@/components/shared/code";
 import { Textarea } from "@/components/ui/textarea";
 import { announce } from "@/lib/announce";
 import { importSsoToken, reloginSsoToken } from "@/lib/api/auth-flows";
-import { serverMessageText } from "@/lib/api/server-errors";
+import { serverCodeMessage } from "@/lib/api/server-errors";
 import { fillNodes, useT } from "@/lib/i18n";
 import {
   FlowError,
@@ -84,8 +84,7 @@ export function SsoTokenFlow(): JSX.Element {
     try {
       const res = await importSsoToken({ bearerToken: tokens, region: parsed.region });
       if (!sessions.isCurrent(generation)) return;
-      // Each token's error is the AWS sign-in code's Chinese message, sent without a code.
-      const failures = res.errors.map((message) => serverMessageText(message, t));
+      const failures = res.errors.map((row) => serverCodeMessage(row.code, row, t) ?? row.error);
       const text = batchResultText(t, res.accounts, failures);
       if (failures.length === 0) {
         announce(text);

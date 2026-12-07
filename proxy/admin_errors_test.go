@@ -70,11 +70,6 @@ func TestWriteAdminErrKeepsMessageAndAddsCode(t *testing.T) {
 			fallback: codeOverageFailed,
 			want:     map[string]interface{}{"error": "HTTP 503: busy", "code": codeOverageFailed, "detail": "HTTP 503: busy"},
 		},
-		{
-			name: "an unknown error without a fallback stays bare",
-			err:  errors.New("disk full"),
-			want: map[string]interface{}{"error": "disk full"},
-		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -98,15 +93,9 @@ func TestWriteAdminErrKeepsMessageAndAddsCode(t *testing.T) {
 
 func TestBatchResultCarriesCode(t *testing.T) {
 	var res accountResult
-	res.fail(&tokenRefreshError{prefix: "token refresh failed", err: errors.New("invalid_grant")})
+	res.failOr(&tokenRefreshError{prefix: "token refresh failed", err: errors.New("invalid_grant")}, codeInternalError)
 	if res.Error != "token refresh failed: invalid_grant" || res.Code != codeTokenRefreshFailed || res.Detail != "invalid_grant" {
 		t.Fatalf("result = %+v", res)
-	}
-
-	var raw accountResult
-	raw.fail(errors.New("HTTP 500"))
-	if raw.Error != "HTTP 500" || raw.Code != "" || raw.Detail != "" {
-		t.Fatalf("raw result = %+v", raw)
 	}
 
 	var fallback accountResult
@@ -132,7 +121,7 @@ func TestModelMappingErrorCarriesCodeAndModel(t *testing.T) {
 	if !errors.As(err, &mappingErr) {
 		t.Fatalf("err = %v, want a ModelMappingError", err)
 	}
-	body := adminErrorBody(err, "")
+	body := adminErrorBody(err, codeInternalError)
 	if body["code"] != "model_mapping_duplicate" || body["model"] != "gpt-5" || body["error"] != `source "gpt-5" is mapped more than once` {
 		t.Fatalf("body = %v", body)
 	}

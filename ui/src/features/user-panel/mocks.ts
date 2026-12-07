@@ -855,9 +855,14 @@ function guessLimited(): Response | null {
   if (failedLogins < LOGIN_FAILURE_LIMIT) return null;
   const left = lockedSince + LOGIN_LOCK_MS - Date.now();
   if (left > 0) {
-    return jsonError(429, "Too many API key attempts; try again later", undefined, {
-      "Retry-After": String(Math.max(1, Math.ceil(left / 1000))),
-    });
+    return jsonError(
+      429,
+      "Too many API key attempts; try again later",
+      { code: "too_many_key_attempts" },
+      {
+        "Retry-After": String(Math.max(1, Math.ceil(left / 1000))),
+      },
+    );
   }
   failedLogins = 0;
   return null;

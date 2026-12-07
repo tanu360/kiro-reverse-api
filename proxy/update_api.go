@@ -95,8 +95,7 @@ func (h *Handler) handleUpdateAPI(w http.ResponseWriter, r *http.Request, path s
 	case path == "/restart" && r.Method == http.MethodPost:
 		h.apiRestartUpdate(w)
 	default:
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Not Found"})
+		writeAdminError(w, http.StatusNotFound, codeNotFound, "Not Found")
 	}
 }
 

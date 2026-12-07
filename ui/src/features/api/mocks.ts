@@ -196,10 +196,12 @@ function badTypes(body: KeyBody): boolean {
 
 function limitError(body: KeyBody): Response | null {
   if (typeof body.tokenLimit === "number" && body.tokenLimit < 0) {
-    return jsonError(400, "token limit must be zero or positive");
+    return jsonError(400, "token limit must be zero or positive", { code: "token_limit_negative" });
   }
   if (typeof body.creditLimit === "number" && body.creditLimit < 0) {
-    return jsonError(400, "credit limit must be zero or positive");
+    return jsonError(400, "credit limit must be zero or positive", {
+      code: "credit_limit_negative",
+    });
   }
   if (typeof body.callLimit === "number" && body.callLimit < 0) {
     return jsonError(400, "call limit must be zero or positive", { code: "call_limit_negative" });
@@ -450,7 +452,7 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     await mockDelay();
     const stored = findKey(String(params.id));
-    if (!stored) return jsonError(404, "API key not found");
+    if (!stored) return jsonError(404, "API key not found", { code: "api_key_not_found" });
     return HttpResponse.json({ ...view(stored), key: stored.key });
   }),
 
@@ -459,16 +461,18 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     await mockDelay();
     const body = await readBody(request);
-    if (!body || badTypes(body)) return jsonError(400, "Invalid JSON");
+    if (!body || badTypes(body)) return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     const rawKey = typeof body.key === "string" ? body.key : "";
     const customKey = rawKey.trim();
-    if (rawKey !== "" && customKey === "") return jsonError(400, "api key value must not be empty");
+    if (rawKey !== "" && customKey === "")
+      return jsonError(400, "api key value must not be empty", { code: "api_key_empty" });
     const limits = limitError(body) ?? controlsError(body);
     if (limits) return limits;
     const accounts = normalizeAccountIds((body.accountIds as string[] | undefined) ?? []);
     if ("error" in accounts) return accounts.error;
     const key = customKey || generateKey();
-    if (mockDb.apiKeys.some((k) => k.key === key)) return jsonError(400, "api key already exists");
+    if (mockDb.apiKeys.some((k) => k.key === key))
+      return jsonError(400, "api key already exists", { code: "api_key_exists" });
     const stored: StoredKey = {
       id: crypto.randomUUID(),
       name: typeof body.name === "string" ? body.name.trim() : undefined,
@@ -497,17 +501,20 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     await mockDelay();
     const stored = findKey(String(params.id));
-    if (!stored) return jsonError(404, "API key not found");
+    if (!stored) return jsonError(404, "API key not found", { code: "api_key_not_found" });
     const body = await readBody(request);
-    if (!body || badTypes(body)) return jsonError(400, "Invalid JSON");
+    if (!body || badTypes(body)) return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     const limits = limitError(body) ?? controlsError(body);
     if (limits) return limits;
     let nextKey = stored.key;
     if (typeof body.key === "string" && body.key !== "") {
       nextKey = body.key.trim();
-      if (!nextKey) return jsonError(400, "api key value must not be empty");
+      if (!nextKey)
+        return jsonError(400, "api key value must not be empty", { code: "api_key_empty" });
       if (mockDb.apiKeys.some((k) => k.id !== stored.id && k.key === nextKey)) {
-        return jsonError(400, "api key value collides with existing entry");
+        return jsonError(400, "api key value collides with existing entry", {
+          code: "api_key_collision",
+        });
       }
     }
     let accountIds = stored.accountIds ?? [];
@@ -548,7 +555,7 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     await mockDelay();
     const stored = findKey(String(params.id));
-    if (!stored) return jsonError(404, "api key not found");
+    if (!stored) return jsonError(404, "api key not found", { code: "api_key_not_found" });
     stored.tokensUsed = 0;
     stored.creditsUsed = 0;
     stored.requestsCount = 0;

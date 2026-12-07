@@ -360,13 +360,14 @@ export const handlers: HttpHandler[] = [
     const denied = requireAuth(request);
     if (denied) return denied;
     const body = await readJson(request);
-    if (!body) return jsonError(400, "Invalid JSON");
+    if (!body) return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     const ids = Array.isArray(body.ids) ? body.ids.filter((id) => typeof id === "string") : [];
-    if (ids.length === 0) return jsonError(400, "No account IDs provided");
+    if (ids.length === 0)
+      return jsonError(400, "No account IDs provided", { code: "no_account_ids" });
     const tagAction = body.action as BatchTagAction;
     if (TAG_ACTIONS.includes(tagAction)) {
       const tag = normalizeTag(typeof body.tag === "string" ? body.tag : "");
-      if (!tag) return jsonError(400, "tag is required");
+      if (!tag) return jsonError(400, "tag is required", { code: "tag_required" });
       await mockDelay();
       const results = eachRequested(ids, (account) => {
         const has = account.tags.some((existing) => tagKey(existing) === tagKey(tag));
@@ -386,7 +387,8 @@ export const handlers: HttpHandler[] = [
       return HttpResponse.json({ success: true, count: ok, failed, results });
     }
     const action = body.action as BatchAction;
-    if (!BATCH_ACTIONS.includes(action)) return jsonError(400, `Invalid action: ${body.action}`);
+    if (!BATCH_ACTIONS.includes(action))
+      return jsonError(400, `Invalid action: ${body.action}`, { code: "batch_action_invalid" });
     await mockDelay();
     if (action === "enable" || action === "disable") {
       const results = eachRequested(ids, (account) => {
@@ -523,7 +525,8 @@ export const handlers: HttpHandler[] = [
   http.post(apiUrl("/accounts/:id/models/refresh"), async ({ request, params }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
-    if (!findAccount(accountId(params))) return jsonError(404, "Account not found");
+    if (!findAccount(accountId(params)))
+      return jsonError(404, "Account not found", { code: "account_not_found" });
     await mockDelay();
     return HttpResponse.json({ success: true, count: liveModels().length });
   }),
@@ -532,7 +535,7 @@ export const handlers: HttpHandler[] = [
     const denied = requireAuth(request);
     if (denied) return denied;
     const account = findAccount(accountId(params));
-    if (!account) return jsonError(404, "Account not found");
+    if (!account) return jsonError(404, "Account not found", { code: "account_not_found" });
     await mockDelay();
     // The suspended branch marks the account and answers without `info`.
     if (isSuspended(account)) {
@@ -549,11 +552,14 @@ export const handlers: HttpHandler[] = [
     const denied = requireAuth(request);
     if (denied) return denied;
     const account = findAccount(accountId(params));
-    if (!account) return jsonError(404, "Account not found");
+    if (!account) return jsonError(404, "Account not found", { code: "account_not_found" });
     const body = await readJson(request);
     await mockDelay();
     if (account.banStatus === "BANNED") {
-      return jsonError(500, "AccessDeniedException: account access has been revoked (403)");
+      return jsonError(500, "AccessDeniedException: account access has been revoked (403)", {
+        code: "account_test_failed",
+        detail: "AccessDeniedException: account access has been revoked (403)",
+      });
     }
     const model = typeof body?.model === "string" && body.model ? body.model : "claude-sonnet-5";
     return HttpResponse.json(makeTestResult(model));
@@ -571,7 +577,8 @@ export const handlers: HttpHandler[] = [
   http.get(apiUrl("/accounts/:id/models"), async ({ request, params }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
-    if (!findAccount(accountId(params))) return jsonError(404, "Account not found");
+    if (!findAccount(accountId(params)))
+      return jsonError(404, "Account not found", { code: "account_not_found" });
     await mockDelay();
     return HttpResponse.json({ success: true, models: liveModels() });
   }),
@@ -580,7 +587,7 @@ export const handlers: HttpHandler[] = [
     const denied = requireAuth(request);
     if (denied) return denied;
     const account = findAccount(accountId(params));
-    if (!account) return jsonError(404, "Account not found");
+    if (!account) return jsonError(404, "Account not found", { code: "account_not_found" });
     await mockDelay();
     const snapshot = makeOverage(account);
     account.overageCheckedAt = snapshot.overageCheckedAt;
@@ -591,11 +598,12 @@ export const handlers: HttpHandler[] = [
     const denied = requireAuth(request);
     if (denied) return denied;
     const body = await readJson(request);
-    if (!body || typeof body.enabled !== "boolean") return jsonError(400, "Invalid JSON");
+    if (!body || typeof body.enabled !== "boolean")
+      return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     const account = findAccount(accountId(params));
-    if (!account) return jsonError(404, "Account not found");
+    if (!account) return jsonError(404, "Account not found", { code: "account_not_found" });
     if (body.enabled && account.overageCapability.toUpperCase() === "NOT_OVERAGE_CAPABLE") {
-      return jsonError(400, "Account is not overage capable");
+      return jsonError(400, "Account is not overage capable", { code: "not_overage_capable" });
     }
     await mockDelay();
     account.overageStatus = body.enabled ? "ENABLED" : "DISABLED";
@@ -608,9 +616,13 @@ export const handlers: HttpHandler[] = [
     const denied = requireAuth(request);
     if (denied) return denied;
     const account = findAccount(accountId(params));
-    if (!account) return jsonError(404, "Account not found");
+    if (!account) return jsonError(404, "Account not found", { code: "account_not_found" });
     if (isApiKey(account)) {
-      return jsonError(400, "API key accounts have no Kiro profile; their region is set at import");
+      return jsonError(
+        400,
+        "API key accounts have no Kiro profile; their region is set at import",
+        { code: "api_key_account_no_profile" },
+      );
     }
     await mockDelay();
     return HttpResponse.json({
@@ -626,11 +638,15 @@ export const handlers: HttpHandler[] = [
     const denied = requireAuth(request);
     if (denied) return denied;
     const body = await readJson(request);
-    if (!body) return jsonError(400, "Invalid JSON");
+    if (!body) return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     const account = findAccount(accountId(params));
-    if (!account) return jsonError(404, "Account not found");
+    if (!account) return jsonError(404, "Account not found", { code: "account_not_found" });
     if (isApiKey(account)) {
-      return jsonError(400, "API key accounts have no Kiro profile; their region is set at import");
+      return jsonError(
+        400,
+        "API key accounts have no Kiro profile; their region is set at import",
+        { code: "api_key_account_no_profile" },
+      );
     }
     await mockDelay();
     const arn = typeof body.profileArn === "string" ? body.profileArn.trim() : "";
@@ -638,9 +654,13 @@ export const handlers: HttpHandler[] = [
       account.profileArnPinned = false;
       return HttpResponse.json({ success: true, pinned: false });
     }
-    if (!arn.startsWith("arn:aws:codewhisperer:")) return jsonError(400, "profileArn is invalid");
+    if (!arn.startsWith("arn:aws:codewhisperer:"))
+      return jsonError(400, "profileArn is invalid", { code: "profile_arn_invalid" });
     const profile = makeProfiles(account).find((candidate) => candidate.arn === arn);
-    if (!profile) return jsonError(400, "Selected Kiro profile is not available for this account");
+    if (!profile)
+      return jsonError(400, "Selected Kiro profile is not available for this account", {
+        code: "profile_not_available",
+      });
     account.profileArn = profile.arn;
     account.profileArnPinned = true;
     account.activeRegion = profile.region;
@@ -656,7 +676,7 @@ export const handlers: HttpHandler[] = [
     const denied = requireAuth(request);
     if (denied) return denied;
     const account = findAccount(accountId(params));
-    if (!account) return jsonError(404, "Account not found");
+    if (!account) return jsonError(404, "Account not found", { code: "account_not_found" });
     await mockDelay();
     return HttpResponse.json(fullAccount(account));
   }),
@@ -665,14 +685,14 @@ export const handlers: HttpHandler[] = [
     const denied = requireAuth(request);
     if (denied) return denied;
     const body = await readJson(request);
-    if (!body) return jsonError(400, "Invalid JSON");
+    if (!body) return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     if (invalidPriority(body)) {
       return jsonError(400, `priority must be an integer between 0 and ${MAX_PRIORITY}`, {
         code: "priority_range",
       });
     }
     const account = findAccount(accountId(params));
-    if (!account) return jsonError(404, "Account not found");
+    if (!account) return jsonError(404, "Account not found", { code: "account_not_found" });
     await mockDelay();
     applyUpdate(account, body);
     accountsChanged(account.id);

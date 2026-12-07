@@ -75,7 +75,10 @@ describe("user panel mock", () => {
     const locked = await rejection(signInWithKey(mockDb.apiKeys[0].key, false));
     expect(locked.status).toBe(429);
     expect(locked.retryAfter).toBeGreaterThan(0);
-    expect(locked.body).toEqual({ error: "Too many API key attempts; try again later" });
+    expect(locked.body).toEqual({
+      error: "Too many API key attempts; try again later",
+      code: "too_many_key_attempts",
+    });
   });
 
   it("ends the session for an unknown token, a regenerated key and a sign-out", async () => {

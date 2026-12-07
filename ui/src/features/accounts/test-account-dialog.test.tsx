@@ -299,7 +299,9 @@ describe("TestAccountDialog", () => {
 
     await user.click(row(dialog, "claude-sonnet-4.6"));
     const panel = inspector(dialog);
-    expect(panel).toHaveTextContent(/"error": "AccessDenied/);
+    expect(panel).toHaveTextContent(
+      /"error": "The request to Kiro failed\. \(Details: AccessDenied/,
+    );
     expect(within(panel).getByRole("button", { name: "Copy error" })).toBeInTheDocument();
   });
 
@@ -359,7 +361,9 @@ describe("TestAccountDialog", () => {
     await user.click(within(inspector(dialog)).getByRole("tab", { name: /Steps/ }));
     const failure = stepLines(dialog)[1];
     expect(failure).toHaveAttribute("data-type", "err");
-    expect(failure).toHaveTextContent(/jl\*\*\*@pr\*\*\*\.com Failed \(\d+\.\ds\): AccessDenied/);
+    expect(failure).toHaveTextContent(
+      /jl\*\*\*@pr\*\*\*\.com Failed \(\d+\.\ds\): The request to Kiro failed\. \(Details: AccessDenied/,
+    );
   });
 
   it(`keeps at most ${MAX_LOG_LINES} steps per model`, async () => {

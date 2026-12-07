@@ -73,7 +73,7 @@ describe("LoginPage", () => {
     mockServer.use(
       http.post(apiUrl("/session"), () => {
         calls += 1;
-        return jsonError(401, "Unauthorized");
+        return jsonError(401, "Unauthorized", { code: "admin_password_wrong" });
       }),
     );
     const { user } = await renderApp("/login", { authed: false });
@@ -137,9 +137,14 @@ describe("LoginPage", () => {
     it("counts down Retry-After and keeps Sign in aria-disabled until 0", async () => {
       mockServer.use(
         http.post(apiUrl("/session"), () =>
-          jsonError(429, "Too many admin password attempts; try again later", undefined, {
-            "Retry-After": "3",
-          }),
+          jsonError(
+            429,
+            "Too many admin password attempts; try again later",
+            { code: "too_many_password_attempts" },
+            {
+              "Retry-After": "3",
+            },
+          ),
         ),
       );
       const { user } = await renderApp("/login", { authed: false });
@@ -177,9 +182,14 @@ describe("LoginPage", () => {
     it("writes a wait of a minute or more in minutes and seconds", async () => {
       mockServer.use(
         http.post(apiUrl("/session"), () =>
-          jsonError(429, "Too many admin password attempts; try again later", undefined, {
-            "Retry-After": "90",
-          }),
+          jsonError(
+            429,
+            "Too many admin password attempts; try again later",
+            { code: "too_many_password_attempts" },
+            {
+              "Retry-After": "90",
+            },
+          ),
         ),
       );
       const { user } = await renderApp("/login", { authed: false });

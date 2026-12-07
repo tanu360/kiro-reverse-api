@@ -116,8 +116,7 @@ func (h *Handler) handleAlertsAPI(w http.ResponseWriter, r *http.Request, path s
 	case path == "/alerts/daily-summary/test" && r.Method == http.MethodPost:
 		h.apiTestDailySummary(w, r)
 	default:
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Not Found"})
+		writeAdminError(w, http.StatusNotFound, codeNotFound, "Not Found")
 	}
 }
 

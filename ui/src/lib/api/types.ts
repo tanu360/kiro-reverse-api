@@ -15,6 +15,13 @@ export interface SuccessResponse {
  * the English `error`. `detail` is upstream text shown after the translation; other string or
  * number fields fill its placeholders. Batch rows (AccountActionResult) carry the same codes.
  * - api_key_lockout (409): the change would leave requireApiKey on with no enabled key.
+ * - unauthorized (401): no admin session (also what the client throws when it has no token);
+ *   admin_password_wrong (401 at sign-in, 403 as a signed-in admin's proof): a wrong password.
+ * - too_many_password_attempts / too_many_code_attempts / too_many_key_attempts (429): sign-in
+ *   guesses past their budget; Retry-After says when to try again.
+ * - not_found (404): a path no admin or user API route answers.
+ * - invalid_usage_range / invalid_usage_ref / invalid_tz_offset (400): a usage query's range,
+ *   breakdown ref or tzOffset is not one the server knows.
  * - routing_mode_invalid / priority_range (400): POST /settings routingMode is not a known mode;
  *   PUT or POST /accounts priority is not an integer 0..999.
  * - backup_not_found (404): unknown backup id.
@@ -52,6 +59,14 @@ export type ServerErrorCode =
   | "invalid_cadence"
   | "invalid_keep"
   | "invalid_json"
+  | "unauthorized"
+  | "not_found"
+  | "too_many_password_attempts"
+  | "too_many_code_attempts"
+  | "too_many_key_attempts"
+  | "invalid_usage_range"
+  | "invalid_usage_ref"
+  | "invalid_tz_offset"
   | "account_not_found"
   | "api_key_not_found"
   | "no_account_ids"
@@ -121,6 +136,8 @@ export type ServerErrorCode =
   | "sso_check_failed"
   | "sso_state_mismatch"
   | "sso_no_code"
+  | "sso_token_rejected"
+  | "sso_token_flow_failed"
   | "invalid_callback_url"
   | "callback_url_wrong_address"
   | "kiro_sign_in_failed"
@@ -426,10 +443,17 @@ export interface SsoTokenImportRequest {
   /** Log this existing account in again; then exactly one token. */
   reloginAccountId?: string;
 }
+/** One token that could not be imported: English `error`, and the `code` and `detail` the UI shows. */
+export interface SsoTokenImportFailure {
+  error: string;
+  code: ServerErrorCode;
+  detail?: string;
+}
+/** A batch answer even when every token failed; `errors` has one row per failed token. */
 export interface SsoTokenImportResponse {
   success: true;
-  accounts: AddedAccountRef[];
-  errors: string[] | null;
+  accounts: AddedAccountRef[] | null;
+  errors: SsoTokenImportFailure[] | null;
 }
 /** /auth/sso-token with reloginAccountId answers like the other re-logins. */
 export type SsoTokenReloginResponse = AddAccountResponse;
@@ -1500,5 +1524,5 @@ export type HeatmapData = Omit<HeatmapResponse, "accounts"> & { accounts: Accoun
 /** SsoTokenImportResponse with `errors` never null. */
 export type SsoTokenImportResult = Omit<SsoTokenImportResponse, "errors" | "accounts"> & {
   accounts: AddedAccountRef[];
-  errors: string[];
+  errors: SsoTokenImportFailure[];
 };

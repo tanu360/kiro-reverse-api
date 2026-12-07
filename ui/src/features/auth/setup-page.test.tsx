@@ -81,7 +81,11 @@ describe("SetupPage", () => {
   });
 
   it("offers a retry when the generated password cannot load", async () => {
-    mockServer.use(http.get(apiUrl("/first-run"), () => jsonError(500, "boom")));
+    mockServer.use(
+      http.get(apiUrl("/first-run"), () =>
+        jsonError(500, "boom", { code: "internal_error", detail: "boom" }),
+      ),
+    );
     await renderApp("/setup", { authed: false });
     expect(await screen.findByText("Could not load the first-run password.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();

@@ -72,7 +72,7 @@ async function readObject(request: Request): Promise<Json | null> {
 }
 
 function invalidJson(): Response {
-  return jsonError(400, "Invalid JSON");
+  return jsonError(400, "Invalid JSON", { code: "invalid_json" });
 }
 
 /** Optional typed field: undefined when absent, null when the type would fail Go's decoder. */
@@ -435,7 +435,9 @@ export const handlers: HttpHandler[] = [
       patch.autoContinueMax !== undefined &&
       (patch.autoContinueMax < 1 || patch.autoContinueMax > MAX_AUTO_CONTINUE)
     ) {
-      return jsonError(400, "autoContinueMax must be between 1 and 10");
+      return jsonError(400, "autoContinueMax must be between 1 and 10", {
+        code: "auto_continue_max_range",
+      });
     }
     const refresh = patch.usageRefreshIntervalMinutes;
     if (refresh !== undefined && refresh !== 0 && (refresh < 5 || refresh > 1440)) {
@@ -459,7 +461,9 @@ export const handlers: HttpHandler[] = [
       });
     }
     if (patch.password && [...patch.password].length < MIN_PASSWORD_RUNES) {
-      return jsonError(400, "Password must be at least 8 characters");
+      return jsonError(400, "Password must be at least 8 characters", {
+        code: "password_too_short",
+      });
     }
     // Turning the requirement on with no enabled key would lock every client out.
     if (
@@ -504,10 +508,18 @@ export const handlers: HttpHandler[] = [
     if (suffix === null || openaiFormat === null || claudeFormat === null) return invalidJson();
     const formats = THINKING_FORMATS as readonly string[];
     if (openaiFormat && !formats.includes(openaiFormat)) {
-      return jsonError(400, "Invalid openaiFormat, must be: reasoning_content, thinking, or think");
+      return jsonError(
+        400,
+        "Invalid openaiFormat, must be: reasoning_content, thinking, or think",
+        { code: "thinking_format_invalid" },
+      );
     }
     if (claudeFormat && !formats.includes(claudeFormat)) {
-      return jsonError(400, "Invalid claudeFormat, must be: reasoning_content, thinking, or think");
+      return jsonError(
+        400,
+        "Invalid claudeFormat, must be: reasoning_content, thinking, or think",
+        { code: "thinking_format_invalid" },
+      );
     }
     // Not a patch: all three fields are written, an omitted one as "".
     mockDb.thinking = {
@@ -559,10 +571,14 @@ export const handlers: HttpHandler[] = [
     const chatApi = optional(body, "chatApi", isString);
     if (preferred === null || fallback === null || chatApi === null) return invalidJson();
     if (!preferred || !(ENDPOINTS as readonly string[]).includes(preferred)) {
-      return jsonError(400, "Invalid endpoint, must be: auto, kiro, codewhisperer, or amazonq");
+      return jsonError(400, "Invalid endpoint, must be: auto, kiro, codewhisperer, or amazonq", {
+        code: "invalid_endpoint",
+      });
     }
     if (chatApi !== undefined && !(CHAT_APIS as readonly string[]).includes(chatApi)) {
-      return jsonError(400, "invalid chat API, must be: auto, responses, or legacy");
+      return jsonError(400, "invalid chat API, must be: auto, responses, or legacy", {
+        code: "invalid_endpoint",
+      });
     }
     mockDb.endpoint = {
       preferredEndpoint: preferred as PreferredEndpoint,
@@ -753,7 +769,11 @@ export const handlers: HttpHandler[] = [
     if (proxyURL === null) return invalidJson();
     const url = (proxyURL ?? "").trim();
     if (url && !PROXY_SCHEMES.some((scheme) => url.startsWith(scheme))) {
-      return jsonError(400, "proxyURL must start with http://, https://, socks5://, or socks5h://");
+      return jsonError(
+        400,
+        "proxyURL must start with http://, https://, socks5://, or socks5h://",
+        { code: "proxy_url_scheme" },
+      );
     }
     mockDb.proxy = { proxyURL: url };
     return saved();

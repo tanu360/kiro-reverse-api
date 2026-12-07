@@ -40,6 +40,8 @@ const (
 	CodeSSOCheckFailed           = "sso_check_failed"
 	CodeSSOStateMismatch         = "sso_state_mismatch"
 	CodeSSONoCode                = "sso_no_code"
+	CodeSSOTokenRejected         = "sso_token_rejected"
+	CodeSSOTokenFlowFailed       = "sso_token_flow_failed"
 	CodeInvalidCallbackURL       = "invalid_callback_url"
 	CodeCallbackURLWrongAddress  = "callback_url_wrong_address"
 	CodeKiroSignInFailed         = "kiro_sign_in_failed"

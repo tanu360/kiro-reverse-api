@@ -5,6 +5,7 @@ import type {
   AuthMethod,
   CredentialsImportRequest,
   KiroProfile,
+  SsoTokenImportFailure,
 } from "@/lib/api/types";
 import { mockDb } from "@/lib/mocks/db";
 import { makeAccount, makeAccountFull } from "@/lib/mocks/fixtures";
@@ -189,15 +190,24 @@ function microsoftLogin(profileArn = ""): Partial<Account> {
 
 function importApiKey(body: CredentialsImportRequest): Response {
   const raw = (body.kiroApiKey || body.accessToken || "").trim();
-  if (!raw) return jsonError(400, "kiroApiKey is empty");
+  if (!raw) return jsonError(400, "kiroApiKey is empty", { code: "kiro_api_key_empty" });
   const parts = raw.split("|");
-  if (parts.length > 2) return jsonError(400, "kiroApiKey has more than one '|' separator");
+  if (parts.length > 2)
+    return jsonError(400, "kiroApiKey has more than one '|' separator", {
+      code: "kiro_api_key_invalid",
+    });
   const [key, suffix = ""] = parts.map((part) => part.trim());
-  if (!/^[\w.-]+$/.test(key)) return jsonError(400, "kiroApiKey contains invalid characters");
+  if (!/^[\w.-]+$/.test(key))
+    return jsonError(400, "kiroApiKey contains invalid characters", {
+      code: "kiro_api_key_invalid",
+    });
   const region = normalizeRegion(body.region || suffix);
-  if (!region) return jsonError(400, "invalid Kiro API key region");
+  if (!region)
+    return jsonError(400, "invalid Kiro API key region", { code: "kiro_api_key_region" });
   if (!API_KEY_REGIONS.includes(region)) {
-    return jsonError(400, "unsupported Kiro API key region: use us-east-1 or eu-central-1");
+    return jsonError(400, "unsupported Kiro API key region: use us-east-1 or eu-central-1", {
+      code: "kiro_api_key_region_unsupported",
+    });
   }
   const target = body.reloginAccountId ?? "";
   if (
@@ -205,7 +215,7 @@ function importApiKey(body: CredentialsImportRequest): Response {
       ([id, secret]) => id !== target && secret.kiroApiKey === key,
     )
   ) {
-    return jsonError(409, "this Kiro API key is already added");
+    return jsonError(409, "this Kiro API key is already added", { code: "kiro_api_key_duplicate" });
   }
   return saveLogin(
     target,
@@ -222,9 +232,12 @@ function importApiKey(body: CredentialsImportRequest): Response {
 
 function importRefreshToken(body: CredentialsImportRequest): Response {
   const refreshToken = (body.refreshToken ?? "").trim();
-  if (!refreshToken) return jsonError(400, "refreshToken or kiroApiKey is required");
+  if (!refreshToken)
+    return jsonError(400, "refreshToken or kiroApiKey is required", {
+      code: "refresh_token_required",
+    });
   const region = normalizeRegion(body.region);
-  if (!region) return jsonError(400, "invalid region");
+  if (!region) return jsonError(400, "invalid region", { code: "invalid_region" });
   const hint = (body.authMethod ?? "").toLowerCase();
   const microsoft = hint === "external_idp" || Boolean(body.tokenEndpoint || body.issuerUrl);
   const authMethod: AuthMethod = microsoft
@@ -254,11 +267,11 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     await mockDelay();
     const body = await readJson(request);
-    if (!body) return jsonError(400, "Invalid JSON");
+    if (!body) return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     const startUrl = text(body.startUrl).trim();
-    if (!startUrl) return jsonError(400, "startUrl is required");
+    if (!startUrl) return jsonError(400, "startUrl is required", { code: "start_url_required" });
     const region = normalizeRegion(body.region);
-    if (!region) return jsonError(400, "invalid region");
+    if (!region) return jsonError(400, "invalid region", { code: "invalid_region" });
     const reloginAccountId = text(body.reloginAccountId);
     const missing = missingTarget(reloginAccountId);
     if (missing) return missing;
@@ -277,14 +290,15 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     await mockDelay();
     const body = await readJson(request);
-    if (!body) return jsonError(400, "Invalid JSON");
+    if (!body) return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     const session = mockDb.pending.iam[text(body.sessionId)] as
       | { region: string; reloginAccountId?: string }
       | undefined;
-    if (!session) return jsonError(400, "会话不存在或已过期");
+    if (!session)
+      return jsonError(400, "session not found or expired", { code: "sso_session_expired" });
     const callbackUrl = text(body.callbackUrl);
     if (!callbackUrl.includes("code=") || !callbackUrl.includes("state=")) {
-      return jsonError(400, "无效的回调 URL");
+      return jsonError(400, "invalid callback URL", { code: "invalid_callback_url" });
     }
     delete mockDb.pending.iam[text(body.sessionId)];
     return saveLogin(session.reloginAccountId ?? "", {
@@ -321,16 +335,23 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     await mockDelay();
     const body = await readJson(request);
-    if (!body) return jsonError(400, "Invalid JSON");
+    if (!body) return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     const sessionId = text(body.sessionId).trim();
     const callbackUrl = text(body.callbackUrl).trim();
-    if (!sessionId || !callbackUrl) return jsonError(400, "sessionId and callbackUrl are required");
+    if (!sessionId || !callbackUrl)
+      return jsonError(400, "sessionId and callbackUrl are required", {
+        code: "invalid_callback_url",
+      });
     const session = microsoftState(sessionId);
     if (session?.kind !== "session") {
-      return jsonError(400, "unknown or expired Microsoft SSO session");
+      return jsonError(400, "unknown or expired Microsoft SSO session", {
+        code: "sso_session_expired",
+      });
     }
     if (callbackUrl.includes("dup"))
-      return jsonError(409, "this Microsoft account is already added");
+      return jsonError(409, "this Microsoft account is already added", {
+        code: "microsoft_duplicate",
+      });
     if (session.leg === "kiro") {
       session.leg = "microsoft";
       return HttpResponse.json({
@@ -383,15 +404,19 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     await mockDelay();
     const body = await readJson(request);
-    if (!body) return jsonError(400, "Invalid JSON");
+    if (!body) return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     const selectionId = text(body.selectionId);
     const selection = microsoftState(selectionId);
     if (selection?.kind !== "selection") {
-      return jsonError(400, "Microsoft profile selection not found or expired");
+      return jsonError(400, "Microsoft profile selection not found or expired", {
+        code: "sso_session_expired",
+      });
     }
     const profileArn = text(body.profileArn);
     if (!selection.profiles.some((profile) => profile.arn === profileArn)) {
-      return jsonError(400, "Selected Kiro profile was not offered for this login");
+      return jsonError(400, "Selected Kiro profile was not offered for this login", {
+        code: "profile_not_available",
+      });
     }
     delete mockDb.pending.microsoft[selectionId];
     return saveLogin(selection.reloginAccountId ?? "", microsoftLogin(profileArn), undefined, {
@@ -416,7 +441,7 @@ export const handlers: HttpHandler[] = [
     await mockDelay();
     const body = (await readJson(request)) ?? {};
     const region = normalizeRegion(body.region);
-    if (!region) return jsonError(400, "invalid region");
+    if (!region) return jsonError(400, "invalid region", { code: "invalid_region" });
     const reloginAccountId = text(body.reloginAccountId);
     const missing = missingTarget(reloginAccountId);
     if (missing) return missing;
@@ -436,7 +461,7 @@ export const handlers: HttpHandler[] = [
     const denied = requireAuth(request);
     if (denied) return denied;
     const body = await readJson(request);
-    if (!body) return jsonError(400, "Invalid JSON");
+    if (!body) return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     const sessionId = text(body.sessionId);
     const session = builderIdState(sessionId);
     if (!session) {
@@ -474,11 +499,12 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     await mockDelay();
     const body = await readJson(request);
-    if (!body) return jsonError(400, "Invalid JSON");
+    if (!body) return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     const bearerToken = text(body.bearerToken);
-    if (!bearerToken.trim()) return jsonError(400, "bearerToken is required");
+    if (!bearerToken.trim())
+      return jsonError(400, "bearerToken is required", { code: "bearer_token_required" });
     const region = normalizeRegion(body.region);
-    if (!region) return jsonError(400, "invalid region");
+    if (!region) return jsonError(400, "invalid region", { code: "invalid_region" });
     const lines = bearerToken
       .split("\n")
       .map((line) => line.trim())
@@ -499,19 +525,20 @@ export const handlers: HttpHandler[] = [
       );
     }
     const accounts: AddedAccountRef[] = [];
-    const errors: string[] = [];
-    lines.forEach((line, index) => {
+    const errors: SsoTokenImportFailure[] = [];
+    lines.forEach((line) => {
       if (line === "bad") {
-        errors.push(`token ${index + 1}: token 验证失败: 401 Unauthorized`);
+        errors.push({
+          error: "SSO token rejected: HTTP 401",
+          code: "sso_token_rejected",
+          detail: "HTTP 401",
+        });
         return;
       }
       accounts.push(
         addAccount({ email: "", authMethod: "idc", provider: "", region, activeRegion: region }),
       );
     });
-    if (accounts.length === 0 && errors.length > 0) {
-      return HttpResponse.json({ success: false, error: errors.join("; ") }, { status: 500 });
-    }
     return HttpResponse.json({
       success: true,
       accounts: accounts.length ? accounts : null,
@@ -561,7 +588,7 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     await mockDelay();
     const body = (await readJson(request)) as CredentialsImportRequest | null;
-    if (!body) return jsonError(400, "Invalid JSON");
+    if (!body) return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     const missing = missingTarget(body.reloginAccountId ?? "");
     if (missing) return missing;
     const method = (body.authMethod ?? "").toLowerCase();

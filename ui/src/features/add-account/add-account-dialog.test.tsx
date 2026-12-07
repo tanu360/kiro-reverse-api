@@ -729,7 +729,8 @@ describe("Focus after a failed submit or a step change", () => {
     const tokens = await screen.findByRole("textbox", { name: "SSO tokens" });
     await user.type(tokens, "bad");
     await user.click(screen.getByRole("button", { name: "Add" }));
-    await expectFlowError(/./);
+    // The failed token's row is worded by its code, with AWS's reason after it.
+    await expectFlowError(/AWS did not accept the SSO token\..*HTTP 401/);
     await waitFor(() => expect(tokens).toHaveFocus());
   });
 

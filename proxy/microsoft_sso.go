@@ -166,7 +166,7 @@ func (f *microsoftFlows) addAccountLocked(sessionID string, account config.Accou
 func writeMicrosoftAddError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, errMicrosoftSSOCanceled), errors.Is(err, errMicrosoftAccountExists):
-		writeAdminErr(w, http.StatusConflict, err, "")
+		writeAdminErr(w, http.StatusConflict, err, codeInternalError)
 	default:
 		writeAdminErr(w, http.StatusInternalServerError, err, codeSaveFailed)
 	}
@@ -301,7 +301,7 @@ func (h *Handler) apiCompleteMicrosoftSSO(w http.ResponseWriter, r *http.Request
 	flows := microsoftSSOFlows
 	ctx, ok := flows.beginDiscovery(r.Context(), sessionID)
 	if !ok {
-		writeAdminErr(w, http.StatusConflict, errMicrosoftSSOCanceled, "")
+		writeAdminErr(w, http.StatusConflict, errMicrosoftSSOCanceled, auth.CodeMicrosoftCanceled)
 		return
 	}
 	profiles, profileErr := DiscoverKiroProfiles(ctx, &account)
@@ -313,13 +313,13 @@ func (h *Handler) apiCompleteMicrosoftSSO(w http.ResponseWriter, r *http.Request
 	flows.mu.Lock()
 	defer flows.mu.Unlock()
 	if flows.canceledLocked(sessionID, time.Now()) {
-		writeAdminErr(w, http.StatusConflict, errMicrosoftSSOCanceled, "")
+		writeAdminErr(w, http.StatusConflict, errMicrosoftSSOCanceled, auth.CodeMicrosoftCanceled)
 		return
 	}
 	if len(profiles) > 1 {
 		selectionID, err := flows.storeSelectionLocked(sessionID, account, profiles, time.Now())
 		if err != nil {
-			writeAdminErr(w, http.StatusServiceUnavailable, err, "")
+			writeAdminErr(w, http.StatusServiceUnavailable, err, codeInternalError)
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]interface{}{

@@ -241,7 +241,9 @@ describe("AccountDetailSheet", () => {
 
   it("reverts the overage switch when AWS fails", async () => {
     mockServer.use(
-      http.post(apiUrl("/accounts/:id/overage"), () => jsonError(502, "upstream timeout")),
+      http.post(apiUrl("/accounts/:id/overage"), () =>
+        jsonError(502, "upstream timeout", { code: "overage_failed", detail: "upstream timeout" }),
+      ),
     );
     const { sheet, user } = await openSheet(dana());
     const toggle = within(section(sheet, "Overage (AWS)")).getByRole("switch", {
@@ -249,7 +251,7 @@ describe("AccountDetailSheet", () => {
     });
     expect(toggle).not.toBeChecked();
     await user.click(toggle);
-    expect((await screen.findAllByText("upstream timeout")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/upstream timeout/)).length).toBeGreaterThan(0);
     await waitFor(() => expect(toggle).not.toBeChecked());
     expect(toggle).not.toHaveAttribute("data-disabled");
   });
@@ -342,7 +344,12 @@ describe("AccountDetailSheet", () => {
   it("returns a pinned account to automatic when its profiles cannot load", async () => {
     const account = accountBy((a) => a.profileArnPinned && supportsKiroProfiles(a));
     mockServer.use(
-      http.get(apiUrl("/accounts/:id/profiles"), () => jsonError(502, "discovery down")),
+      http.get(apiUrl("/accounts/:id/profiles"), () =>
+        jsonError(502, "discovery down", {
+          code: "profiles_load_failed",
+          detail: "discovery down",
+        }),
+      ),
     );
     const pins = capture("post", "/accounts/:id/profile");
     const { sheet, user } = await openSheet(account);

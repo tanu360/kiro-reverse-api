@@ -164,7 +164,11 @@ describe("NavFooter update card", () => {
     mockDb.server = "binary";
     let fail = true;
     mockServer.use(
-      http.post(apiUrl("/update"), () => (fail ? jsonError(500, "disk is full") : undefined)),
+      http.post(apiUrl("/update"), () =>
+        fail
+          ? jsonError(500, "disk is full", { code: "internal_error", detail: "disk is full" })
+          : undefined,
+      ),
     );
     fetchRemote.mockResolvedValue({ version: "v2.2.0", changelog: "🔑 New keys" });
     const { user } = renderFooter();
@@ -176,7 +180,7 @@ describe("NavFooter update card", () => {
         .getAllByRole("button")
         .find((element) => element.dataset.slot === "update-status-button") as HTMLElement;
     await user.click(statusButton());
-    expect(await within(updateCard()).findByText("disk is full")).toBeInTheDocument();
+    expect(await within(updateCard()).findByText(/disk is full/)).toBeInTheDocument();
     expect(card.closest('[data-slot="sidebar-update-card"]')).toHaveTextContent("Update failed");
     expect(screen.queryByText("New keys")).toBeNull();
     // Read out at once too, wherever the card is.
@@ -186,12 +190,16 @@ describe("NavFooter update card", () => {
     expect(statusButton()).toHaveAccessibleName("Try again");
     await user.click(statusButton());
     expect((await screen.findAllByText(/^Downloading/)).length).toBeGreaterThan(0);
-    expect(within(updateCard()).queryByText("disk is full")).toBeNull();
+    expect(within(updateCard()).queryByText(/disk is full/)).toBeNull();
   });
 
   it("drops a failed download's reason when a newer release turns up", async () => {
     mockDb.server = "binary";
-    mockServer.use(http.post(apiUrl("/update"), () => jsonError(500, "disk is full")));
+    mockServer.use(
+      http.post(apiUrl("/update"), () =>
+        jsonError(500, "disk is full", { code: "internal_error", detail: "disk is full" }),
+      ),
+    );
     fetchRemote.mockResolvedValue({ version: "v2.2.0", changelog: "🔑 New keys" });
     const { user } = renderFooter();
     await passSilentCheck();
@@ -201,7 +209,7 @@ describe("NavFooter update card", () => {
         .getAllByRole("button")
         .find((element) => element.dataset.slot === "update-status-button") as HTMLElement;
     await user.click(statusButton());
-    expect(await within(updateCard()).findByText("disk is full")).toBeInTheDocument();
+    expect(await within(updateCard()).findByText(/disk is full/)).toBeInTheDocument();
 
     // The check opens the update dialog over the card; the card is what is looked at here.
     fetchRemote.mockResolvedValue({ version: "v2.3.0", changelog: "🧭 Newer still" });

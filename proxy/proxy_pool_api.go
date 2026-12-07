@@ -54,8 +54,7 @@ func (h *Handler) handleProxyPoolAPI(w http.ResponseWriter, r *http.Request, sub
 	case strings.HasPrefix(sub, "/detected/") && strings.HasSuffix(sub, "/adopt") && r.Method == http.MethodPost:
 		h.apiAdoptDetectedProxy(w, strings.TrimSuffix(strings.TrimPrefix(sub, "/detected/"), "/adopt"))
 	default:
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Not Found"})
+		writeAdminError(w, http.StatusNotFound, codeNotFound, "Not Found")
 	}
 }
 

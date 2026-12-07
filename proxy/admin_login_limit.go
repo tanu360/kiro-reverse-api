@@ -1,7 +1,6 @@
 package proxy
 
 import (
-	"encoding/json"
 	"net"
 	"net/http"
 	"sync"
@@ -108,13 +107,12 @@ func (l *adminGuessLimiter) check(host string, now time.Time, verify func() bool
 func (h *Handler) checkAdminPassword(w http.ResponseWriter, r *http.Request, password string) bool {
 	valid, delay := h.adminGuesses.checkPassword(adminRemoteHost(r), password, time.Now())
 	if delay > 0 {
-		writeGuessLimited(w, delay, "Too many admin password attempts; try again later")
+		writeGuessLimited(w, delay, codeTooManyPasswordAttempts, "Too many admin password attempts; try again later")
 		return false
 	}
 	if !valid {
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Unauthorized"})
+		writeAdminError(w, http.StatusUnauthorized, codeAdminPasswordWrong, "Unauthorized")
 	}
 	return valid
 }

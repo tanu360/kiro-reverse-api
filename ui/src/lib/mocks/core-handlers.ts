@@ -46,10 +46,10 @@ function retryAfterSeconds(): number {
 }
 
 /** The shared guess budget (adminGuessLimiter): a 429 while it is spent, else null. */
-function guessLimited(message: string): Response | null {
+function guessLimited(code: string, message: string): Response | null {
   if (mockDb.failedLogins < LOGIN_FAILURE_LIMIT) return null;
   if (Date.now() - lockedSince < LOGIN_LOCK_MS) {
-    return jsonError(429, message, undefined, { "Retry-After": String(retryAfterSeconds()) });
+    return jsonError(429, message, { code }, { "Retry-After": String(retryAfterSeconds()) });
   }
   mockDb.failedLogins = 0;
   return null;
@@ -86,7 +86,10 @@ async function checkSecondFactor(
   recoveryCode: unknown,
   failStatus = 401,
 ): Promise<Response | null> {
-  const limited = guessLimited("Too many two-factor attempts; try again later");
+  const limited = guessLimited(
+    "too_many_code_attempts",
+    "Too many two-factor attempts; try again later",
+  );
   if (limited) return limited;
   const tf = mockDb.twoFactor;
   if (typeof code === "string" && code.trim()) {
@@ -187,7 +190,10 @@ function twoFactorHandlers(): HttpHandler[] {
       if (!tf.pendingUntil || Date.now() > tf.pendingUntil) {
         return jsonError(400, "the setup expired; start it again", { code: "totp_setup_expired" });
       }
-      const limited = guessLimited("Too many two-factor attempts; try again later");
+      const limited = guessLimited(
+        "too_many_code_attempts",
+        "Too many two-factor attempts; try again later",
+      );
       if (limited) return limited;
       const step =
         typeof body.code === "string" ? await totpMatch(MOCK_TOTP_SECRET, body.code) : null;
@@ -220,7 +226,10 @@ function twoFactorHandlers(): HttpHandler[] {
         const failed = await checkSecondFactor(body.code, body.recoveryCode, 403);
         if (failed) return failed;
       } else if (typeof body.password === "string" && body.password) {
-        const limited = guessLimited("Too many admin password attempts; try again later");
+        const limited = guessLimited(
+          "too_many_password_attempts",
+          "Too many admin password attempts; try again later",
+        );
         if (limited) return limited;
         if (body.password !== mockDb.adminPassword) {
           wrongGuess();
@@ -473,7 +482,10 @@ export const coreHandlers: HttpHandler[] = [
       delete tf.challenges[body.challenge];
       return issueSession();
     }
-    const limited = guessLimited("Too many admin password attempts; try again later");
+    const limited = guessLimited(
+      "too_many_password_attempts",
+      "Too many admin password attempts; try again later",
+    );
     if (limited) return limited;
     const password =
       typeof body.password === "string" && body.password
@@ -481,7 +493,7 @@ export const coreHandlers: HttpHandler[] = [
         : (request.headers.get("X-Admin-Password") ?? "");
     if (!password || password !== mockDb.adminPassword) {
       wrongGuess();
-      return jsonError(401, "Unauthorized");
+      return jsonError(401, "Unauthorized", { code: "admin_password_wrong" });
     }
     // A valid password refunds the failure budget and claims the first-run password.
     mockDb.failedLogins = 0;

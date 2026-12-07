@@ -121,8 +121,7 @@ func (h *Handler) handleTunnelAPI(w http.ResponseWriter, r *http.Request, path s
 	case path == "/logout" && r.Method == http.MethodPost:
 		h.apiTunnelLogout(w, r)
 	default:
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Not Found"})
+		writeAdminError(w, http.StatusNotFound, codeNotFound, "Not Found")
 	}
 }
 

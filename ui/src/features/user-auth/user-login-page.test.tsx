@@ -152,9 +152,14 @@ describe("UserLoginPage", () => {
     it("shows the wait and keeps Sign in aria-disabled until it ends", async () => {
       mockServer.use(
         http.post(SESSION_URL, () =>
-          jsonError(429, "Too many API key attempts; try again later", undefined, {
-            "Retry-After": "90",
-          }),
+          jsonError(
+            429,
+            "Too many API key attempts; try again later",
+            { code: "too_many_key_attempts" },
+            {
+              "Retry-After": "90",
+            },
+          ),
         ),
       );
       const { user } = await renderApp("/user/login", { authed: false });

@@ -21,37 +21,37 @@ func ImportFromSsoToken(bearerToken, region string) (accessToken, refreshToken, 
 
 	clientID, clientSecret, err = registerDeviceClient(oidcBase, startUrl)
 	if err != nil {
-		return "", "", "", "", 0, fmt.Errorf("注册客户端失败: %w", err)
+		return "", "", "", "", 0, wrapFlowError(CodeSSORegisterFailed, "register client failed", err)
 	}
 
 	deviceCode, userCode, interval, err := startDeviceAuth(oidcBase, clientID, clientSecret, startUrl)
 	if err != nil {
-		return "", "", "", "", 0, fmt.Errorf("设备授权失败: %w", err)
+		return "", "", "", "", 0, wrapFlowError(CodeSSORegisterFailed, "device authorization failed", err)
 	}
 
 	if err := verifyBearerToken(portalBase, bearerToken); err != nil {
-		return "", "", "", "", 0, fmt.Errorf("token 验证失败: %w", err)
+		return "", "", "", "", 0, wrapFlowError(CodeSSOTokenRejected, "SSO token rejected", err)
 	}
 
 	deviceSessionToken, err := getDeviceSessionToken(portalBase, bearerToken)
 	if err != nil {
-		return "", "", "", "", 0, fmt.Errorf("获取设备会话失败: %w", err)
+		return "", "", "", "", 0, wrapFlowError(CodeSSOTokenFlowFailed, "device session failed", err)
 	}
 
 	deviceContext, err := acceptUserCode(oidcBase, userCode, deviceSessionToken)
 	if err != nil {
-		return "", "", "", "", 0, fmt.Errorf("接受用户代码失败: %w", err)
+		return "", "", "", "", 0, wrapFlowError(CodeSSOTokenFlowFailed, "accept user code failed", err)
 	}
 
 	if deviceContext != nil {
 		if err := approveAuth(oidcBase, deviceContext, deviceSessionToken); err != nil {
-			return "", "", "", "", 0, fmt.Errorf("批准授权失败: %w", err)
+			return "", "", "", "", 0, wrapFlowError(CodeSSOTokenFlowFailed, "approve authorization failed", err)
 		}
 	}
 
 	accessToken, refreshToken, expiresIn, err = pollForToken(oidcBase, clientID, clientSecret, deviceCode, interval)
 	if err != nil {
-		return "", "", "", "", 0, fmt.Errorf("获取 Token 失败: %w", err)
+		return "", "", "", "", 0, err
 	}
 
 	return accessToken, refreshToken, clientID, clientSecret, expiresIn, nil
@@ -247,7 +247,7 @@ func pollForToken(oidcBase, clientID, clientSecret, deviceCode string, interval 
 	for {
 		select {
 		case <-timeout:
-			return "", "", 0, fmt.Errorf("授权超时")
+			return "", "", 0, flowError(CodeSSOTimeout, "authorization timed out")
 		case <-ticker.C:
 			body, _ := json.Marshal(payload)
 			req, _ := http.NewRequest("POST", oidcBase+"/token", bytes.NewReader(body))
@@ -284,7 +284,7 @@ func pollForToken(oidcBase, clientID, clientSecret, deviceCode string, interval 
 					ticker.Reset(time.Duration(interval) * time.Second)
 					continue
 				}
-				return "", "", 0, fmt.Errorf("授权错误: %s", errResult.Error)
+				return "", "", 0, flowErrorDetail(CodeSSODenied, "authorization error", errResult.Error)
 			}
 			resp.Body.Close()
 		}

@@ -6,7 +6,6 @@ import (
 	"kiro-proxy/config"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -31,15 +30,17 @@ func serveRegionTestAdmin(h *Handler, method, path, body string) *httptest.Respo
 	return rec
 }
 
-func regionTestResponseError(t *testing.T, rec *httptest.ResponseRecorder) string {
+// regionTestResponseError is the English error and the code the admin UI translates.
+func regionTestResponseError(t *testing.T, rec *httptest.ResponseRecorder) (string, string) {
 	t.Helper()
 	var resp struct {
 		Error string `json:"error"`
+		Code  string `json:"code"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode response %q: %v", rec.Body.String(), err)
 	}
-	return resp.Error
+	return resp.Error, resp.Code
 }
 
 func TestAdminRejectsUnsafeRegionAtEveryEntryPoint(t *testing.T) {
@@ -66,8 +67,8 @@ func TestAdminRejectsUnsafeRegionAtEveryEntryPoint(t *testing.T) {
 			t.Errorf("%s: status = %d body=%s, want 400", tc.path, rec.Code, rec.Body.String())
 			continue
 		}
-		if got := regionTestResponseError(t, rec); got != config.ErrInvalidRegion.Error() {
-			t.Errorf("%s: error = %q, want %q", tc.path, got, config.ErrInvalidRegion.Error())
+		if got, code := regionTestResponseError(t, rec); got != config.ErrInvalidRegion.Error() || code != codeInvalidRegion {
+			t.Errorf("%s: error = %q code = %q, want %q %q", tc.path, got, code, config.ErrInvalidRegion.Error(), codeInvalidRegion)
 		}
 	}
 	if got := atomic.LoadInt32(&outbound); got != 0 {
@@ -92,26 +93,11 @@ func TestAdminRejectsNewAPIKeyAccountOutsideKiroRegions(t *testing.T) {
 			t.Errorf("%s %s: status = %d body=%s, want 400", tc.path, tc.body, rec.Code, rec.Body.String())
 			continue
 		}
-		if got := regionTestResponseError(t, rec); got != config.ErrUnsupportedKiroAPIKeyRegion.Error() {
-			t.Errorf("%s: error = %q, want %q", tc.path, got, config.ErrUnsupportedKiroAPIKeyRegion.Error())
+		if got, code := regionTestResponseError(t, rec); got != config.ErrUnsupportedKiroAPIKeyRegion.Error() || code != codeKiroAPIKeyRegionUnsup {
+			t.Errorf("%s: error = %q code = %q, want %q %q", tc.path, got, code, config.ErrUnsupportedKiroAPIKeyRegion.Error(), codeKiroAPIKeyRegionUnsup)
 		}
 	}
 	if n := len(config.GetAccounts()); n != 0 {
 		t.Fatalf("no API key account may be stored in an unserved region, got %d", n)
-	}
-}
-
-func TestAdminUILocalizesRegionErrors(t *testing.T) {
-	const path = "../ui/src/lib/api/server-errors.ts"
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read server-errors.ts: %v", err)
-	}
-	src := string(data)
-	//! SERVER_ERROR_KEYS matches server messages verbatim, so a reworded error would silently lose its translation.
-	for _, msg := range []string{config.ErrInvalidRegion.Error(), config.ErrUnsupportedKiroAPIKeyRegion.Error()} {
-		if !strings.Contains(src, "'"+msg+"'") && !strings.Contains(src, `"`+msg+`"`) {
-			t.Errorf("%s SERVER_ERROR_KEYS has no entry for %q", path, msg)
-		}
 	}
 }

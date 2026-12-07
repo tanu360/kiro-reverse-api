@@ -469,8 +469,7 @@ func (h *Handler) handleUserAPI(w http.ResponseWriter, r *http.Request) {
 	case path == "/requests" && r.Method == http.MethodGet:
 		apiUserRequests(w, r, entry, &h.userUsage)
 	default:
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Not Found"})
+		writeAdminError(w, http.StatusNotFound, codeNotFound, "Not Found")
 	}
 }
 
@@ -496,7 +495,7 @@ func (h *Handler) apiCreateUserSession(w http.ResponseWriter, r *http.Request) {
 		return found
 	})
 	if delay > 0 {
-		writeGuessLimited(w, delay, "Too many API key attempts; try again later")
+		writeGuessLimited(w, delay, codeTooManyKeyAttempts, "Too many API key attempts; try again later")
 		return
 	}
 	if !valid {

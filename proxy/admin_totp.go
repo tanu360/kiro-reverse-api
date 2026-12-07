@@ -25,8 +25,8 @@ const (
 	codeTOTPNotOn            = "totp_not_enabled"
 	codeTOTPResetByEnv       = "totp_reset_by_env"
 	codeTOTPProofRequired    = "totp_proof_required"
-	// codeAdminPasswordWrong is a wrong password sent as proof by a signed-in admin: a 403,
-	// since a 401 would read as the session itself expiring.
+	// codeAdminPasswordWrong is a wrong admin password: a 401 at sign-in, and a 403 when a
+	// signed-in admin sends it as proof, since a 401 there would read as the session expiring.
 	codeAdminPasswordWrong = "admin_password_wrong"
 )
 
@@ -198,7 +198,7 @@ func (h *Handler) checkSecondFactor(w http.ResponseWriter, r *http.Request, code
 		return ok
 	})
 	if delay > 0 {
-		writeGuessLimited(w, delay, "Too many two-factor attempts; try again later")
+		writeGuessLimited(w, delay, codeTooManyCodeAttempts, "Too many two-factor attempts; try again later")
 		return false
 	}
 	if !valid {
@@ -216,11 +216,10 @@ func (h *Handler) checkSecondFactor(w http.ResponseWriter, r *http.Request, code
 	return true
 }
 
-func writeGuessLimited(w http.ResponseWriter, delay time.Duration, message string) {
+func writeGuessLimited(w http.ResponseWriter, delay time.Duration, code, message string) {
 	w.Header().Set("Retry-After", strconv.FormatInt(int64((delay+time.Second-1)/time.Second), 10))
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusTooManyRequests)
-	json.NewEncoder(w).Encode(map[string]string{"error": message})
+	writeAdminError(w, http.StatusTooManyRequests, code, message)
 }
 
 // newRecoveryCodes makes recoveryCodeCount codes such as "k7xq2-m9fd4" and their hashes.
@@ -262,8 +261,7 @@ func (h *Handler) handleTwoFactorAPI(w http.ResponseWriter, r *http.Request, sub
 	case sub == "/recovery-codes" && r.Method == http.MethodPost:
 		h.apiTwoFactorRecoveryCodes(w, r)
 	default:
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Not Found"})
+		writeAdminError(w, http.StatusNotFound, codeNotFound, "Not Found")
 	}
 }
 
@@ -334,7 +332,7 @@ func (h *Handler) apiTwoFactorEnable(w http.ResponseWriter, r *http.Request) {
 		return matched
 	})
 	if delay > 0 {
-		writeGuessLimited(w, delay, "Too many two-factor attempts; try again later")
+		writeGuessLimited(w, delay, codeTooManyCodeAttempts, "Too many two-factor attempts; try again later")
 		return
 	}
 	if !valid {
@@ -378,7 +376,7 @@ func (h *Handler) proveAdmin(w http.ResponseWriter, r *http.Request, proof twoFa
 	case allowPassword && proof.Password != "":
 		valid, delay := h.adminGuesses.checkPassword(adminRemoteHost(r), proof.Password, time.Now())
 		if delay > 0 {
-			writeGuessLimited(w, delay, "Too many admin password attempts; try again later")
+			writeGuessLimited(w, delay, codeTooManyPasswordAttempts, "Too many admin password attempts; try again later")
 			return false
 		}
 		if !valid {

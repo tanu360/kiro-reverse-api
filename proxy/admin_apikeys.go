@@ -167,7 +167,7 @@ func (h *Handler) apiCreateApiKey(w http.ResponseWriter, r *http.Request) {
 		RoutingMode:   req.RoutingMode,
 	})
 	if err != nil {
-		writeAdminErr(w, http.StatusBadRequest, err, "")
+		writeAdminErr(w, http.StatusBadRequest, err, codeSaveFailed)
 		return
 	}
 
@@ -256,7 +256,7 @@ func (h *Handler) apiUpdateApiKey(w http.ResponseWriter, r *http.Request, id str
 			writeAPIKeyLockout(w)
 			return
 		}
-		writeAdminErr(w, http.StatusBadRequest, err, "")
+		writeAdminErr(w, http.StatusBadRequest, err, codeSaveFailed)
 		return
 	}
 	updated := config.GetApiKeyEntry(id)
@@ -287,7 +287,7 @@ func (h *Handler) apiDeleteApiKey(w http.ResponseWriter, _ *http.Request, id str
 
 func (h *Handler) apiResetApiKeyUsage(w http.ResponseWriter, _ *http.Request, id string) {
 	if err := config.ResetApiKeyUsage(id); err != nil {
-		writeAdminErr(w, http.StatusNotFound, err, "")
+		writeAdminErr(w, http.StatusNotFound, err, codeSaveFailed)
 		return
 	}
 	publishEvent(eventAPIKeysChanged, id)

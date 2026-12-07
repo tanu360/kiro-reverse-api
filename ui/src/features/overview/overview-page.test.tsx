@@ -618,7 +618,12 @@ describe("OverviewPage", () => {
 
   it("shows a model-mix load failure only in that card", async () => {
     mockServer.use(
-      http.get(apiUrl("/observe/model-mix"), () => jsonError(500, "model mix exploded")),
+      http.get(apiUrl("/observe/model-mix"), () =>
+        jsonError(500, "model mix exploded", {
+          code: "internal_error",
+          detail: "model mix exploded",
+        }),
+      ),
     );
     await renderApp("/");
     const modelMix = await screen.findByRole("region", { name: "Model mix" });
@@ -637,7 +642,12 @@ describe("OverviewPage", () => {
 
   it("recovers the KPI cards with Retry after /status fails", async () => {
     mockServer.use(
-      http.get(apiUrl("/status"), () => jsonError(500, "status exploded"), { once: true }),
+      http.get(
+        apiUrl("/status"),
+        () =>
+          jsonError(500, "status exploded", { code: "internal_error", detail: "status exploded" }),
+        { once: true },
+      ),
     );
     const { user } = await renderApp("/");
     const title = await screen.findByText(BANNER);
@@ -660,8 +670,15 @@ describe("OverviewPage", () => {
 
   it("shows one error banner, not one per card, when /status and the overview fail", async () => {
     mockServer.use(
-      http.get(apiUrl("/status"), () => jsonError(500, "status exploded")),
-      http.get(apiUrl("/observe/overview"), () => jsonError(500, "overview exploded")),
+      http.get(apiUrl("/status"), () =>
+        jsonError(500, "status exploded", { code: "internal_error", detail: "status exploded" }),
+      ),
+      http.get(apiUrl("/observe/overview"), () =>
+        jsonError(500, "overview exploded", {
+          code: "internal_error",
+          detail: "overview exploded",
+        }),
+      ),
     );
     await renderApp("/");
     await screen.findByText(BANNER);
@@ -676,8 +693,15 @@ describe("OverviewPage", () => {
 
   it("quiets the section errors to Not loaded under the totals banner, with one Retry", async () => {
     mockServer.use(
-      http.get(apiUrl("/status"), () => jsonError(500, "status exploded")),
-      http.get(apiUrl("/observe/model-mix"), () => jsonError(500, "model mix exploded")),
+      http.get(apiUrl("/status"), () =>
+        jsonError(500, "status exploded", { code: "internal_error", detail: "status exploded" }),
+      ),
+      http.get(apiUrl("/observe/model-mix"), () =>
+        jsonError(500, "model mix exploded", {
+          code: "internal_error",
+          detail: "model mix exploded",
+        }),
+      ),
     );
     await renderApp("/");
     await screen.findByText(BANNER);

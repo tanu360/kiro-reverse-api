@@ -83,7 +83,13 @@ async function send(path: string, options: RequestOptions, resent = false): Prom
   const token = auth ? getToken() : null;
   // Without a session the server can only answer 401, so nothing is sent. This also keeps a
   // page that is still mounted during the redirect to /login from firing requests.
-  if (auth && !token) throw new ApiError({ status: 401, serverMessage: "Unauthorized" });
+  if (auth && !token) {
+    throw new ApiError({
+      status: 401,
+      serverMessage: "Unauthorized",
+      body: { error: "Unauthorized", code: "unauthorized" },
+    });
+  }
   if (token) headers.set("X-Admin-Token", token);
 
   let payload: BodyInit | undefined;

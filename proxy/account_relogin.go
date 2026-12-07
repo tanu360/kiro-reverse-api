@@ -662,11 +662,11 @@ func (h *Handler) importKiroAPIKeyAccountFor(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if err := config.NormalizeAPIKeyAccount(&account); err != nil {
-		writeAdminErr(w, http.StatusBadRequest, err, "")
+		writeAdminErr(w, http.StatusBadRequest, err, codeKiroAPIKeyInvalid)
 		return
 	}
 	if !config.IsKiroServiceRegion(account.Region) {
-		writeAdminErr(w, http.StatusBadRequest, config.ErrUnsupportedKiroAPIKeyRegion, "")
+		writeAdminErr(w, http.StatusBadRequest, config.ErrUnsupportedKiroAPIKeyRegion, codeKiroAPIKeyRegionUnsup)
 		return
 	}
 	h.writeRelogin(w, r, targetID, account, nil)

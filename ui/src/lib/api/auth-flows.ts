@@ -67,7 +67,10 @@ export function pollBuilderId(req: BuilderIdPollRequest): Promise<BuilderIdPollR
   return apiRequest("/auth/builderid/poll", { method: "POST", body: req });
 }
 
-/** Partial success is 200 with `errors`; the server sends `errors: null` when there are none. */
+/**
+ * Always 200 with a coded row in `errors` per failed token, even when none went in; the server
+ * sends `errors: null` when there are none.
+ */
 export async function importSsoToken(req: SsoTokenImportRequest): Promise<SsoTokenImportResult> {
   const res = await apiRequest<SsoTokenImportResponse>("/auth/sso-token", {
     method: "POST",

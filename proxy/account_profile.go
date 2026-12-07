@@ -79,7 +79,7 @@ func (h *Handler) apiSetAccountProfile(w http.ResponseWriter, r *http.Request, i
 	//! Only a profile Kiro lists for this credential may be pinned; any other ARN would fail every request upstream.
 	profiles, err := h.discoverAccountProfiles(r.Context(), account)
 	if err != nil {
-		writeAdminErr(w, http.StatusBadGateway, &profileVerifyError{err: err}, "")
+		writeAdminErr(w, http.StatusBadGateway, &profileVerifyError{err: err}, codeProfileVerifyFailed)
 		return
 	}
 	offered := false

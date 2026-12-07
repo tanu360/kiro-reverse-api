@@ -501,6 +501,31 @@ func TestReloginSsoTokenRejectsMultipleLines(t *testing.T) {
 	}
 }
 
+// The fake AWS has no SSO portal, so the bearer token check fails for every token.
+func TestSsoTokenImportCodesEachFailure(t *testing.T) {
+	h, _, _ := newReloginHandler(t)
+	rec, body := callRelogin(t, h.apiImportSsoToken, map[string]interface{}{"bearerToken": "token-a\ntoken-b", "region": "us-east-1"})
+	if rec.Code != http.StatusOK || body["success"] != true {
+		t.Fatalf("status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+	rows, _ := body["errors"].([]interface{})
+	if len(rows) != 2 {
+		t.Fatalf("errors = %v, want one row per token", body["errors"])
+	}
+	for _, raw := range rows {
+		row, _ := raw.(map[string]interface{})
+		if row["code"] != auth.CodeSSOTokenRejected || row["detail"] == "" || row["error"] == "" {
+			t.Fatalf("row = %v", row)
+		}
+	}
+
+	addReloginTarget(t, baseReloginAccount("acc-1"))
+	rec, body = callRelogin(t, h.apiImportSsoToken, map[string]interface{}{"bearerToken": "token-a", "region": "us-east-1", "reloginAccountId": "acc-1"})
+	if rec.Code != http.StatusInternalServerError || body["code"] != auth.CodeSSOTokenRejected {
+		t.Fatalf("relogin status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestReloginAPIKeyReplacesKeyAndRejectsDuplicate(t *testing.T) {
 	h, fake, _ := newReloginHandler(t)
 	addReloginTarget(t, config.Account{ID: "key-a", Nickname: "CLI", KiroApiKey: "ksk_old", Weight: 3, Enabled: true})

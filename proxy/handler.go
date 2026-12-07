@@ -759,7 +759,7 @@ func (h *Handler) sweepModelsCache() {
 		if err := h.ensureValidToken(account); err != nil {
 			logger.Warnf("[ModelsCache] Skip %s token refresh failed: %v", account.Email, err)
 			h.handleBackgroundAccountFailure(account, err)
-			results[i].fail(&tokenRefreshError{prefix: "token refresh failed", err: err})
+			results[i].failOr(&tokenRefreshError{prefix: "token refresh failed", err: err}, codeTokenRefreshFailed)
 			return
 		}
 
@@ -2889,7 +2889,7 @@ func (h *Handler) apiAddAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	region, err := config.NormalizeAWSRegion(account.Region)
 	if err != nil {
-		writeAdminErr(w, http.StatusBadRequest, err, "")
+		writeAdminErr(w, http.StatusBadRequest, err, codeInvalidRegion)
 		return
 	}
 	account.Region = region
@@ -3361,7 +3361,7 @@ func (h *Handler) apiStartIamSso(w http.ResponseWriter, r *http.Request) {
 	}
 	region, err := config.NormalizeAWSRegion(req.Region)
 	if err != nil {
-		writeAdminErr(w, http.StatusBadRequest, err, "")
+		writeAdminErr(w, http.StatusBadRequest, err, codeInvalidRegion)
 		return
 	}
 
@@ -3371,7 +3371,7 @@ func (h *Handler) apiStartIamSso(w http.ResponseWriter, r *http.Request) {
 
 	sessionID, authorizeUrl, expiresIn, err := auth.StartIamSsoLogin(req.StartUrl, region)
 	if err != nil {
-		writeAdminErr(w, http.StatusInternalServerError, err, "")
+		writeAdminErr(w, http.StatusInternalServerError, err, auth.CodeSSORegisterFailed)
 		return
 	}
 
@@ -3399,7 +3399,7 @@ func (h *Handler) apiCompleteIamSso(w http.ResponseWriter, r *http.Request) {
 
 	accessToken, refreshToken, clientID, clientSecret, region, expiresIn, err := auth.CompleteIamSsoLogin(req.SessionID, req.CallbackUrl)
 	if err != nil {
-		writeAdminErr(w, http.StatusBadRequest, err, "")
+		writeAdminErr(w, http.StatusBadRequest, err, auth.CodeSSOCheckFailed)
 		return
 	}
 
@@ -3449,7 +3449,7 @@ func (h *Handler) apiStartBuilderIdLogin(w http.ResponseWriter, r *http.Request)
 	json.NewDecoder(r.Body).Decode(&req)
 	region, err := config.NormalizeAWSRegion(req.Region)
 	if err != nil {
-		writeAdminErr(w, http.StatusBadRequest, err, "")
+		writeAdminErr(w, http.StatusBadRequest, err, codeInvalidRegion)
 		return
 	}
 	if req.ReloginAccountID != "" && !reloginTargetOK(w, req.ReloginAccountID) {
@@ -3458,7 +3458,7 @@ func (h *Handler) apiStartBuilderIdLogin(w http.ResponseWriter, r *http.Request)
 
 	session, err := auth.StartBuilderIdLogin(region)
 	if err != nil {
-		writeAdminErr(w, http.StatusInternalServerError, err, "")
+		writeAdminErr(w, http.StatusInternalServerError, err, auth.CodeSSORegisterFailed)
 		return
 	}
 
@@ -3486,7 +3486,7 @@ func (h *Handler) apiPollBuilderIdAuth(w http.ResponseWriter, r *http.Request) {
 
 	accessToken, refreshToken, clientID, clientSecret, region, expiresIn, status, err := auth.PollBuilderIdAuth(req.SessionID)
 	if err != nil {
-		body := adminErrorBody(err, "")
+		body := adminErrorBody(err, auth.CodeSSOCheckFailed)
 		body["success"] = false
 		w.WriteHeader(400)
 		json.NewEncoder(w).Encode(body)
@@ -3568,7 +3568,7 @@ func (h *Handler) apiImportSsoToken(w http.ResponseWriter, r *http.Request) {
 	}
 	region, err := config.NormalizeAWSRegion(req.Region)
 	if err != nil {
-		writeAdminErr(w, http.StatusBadRequest, err, "")
+		writeAdminErr(w, http.StatusBadRequest, err, codeInvalidRegion)
 		return
 	}
 	req.Region = region
@@ -3578,7 +3578,7 @@ func (h *Handler) apiImportSsoToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var imported []map[string]interface{}
-	var errors []string
+	failures := []adminErrorRow{}
 
 	for _, token := range tokens {
 		token = strings.TrimSpace(token)
@@ -3588,7 +3588,11 @@ func (h *Handler) apiImportSsoToken(w http.ResponseWriter, r *http.Request) {
 
 		accessToken, refreshToken, clientID, clientSecret, expiresIn, err := auth.ImportFromSsoToken(token, req.Region)
 		if err != nil {
-			errors = append(errors, err.Error())
+			if req.ReloginAccountID != "" {
+				writeAdminErr(w, http.StatusInternalServerError, err, auth.CodeSSOTokenFlowFailed)
+				return
+			}
+			failures = append(failures, newAdminErrorRow(err, auth.CodeSSOTokenFlowFailed))
 			continue
 		}
 
@@ -3617,7 +3621,7 @@ func (h *Handler) apiImportSsoToken(w http.ResponseWriter, r *http.Request) {
 
 		stored, updated, err := config.UpsertAccount(account)
 		if err != nil {
-			errors = append(errors, err.Error())
+			failures = append(failures, newAdminErrorRow(err, codeSaveFailed))
 			continue
 		}
 
@@ -3626,19 +3630,11 @@ func (h *Handler) apiImportSsoToken(w http.ResponseWriter, r *http.Request) {
 
 	h.pool.Reload()
 
-	if len(imported) == 0 && len(errors) > 0 {
-		w.WriteHeader(500)
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"success": false,
-			"error":   strings.Join(errors, "; "),
-		})
-		return
-	}
-
+	//! A batch answer even when every token failed: each failure is a coded row, as in the batch account actions.
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":  true,
 		"accounts": imported,
-		"errors":   errors,
+		"errors":   failures,
 	})
 }
 
@@ -3712,7 +3708,7 @@ func (h *Handler) apiImportCredentials(w http.ResponseWriter, r *http.Request) {
 
 	region, err := config.NormalizeAWSRegion(req.Region)
 	if err != nil {
-		writeAdminErr(w, http.StatusBadRequest, err, "")
+		writeAdminErr(w, http.StatusBadRequest, err, codeInvalidRegion)
 		return
 	}
 	req.Region = region
@@ -3781,7 +3777,7 @@ func (h *Handler) apiImportCredentials(w http.ResponseWriter, r *http.Request) {
 			probe := *tempAccount
 			probe.AccessToken = accessToken
 			if err := verifyOfferedProfile(r.Context(), &probe, profileArn); err != nil {
-				writeAdminErr(w, http.StatusBadRequest, err, "")
+				writeAdminErr(w, http.StatusBadRequest, err, codeProfileVerifyFailed)
 				return
 			}
 		}
@@ -3854,7 +3850,7 @@ func (h *Handler) apiImportCredentials(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) importKiroAPIKeyAccount(w http.ResponseWriter, account config.Account) {
 	//! No OAuth refresh and no profile lookup: the key is the credential, and it never expires.
 	if err := config.NormalizeAPIKeyAccount(&account); err != nil {
-		writeAdminErr(w, http.StatusBadRequest, err, "")
+		writeAdminErr(w, http.StatusBadRequest, err, codeKiroAPIKeyInvalid)
 		return
 	}
 	stored, updated, err := config.UpsertAccount(account)
@@ -3979,7 +3975,7 @@ func (h *Handler) apiUpdateModelMappings(w http.ResponseWriter, r *http.Request)
 	if err := config.UpdateModelMappings(req.Mappings); err != nil {
 		var mappingErr *config.ModelMappingError
 		if errors.As(err, &mappingErr) {
-			body := adminErrorBody(err, "")
+			body := adminErrorBody(err, codeInternalError)
 			body["index"] = mappingErr.Index
 			w.WriteHeader(http.StatusBadRequest)
 			json.NewEncoder(w).Encode(body)

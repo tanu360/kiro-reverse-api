@@ -14,6 +14,7 @@ import (
 // and "error" stays the English text for scripts. A code never changes once
 // shipped. "detail" carries upstream text the UI shows as-is after its
 // translation; other string or number fields fill the translation's placeholders.
+// TestErrorCodesReachTheUI fails for a code the UI does not translate.
 const (
 	codeInvalidJSON             = "invalid_json"
 	codeAccountNotFound         = "account_not_found"
@@ -83,6 +84,12 @@ const (
 	codeModelsLoadFailed        = "models_load_failed"
 	codeProfilesLoadFailed      = "profiles_load_failed"
 	codeMicrosoftSignInFailed   = "microsoft_sign_in_failed"
+	// codeNotFound: an admin or user API path no route answers.
+	codeNotFound = "not_found"
+	// Sign-in guesses past their budget: a 429 with Retry-After (writeGuessLimited).
+	codeTooManyPasswordAttempts = "too_many_password_attempts"
+	codeTooManyCodeAttempts     = "too_many_code_attempts"
+	codeTooManyKeyAttempts      = "too_many_key_attempts"
 	// The user panel (/user/api, user_api.go) answers with the same shape.
 	codeUserKeyRequired    = "user_key_required"
 	codeUserKeyInvalid     = "user_key_invalid"
@@ -119,8 +126,7 @@ func writeInternalError(w http.ResponseWriter, err error) {
 }
 
 // writeAdminErr writes err.Error() with the code adminErrorFields finds for it,
-// or with fallbackCode and the whole message as the detail. An empty fallback
-// leaves an unknown error without a code.
+// or with fallbackCode and the whole message as the detail.
 func writeAdminErr(w http.ResponseWriter, status int, err error, fallbackCode string) {
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(adminErrorBody(err, fallbackCode))
@@ -137,11 +143,27 @@ func adminErrorBody(err error, fallbackCode string) map[string]interface{} {
 		for name, value := range params {
 			body[name] = value
 		}
-	} else if fallbackCode != "" {
+	} else {
 		body["code"] = fallbackCode
 		body["detail"] = err.Error()
 	}
 	return body
+}
+
+// adminErrorRow is one failed item of a batch answer, coded as writeAdminErr codes it.
+type adminErrorRow struct {
+	Error  string `json:"error"`
+	Code   string `json:"code"`
+	Detail string `json:"detail,omitempty"`
+}
+
+func newAdminErrorRow(err error, fallbackCode string) adminErrorRow {
+	row := adminErrorRow{Error: err.Error(), Code: fallbackCode, Detail: err.Error()}
+	if code, detail, _ := adminErrorFields(err); code != "" {
+		row.Code = code
+		row.Detail = detail
+	}
+	return row
 }
 
 // adminErrorFields maps a known error to its admin API code, upstream detail
@@ -240,21 +262,10 @@ func (e *tokenRefreshError) Error() string { return e.prefix + ": " + e.err.Erro
 
 func (e *tokenRefreshError) Unwrap() error { return e.err }
 
-// fail fills a batch or sweep row's error, and its code and detail when known.
-func (r *accountResult) fail(err error) {
-	r.Error = err.Error()
-	if code, detail, _ := adminErrorFields(err); code != "" {
-		r.Code = code
-		r.Detail = detail
-	}
-}
-
-// failOr is fail with fallbackCode, and the whole message as the detail, for an
-// error adminErrorFields has no code for (as writeAdminErr does).
+// failOr fills a batch or sweep row's error with the code adminErrorFields finds
+// for it, or with fallbackCode and the whole message as the detail (as
+// writeAdminErr does).
 func (r *accountResult) failOr(err error, fallbackCode string) {
-	r.fail(err)
-	if r.Code == "" {
-		r.Code = fallbackCode
-		r.Detail = err.Error()
-	}
+	row := newAdminErrorRow(err, fallbackCode)
+	r.Error, r.Code, r.Detail = row.Error, row.Code, row.Detail
 }

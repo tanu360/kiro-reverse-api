@@ -169,7 +169,8 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     await mockDelay();
     const body = await readJson(request);
-    if (!body.ok || !isRecord(body.value)) return jsonError(400, "Invalid JSON");
+    if (!body.ok || !isRecord(body.value))
+      return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     const update = body.value as Partial<BackupScheduleUpdate>;
     if (!isCadence(update.cadence)) {
       return jsonError(400, "cadence must be hourly, daily or weekly", { code: "invalid_cadence" });
@@ -212,11 +213,12 @@ export const handlers: HttpHandler[] = [
       try {
         form = await request.formData();
       } catch {
-        return jsonError(400, "Failed to parse multipart");
+        return jsonError(400, "Failed to parse multipart", { code: "backup_upload_failed" });
       }
       const file = form.get("file");
       // Duck-typed: under vitest the File class of the request differs from the global one.
-      if (!file || typeof file === "string") return jsonError(400, "No file uploaded");
+      if (!file || typeof file === "string")
+        return jsonError(400, "No file uploaded", { code: "backup_upload_failed" });
       if (file.size > BODY_LIMIT) {
         return new HttpResponse("request body exceeds 32 MiB limit", {
           status: 413,
@@ -250,7 +252,8 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     await mockDelay();
     const body = await readJson(request);
-    if (!body.ok || !isRecord(body.value)) return jsonError(400, "Invalid JSON");
+    if (!body.ok || !isRecord(body.value))
+      return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     const { kind, note } = body.value;
     const backup = addBackup({
       kind: typeof kind === "string" && kind ? kind : "manual",

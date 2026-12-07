@@ -602,7 +602,14 @@ describe("RequestsPage", () => {
   it("shows an error state with retry when the first load fails", async () => {
     let fail = true;
     mockServer.use(
-      http.get(RECENT_REQUESTS, () => (fail ? jsonError(500, "database is locked") : undefined)),
+      http.get(RECENT_REQUESTS, () =>
+        fail
+          ? jsonError(500, "database is locked", {
+              code: "internal_error",
+              detail: "database is locked",
+            })
+          : undefined,
+      ),
     );
     const { user } = await renderApp("/requests");
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load requests");
