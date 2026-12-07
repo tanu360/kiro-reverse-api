@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"encoding/base64"
+	"math/rand"
 	"runtime"
 	"strings"
 	"testing"
@@ -20,9 +21,41 @@ func TestDocumentBase64CheckMatchesDecodeString(t *testing.T) {
 		quanta(1535) + "QQ==" + quanta(300),
 		quanta(2047) + "QQ==" + quanta(300),
 		quanta(2047) + "QQ==",
+		"\r\n", "====", "QR==", "QUF+/A==", "QQ\r\n==",
+		quanta(255) + "QQ==" + "====",
+		quanta(255) + "QQ==\r\n" + quanta(1),
 	}
+	//! Random strings over the alphabet, padding, line breaks and a few strays, many of them
+	//! cut to whole quanta or padded so that valid ones are common.
+	r := rand.New(rand.NewSource(1))
+	const common, rare = "ABCQUFBabz09+/", "=\r\n-_ ."
+	for i := 0; i < 20000; i++ {
+		b := make([]byte, r.Intn(40))
+		if r.Intn(4) == 0 {
+			b = make([]byte, 1000+r.Intn(3200))
+		}
+		for j := range b {
+			if r.Intn(100) == 0 {
+				b[j] = rare[r.Intn(len(rare))]
+			} else {
+				b[j] = common[r.Intn(len(common))]
+			}
+		}
+		data := string(b)
+		switch r.Intn(3) {
+		case 0:
+			data = data[:len(data)/4*4]
+		case 1:
+			data = data[:len(data)/4*4] + []string{"QQ==", "QUE=", "QQ=\n="}[r.Intn(3)]
+		}
+		cases = append(cases, data)
+	}
+	valid := 0
 	for _, data := range cases {
 		_, err := base64.StdEncoding.DecodeString(data)
+		if err == nil {
+			valid++
+		}
 		if got := validStdBase64(data); got != (err == nil) {
 			label := data
 			if len(label) > 24 {
@@ -30,6 +63,17 @@ func TestDocumentBase64CheckMatchesDecodeString(t *testing.T) {
 			}
 			t.Errorf("%q (%d chars): checked %v, DecodeString err %v", label, len(data), got, err)
 		}
+	}
+	if valid < len(cases)/4 {
+		t.Fatalf("only %d of %d cases decode; the comparison checks too few valid ones", valid, len(cases))
+	}
+}
+
+// The check scans the base64 in place, as the image check does: it allocates nothing.
+func TestDocumentBase64CheckAllocatesNothing(t *testing.T) {
+	data := seededPDF(64<<10, 1)
+	if allocs := testing.AllocsPerRun(10, func() { validStdBase64(data) }); allocs != 0 {
+		t.Errorf("checking 64 KiB of base64 allocated %v times, want 0", allocs)
 	}
 }
 

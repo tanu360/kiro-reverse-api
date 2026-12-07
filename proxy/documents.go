@@ -3,7 +3,6 @@ package proxy
 import (
 	"encoding/base64"
 	"fmt"
-	"io"
 	"path"
 	"strings"
 )
@@ -154,16 +153,4 @@ func kiroDocumentName(name string) string {
 		return "document"
 	}
 	return cleaned
-}
-
-// validStdBase64 reports whether base64.StdEncoding.DecodeString accepts s, without holding
-// the decoded bytes: a document's are never used, and each read of a PDF held a copy of it.
-func validStdBase64(s string) bool {
-	//! The streaming decoder decodes 1024 characters at a time and takes more data after a
-	//! padded chunk; DecodeString refuses anything but padding and line breaks after it.
-	if i := strings.IndexByte(s, '='); i >= 0 && strings.Trim(s[i:], "=\r\n") != "" {
-		return false
-	}
-	_, err := io.Copy(io.Discard, base64.NewDecoder(base64.StdEncoding, strings.NewReader(s)))
-	return err == nil
 }

@@ -2267,13 +2267,27 @@ var base64Classes = func() (classes [256]byte) {
 // it: one alphabet, standard or URL-safe, padded or not, with '\r' and '\n'
 // skipped wherever they are.
 func validBase64(s string) bool {
+	return scanBase64(s, false)
+}
+
+// validStdBase64 reports whether base64.StdEncoding.DecodeString would decode s,
+// without decoding it: the standard alphabet, padded to whole quanta, with '\r'
+// and '\n' skipped wherever they are.
+func validStdBase64(s string) bool {
+	//! A document's decoded bytes are never used; decoding it to check it held a
+	//! copy of the file on every read.
+	return scanBase64(s, true)
+}
+
+// scanBase64 checks s for validBase64, or for validStdBase64 when std is set.
+func scanBase64(s string, std bool) bool {
 	//! Every history image is checked three times a turn; decoding a screenshot
 	//! to check it cost megabytes and milliseconds each time.
 	var seen byte
 	for i := 0; i < len(s); i++ {
 		seen |= base64Classes[s[i]]
 	}
-	if seen&base64Invalid != 0 || seen&(base64Std|base64URL) == base64Std|base64URL {
+	if seen&base64Invalid != 0 || seen&(base64Std|base64URL) == base64Std|base64URL || (std && seen&base64URL != 0) {
 		return false
 	}
 	n := len(s)
@@ -2281,6 +2295,9 @@ func validBase64(s string) bool {
 		n -= strings.Count(s, "\n") + strings.Count(s, "\r")
 	}
 	if seen&base64Pad == 0 {
+		if std {
+			return n%4 == 0
+		}
 		return n%4 != 1
 	}
 	// Padding ends the input: after the first '=' come at most one more and line breaks.
