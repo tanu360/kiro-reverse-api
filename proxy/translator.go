@@ -1,7 +1,6 @@
 package proxy
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"kiro-proxy/config"
@@ -2130,15 +2129,9 @@ func parseBase64Image(data, format string) *KiroImage {
 		format = "jpeg"
 	}
 
-	if _, err := base64.StdEncoding.DecodeString(data); err != nil {
-		if _, errRaw := base64.RawStdEncoding.DecodeString(data); errRaw != nil {
-			if _, errURL := base64.URLEncoding.DecodeString(data); errURL != nil {
-				if _, errRawURL := base64.RawURLEncoding.DecodeString(data); errRawURL != nil {
-					logUndecodableImage(len(data))
-					return nil
-				}
-			}
-		}
+	if !validBase64(data) {
+		logUndecodableImage(len(data))
+		return nil
 	}
 
 	if format == "" {
@@ -2151,6 +2144,63 @@ func parseBase64Image(data, format string) *KiroImage {
 			Bytes string `json:"bytes"`
 		}{Bytes: data},
 	}
+}
+
+const (
+	base64Data    = 1 << iota // a letter or digit, in both alphabets
+	base64Std                 // '+' or '/'
+	base64URL                 // '-' or '_'
+	base64Pad                 // '='
+	base64Newline             // '\r' or '\n', which the decoder skips
+	base64Invalid
+)
+
+var base64Classes = func() (classes [256]byte) {
+	for i := range classes {
+		classes[i] = base64Invalid
+	}
+	for _, c := range "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" {
+		classes[c] = base64Data
+	}
+	classes['+'], classes['/'] = base64Std, base64Std
+	classes['-'], classes['_'] = base64URL, base64URL
+	classes['='] = base64Pad
+	classes['\r'], classes['\n'] = base64Newline, base64Newline
+	return classes
+}()
+
+// validBase64 reports whether decodeBase64Any would decode s, without decoding
+// it: one alphabet, standard or URL-safe, padded or not, with '\r' and '\n'
+// skipped wherever they are.
+func validBase64(s string) bool {
+	//! Every history image is checked three times a turn; decoding a screenshot
+	//! to check it cost megabytes and milliseconds each time.
+	var seen byte
+	for i := 0; i < len(s); i++ {
+		seen |= base64Classes[s[i]]
+	}
+	if seen&base64Invalid != 0 || seen&(base64Std|base64URL) == base64Std|base64URL {
+		return false
+	}
+	n := len(s)
+	if seen&base64Newline != 0 {
+		n -= strings.Count(s, "\n") + strings.Count(s, "\r")
+	}
+	if seen&base64Pad == 0 {
+		return n%4 != 1
+	}
+	// Padding ends the input: after the first '=' come at most one more and line breaks.
+	pad := 0
+	for i := strings.IndexByte(s, '='); i < len(s); i++ {
+		switch s[i] {
+		case '=':
+			pad++
+		case '\r', '\n':
+		default:
+			return false
+		}
+	}
+	return pad <= 2 && n%4 == 0
 }
 
 func convertOpenAITools(tools []OpenAITool) ([]KiroToolWrapper, map[string]string) {
