@@ -1,5 +1,5 @@
 {
-  "version": "4.3.0",
-  "changelog": "🧭 An address the server does not have now opens the panel's own not-found page in a browser, instead of a bare \"404 page not found\": /metrics while it is off, a missing file under /assets/, and a malformed path such as //accounts. It still answers 404, and Prometheus, scripts and API clients still get the plain 404.",
+  "version": "4.3.1",
+  "changelog": "🔎 Settings has a search: type in the field beside the General, Server and Security tabs, or press /, to find any setting by its name or description, on any of the three pages. Picking a result glides there and briefly tints that card's edge. Dates, numbers and plurals now read right in every language, and the Chinese, Japanese, Vietnamese and Portuguese texts use one set of terms.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
