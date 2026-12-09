@@ -26,8 +26,15 @@ const (
 	adminUIGzipMinSize = 1024
 )
 
+// adminUI serves the admin app at the site root, and the answer for a path the server knows
+// it does not have.
+type adminUI interface {
+	http.Handler
+	serveNotFound(w http.ResponseWriter, r *http.Request)
+}
+
 // defaultAdminUI serves the admin UI embedded in the binary. Tests replace it with a fixture.
-var defaultAdminUI = sync.OnceValue(func() http.Handler {
+var defaultAdminUI = sync.OnceValue(func() adminUI {
 	d, ok := ui.Dist()
 	return newAdminUIHandler(d, ok)
 })
@@ -54,7 +61,7 @@ type adminUIFile struct {
 	gzip        []byte
 }
 
-func newAdminUIHandler(dist fs.FS, built bool) http.Handler {
+func newAdminUIHandler(dist fs.FS, built bool) adminUI {
 	if !built {
 		return adminUINotBuiltHandler{}
 	}
@@ -159,15 +166,15 @@ func (h *adminUIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		name = "."
 	}
 	if !fs.ValidPath(name) {
-		http.NotFound(w, r)
+		h.serveNotFound(w, r)
 		return
 	}
 
-	//! A missing hashed asset is a 404, never the index: a stale index.html would otherwise be
-	//! cached as a script or stylesheet and break the page until the cache expires.
+	//! A missing hashed asset is a 404, never the index with a 200: a stale index.html would
+	//! otherwise be cached as a script or stylesheet and break the page until the cache expires.
 	if strings.HasPrefix(rel, adminUIAssetPrefix) {
 		if !strings.HasPrefix(name, adminUIAssetPrefix) || !h.serveFile(w, r, name, cacheImmutable) {
-			http.NotFound(w, r)
+			h.serveNotFound(w, r)
 		}
 		return
 	}
@@ -198,6 +205,24 @@ func (h *adminUIHandler) serveFile(w http.ResponseWriter, r *http.Request, name,
 
 func (h *adminUIHandler) serveIndex(w http.ResponseWriter, r *http.Request) {
 	serveAdminUIFile(w, r, adminUIIndexFile, h.index, cacheNoCache)
+}
+
+// serveNotFound answers a path the server knows it does not have. A browser page load gets the
+// app with a 404 status, and the app's router shows its not-found page. Any other request gets
+// the plain 404, so a script or stylesheet is never handed HTML.
+func (h *adminUIHandler) serveNotFound(w http.ResponseWriter, r *http.Request) {
+	if (r.Method != http.MethodGet && r.Method != http.MethodHead) || !wantsHTML(r) {
+		apiNotFound(w)
+		return
+	}
+	header := w.Header()
+	header.Set("Content-Type", h.index.contentType)
+	header.Set("Cache-Control", cacheNoCache)
+	header.Set("Content-Length", strconv.Itoa(len(h.index.raw)))
+	w.WriteHeader(http.StatusNotFound)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(h.index.raw)
+	}
 }
 
 // serveAdminUIFile writes f, gzip-coded when the file has a gzip coding and the client accepts
@@ -279,6 +304,11 @@ func (adminUINotBuiltHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusServiceUnavailable)
 	w.Write([]byte(adminUINotBuiltPage))
+}
+
+// serveNotFound gives a browser the page that explains the missing UI, as on every other path.
+func (h adminUINotBuiltHandler) serveNotFound(w http.ResponseWriter, r *http.Request) {
+	h.ServeHTTP(w, r)
 }
 
 // redirectLegacyAdminPath moves a page URL from the old /admin/ base (a bookmark, an installed

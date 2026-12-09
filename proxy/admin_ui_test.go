@@ -73,12 +73,30 @@ func assertPlainNotFound(t *testing.T, rec *httptest.ResponseRecorder, target st
 	}
 }
 
+// assertNotFoundPage checks what a browser gets for a path the server does not have: the app,
+// whose router shows its not-found page, with a 404 status.
+func assertNotFoundPage(t *testing.T, rec *httptest.ResponseRecorder, target string) {
+	t.Helper()
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("%s: status %d, want 404", target, rec.Code)
+	}
+	if got := rec.Body.String(); got != testIndexHTML {
+		t.Fatalf("%s: body %q, want the app", target, got)
+	}
+	if got := rec.Header().Get("Content-Type"); !strings.HasPrefix(got, "text/html") {
+		t.Fatalf("%s: Content-Type %q, want text/html", target, got)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-cache" {
+		t.Fatalf("%s: Cache-Control %q, want no-cache", target, got)
+	}
+}
+
 // withAdminUI swaps the embedded admin UI for a fixture so tests that go through
 // Handler.ServeHTTP do not depend on whether ui/dist was built locally.
-func withAdminUI(t *testing.T, ui http.Handler) {
+func withAdminUI(t *testing.T, ui adminUI) {
 	t.Helper()
 	previous := defaultAdminUI
-	defaultAdminUI = func() http.Handler { return ui }
+	defaultAdminUI = func() adminUI { return ui }
 	t.Cleanup(func() { defaultAdminUI = previous })
 }
 
@@ -131,17 +149,11 @@ func TestAdminUIAssetCacheHeaders(t *testing.T) {
 		t.Fatalf("asset: Content-Type %q, want a JavaScript type", got)
 	}
 
+	// A script or stylesheet that is missing gets the plain 404, never the index; a browser
+	// that opens one as a page gets the not-found page, never cached as immutable.
 	for _, target := range []string{"/assets/missing.js", "/assets/", "/assets/nested/missing.css"} {
-		rec := servePage(h, http.MethodGet, target)
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("%s: status %d, want 404", target, rec.Code)
-		}
-		if strings.Contains(rec.Body.String(), testIndexHTML) {
-			t.Fatalf("%s: fell back to the index for a missing asset", target)
-		}
-		if got := rec.Header().Get("Cache-Control"); strings.Contains(got, "immutable") {
-			t.Fatalf("%s: a 404 must not be cached as immutable, got %q", target, got)
-		}
+		assertPlainNotFound(t, serveAdminUI(h, http.MethodGet, target), target+" (no Accept)")
+		assertNotFoundPage(t, servePage(h, http.MethodGet, target), target)
 	}
 }
 
@@ -273,13 +285,20 @@ func TestRootRoutesKeepTheProxyAPI(t *testing.T) {
 	}
 }
 
-func TestMetricsOffIsAPathTheServerDoesNotHave(t *testing.T) {
+func TestPathsTheServerDoesNotHaveShowTheNotFoundPage(t *testing.T) {
 	h := newRoutedHandlerForTest(t)
 
-	// A browser gets the app, whose router shows its not-found page; a scraper the plain 404.
-	assertIndexResponse(t, servePage(h, http.MethodGet, "/metrics"), "/metrics (browser)")
-	assertPlainNotFound(t, serveAdminUI(h, http.MethodGet, "/metrics"), "/metrics (no Accept)")
-	assertPlainNotFound(t, serveAdminUI(h, http.MethodPost, "/metrics"), "POST /metrics")
+	// /metrics while it is off, a path no file can have, and a missing asset: a browser gets the
+	// app's not-found page with a 404, a scraper or API client the plain 404.
+	for _, target := range []string{"/metrics", "//accounts", "//", "/assets/missing.js"} {
+		assertNotFoundPage(t, servePage(h, http.MethodGet, target), target)
+		assertPlainNotFound(t, serveAdminUI(h, http.MethodGet, target), target+" (no Accept)")
+		assertPlainNotFound(t, servePage(h, http.MethodPost, target), "POST "+target)
+	}
+	rec := servePage(h, http.MethodHead, "/metrics")
+	if rec.Code != http.StatusNotFound || rec.Body.Len() != 0 {
+		t.Fatalf("HEAD /metrics: status %d with a %d-byte body, want a bodyless 404", rec.Code, rec.Body.Len())
+	}
 }
 
 func TestLegacyAdminPagesRedirectToRoot(t *testing.T) {
@@ -546,7 +565,7 @@ func TestAdminUIContentEncoding(t *testing.T) {
 func TestAdminUIContentEncodingNotFound(t *testing.T) {
 	h := newAdminUIHandler(gzipTestDist(), true)
 
-	// A missing hashed asset is still a 404, never the index, coded or not.
+	// A missing hashed asset is still a 404, and the not-found page is sent uncoded.
 	for _, target := range []string{"/assets/missing.js", "/assets/"} {
 		req := httptest.NewRequest(http.MethodGet, target, nil)
 		req.Header.Set("Accept", browserAccept)
