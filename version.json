@@ -1,5 +1,5 @@
 {
-  "version": "4.2.9",
-  "changelog": "🧭 Claude Code and Codex run on a free account without setup: the default model mappings send Claude Code's opus, fable, sonnet and haiku models and Codex's gpt-5 models to claude-sonnet-4.5 and claude-haiku-4.5, which every free account serves. A newer model one of your accounts lists is still used as is.\n🧹 Model mappings you delete stay deleted: a backup and its restore no longer bring the defaults back.",
+  "version": "4.3.0",
+  "changelog": "🧭 An address the server does not have now opens the panel's own not-found page in a browser, instead of a bare \"404 page not found\": /metrics while it is off, a missing file under /assets/, and a malformed path such as //accounts. It still answers 404, and Prometheus, scripts and API clients still get the plain 404.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
