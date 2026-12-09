@@ -28,8 +28,6 @@ export interface SettingsResult {
   title: string;
   /** For a row, its card's title; for a card, its nav group. */
   context: string;
-  /** The description, searched too. */
-  hint?: string;
   /** For a row, the locale key of its title (how the page finds it); undefined for a card. */
   rowKey?: string;
 }
@@ -42,7 +40,6 @@ export interface SettingsResultGroup {
 /** Every card and row in page order, in the current language. */
 export function buildSettingsIndex(t: TFunction): SettingsResult[] {
   return SETTINGS_SECTIONS.flatMap((section) => {
-    const search = SECTION_SEARCH[section.id];
     const page = sectionPage(section);
     const card = t(section.titleKey);
     const cardResult: SettingsResult = {
@@ -51,17 +48,15 @@ export function buildSettingsIndex(t: TFunction): SettingsResult[] {
       page,
       title: card,
       context: t(`groups.${section.group}`),
-      hint: search.hintKey ? t(search.hintKey) : undefined,
     };
-    const rows = search.rows.map(
-      (row): SettingsResult => ({
-        value: `${section.id}:${row.titleKey}`,
+    const rows = SECTION_SEARCH[section.id].map(
+      (rowKey): SettingsResult => ({
+        value: `${section.id}:${rowKey}`,
         section,
         page,
-        title: t(row.titleKey),
+        title: t(rowKey),
         context: card,
-        hint: row.hintKey ? t(row.hintKey, row.params) : undefined,
-        rowKey: row.titleKey,
+        rowKey,
       }),
     );
     return [cardResult, ...rows];
@@ -137,11 +132,14 @@ export function matchRanges(text: string, terms: readonly string[]): Range[] {
   return merged;
 }
 
-/** Every word of the query appears in the title or the description. */
+/**
+ * Every word of the query appears in the title. Descriptions are left out: a word that only a
+ * description holds ("tokens", "credits") would list rows that are not about it.
+ */
 export function matchesResult(result: SettingsResult, terms: readonly string[]): boolean {
   if (terms.length === 0) return false;
-  const text = fold(result.hint ? `${result.title}\n${result.hint}` : result.title).text;
-  return terms.every((term) => text.includes(term));
+  const title = fold(result.title).text;
+  return terms.every((term) => title.includes(term));
 }
 
 /** The results for a query, grouped by page in tab order; pages without one are left out. */
@@ -154,31 +152,4 @@ export function searchSettings(
     page,
     items: index.filter((result) => result.page === page && matchesResult(result, terms)),
   })).filter((group) => group.items.length > 0);
-}
-
-/** About how much text stays before the first match when a description is cut to show it. */
-const LEAD = 16;
-
-/**
- * The description cut so its first match is in view, when the title alone does not explain the
- * hit: the text from a word start shortly before the match, with an ellipsis in front.
- */
-export function hintExcerpt(
-  result: SettingsResult,
-  terms: readonly string[],
-): { text: string; ranges: Range[] } | null {
-  if (!result.hint || terms.every((term) => fold(result.title).text.includes(term))) return null;
-  const ranges = matchRanges(result.hint, terms);
-  if (ranges.length === 0) return null;
-  const first = ranges[0][0];
-  if (first <= LEAD) return { text: result.hint, ranges };
-  // Cut at a word start LEAD to 2 × LEAD characters before the match; text without spaces
-  // (Chinese, Japanese) cuts LEAD characters before it.
-  const space = result.hint.lastIndexOf(" ", first - LEAD);
-  const cut = space !== -1 && first - space <= LEAD * 2 ? space + 1 : first - LEAD;
-  const shift = cut - 1;
-  return {
-    text: `…${result.hint.slice(cut)}`,
-    ranges: ranges.map(([start, end]): Range => [start - shift, end - shift]),
-  };
 }

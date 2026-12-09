@@ -1,5 +1,8 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { API_BASE } from "@/lib/api/client";
+import { mockServer } from "@/lib/mocks/node";
 import { renderApp, renderWithProviders } from "@/test/render";
 import { SettingsPage } from "../settings-page";
 
@@ -105,13 +108,13 @@ describe("settings search on a wide screen", () => {
     await waitFor(() => expect(rowTitle("Allow overage")).toHaveFocus());
   });
 
-  it("marks the words that matched, and finds a description", async () => {
+  it("marks the words that matched in the title", async () => {
     setWidth(1440);
     const { user } = await renderRequests();
-    await user.type(screen.getByRole("combobox", { name: "Search settings" }), "credits run");
+    await user.type(screen.getByRole("combobox", { name: "Search settings" }), "over allow");
     const option = await screen.findByRole("option", { name: /Allow overage/ });
     const marks = [...option.querySelectorAll("mark")].map((mark) => mark.textContent);
-    expect(marks).toEqual(["credits", "run"]);
+    expect(marks).toEqual(["Allow", "over"]);
   });
 
   it("says when nothing matches", async () => {
@@ -167,6 +170,45 @@ describe("settings search on a wide screen", () => {
       .closest<HTMLElement>('[data-slot="settings-row"]');
     expect(row).not.toBeNull();
     expect(row?.contains(document.activeElement)).toBe(true);
+    window.location.hash = "";
+  });
+
+  it("scrolls to a result on another page once, after that page's cards load", async () => {
+    setWidth(1440);
+    const runPasses = stubLandingPasses();
+    // The metrics card on the Server page loads only when the test lets it.
+    let load = () => {};
+    const loaded = new Promise<void>((resolve) => {
+      load = resolve;
+    });
+    mockServer.use(
+      http.get(`${API_BASE}/metrics`, async () => {
+        await loaded;
+        return HttpResponse.json({ enabled: false, token: "", path: "/metrics" });
+      }),
+    );
+    const { user, router } = await renderApp("/settings");
+    await screen.findByRole("switch", { name: "Allow overage" });
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+
+    await user.type(screen.getByRole("combobox", { name: "Search settings" }), "preferred");
+    const option = await screen.findByRole("option", { name: /Preferred endpoint/ });
+    window.location.hash = "settings-endpoint";
+    await user.click(option);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/server"));
+    await screen.findByText("Preferred endpoint");
+
+    // A glide begun while a card is still a placeholder would stop and start as it grows.
+    runPasses();
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    load();
+    await waitFor(() =>
+      expect(document.querySelector("[data-section-loading]")).not.toBeInTheDocument(),
+    );
+    runPasses();
+    runPasses();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
     window.location.hash = "";
   });
 

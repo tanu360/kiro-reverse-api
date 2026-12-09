@@ -11,7 +11,6 @@
   "search.noResults": "No settings match “{query}”",
   "search.results_one": "{count} result",
   "search.results_other": "{count} results",
-  "search.context": "{context} · {excerpt}",
   "groups.requests": "Requests & responses",
   "groups.models": "Models",
   "groups.connection": "Connection",

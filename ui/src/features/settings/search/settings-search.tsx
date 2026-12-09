@@ -22,37 +22,15 @@ import { Button } from "@/components/ui/button";
 import { CommandHint } from "@/components/ui/command";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
-import { fillNodes, useT } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 import {
   buildSettingsIndex,
-  hintExcerpt,
   matchRanges,
   type SettingsResult,
   type SettingsResultGroup,
   searchSettings,
   searchTerms,
 } from "./search";
-
-/** The results' second line: a row's card or a card's group, then the matched description. */
-function ResultContext({
-  result,
-  terms,
-}: {
-  result: SettingsResult;
-  terms: readonly string[];
-}): JSX.Element {
-  const { t } = useT("settings");
-  const excerpt = hintExcerpt(result, terms);
-  if (!excerpt) return <>{result.context}</>;
-  return (
-    <>
-      {fillNodes(t("search.context"), {
-        context: result.context,
-        excerpt: <AutocompleteMatch ranges={excerpt.ranges} text={excerpt.text} />,
-      })}
-    </>
-  );
-}
 
 /**
  * The settings search: a field whose results, from all three pages, drop down under it, grouped
@@ -105,11 +83,17 @@ export function SettingsSearch({
       value={query}
     >
       <div
-        className={variant === "row" ? "flex w-full min-w-0 items-center gap-2" : "w-50 lg:w-62"}
+        // The wrapper reaches the row's hairline, so the list drops the same gap below it on both.
+        // In the tab row the field is stretched to the row's height, so while it has focus its
+        // purple underline lies on the hairline, as the selected tab's does.
+        className={
+          variant === "row"
+            ? "flex w-full min-w-0 items-center gap-2 pb-2"
+            : "relative flex w-50 self-stretch after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:transition-colors after:duration-200 has-[input:focus-visible]:after:bg-primary lg:w-62"
+        }
         ref={anchorRef}
       >
-        {/* Ghost: the tab row stays light, and the field shows only when used. */}
-        <AutocompleteInputGroup render={<InputGroup variant="ghost" />}>
+        <AutocompleteInputGroup render={<InputGroup variant="bare" />}>
           <InputGroupAddon>
             <HugeiconsIcon icon={Search01Icon} aria-hidden="true" />
           </InputGroupAddon>
@@ -185,7 +169,7 @@ export function SettingsSearch({
                       <HugeiconsIcon icon={result.section.icon} aria-hidden="true" />
                     </AutocompleteItemIcon>
                     <AutocompleteItemText
-                      description={<ResultContext result={result} terms={terms} />}
+                      description={result.context}
                       title={
                         <AutocompleteMatch
                           ranges={matchRanges(result.title, terms)}
@@ -230,7 +214,7 @@ export function PhoneSettingsSearch(props: {
     rowRef.current?.scrollIntoView({ block: "start" });
   }, []);
   return (
-    <div className="flex min-w-0 scroll-mt-14 items-center border-b pb-2" ref={rowRef}>
+    <div className="flex min-w-0 scroll-mt-14 items-center border-b" ref={rowRef}>
       <SettingsSearch variant="row" {...props} />
     </div>
   );

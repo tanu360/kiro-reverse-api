@@ -16,6 +16,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -219,11 +220,12 @@ function searchScroll(): ScrollBehavior {
 }
 
 /**
- * Brings a card to the top, as a nav link does, or a row of it to the middle when the card is
- * taller than the window. The card's top stays above the scroll-spy line, so the nav marks it.
- * One scroll to the end place, so a smooth one never stops at the card on its way to the row.
+ * Where the page scrolls to show a setting: a card at the top, as a nav link puts it, or a row of
+ * it in the middle when the card is taller than the window. The card's top stays above the
+ * scroll-spy line, so the nav marks it. One scroll to the end place, so a smooth one never stops
+ * at the card on its way to the row. Held to what the page can scroll, in whole pixels.
  */
-function revealSetting(card: HTMLElement, row: HTMLElement | null, behavior: ScrollBehavior): void {
+function settingTop(card: HTMLElement, row: HTMLElement | null): number {
   const margin = Number.parseFloat(getComputedStyle(card).scrollMarginTop) || 0;
   let top = card.getBoundingClientRect().top + window.scrollY - margin;
   if (row) {
@@ -232,8 +234,12 @@ function revealSetting(card: HTMLElement, row: HTMLElement | null, behavior: Scr
       top = box.top + window.scrollY + box.height / 2 - window.innerHeight / 2;
     }
   }
-  window.scrollTo({ top, behavior });
+  const end = document.documentElement.scrollHeight - window.innerHeight;
+  return Math.round(Math.max(0, Math.min(top, end)));
 }
+
+/** How long a search result from another page waits for that page's cards to load. */
+const LOAD_WAIT_MS = 3000;
 
 /** How long a card a search result lands on keeps its tinted edge (SectionCard). */
 const HIGHLIGHT_MS = 2000;
@@ -273,7 +279,7 @@ function goToSetting(id: SectionId, rowTitle: string | undefined): void {
   if (!card) return;
   const own = card.id === id;
   const row = own && rowTitle ? findRow(card, rowTitle) : null;
-  revealSetting(card, row, searchScroll());
+  window.scrollTo({ top: settingTop(card, row), behavior: searchScroll() });
   if (own) highlightCard(card);
   focusInPlace(resultFocus(id, card, row));
 }
@@ -688,9 +694,11 @@ function useLeaveGuard(): void {
  * holds every card is watched, not the card's parent: a card wrapped in its own form (the admin
  * password) has a parent that never grows while the cards above it load.
  *
- * A search result from another page (`search`) lands with focus too: on the result's row once
- * its card shows it, until then on the card's heading, as a nav link on this page does. The row
- * is named by its locale key, so a language switch later does not land again.
+ * A search result from another page (`search`) glides there once every card on the page has
+ * loaded: a glide begun sooner stops and starts again as each card grows from its placeholder.
+ * It lands with focus too: on the result's row once its card shows it, else on the card's
+ * heading, as a nav link on this page does. The row is named by its locale key, so a language
+ * switch later does not land again.
  */
 function useHashLanding(
   columnRef: RefObject<HTMLDivElement | null>,
@@ -710,13 +718,22 @@ function useHashLanding(
     let landed: Element | null = null;
     let onRow = false;
     let tinted = false;
+    // Where the page last scrolled to: a scroll to the same place would start a glide over.
+    let scrolledTo: number | null = null;
     const behavior = searched ? searchScroll() : "auto";
-    const observer = new ResizeObserver(() => {
+    const loadedBy = performance.now() + LOAD_WAIT_MS;
+    const land = () => {
+      const loading = column.querySelector("[data-section-loading]") !== null;
+      if (searched && loading && performance.now() < loadedBy) return;
       const card = shownCard(id);
       if (!card) return;
       const own = card.id === id;
       const row = own && rowKey ? findRow(card, rowTitle(rowKey)) : null;
-      revealSetting(card, row, behavior);
+      const top = settingTop(card, row);
+      if (top !== scrolledTo) {
+        scrolledTo = top;
+        window.scrollTo({ top, behavior });
+      }
       if (!searched) return;
       if (own && !tinted) {
         tinted = true;
@@ -726,14 +743,18 @@ function useHashLanding(
       focusInPlace(resultFocus(id, card, row));
       onRow = row !== null;
       landed = document.activeElement;
-    });
+    };
+    const observer = new ResizeObserver(land);
     const events = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
     const stop = () => {
       observer.disconnect();
       window.clearTimeout(timer);
+      window.clearTimeout(waited);
       for (const type of events) window.removeEventListener(type, stop);
     };
     const timer = window.setTimeout(stop, 5000);
+    // A page whose cards are still loading by then lands all the same.
+    const waited = searched ? window.setTimeout(land, LOAD_WAIT_MS) : undefined;
     for (const type of events) window.addEventListener(type, stop, { passive: true });
     observer.observe(column);
     return stop;
@@ -852,6 +873,17 @@ function SettingsContent({ page }: { page: SettingsPageId }): JSX.Element {
     wide ? SPY_OFFSET : SPY_OFFSET + CHIP_ROW_HEIGHT,
     sections,
   );
+  // The scroll spy renders this component again for each card a scroll passes. The cards stay
+  // the same elements, so React skips them and only the nav updates; rendering every card again
+  // there would drop frames from the scroll.
+  const cards = useMemo(
+    () =>
+      sections.map((section) => {
+        const SectionCard = SECTION_CARDS[section.id];
+        return <SectionCard key={section.id} />;
+      }),
+    [sections],
+  );
   // A result on this page scrolls to it; one on another page opens that page at its card (the
   // hash), and the page lands on the row once the card has loaded (useHashLanding).
   const openResult = (result: SettingsResult, query: string) => {
@@ -885,10 +917,7 @@ function SettingsContent({ page }: { page: SettingsPageId }): JSX.Element {
           ref={columnRef}
         >
           {SHARED_SETTINGS_PAGES.has(page) ? <GeneralSettingsError /> : null}
-          {sections.map((section) => {
-            const SectionCard = SECTION_CARDS[section.id];
-            return <SectionCard key={section.id} />;
-          })}
+          {cards}
         </div>
       </div>
     </div>

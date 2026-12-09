@@ -62,16 +62,14 @@ function focusFieldFromAddon(e: React.MouseEvent<HTMLFieldSetElement>): void {
 }
 
 /**
- * `default`: the filled field every form uses. `ghost`: nothing behind it at rest, for a field
- * that sits in a toolbar or a tab row (the settings search): hover tints it, focus tints it and
- * draws a soft edge that blends with the fill rather than the ring grey, and the field's
+ * `default`: the filled field every form uses. `bare`: no frame or fill, for a field that sits in
+ * a tab row and marks its own focus (the settings search): on focus its icon darkens and its
  * shortcut key cap steps aside while you type.
  */
 const INPUT_GROUP_VARIANTS = {
   default:
     "border-field-border bg-field hover:bg-field-hover has-[input:focus-visible,textarea:focus-visible,[role=textbox]:focus-visible]:border-field-border-focus has-[input:focus-visible,textarea:focus-visible,[role=textbox]:focus-visible]:bg-field-focus",
-  ghost:
-    "border-transparent duration-200 hover:bg-field-hover has-[input:focus-visible,textarea:focus-visible,[role=textbox]:focus-visible]:border-foreground/12 has-[input:focus-visible,textarea:focus-visible,[role=textbox]:focus-visible]:bg-field has-[input:focus-visible]:*:data-[slot=input-group-addon]:text-foreground has-[input:focus-visible]:**:data-[slot=kbd]:hidden",
+  bare: "rounded-none border-0 has-[input:focus-visible]:*:data-[slot=input-group-addon]:text-foreground has-[input:focus-visible]:**:data-[slot=kbd]:hidden",
 } as const;
 
 export function InputGroup({

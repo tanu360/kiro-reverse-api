@@ -500,7 +500,12 @@ export function SectionQuery<T>({
   if (query.isPending) {
     return (
       <SettingsGroup id={id} title={title}>
-        <div aria-hidden="true" className={cn(SETTINGS_ROW_X, "flex flex-col gap-2 py-4")}>
+        {/* data-section-loading: a search result from another page waits for it to go. */}
+        <div
+          aria-hidden="true"
+          className={cn(SETTINGS_ROW_X, "flex flex-col gap-2 py-4")}
+          data-section-loading=""
+        >
           <Skeleton className="h-4 w-11/12" />
           <Skeleton className="h-4 w-3/5" />
           <Skeleton className="mt-1 h-6 w-2/5" />

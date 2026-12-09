@@ -10,7 +10,6 @@
   "search.clear": "Xóa tìm kiếm",
   "search.noResults": "Không có cài đặt nào khớp với “{query}”",
   "search.results_other": "{count} kết quả",
-  "search.context": "{context} · {excerpt}",
   "groups.requests": "Yêu cầu và phản hồi",
   "groups.models": "Model",
   "groups.connection": "Kết nối",

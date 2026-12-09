@@ -10,7 +10,6 @@
   "search.clear": "検索をクリア",
   "search.noResults": "「{query}」に一致する設定はありません",
   "search.results_other": "{count} 件",
-  "search.context": "{context} · {excerpt}",
   "groups.requests": "リクエストとレスポンス",
   "groups.models": "モデル",
   "groups.connection": "接続",
