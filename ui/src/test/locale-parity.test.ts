@@ -29,7 +29,7 @@ describe("locale parity", () => {
     expect([...LANGS]).toEqual(["en", "zh", "ja", "vi", "pt-BR"]);
   });
 
-  it("loads common, errors, ui and all eight feature namespaces in every language", () => {
+  it("loads common, errors, ui and all twelve feature namespaces in every language", () => {
     for (const ns of [
       "common",
       "errors",
@@ -37,11 +37,15 @@ describe("locale parity", () => {
       "overview",
       "accounts",
       "add-account",
+      "alerts",
       "requests",
       "api",
+      "proxy-pool",
       "settings",
       "backups",
       "auth",
+      "user-auth",
+      "user-panel",
     ]) {
       for (const lang of LANGS) expect(catalog[ns]?.[lang], `${ns} ${lang}`).toBeDefined();
     }

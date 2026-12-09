@@ -96,7 +96,7 @@ describe("Chinese copy", () => {
   it("keeps the glossary terms: API Key, Kiro Profile, 刷新 Token, 管理员密码", () => {
     const bad = zh
       .filter(([, text]) =>
-        /API ?key|Api Key|(?<![A-Za-z])(?<!API )Key(?![a-z])|管理密码|刷新令牌|(?<!Kiro )Profile/.test(
+        /API ?key|Api Key|API\s*密钥|(?<![A-Za-z])(?<!API )Key(?![a-z])|管理密码|刷新令牌|(?<!Kiro )Profile/.test(
           text,
         ),
       )
@@ -131,7 +131,9 @@ describe("Japanese copy", () => {
 
   it("keeps the glossary terms: サインイン, API キー, アカウント", () => {
     const bad = ja
-      .filter(([, text]) => /ログイン|ログアウト|API ?Key|APIキー|アカウント数ー|口座/.test(text))
+      .filter(([, text]) =>
+        /ログイン|ログアウト|API ?Key|APIキー|アカウント数ー|口座|\bBAN\b/.test(text),
+      )
       .map(([key]) => key);
     expect(bad).toEqual([]);
   });
@@ -162,7 +164,7 @@ describe("Portuguese copy", () => {
   it("keeps the glossary terms: requisição, habilitar/desabilitar, perfil do Kiro", () => {
     const bad = pt
       .filter(([, text]) =>
-        /solicitaç|\b(?:des)?ativ(?:ar|ad[ao]s?)\b|\bperf(?:il|is) Kiro\b/i.test(text),
+        /solicitaç|\b(?:des)?ativ(?:ar|ad[ao]s?|e|em|ando)\b|\bperf(?:il|is) Kiro\b/i.test(text),
       )
       .map(([key]) => key);
     expect(bad).toEqual([]);
