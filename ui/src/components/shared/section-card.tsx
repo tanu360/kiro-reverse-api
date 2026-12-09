@@ -72,7 +72,13 @@ export function SectionCard({
   return (
     <Card
       aria-labelledby={headingId}
-      className={cn("@container min-w-0 scroll-mt-20", className)}
+      // `data-highlighted`: a jump to the card (the settings search) tints its edge for a moment
+      // in the focus grey, then lets it fade back.
+      className={cn(
+        "@container min-w-0 scroll-mt-20 transition-[border-color] duration-700 data-highlighted:duration-200",
+        danger ? "data-highlighted:border-destructive/72" : "data-highlighted:border-ring",
+        className,
+      )}
       data-slot="section-card"
       divided
       id={id}
@@ -84,8 +90,9 @@ export function SectionCard({
         <CardHeader icon={icon} iconTone={danger ? "danger" : "default"}>
           <CardHeading>
             <div className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              {/* A jump to the card focuses its heading; the heading is no control, so no ring. */}
               <CardTitle
-                className={cn(danger && "text-destructive-foreground")}
+                className={cn("outline-none", danger && "text-destructive-foreground")}
                 id={headingId}
                 render={(props) => <h2 {...props} />}
               >

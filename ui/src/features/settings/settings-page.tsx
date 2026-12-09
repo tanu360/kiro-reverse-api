@@ -1,7 +1,12 @@
-import { ServerIcon, ShieldIcon, SlidersHorizontalIcon } from "@hugeicons/core-free-icons";
+import {
+  Search01Icon,
+  ServerIcon,
+  ShieldIcon,
+  SlidersHorizontalIcon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
-import { useBlocker, useNavigate } from "@tanstack/react-router";
+import { useBlocker, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   type ComponentType,
   type JSX,
@@ -9,16 +14,19 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { useConfirm } from "@/components/shared/confirm-dialog";
 import { ErrorState } from "@/components/shared/error-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusDot } from "@/components/shared/status-dot";
 import { StatusTabs } from "@/components/shared/table-toolbar";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -30,7 +38,9 @@ import {
 } from "@/components/ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
 import { ProxyPoolCard } from "@/features/proxy-pool/proxy-pool-card";
+import { useKeyShortcut } from "@/hooks/use-key-shortcut";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { prefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { accountHealthQuery } from "@/lib/api/account-health";
 import { alertsQuery } from "@/lib/api/alerts";
 import { metricsQuery } from "@/lib/api/metrics";
@@ -42,6 +52,8 @@ import { twoFactorQuery } from "@/lib/api/two-factor";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { UnsavedChangesProvider, useIsDirty, useUnsavedChanges } from "./lib/unsaved";
+import type { SettingsResult } from "./search/search";
+import { PhoneSettingsSearch, SettingsSearch } from "./search/settings-search";
 import { AdminPasswordCard } from "./sections/admin-password-card";
 import { AlertsCard } from "./sections/alerts-card";
 import { AutoContinueCard } from "./sections/auto-continue-card";
@@ -167,17 +179,103 @@ function sectionInView(offset: number, sections: readonly SettingsSection[]): Se
   return current;
 }
 
-/** Scrolls to a card and moves focus to its heading, so the next Tab goes into the card. */
-function goToSection(id: SectionId): void {
+/** The card a link to `id` shows: the card, or the shared load error while that hides it. */
+function shownCard(id: SectionId): HTMLElement | null {
   const anchor = document.getElementById(id);
-  // A card hidden by the shared load error sends you to that error instead.
-  const card = anchor && !isShown(anchor) ? document.getElementById(GENERAL_ERROR_ID) : anchor;
-  if (!card) return;
-  card.scrollIntoView({ block: "start" });
-  // A loading or failed card has no heading yet; its placeholder takes focus instead.
-  const target = document.getElementById(`${id}-title`) ?? card;
+  return anchor && !isShown(anchor) ? document.getElementById(GENERAL_ERROR_ID) : anchor;
+}
+
+/** Focuses an element that is not a control (a heading, a title), without scrolling. */
+function focusInPlace(target: HTMLElement): void {
   if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
   target.focus({ preventScroll: true });
+}
+
+/** The heading of a card; a loading or failed card has none yet, so the card itself. */
+function cardHeading(id: SectionId, card: HTMLElement): HTMLElement {
+  return document.getElementById(`${id}-title`) ?? card;
+}
+
+/** Scrolls to a card and moves focus to its heading, so the next Tab goes into the card. */
+function goToSection(id: SectionId): void {
+  const card = shownCard(id);
+  if (!card) return;
+  card.scrollIntoView({ block: "start" });
+  focusInPlace(cardHeading(id, card));
+}
+
+/** The row of a card that shows `title` (a settings search result), or null. */
+function findRow(card: HTMLElement, title: string): HTMLElement | null {
+  for (const row of card.querySelectorAll<HTMLElement>('[data-slot="settings-row"]')) {
+    const heading = row.querySelector("[data-row-title]");
+    if (heading?.textContent?.trim() === title) return row;
+  }
+  return null;
+}
+
+/** A search result's jump glides there; a deep link on a fresh load, or reduced motion, jumps. */
+function searchScroll(): ScrollBehavior {
+  return prefersReducedMotion() ? "auto" : "smooth";
+}
+
+/**
+ * Brings a card to the top, as a nav link does, or a row of it to the middle when the card is
+ * taller than the window. The card's top stays above the scroll-spy line, so the nav marks it.
+ * One scroll to the end place, so a smooth one never stops at the card on its way to the row.
+ */
+function revealSetting(card: HTMLElement, row: HTMLElement | null, behavior: ScrollBehavior): void {
+  const margin = Number.parseFloat(getComputedStyle(card).scrollMarginTop) || 0;
+  let top = card.getBoundingClientRect().top + window.scrollY - margin;
+  if (row) {
+    const box = row.getBoundingClientRect();
+    if (box.bottom + window.scrollY - top > window.innerHeight) {
+      top = box.top + window.scrollY + box.height / 2 - window.innerHeight / 2;
+    }
+  }
+  window.scrollTo({ top, behavior });
+}
+
+/** How long a card a search result lands on keeps its tinted edge (SectionCard). */
+const HIGHLIGHT_MS = 2000;
+let highlight: { card: HTMLElement; timer: number } | null = null;
+
+/** Tints a card's edge for a moment; a newer result takes the tint over. */
+function highlightCard(card: HTMLElement): void {
+  if (highlight) {
+    window.clearTimeout(highlight.timer);
+    highlight.card.removeAttribute("data-highlighted");
+  }
+  card.setAttribute("data-highlighted", "");
+  const timer = window.setTimeout(() => {
+    card.removeAttribute("data-highlighted");
+    highlight = null;
+  }, HIGHLIGHT_MS);
+  highlight = { card, timer };
+}
+
+/**
+ * Where focus goes for a search result, without a ring: the row's title, else the card's
+ * heading. Screen readers name the setting, and the next Tab reaches its control.
+ */
+function resultFocus(id: SectionId, card: HTMLElement, row: HTMLElement | null): HTMLElement {
+  const title = row?.querySelector<HTMLElement>("[data-row-title]");
+  if (title) return title;
+  return card.id === id ? cardHeading(id, card) : card;
+}
+
+/**
+ * Goes to a search result on this page: the card's edge tinted, its row in view, or the card at
+ * the top when the row is not there (a whole-card result, a row the card shows only in some
+ * states). A card hidden by the shared load error sends you to that error.
+ */
+function goToSetting(id: SectionId, rowTitle: string | undefined): void {
+  const card = shownCard(id);
+  if (!card) return;
+  const own = card.id === id;
+  const row = own && rowTitle ? findRow(card, rowTitle) : null;
+  revealSetting(card, row, searchScroll());
+  if (own) highlightCard(card);
+  focusInPlace(resultFocus(id, card, row));
 }
 
 /** The card on this page a deep link names (/settings/server#settings-alerts), or null. */
@@ -391,10 +489,15 @@ function SectionNav({
   wide,
   page,
   sections,
+  active,
+  pin,
 }: {
   wide: boolean;
   page: SettingsPageId;
   sections: readonly SettingsSection[];
+  /** The section the nav marks, and how a jump marks one (useActiveSection). */
+  active: SectionId;
+  pin: (id: SectionId) => void;
 }): JSX.Element {
   const { t } = useT("settings");
   const unsaved = useUnsavedChanges();
@@ -439,10 +542,6 @@ function SectionNav({
         promptFilter.rules.some((rule) => rule.enabled)
       : undefined,
   };
-  const [active, pin] = useActiveSection(
-    wide ? SPY_OFFSET : SPY_OFFSET + CHIP_ROW_HEIGHT,
-    sections,
-  );
   const listRef = useRef<HTMLDivElement>(null);
 
   // In the chip row, scroll the active chip into view without scrolling the page: when the
@@ -588,18 +687,45 @@ function useLeaveGuard(): void {
  * few seconds pass, every growth of the column brings the card back to the top. The column that
  * holds every card is watched, not the card's parent: a card wrapped in its own form (the admin
  * password) has a parent that never grows while the cards above it load.
+ *
+ * A search result from another page (`search`) lands with focus too: on the result's row once
+ * its card shows it, until then on the card's heading, as a nav link on this page does. The row
+ * is named by its locale key, so a language switch later does not land again.
  */
 function useHashLanding(
   columnRef: RefObject<HTMLDivElement | null>,
   sections: readonly SettingsSection[],
+  search: { row?: string } | undefined,
 ): void {
+  const { t } = useT("settings");
+  const rowTitle = useEffectEvent((key: string) => t(key));
+  const searched = search !== undefined;
+  const rowKey = search?.row;
   useEffect(() => {
     const id = hashSection(sections);
     const column = columnRef.current;
     if (!id || !column) return;
     if (typeof ResizeObserver === "undefined") return;
+    // Where landing put focus last; once focus is elsewhere, the reader has it.
+    let landed: Element | null = null;
+    let onRow = false;
+    let tinted = false;
+    const behavior = searched ? searchScroll() : "auto";
     const observer = new ResizeObserver(() => {
-      document.getElementById(id)?.scrollIntoView({ block: "start" });
+      const card = shownCard(id);
+      if (!card) return;
+      const own = card.id === id;
+      const row = own && rowKey ? findRow(card, rowTitle(rowKey)) : null;
+      revealSetting(card, row, behavior);
+      if (!searched) return;
+      if (own && !tinted) {
+        tinted = true;
+        highlightCard(card);
+      }
+      if (onRow || (landed && document.activeElement !== landed)) return;
+      focusInPlace(resultFocus(id, card, row));
+      onRow = row !== null;
+      landed = document.activeElement;
     });
     const events = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
     const stop = () => {
@@ -611,15 +737,85 @@ function useHashLanding(
     for (const type of events) window.addEventListener(type, stop, { passive: true });
     observer.observe(column);
     return stop;
-  }, [columnRef, sections]);
+  }, [columnRef, sections, searched, rowKey]);
 }
 
-/** Requests, Server, Security: the page tabs under the title, each its own route. */
-function PageTabs({ page }: { page: SettingsPageId }): JSX.Element {
+/**
+ * Requests, Server, Security: the page tabs under the title, each its own route, with the
+ * settings search at their end. On a phone the search is a button there, and its field takes the
+ * whole row while open. A result on another page arrives with the query, so the field keeps it.
+ */
+function PageTabs({
+  page,
+  onSelect,
+}: {
+  page: SettingsPageId;
+  onSelect: (result: SettingsResult, query: string) => void;
+}): JSX.Element {
   const { t } = useT("settings");
   const navigate = useNavigate();
+  const phone = !useMediaQuery("sm");
+  const arrived = useRouterState({ select: (state) => state.location.state.settingsSearch });
+  const [query, setQuery] = useState(() => arrived?.query ?? "");
+  const [searching, setSearching] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // "/" jumps to the search, as on the Accounts and Requests pages.
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
+  useKeyShortcut(["/"], (event) => {
+    event.preventDefault();
+    if (phone && !searching) {
+      setSearching(true);
+      return;
+    }
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  });
+  const select = (result: SettingsResult) => {
+    // The phone row folds back to the tabs before the page scrolls to the result.
+    if (phone) flushSync(() => setSearching(false));
+    onSelect(result, query);
+  };
+
+  if (phone && searching) {
+    return (
+      <PhoneSettingsSearch
+        inputRef={inputRef}
+        onCancel={() => {
+          setQuery("");
+          // Focus goes back to the search button the row came from.
+          flushSync(() => setSearching(false));
+          searchButtonRef.current?.focus();
+        }}
+        onQueryChange={setQuery}
+        onSelect={select}
+        query={query}
+      />
+    );
+  }
   return (
     <StatusTabs
+      end={
+        phone ? (
+          <Button
+            aria-keyshortcuts="/"
+            aria-label={t("search.label")}
+            onClick={() => setSearching(true)}
+            ref={searchButtonRef}
+            size="icon"
+            variant="quiet"
+          >
+            <HugeiconsIcon icon={Search01Icon} aria-hidden="true" />
+          </Button>
+        ) : (
+          <SettingsSearch
+            inputRef={inputRef}
+            onQueryChange={setQuery}
+            onSelect={select}
+            query={query}
+            variant="field"
+          />
+        )
+      }
       label={t("pages.label")}
       loading={false}
       // Leaving a page with unsaved edits asks first (useLeaveGuard), as any route change does.
@@ -643,21 +839,45 @@ const SETTINGS_PAGE_ICON = {
 
 function SettingsContent({ page }: { page: SettingsPageId }): JSX.Element {
   const { t } = useT("settings");
+  const navigate = useNavigate();
   useLeaveGuard();
   const sections = pageSections(page);
   const columnRef = useRef<HTMLDivElement>(null);
-  useHashLanding(columnRef, sections);
+  const landing = useRouterState({ select: (state) => state.location.state.settingsSearch });
+  useHashLanding(columnRef, sections, landing);
   // The nav becomes a column only from xl: at lg the app sidebar is already open, and a third
   // column would leave the cards too narrow for their rows.
   const wide = useMediaQuery("xl");
+  const [active, pin] = useActiveSection(
+    wide ? SPY_OFFSET : SPY_OFFSET + CHIP_ROW_HEIGHT,
+    sections,
+  );
+  // A result on this page scrolls to it; one on another page opens that page at its card (the
+  // hash), and the page lands on the row once the card has loaded (useHashLanding).
+  const openResult = (result: SettingsResult, query: string) => {
+    const id = result.section.id;
+    if (result.page !== page) {
+      void navigate({
+        to: SETTINGS_PAGE_PATH[result.page],
+        hash: id,
+        // The page lands on the row itself (useHashLanding); the router's own jump to the hash
+        // would put the card's top back at the top after it.
+        hashScrollIntoView: false,
+        state: { settingsSearch: { query, row: result.rowKey } },
+      });
+      return;
+    }
+    pin(id);
+    goToSetting(id, result.rowKey ? t(result.rowKey) : undefined);
+  };
   return (
     <div className="flex min-w-0 flex-col gap-4 md:gap-6">
       <PageHeader description={t("description")} title={t("title")} />
-      <PageTabs page={page} />
+      <PageTabs onSelect={openResult} page={page} />
       {/* The nav column is as wide as the app sidebar's rows (232 px less its 8 px insets), so
           the two menus read as one: same rows, labels, gaps and width. */}
       <div className="flex min-w-0 flex-col gap-4 xl:grid xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:gap-10">
-        <SectionNav page={page} sections={sections} wide={wide} />
+        <SectionNav active={active} page={page} pin={pin} sections={sections} wide={wide} />
         {/* Capped, so on a wide screen a row's control stays near its label; a little wider
             from 2xl, so the column does not leave an empty band on the right only. */}
         <div

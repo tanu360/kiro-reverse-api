@@ -61,16 +61,33 @@ function focusFieldFromAddon(e: React.MouseEvent<HTMLFieldSetElement>): void {
   }
 }
 
+/**
+ * `default`: the filled field every form uses. `ghost`: nothing behind it at rest, for a field
+ * that sits in a toolbar or a tab row (the settings search): hover tints it, focus tints it and
+ * draws a soft edge that blends with the fill rather than the ring grey, and the field's
+ * shortcut key cap steps aside while you type.
+ */
+const INPUT_GROUP_VARIANTS = {
+  default:
+    "border-field-border bg-field hover:bg-field-hover has-[input:focus-visible,textarea:focus-visible,[role=textbox]:focus-visible]:border-field-border-focus has-[input:focus-visible,textarea:focus-visible,[role=textbox]:focus-visible]:bg-field-focus",
+  ghost:
+    "border-transparent duration-200 hover:bg-field-hover has-[input:focus-visible,textarea:focus-visible,[role=textbox]:focus-visible]:border-foreground/12 has-[input:focus-visible,textarea:focus-visible,[role=textbox]:focus-visible]:bg-field has-[input:focus-visible]:*:data-[slot=input-group-addon]:text-foreground has-[input:focus-visible]:**:data-[slot=kbd]:hidden",
+} as const;
+
 export function InputGroup({
   className,
   onMouseDown,
+  variant = "default",
   ...props
-}: React.ComponentProps<"fieldset">): React.ReactElement {
+}: React.ComponentProps<"fieldset"> & {
+  variant?: keyof typeof INPUT_GROUP_VARIANTS;
+}): React.ReactElement {
   // <fieldset> carries the group role natively.
   return (
     <fieldset
       className={cn(
-        "relative inline-flex w-full min-w-0 items-center rounded-lg border text-control text-foreground transition-[background-color,border-color] duration-150 hover:bg-field-hover has-[input:focus-visible,textarea:focus-visible]:has-[input[aria-invalid],textarea[aria-invalid]]:border-destructive/64 has-[textarea]:h-auto has-data-[align=block-end]:h-auto has-data-[align=block-start]:h-auto has-data-[align=block-end]:flex-col has-data-[align=block-start]:flex-col has-[input:focus-visible,textarea:focus-visible,[role=textbox]:focus-visible]:border-field-border-focus has-[input:focus-visible,textarea:focus-visible,[role=textbox]:focus-visible]:bg-field-focus has-[input[aria-invalid],textarea[aria-invalid]]:border-destructive/36 has-autofill:bg-foreground/4 has-[input:disabled,textarea:disabled]:opacity-64 dark:has-autofill:bg-foreground/8 has-data-[align=inline-start]:**:[[data-size=sm]_input]:ps-1.5 has-data-[align=inline-end]:**:[[data-size=sm]_input]:pe-1.5 *:[[data-slot=input-control],[data-slot=textarea-control]]:contents *:[[data-slot=input-control],[data-slot=textarea-control]]:before:hidden has-[[data-align=block-start],[data-align=block-end]]:**:[input]:h-auto has-data-[align=inline-start]:**:[input]:ps-2 has-data-[align=inline-end]:**:[input]:pe-2 has-data-[align=block-end]:**:[input]:pt-1.5 has-data-[align=block-start]:**:[input]:pb-1.5 **:[textarea]:min-h-20.5 **:[textarea]:resize-none **:[textarea]:py-[calc(--spacing(3)-1px)] **:[textarea]:max-sm:min-h-23.5 **:[textarea_button]:rounded-[calc(var(--radius-lg)-1px)] border-field-border bg-field",
+        "relative inline-flex w-full min-w-0 items-center rounded-lg border text-control text-foreground transition-[background-color,border-color] duration-150 has-[input:focus-visible,textarea:focus-visible]:has-[input[aria-invalid],textarea[aria-invalid]]:border-destructive/64 has-[textarea]:h-auto has-data-[align=block-end]:h-auto has-data-[align=block-start]:h-auto has-data-[align=block-end]:flex-col has-data-[align=block-start]:flex-col has-[input[aria-invalid],textarea[aria-invalid]]:border-destructive/36 has-autofill:bg-foreground/4 has-[input:disabled,textarea:disabled]:opacity-64 dark:has-autofill:bg-foreground/8 has-data-[align=inline-start]:**:[[data-size=sm]_input]:ps-1.5 has-data-[align=inline-end]:**:[[data-size=sm]_input]:pe-1.5 *:[[data-slot=input-control],[data-slot=textarea-control]]:contents *:[[data-slot=input-control],[data-slot=textarea-control]]:before:hidden has-[[data-align=block-start],[data-align=block-end]]:**:[input]:h-auto has-data-[align=inline-start]:**:[input]:ps-2 has-data-[align=inline-end]:**:[input]:pe-2 has-data-[align=block-end]:**:[input]:pt-1.5 has-data-[align=block-start]:**:[input]:pb-1.5 **:[textarea]:min-h-20.5 **:[textarea]:resize-none **:[textarea]:py-[calc(--spacing(3)-1px)] **:[textarea]:max-sm:min-h-23.5 **:[textarea_button]:rounded-[calc(var(--radius-lg)-1px)]",
+        INPUT_GROUP_VARIANTS[variant],
         className,
       )}
       data-slot="input-group"

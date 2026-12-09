@@ -118,16 +118,18 @@ const ROW_CONTROLS = [
   "button",
 ];
 
-/** Focuses the control of a settings row: its switch, select, chosen segment or field. */
-function focusRowControl(row: HTMLElement | null | undefined): void {
+/**
+ * Focuses the control of a settings row: its switch, select, chosen segment or field. A control
+ * that is off (a field under a switch that is off) is passed over, and a row's Learn more button
+ * is never its control. Nothing happens when no control takes focus (a status line).
+ */
+export function focusRowControl(row: HTMLElement | null | undefined): void {
   if (!row) return;
   for (const selector of ROW_CONTROLS) {
-    const control = [...row.querySelectorAll<HTMLElement>(selector)].find(
-      (element) => !element.closest('[data-slot="action-error"]'),
-    );
-    if (control) {
+    for (const control of row.querySelectorAll<HTMLElement>(selector)) {
+      if (control.closest('[data-slot="action-error"], [data-slot="info-hint"]')) continue;
       control.focus();
-      return;
+      if (control.ownerDocument.activeElement === control) return;
     }
   }
 }

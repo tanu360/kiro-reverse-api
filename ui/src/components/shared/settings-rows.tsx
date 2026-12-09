@@ -82,7 +82,10 @@ const COMPACT_TEXT_BASIS: Partial<Record<ControlWidth, string>> = {
   number: "basis-20",
 };
 
-/** A row title: a Label for the control when `htmlFor` is set, red in a danger row. */
+/**
+ * A row title: a Label for the control when `htmlFor` is set, red in a danger row. Marked
+ * data-row-title, so the settings search can find a row by the title it shows.
+ */
 export function SettingsRowTitle({
   htmlFor,
   id,
@@ -94,19 +97,25 @@ export function SettingsRowTitle({
   tone?: "default" | "danger";
   children: ReactNode;
 }): JSX.Element {
+  // A settings search result focuses the title; it is no control, so it shows no ring.
   const className = cn(
-    "font-medium text-sm/5",
+    "font-medium text-sm/5 outline-none",
     tone === "danger" ? "text-destructive-foreground" : "text-foreground",
   );
   if (htmlFor) {
     return (
-      <Label className={cn(className, "cursor-pointer")} htmlFor={htmlFor} id={id}>
+      <Label
+        className={cn(className, "cursor-pointer")}
+        data-row-title=""
+        htmlFor={htmlFor}
+        id={id}
+      >
         {children}
       </Label>
     );
   }
   return (
-    <span className={className} id={id}>
+    <span className={className} data-row-title="" id={id}>
       {children}
     </span>
   );
