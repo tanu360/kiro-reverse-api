@@ -11,7 +11,6 @@ import {
   type CSSProperties,
   createContext,
   type JSX,
-  type MouseEvent,
   type ReactNode,
   useCallback,
   useContext,
@@ -29,6 +28,7 @@ import {
   CommandCollection,
   CommandDialog,
   CommandDialogPopup,
+  CommandDialogTrigger,
   CommandEmpty,
   CommandFooter,
   CommandFooterPill,
@@ -39,6 +39,7 @@ import {
   CommandItem,
   CommandItemNote,
   CommandList,
+  createCommandDialogHandle,
 } from "@/components/ui/command";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
@@ -81,9 +82,8 @@ interface CommandGroupEntry {
 const PALETTE_GAP = 8;
 
 interface CommandMenuContextValue {
-  open: boolean;
-  /** Opens the palette from a trigger, which gets focus back when it closes. */
-  openFrom: (trigger: HTMLElement) => void;
+  /** Makes each trigger a Dialog trigger, which gets focus back when the palette closes. */
+  handle: ReturnType<typeof createCommandDialogHandle>;
   /** Each trigger registers its button, so the palette can hang under the one on screen. */
   register: (trigger: HTMLButtonElement) => () => void;
 }
@@ -118,14 +118,12 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
   const [query, setQuery] = useState("");
   const [active, setActive] = useState<CommandEntry | undefined>();
   const triggers = useRef(new Set<HTMLButtonElement>());
+  const [handle] = useState(createCommandDialogHandle);
   /*
-   * Where focus goes back when the palette is dismissed: the trigger that opened it, or what had
-   * focus when ⌘K opened it. The triggers are plain buttons, not Dialog triggers, so without this
-   * the dialog drops focus on the body. Running an entry clears it, as the command may move focus.
+   * Whether focus goes back on close, to the trigger that opened the palette or to what had focus
+   * when ⌘K opened it. Running an entry clears it, as the command may move focus.
    */
-  const opener = useRef<HTMLElement | null>(null);
-  const openRef = useRef(open);
-  openRef.current = open;
+  const returnFocus = useRef(true);
   const [anchor, setAnchor] = useState<CSSProperties>();
   const { toggle: togglePrivacy } = usePrivacy();
   const { theme, setTheme } = useTheme();
@@ -138,10 +136,6 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
       if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
       if (event.altKey || event.shiftKey) return;
       event.preventDefault();
-      if (!openRef.current) {
-        const active = document.activeElement;
-        opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
-      }
       setOpen((value) => !value);
     };
     document.addEventListener("keydown", onKeyDown);
@@ -176,9 +170,11 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
     return () => window.removeEventListener("resize", place);
   }, [open, place]);
 
-  // Each opening starts from an empty search.
+  // Each opening starts from an empty search and hands focus back when dismissed.
   useEffect(() => {
-    if (open) setQuery("");
+    if (!open) return;
+    setQuery("");
+    returnFocus.current = true;
   }, [open]);
 
   const groups = useMemo<CommandGroupEntry[]>(() => {
@@ -288,25 +284,20 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
       entry.run();
       return;
     }
-    opener.current = null;
+    returnFocus.current = false;
     setOpen(false);
     entry.run();
   };
 
-  const openFrom = useCallback((trigger: HTMLElement) => {
-    opener.current = trigger;
-    setOpen(true);
-  }, []);
-
-  const value = useMemo(() => ({ open, openFrom, register }), [open, openFrom, register]);
+  const value = useMemo(() => ({ handle, register }), [handle, register]);
 
   return (
     <CommandMenuContext.Provider value={value}>
       {children}
-      <CommandDialog onOpenChange={setOpen} open={open}>
+      <CommandDialog handle={handle} onOpenChange={setOpen} open={open}>
         <CommandDialogPopup
           aria-label={t("shell.search")}
-          finalFocus={() => (opener.current?.isConnected ? opener.current : false)}
+          finalFocus={() => returnFocus.current}
           style={anchor}
         >
           <Command
@@ -377,36 +368,36 @@ export function CommandMenuTrigger({
   className?: string;
 }): JSX.Element {
   const { t } = useT();
-  const { open, openFrom, register } = useCommandMenu();
+  const { handle, register } = useCommandMenu();
   const ref = useCallback(
     (trigger: HTMLButtonElement | null) => (trigger ? register(trigger) : undefined),
     [register],
   );
   const shared = {
-    "aria-expanded": open,
-    "aria-haspopup": "dialog" as const,
     "aria-keyshortcuts": "Meta+K Control+K",
     "aria-label": t("shell.search"),
-    onClick: (event: MouseEvent<HTMLButtonElement>) => openFrom(event.currentTarget),
+    handle,
     ref,
   };
 
   if (variant === "icon") {
     return (
-      <Button {...shared} className={className} size="icon" variant="quiet">
+      <CommandDialogTrigger
+        {...shared}
+        render={<Button className={className} size="icon" variant="quiet" />}
+      >
         <AnimatedIcon icon={Search01Icon} aria-hidden="true" />
-      </Button>
+      </CommandDialogTrigger>
     );
   }
 
   return (
-    <button
+    <CommandDialogTrigger
       {...shared}
       className={cn(
         "group focus-outline flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-field-border bg-field ps-3 pe-1.5 text-meta text-muted-foreground transition-[background-color,color] duration-150 ease-out hover:bg-field-hover hover:text-foreground aria-expanded:bg-field-hover aria-expanded:text-foreground pointer-coarse:h-10",
         className,
       )}
-      type="button"
     >
       <HugeiconsIcon icon={Search01Icon} aria-hidden="true" className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate text-start">{t("shell.search")}</span>
@@ -416,6 +407,6 @@ export function CommandMenuTrigger({
       >
         {isMac() ? "⌘" : "Ctrl"} K
       </Kbd>
-    </button>
+    </CommandDialogTrigger>
   );
 }

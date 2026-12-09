@@ -22,6 +22,13 @@ const OPEN_EASE = "ease-[cubic-bezier(0.2,0.8,0.2,1)]";
 
 export const CommandDialog: typeof CommandDialogPrimitive.Root = CommandDialogPrimitive.Root;
 
+export const CommandDialogTrigger: typeof CommandDialogPrimitive.Trigger =
+  CommandDialogPrimitive.Trigger;
+
+/** Ties triggers outside the dialog to it, so Base UI knows which one opened it and how. */
+export const createCommandDialogHandle: typeof CommandDialogPrimitive.createHandle =
+  CommandDialogPrimitive.createHandle;
+
 const CommandDialogPortal: typeof CommandDialogPrimitive.Portal = CommandDialogPrimitive.Portal;
 
 function CommandDialogBackdrop({
@@ -100,7 +107,11 @@ export function Command({
   );
 }
 
-/** The 60 px search row: a 20 px glass, the field at 16 px and Esc at the end. */
+/**
+ * The 60 px search row: a 20 px glass, the field at 16 px and Esc at the end. No autoFocus: the
+ * dialog focuses the field when opened by mouse or keyboard, and the popup itself when opened by
+ * touch, so a tap does not raise the on-screen keyboard over the list.
+ */
 export function CommandInput({
   className,
   escapeLabel = "Esc",
@@ -114,7 +125,6 @@ export function CommandInput({
       <HugeiconsIcon icon={Search01Icon} aria-hidden="true" className="size-5 shrink-0" />
       <AutocompletePrimitive.Input
         autoComplete="off"
-        autoFocus
         className={cn(
           "h-full w-full min-w-0 bg-transparent p-0 font-medium text-base text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground",
           className,

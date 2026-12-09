@@ -41,11 +41,19 @@ test.describe("app shell", () => {
   test("Ctrl+K opens the command menu and Enter runs the match", async ({ page }) => {
     await page.keyboard.press("Control+k");
     const input = page.getByRole("combobox", { name: "Search" });
-    await expect(input).toBeVisible();
+    await expect(input).toBeFocused();
     await input.fill("Backups");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/backups$/);
     await expect(input).toBeHidden();
+  });
+
+  test("clicking Search focuses the field and Escape returns to the trigger", async ({ page }) => {
+    const search = page.getByRole("button", { name: "Search" });
+    await search.click();
+    await expect(page.getByRole("combobox", { name: "Search" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(search).toBeFocused();
   });
 
   test("theme switch toggles html.dark", async ({ page }) => {
@@ -148,6 +156,17 @@ test.describe("app shell", () => {
       await expect
         .poll(async () => (await option.boundingBox())?.height ?? 0)
         .toBeGreaterThanOrEqual(40);
+    });
+
+    test("tapping Search opens the command menu without focusing the field", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const search = page.getByRole("button", { name: "Search" });
+      await search.tap();
+      await expect(page.getByRole("option").first()).toBeVisible();
+      // The popup holds focus, so a phone's keyboard stays down until the field is tapped.
+      await expect(page.getByRole("dialog", { name: "Search" })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(search).toBeFocused();
     });
   });
 
