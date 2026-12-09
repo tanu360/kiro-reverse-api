@@ -1,5 +1,5 @@
 {
-  "version": "4.3.1",
-  "changelog": "🔎 Settings has a search: type in the field beside the General, Server and Security tabs, or press /, to find any setting by its name or description, on any of the three pages. Picking a result glides there and briefly tints that card's edge. Dates, numbers and plurals now read right in every language, and the Chinese, Japanese, Vietnamese and Portuguese texts use one set of terms.",
+  "version": "4.3.2",
+  "changelog": "📱 On a phone, tapping search opens the command menu without the keyboard, so its pages, actions and languages show at once; the keyboard comes up when you tap the field. Settings search now matches setting names only, so a word that only a description holds no longer lists unrelated settings. Its field sits in the tab row with the tabs' underline, and a result on another settings page waits for that page to load before gliding to it.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
