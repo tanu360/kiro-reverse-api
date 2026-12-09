@@ -129,7 +129,7 @@
   "serverError.batchActionInvalid": "Esta ação não é suportada.",
   "serverError.thinkingFormatInvalid": "Escolha um formato de saída: reasoning_content, thinking ou think.",
   "serverError.updateVersion": "Só é possível instalar uma versão mais nova.",
-  "serverError.updateUnsupported": "Este servidor não consegue se atualizar. Atualize à mão.",
+  "serverError.updateUnsupported": "Este servidor não consegue se atualizar. Atualize manualmente.",
   "serverError.updateBusy": "Uma atualização já está sendo baixada, ou o servidor está reiniciando na nova versão.",
   "serverError.updateNotReady": "Nenhuma atualização está pronta para instalar. Baixe-a primeiro.",
   "serverError.accountRefreshFailed": "Não foi possível obter o uso da conta no Kiro.",

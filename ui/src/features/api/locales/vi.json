@@ -49,7 +49,7 @@
   "keys.resetting": "Đang đặt lại…",
   "keys.confirmDeleteTitle": "Xóa {name}?",
   "keys.confirmDeleteBody": "Các client dùng key này sẽ không thể gọi proxy nữa. Không thể hoàn tác thao tác này.",
-  "keys.lastEnabledKey": "Đây là khóa còn bật cuối cùng, trong khi khóa API là bắt buộc",
+  "keys.lastEnabledKey": "Đây là key đang bật cuối cùng, trong khi API key là bắt buộc",
   "keys.nothingToReset": "Không có mức sử dụng để đặt lại",
   "keys.requestsCount_other": "{n} yêu cầu thành công",
   "keys.lastUsedLabel": "Dùng lần cuối {time}",

@@ -16,7 +16,7 @@
   "weekly": "Semanal",
   "keepTitle": "Manter os mais recentes",
   "keepHint": "Mantenha de 1 a 200. Backups agendados mais antigos são excluídos.",
-  "scheduleOffHint": "Ative o Backup agendado para mudar isto.",
+  "scheduleOffHint": "Habilite o Backup agendado para mudar isto.",
   "lastRun": "Última execução {time}",
   "nextRun": "Próxima execução {time}",
   "neverRun": "Ainda não executado",

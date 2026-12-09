@@ -93,7 +93,7 @@
   "secretKeep": "Salvo. Deixe vazio para manter.",
   "removeSecret": "Remover o segredo salvo",
   "larkSigningSecret": "Segredo da assinatura",
-  "larkSigningSecretHint": "Ative a verificação de assinatura nas configurações de segurança do bot e cole o segredo mostrado lá.",
+  "larkSigningSecretHint": "Habilite a verificação de assinatura nas configurações de segurança do bot e cole o segredo mostrado lá.",
   "enabled": "Enviar alertas para este canal",
   "required": "Obrigatório.",
   "urlInvalid": "Informe uma URL http:// ou https://.",
