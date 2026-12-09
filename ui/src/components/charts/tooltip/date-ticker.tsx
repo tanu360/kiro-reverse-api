@@ -286,10 +286,15 @@ export function DateTicker({ currentIndex, labels, visible }: DateTickerProps) {
     return null;
   }
 
+  // Only split into two scrolling stacks when every label is two space-separated tokens
+  // ("Dec 9", "Dec 2026"); localized multi-word dates ("9 de dez.", "9 thg 12") and CJK
+  // ("12月9日") render whole in the compact ticker so nothing is truncated.
+  const canSplit = labels.every((label) => label.split(" ").length === 2);
+
   // Own feature scope: the ticker also renders outside chart roots.
   return (
     <LazyMotion features={domAnimation}>
-      {labels.length > COMPACT_TICKER_THRESHOLD ? (
+      {labels.length > COMPACT_TICKER_THRESHOLD || !canSplit ? (
         <DateTickerCompact currentIndex={currentIndex} labels={labels} />
       ) : (
         <DateTickerInner currentIndex={currentIndex} labels={labels} />

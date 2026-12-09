@@ -15,8 +15,8 @@ import {
   useState,
 } from "react";
 import { numberFormat } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { intFmt } from "./chart-formatters";
 import { useOptionalChartLegendHover } from "./chart-legend-hover";
 import { ShareBar } from "./share-bar";
 
@@ -286,10 +286,10 @@ interface LegendValueProps {
 export function LegendValue({
   className,
   showPercentage = false,
-  formatValue = intFmt,
-  formatPercentage = (p) =>
-    numberFormat(undefined, { style: "percent", maximumFractionDigits: 0 }).format(p / 100),
+  formatValue,
+  formatPercentage,
 }: LegendValueProps) {
+  const { lang } = useT();
   const { item, percentage } = useLegendItem();
   if (item.value === undefined) {
     return null;
@@ -302,9 +302,15 @@ export function LegendValue({
         className,
       )}
     >
-      <span>{formatValue(item.value)}</span>
+      <span>{formatValue ? formatValue(item.value) : numberFormat(lang).format(item.value)}</span>
       {showPercentage && item.maxValue ? (
-        <span className="font-normal text-muted-foreground">{formatPercentage(percentage)}</span>
+        <span className="font-normal text-muted-foreground">
+          {formatPercentage
+            ? formatPercentage(percentage)
+            : numberFormat(lang, { style: "percent", maximumFractionDigits: 0 }).format(
+                percentage / 100,
+              )}
+        </span>
       ) : null}
     </span>
   );

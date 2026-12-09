@@ -124,6 +124,7 @@ function Elapsed({
   started: number;
   format: (seconds: string) => string;
 }): JSX.Element {
+  const { lang } = useT();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 100);
@@ -131,7 +132,7 @@ function Elapsed({
   }, []);
   return (
     <span className="tabular-nums">
-      {format(formatDecimal(Math.max(0, now - started) / 1000, 1))}
+      {format(formatDecimal(Math.max(0, now - started) / 1000, 1, lang))}
     </span>
   );
 }
@@ -506,7 +507,7 @@ export function TestAccountDialog({
       append(
         model,
         "ok",
-        t("testLog.success", { email, seconds: formatDecimal(took, 1), reply: result.reply }),
+        t("testLog.success", { email, seconds: formatDecimal(took, 1, lang), reply: result.reply }),
       );
       append(
         model,
@@ -524,7 +525,11 @@ export function TestAccountDialog({
       const took = seconds();
       const reason = maskText(errorMessage(error, t));
       setRun(model, { kind: "err", seconds: took, reason });
-      append(model, "err", t("testLog.failed", { email, seconds: formatDecimal(took, 1), reason }));
+      append(
+        model,
+        "err",
+        t("testLog.failed", { email, seconds: formatDecimal(took, 1, lang), reason }),
+      );
     }
   };
 
@@ -708,7 +713,7 @@ export function TestAccountDialog({
               </span>
             ) : null}
             {median !== null ? (
-              <span>{t("test.summary.median", { seconds: formatDecimal(median, 1) })}</span>
+              <span>{t("test.summary.median", { seconds: formatDecimal(median, 1, lang) })}</span>
             ) : null}
             <span>{t("test.credits", { credits: formatCreditsExact(credits, lang) })}</span>
           </p>
@@ -789,7 +794,7 @@ export function TestAccountDialog({
                               started={item.started}
                             />
                           ) : item?.kind === "ok" || item?.kind === "err" ? (
-                            t("test.seconds", { seconds: formatDecimal(item.seconds, 1) })
+                            t("test.seconds", { seconds: formatDecimal(item.seconds, 1, lang) })
                           ) : (
                             <span className="text-muted-foreground">{EMPTY}</span>
                           )}

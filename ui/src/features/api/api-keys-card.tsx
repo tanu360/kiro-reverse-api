@@ -572,6 +572,7 @@ export function ApiKeysCard(): JSX.Element {
       ? undefined
       : disabledCount > 0
         ? t("keys.metaDisabled", {
+            count: disabledCount,
             total: formatNumber(list.length, lang),
             disabled: formatNumber(disabledCount, lang),
           })
@@ -1047,6 +1048,7 @@ function KeyMeasure({
   format: (value: number) => string;
   fading?: boolean;
 }): JSX.Element {
+  const { lang } = useT();
   const tone = limitTone(used, limit);
   const toned = LIMIT_TONE_TEXT[tone];
   return (
@@ -1069,7 +1071,7 @@ function KeyMeasure({
           {" "}
           <span className={cn("ms-1 font-medium", !toned && "text-info-foreground")}>
             {/* Floored, so a key short of its limit never reads 100%. */}
-            {formatFraction(flooredShare(used, limit), 0)}
+            {formatFraction(flooredShare(used, limit), 0, lang)}
           </span>
         </>
       ) : null}

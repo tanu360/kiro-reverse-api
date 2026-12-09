@@ -46,7 +46,7 @@ import { clearSession } from "@/lib/auth/session";
 import { saveBlob } from "@/lib/download";
 import { formatBytes, formatDateTime } from "@/lib/format";
 import { useT } from "@/lib/i18n";
-import { isNotABackupMessage, listMeta, MAX_UPLOAD_BYTES, manualNote } from "./backup-model";
+import { isNotABackupError, listMeta, MAX_UPLOAD_BYTES, manualNote } from "./backup-model";
 import {
   type BackupAction,
   type BackupRowActions,
@@ -379,7 +379,7 @@ export function BackupsPage(): JSX.Element {
     } catch (error) {
       // A file that is not a backup fails the same way every time: no Try again.
       setFailure(
-        isApiError(error) && isNotABackupMessage(error.serverMessage)
+        isApiError(error) && isNotABackupError(error)
           ? {
               action: "upload",
               error: t("notABackupBody", { detail: error.serverMessage.trim() }),

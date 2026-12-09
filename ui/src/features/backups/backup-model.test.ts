@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ApiError } from "@/lib/api/errors";
 import type { BackupEntry } from "@/lib/api/types";
 import { formatBytes, formatDateTime } from "@/lib/format";
 import { type Lang, type TParams, translate } from "@/lib/i18n";
@@ -6,7 +7,7 @@ import {
   accountsCell,
   backupKind,
   clampKeep,
-  isNotABackupMessage,
+  isNotABackupError,
   keepMax,
   kindLabel,
   kindTone,
@@ -257,20 +258,49 @@ describe("listMeta", () => {
   });
 });
 
-describe("isNotABackupMessage", () => {
-  it("matches the server's parse and format errors for an uploaded file", () => {
-    expect(isNotABackupMessage("backup content is not valid JSON")).toBe(true);
-    expect(isNotABackupMessage("unsupported backup format: expected kiro-proxy-backup")).toBe(true);
-    expect(isNotABackupMessage("unsupported backup version: 7")).toBe(true);
-    expect(isNotABackupMessage("backup schema mismatch: missing password")).toBe(true);
-    expect(isNotABackupMessage(" backup JSON parse failed: unexpected end ")).toBe(true);
-    expect(isNotABackupMessage("credential 2 missing id")).toBe(true);
+describe("isNotABackupError", () => {
+  it("matches the server's parse and format codes for an uploaded file", () => {
+    for (const code of [
+      "backup_invalid_json",
+      "backup_unsupported_format",
+      "backup_unsupported_version",
+      "backup_schema_mismatch",
+    ]) {
+      expect(
+        isNotABackupError(
+          new ApiError({
+            status: 400,
+            serverMessage: "arbitrary reworded text",
+            body: { code, error: "arbitrary reworded text" },
+          }),
+        ),
+      ).toBe(true);
+    }
   });
 
-  it("leaves other failures alone", () => {
-    expect(isNotABackupMessage("pre-restore snapshot failed: disk full")).toBe(false);
-    expect(isNotABackupMessage("backup not found: abc")).toBe(false);
-    expect(isNotABackupMessage("")).toBe(false);
+  it("leaves other codes, uncoded errors, and non-ApiErrors alone", () => {
+    expect(
+      isNotABackupError(
+        new ApiError({
+          status: 500,
+          serverMessage: "pre-restore snapshot failed: disk full",
+          body: { code: "backup_upload_failed", error: "pre-restore snapshot failed: disk full" },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isNotABackupError(
+        new ApiError({
+          status: 404,
+          serverMessage: "backup not found: abc",
+          body: { code: "backup_not_found", error: "backup not found: abc" },
+        }),
+      ),
+    ).toBe(false);
+    expect(isNotABackupError(new ApiError({ status: 400, serverMessage: "bad request" }))).toBe(
+      false,
+    );
+    expect(isNotABackupError(new Error("backup_invalid_json"))).toBe(false);
   });
 });
 

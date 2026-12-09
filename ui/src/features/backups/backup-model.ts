@@ -1,4 +1,4 @@
-import { serverDataText } from "@/lib/api/server-errors";
+import { serverDataText, serverErrorCode } from "@/lib/api/server-errors";
 import type { BackupCadence, BackupEntry, BackupSchedule } from "@/lib/api/types";
 import { EMPTY, formatBytes, formatDateTime, formatNumber } from "@/lib/format";
 import type { Lang, TFunction, TParams } from "@/lib/i18n";
@@ -225,21 +225,18 @@ export function accountsCell(
   return { text: formatNumber(entry.accountCnt, lang) };
 }
 
-// Server messages (config/backup.go parseBackupData) for a file that is not a usable backup.
-const NOT_A_BACKUP = [
-  /^backup content is not valid JSON$/i,
-  /^backup JSON parse failed\b/i,
-  /^unsupported backup format\b/i,
-  /^backup envelope parse failed\b/i,
-  /^unsupported backup version\b/i,
-  /^backup schema mismatch\b/i,
-  /^credential \d+ missing id$/i,
-];
+// Server error codes (config/backup.go parseBackupData) for a file that is not a usable backup.
+const NOT_A_BACKUP_CODES = new Set([
+  "backup_invalid_json",
+  "backup_unsupported_format",
+  "backup_unsupported_version",
+  "backup_schema_mismatch",
+]);
 
 /** True when the server rejected an uploaded file because it is not a Kiro Proxy backup. */
-export function isNotABackupMessage(message: string): boolean {
-  const text = message.trim();
-  return NOT_A_BACKUP.some((pattern) => pattern.test(text));
+export function isNotABackupError(error: unknown): boolean {
+  const code = serverErrorCode(error);
+  return code !== null && NOT_A_BACKUP_CODES.has(code);
 }
 
 const MARKER = "\u0000";

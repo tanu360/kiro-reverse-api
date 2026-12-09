@@ -62,23 +62,23 @@ export function TokenCell({
           />
         }
       >
-        <span className="font-medium">{total === 0 ? "0" : formatCompact(total)}</span>
+        <span className="font-medium">{total === 0 ? "0" : formatCompact(total, lang)}</span>
         <span className="flex min-w-0 max-w-full items-center gap-1 whitespace-nowrap text-meta text-muted-foreground leading-none">
           <span className="sr-only">{t("tokens.in")}</span>
-          <span>{formatCompact(inTokens)}</span>
+          <span>{formatCompact(inTokens, lang)}</span>
           <HugeiconsIcon
             aria-hidden="true"
             className="size-3 shrink-0 text-muted-foreground/70"
             icon={ArrowRight02Icon}
           />
           <span className="sr-only">{t("tokens.out")}</span>
-          <span>{formatCompact(outTokens)}</span>
+          <span>{formatCompact(outTokens, lang)}</span>
           {hasCache ? (
             <span className="ms-1.5 flex min-w-0 items-center gap-1">
               <span className="sr-only">
                 {cacheReadTokens > 0
-                  ? t("tokens.cached", { n: formatCompact(cacheReadTokens) })
-                  : t("tokens.toCache", { n: formatCompact(cacheWriteTokens) })}
+                  ? t("tokens.cached", { n: formatCompact(cacheReadTokens, lang) })
+                  : t("tokens.toCache", { n: formatCompact(cacheWriteTokens, lang) })}
               </span>
               <HugeiconsIcon
                 aria-hidden="true"
@@ -86,7 +86,7 @@ export function TokenCell({
                 icon={cacheReadTokens > 0 ? DatabaseIcon : DatabaseAddIcon}
               />
               <span aria-hidden="true" className="min-w-0 truncate">
-                {formatCompact(cacheReadTokens > 0 ? cacheReadTokens : cacheWriteTokens)}
+                {formatCompact(cacheReadTokens > 0 ? cacheReadTokens : cacheWriteTokens, lang)}
               </span>
             </span>
           ) : null}

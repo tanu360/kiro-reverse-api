@@ -36,7 +36,7 @@ export function StatisticsSection({ account }: { account: Account }): JSX.Elemen
   const stats: StatStripItem[] = [
     { label: t("detail.requests"), value: formatNumber(account.requestCount, lang) },
     { label: t("detail.errors"), value: formatNumber(account.errorCount, lang) },
-    { label: t("detail.totalTokens"), value: formatCompact(account.totalTokens) },
+    { label: t("detail.totalTokens"), value: formatCompact(account.totalTokens, lang) },
     {
       label: t("detail.totalCredits"),
       value: (

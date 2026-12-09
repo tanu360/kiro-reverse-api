@@ -78,13 +78,13 @@ function familiesOf(models: readonly string[], t: TFunction): Family[] {
 
 /** A model's latest run at the end of its option: the time, Failed, Running or Queued. */
 function RunHint({ run }: { run: PickerRun | undefined }): JSX.Element | null {
-  const { t } = useT("accounts");
+  const { t, lang } = useT("accounts");
   if (!run) return null;
   if (run.kind === "ok") {
     return (
       <span className="inline-flex items-center gap-1 text-success-foreground tabular-nums">
         <HugeiconsIcon aria-hidden="true" className="size-3.5" icon={CircleCheckIcon} />
-        {t("test.seconds", { seconds: formatDecimal(run.seconds, 1) })}
+        {t("test.seconds", { seconds: formatDecimal(run.seconds, 1, lang) })}
       </span>
     );
   }

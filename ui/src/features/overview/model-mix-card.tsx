@@ -329,7 +329,7 @@ export function ModelMixPanel({
         header: t("modelMix.credits"),
         align: "end",
         className: "w-px whitespace-nowrap",
-        cell: (row, index) => focus(index, "font-medium", formatCredits(row.item.credits)),
+        cell: (row, index) => focus(index, "font-medium", formatCredits(row.item.credits, 2, lang)),
       },
     ];
   }, [t, lang, nameHeader, renderName]);
@@ -349,7 +349,7 @@ export function ModelMixPanel({
           </div>
           <div className="flex min-w-0 flex-col gap-0.5">
             <dt className="text-muted-foreground">{t("modelMix.credits")}</dt>
-            <dd className="tabular-nums">{formatCredits(row.item.credits)}</dd>
+            <dd className="tabular-nums">{formatCredits(row.item.credits, 2, lang)}</dd>
           </div>
           <div className="col-span-2 flex min-w-0 flex-col gap-0.5">
             <dt className="text-muted-foreground">{t("modelMix.tokens")}</dt>

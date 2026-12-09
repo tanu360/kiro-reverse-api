@@ -171,7 +171,10 @@ export function UpdateCheckProvider({ children }: { children: ReactNode }): JSX.
             if (!mountedRef.current) return;
             showResult("failed");
             announce(
-              `${tRef.current("shell.update.checkFailed")} ${tRef.current("shell.update.checkFailedDetail")}`,
+              tRef.current("text.joinSentences", {
+                first: tRef.current("shell.update.checkFailed"),
+                second: tRef.current("shell.update.checkFailedDetail"),
+              }),
               { assertive: true },
             );
           },

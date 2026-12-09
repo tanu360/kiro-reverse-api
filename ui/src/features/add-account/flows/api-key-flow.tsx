@@ -203,11 +203,7 @@ export function ApiKeyFlow(): JSX.Element {
       <ApiKeyRegionField
         disabled={pending}
         error={errors.region}
-        hint={
-          <>
-            {t("apikey.regionHint")} <Code>|region</Code>
-          </>
-        }
+        hint={fillNodes(t("apikey.regionHint"), { suffix: <Code>|region</Code> })}
         onChange={setRegion}
         regions={regions}
         triggerRef={regionRef}

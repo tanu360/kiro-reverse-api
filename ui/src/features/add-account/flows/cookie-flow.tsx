@@ -25,6 +25,9 @@ import { useFocusAfter } from "../focus";
 import { type CookieProvider, reloginCookieProvider } from "../lib/relogin-method";
 import { useReloginFlow } from "../relogin";
 
+/** Where Kiro's web dashboard displays the RefreshToken cookie. */
+const KIRO_USAGE_URL = "https://app.kiro.dev/account/usage";
+
 /** Kiro web cookie: the RefreshToken cookie of app.kiro.dev, a social sign-in. */
 export function CookieFlow(): JSX.Element {
   const { t } = useT("add-account");
@@ -77,9 +80,8 @@ export function CookieFlow(): JSX.Element {
     }
   };
 
-  const link = t("cookie.link");
   // The site's origin, where DevTools lists its cookies.
-  const host = link.replace(/^(https?:\/\/[^/]+).*$/, "$1");
+  const host = KIRO_USAGE_URL.replace(/^(https?:\/\/[^/]+).*$/, "$1");
   const items = [
     { value: "Google", label: t("cookie.google") },
     { value: "Github", label: t("cookie.github") },
@@ -91,15 +93,13 @@ export function CookieFlow(): JSX.Element {
         <li>
           {fillNodes(t("cookie.step1"), {
             link: (
-              <GuideLink href={link} logo={<KiroLogo className="size-4" />}>
-                {link.replace(/^https:\/\//, "")}
+              <GuideLink href={KIRO_USAGE_URL} logo={<KiroLogo className="size-4" />}>
+                {KIRO_USAGE_URL.replace(/^https:\/\//, "")}
               </GuideLink>
             ),
           })}
         </li>
-        <li>
-          {t("cookie.step2")} <Code>{host}</Code>
-        </li>
+        <li>{fillNodes(t("cookie.step2"), { host: <Code>{host}</Code> })}</li>
         <li>{fillNodes(t("cookie.step3"), { name: <Code>RefreshToken</Code> })}</li>
       </FlowGuide>
       <FormField label={t("cookie.provider")}>

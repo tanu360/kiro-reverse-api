@@ -173,7 +173,7 @@ function trialHint(account: Account, t: ReturnType<typeof useT>["t"]): string | 
   const expiry = trialExpiry(account.trialExpiresAt, Date.now());
   if (expiry?.kind === "expired") return t("trialExpired");
   if (expiry?.kind === "today") return t("trialToday");
-  if (expiry?.kind === "days") return t("trialDays", { days: expiry.days });
+  if (expiry?.kind === "days") return t("trialDays", { count: expiry.days, days: expiry.days });
   return undefined;
 }
 
@@ -466,7 +466,7 @@ export function UsageMeter({
           </span>
         </span>
         <span className="shrink-0 text-muted-foreground tabular-nums">
-          {formatFraction(pct / 100, 0)}
+          {formatFraction(pct / 100, 0, lang)}
         </span>
       </div>
       <MeterTrack>

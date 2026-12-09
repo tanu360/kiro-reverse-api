@@ -8,7 +8,7 @@ import { StatusDot } from "@/components/shared/status-dot";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Badge } from "@/components/ui/badge";
 import type { RequestRecord } from "@/lib/api/types";
-import { EMPTY, formatDateTime } from "@/lib/format";
+import { EMPTY, formatDateTime, formatItems } from "@/lib/format";
 import { type TFunction, useT } from "@/lib/i18n";
 import { useDisplayEmail } from "@/lib/privacy";
 import { cn } from "@/lib/utils";
@@ -255,16 +255,17 @@ function ErrorCell({
  * ("Request details, <time>"): the model, the outcome and, where accounts show, the account.
  */
 export function useRequestSummary(accounts = true): (record: RequestRecord) => string {
-  const { t } = useT("requests");
+  const { t, lang } = useT("requests");
   const displayEmail = useDisplayEmail();
   return (record) =>
-    [
-      record.model,
-      record.success ? t("ok") : `${t("fail")}${record.status ? ` ${record.status}` : ""}`,
-      accounts ? displayEmail(record.email, record.accountId) : "",
-    ]
-      .filter(Boolean)
-      .join(", ");
+    formatItems(
+      [
+        record.model,
+        record.success ? t("ok") : `${t("fail")}${record.status ? ` ${record.status}` : ""}`,
+        accounts ? displayEmail(record.email, record.accountId) : "",
+      ].filter(Boolean),
+      lang,
+    );
 }
 
 /**

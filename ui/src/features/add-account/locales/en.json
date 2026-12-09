@@ -144,9 +144,8 @@
 
   "cookie.howToGet": "How to get the refresh token",
   "cookie.step1": "Sign in at {link}",
-  "cookie.step2": "Right-click the page → Inspect → Application → Cookies →",
+  "cookie.step2": "Right-click the page → Inspect → Application → Cookies → {host}",
   "cookie.step3": "Copy the value of the cookie named {name}",
-  "cookie.link": "https://app.kiro.dev/account/usage",
   "cookie.provider": "Provider",
   "cookie.google": "Google",
   "cookie.github": "GitHub",
@@ -157,7 +156,7 @@
   "apikey.help": "Kiro API keys never expire and skip OAuth refresh. Requests go to the Kiro CLI runtime in the key's region.",
   "apikey.keysLabel": "Kiro API keys",
   "apikey.keysHint": "One per line. Add a region to a key with {example}",
-  "apikey.regionHint": "Used for keys without a region suffix:",
+  "apikey.regionHint": "Used for keys without a region suffix: {suffix}",
   "apikey.keyMissing": "Enter at least one Kiro API key.",
   "apikey.regionUnsupported": "Kiro API keys work in {regions} only, not {region}.",
 
