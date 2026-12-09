@@ -421,7 +421,7 @@ A chave fica guardada como a senha de administrador, no `kiro.db`; os códigos d
 
 ## 📈 Métricas do Prometheus
 
-**Configurações → Métricas do Prometheus** serve `GET /metrics` no formato de texto do Prometheus. Fica desligado por padrão; ao ligar, um bearer token é gerado e aparece no card com um job de scrape pronto para o `prometheus.yml`. Sem o token o endpoint responde 401 e, desligado, 404. **Novo token** troca o token na hora.
+**Configurações → Métricas do Prometheus** serve `GET /metrics` no formato de texto do Prometheus. Fica desligado por padrão; ao ligar, um bearer token é gerado e aparece no card com um job de scrape pronto para o `prometheus.yml`. Sem o token o endpoint responde 401. Desligado, `/metrics` é um caminho que o servidor não tem: o navegador vê a página 404 do painel, e um scraper recebe um 404 simples. **Novo token** troca o token na hora.
 
 | Métrica | Tipo | Rótulos |
 | ------- | ---- | ------- |

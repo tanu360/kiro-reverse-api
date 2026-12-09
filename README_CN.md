@@ -421,7 +421,7 @@ Kiro 没有 JSON 模式，因此代理会要求模型输出 JSON，去掉代码�
 
 ## 📈 Prometheus 指标
 
-「**设置 → Prometheus 指标**」以 Prometheus 文本格式提供 `GET /metrics`。默认关闭；开启时会生成一个 Bearer Token，卡片中显示该 Token 和现成的 `prometheus.yml` 抓取配置。没有 Token 时返回 401，关闭时返回 404。「**生成新 Token**」会立即替换 Token。
+「**设置 → Prometheus 指标**」以 Prometheus 文本格式提供 `GET /metrics`。默认关闭；开启时会生成一个 Bearer Token，卡片中显示该 Token 和现成的 `prometheus.yml` 抓取配置。没有 Token 时返回 401。关闭时 `/metrics` 与不存在的路径相同：浏览器看到面板的 404 页面，抓取程序收到普通的 404。「**生成新 Token**」会立即替换 Token。
 
 | 指标 | 类型 | 标签 |
 | ---- | ---- | ---- |

@@ -421,7 +421,7 @@ Khóa bí mật được lưu như mật khẩu quản trị, trong `kiro.db`; m
 
 ## 📈 Chỉ số Prometheus
 
-**Cài đặt → Chỉ số Prometheus** phục vụ `GET /metrics` theo định dạng văn bản của Prometheus. Mặc định tắt; khi bật sẽ tạo một bearer token, hiện trong thẻ cùng một job scrape `prometheus.yml` có sẵn. Không có token thì endpoint trả 401, còn khi tắt thì trả 404. **Token mới** thay token ngay lập tức.
+**Cài đặt → Chỉ số Prometheus** phục vụ `GET /metrics` theo định dạng văn bản của Prometheus. Mặc định tắt; khi bật sẽ tạo một bearer token, hiện trong thẻ cùng một job scrape `prometheus.yml` có sẵn. Không có token thì endpoint trả 401. Khi tắt, `/metrics` giống một đường dẫn server không có: trình duyệt thấy trang 404 của bảng điều khiển, còn trình scrape nhận 404 thuần. **Token mới** thay token ngay lập tức.
 
 | Chỉ số | Loại | Nhãn |
 | ------ | ---- | ---- |

@@ -379,11 +379,13 @@ func renderProxyMetrics(w *metricsWriter) {
 	}
 }
 
-// handleMetrics serves GET /metrics: 404 while it is off, 401 without the bearer token.
+// handleMetrics serves GET /metrics, 401 without the bearer token. While it is off, /metrics
+// is a path the server does not have: a browser gets the app's not-found page, a scraper the
+// plain 404.
 func (h *Handler) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	settings := config.GetMetricsSettings()
 	if !settings.Enabled || settings.Token == "" {
-		http.NotFound(w, r)
+		defaultAdminUI().ServeHTTP(w, r)
 		return
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {

@@ -421,7 +421,7 @@ The secret is stored like the admin password, in `kiro.db`; recovery codes only 
 
 ## 📈 Prometheus Metrics
 
-**Settings → Prometheus metrics** serves `GET /metrics` in the Prometheus text format. It is off by default; turning it on makes a bearer token, shown in the card with a ready `prometheus.yml` scrape job. Without the token the endpoint answers 401, and while it is off, 404. **New token** replaces the token at once.
+**Settings → Prometheus metrics** serves `GET /metrics` in the Prometheus text format. It is off by default; turning it on makes a bearer token, shown in the card with a ready `prometheus.yml` scrape job. Without the token the endpoint answers 401. While it is off, `/metrics` is a path the server does not have: a browser gets the panel's not-found page, a scraper a plain 404. **New token** replaces the token at once.
 
 | Metric | Type | Labels |
 | ------ | ---- | ------ |

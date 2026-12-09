@@ -273,6 +273,15 @@ func TestRootRoutesKeepTheProxyAPI(t *testing.T) {
 	}
 }
 
+func TestMetricsOffIsAPathTheServerDoesNotHave(t *testing.T) {
+	h := newRoutedHandlerForTest(t)
+
+	// A browser gets the app, whose router shows its not-found page; a scraper the plain 404.
+	assertIndexResponse(t, servePage(h, http.MethodGet, "/metrics"), "/metrics (browser)")
+	assertPlainNotFound(t, serveAdminUI(h, http.MethodGet, "/metrics"), "/metrics (no Accept)")
+	assertPlainNotFound(t, serveAdminUI(h, http.MethodPost, "/metrics"), "POST /metrics")
+}
+
 func TestLegacyAdminPagesRedirectToRoot(t *testing.T) {
 	h := newRoutedHandlerForTest(t)
 	for target, want := range map[string]string{
