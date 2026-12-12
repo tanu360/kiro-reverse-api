@@ -1,5 +1,5 @@
 {
-  "version": "4.3.5",
-  "changelog": "📦 The admin UI runs on the latest versions of its packages, including motion 15, Vite 8.4 and TanStack Router 1.171, built with pnpm 12.29. Dependabot now proposes UI package updates every week: minor and patch updates in one pull request, each major in its own, and only once a release is at least 3 days old (7 for a major).",
+  "version": "4.3.6",
+  "changelog": "🧪 The admin UI's tests run on jsdom 31. Dependabot no longer opens weekly pull requests for UI packages: they are updated by hand.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
