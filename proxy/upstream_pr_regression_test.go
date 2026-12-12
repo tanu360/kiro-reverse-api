@@ -169,8 +169,8 @@ func TestConfiguredAliasesAdvertisedWithExactPrecedence(t *testing.T) {
 		t.Fatal("empty suffix enabled thinking")
 	}
 	models := appendConfiguredModelAliases([]map[string]interface{}{
-		buildModelInfo("claude-opus-4.8", "", "anthropic", true, "-thinking"),
-		buildModelInfo("claude-sonnet-4.5", "", "anthropic", true, "-thinking"),
+		buildModelInfo("claude-opus-4.8", "", "", "anthropic", true, "-thinking"),
+		buildModelInfo("claude-sonnet-4.5", "", "", "anthropic", true, "-thinking"),
 	}, "-thinking")
 	seen := map[string]bool{}
 	for _, model := range models {
@@ -179,7 +179,7 @@ func TestConfiguredAliasesAdvertisedWithExactPrecedence(t *testing.T) {
 			t.Fatal("duplicate model")
 		}
 		seen[id] = true
-		if id == "alias-pro" && model["supports_image"] != true {
+		if id == "alias-pro" && !entrySupportsImage(model) {
 			t.Fatal("alias lost vision capability")
 		}
 	}

@@ -72,17 +72,15 @@ func modelLine(id string) interface{} {
 
 // modelCapabilities is a listed model's capabilities in the Anthropic Models API shape, with
 // supported at every leaf. It says what this proxy accepts for the model. thinkingID marks an
-// id that always thinks (a -thinking id), which cannot take thinking type disabled. vision,
-// image and image_vision are flat flags OpenCode reads to keep image input on.
+// id that always thinks (a -thinking id), which cannot take thinking type disabled.
 func modelCapabilities(supportsImage, thinkingID bool) map[string]interface{} {
 	support := func(ok bool) map[string]bool { return map[string]bool{"supported": ok} }
 	return map[string]interface{}{
-		"vision":       supportsImage,
-		"image":        supportsImage,
-		"image_vision": supportsImage,
-		"image_input":  support(supportsImage),
-		//! Documents go to Kiro for every model, and structured output is met by prompting.
-		"pdf_input":          support(true),
+		"image_input": support(supportsImage),
+		//! Kiro reads documents only on the models that take images: the others answer
+		//! DOCUMENT_MODEL_NOT_SUPPORTED or never see the document.
+		"pdf_input": support(supportsImage),
+		//! Structured output is met by prompting, so every model takes it.
 		"structured_outputs": support(true),
 		//! Every level is taken: a model without its own effort levels gets a thinking
 		//! prompt sized to the level instead.
@@ -119,6 +117,13 @@ func modelCapabilities(supportsImage, thinkingID bool) map[string]interface{} {
 			"compact_20260112":         support(false),
 		},
 	}
+}
+
+// entrySupportsImage reads image input support back from a buildModelInfo entry.
+func entrySupportsImage(entry map[string]interface{}) bool {
+	capabilities, _ := entry["capabilities"].(map[string]interface{})
+	imageInput, _ := capabilities["image_input"].(map[string]bool)
+	return imageInput["supported"]
 }
 
 // writeModelsList answers /v1/models. Both shapes share the body: OpenAI's object and data, and

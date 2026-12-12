@@ -1028,8 +1028,8 @@ func TestBuildAnthropicModelsResponseGeneratesThinkingVariants(t *testing.T) {
 	if models[1]["id"] != "claude-sonnet-4.5-thinking" {
 		t.Fatalf("unexpected thinking model id: %#v", models[1]["id"])
 	}
-	if supportsImage, ok := models[0]["supports_image"].(bool); !ok || !supportsImage {
-		t.Fatalf("expected image capability to be preserved, got %#v", models[0]["supports_image"])
+	if !entrySupportsImage(models[0]) {
+		t.Fatalf("expected image capability to be preserved, got %#v", models[0]["capabilities"])
 	}
 }
 

@@ -70,20 +70,23 @@ func TestModelsListHasBothSDKShapes(t *testing.T) {
 }
 
 // listedModelEntry is a /v1/models entry as the Anthropic SDK reads it, plus owned_by and the
-// flat vision flag OpenCode reads.
+// description Claude Code's model picker reads.
 type listedModelEntry struct {
 	ID             string  `json:"id"`
 	OwnedBy        string  `json:"owned_by"`
 	DisplayName    string  `json:"display_name"`
+	Description    *string `json:"description"`
 	MaxInputTokens int     `json:"max_input_tokens"`
 	MaxTokens      int     `json:"max_tokens"`
 	Lifecycle      string  `json:"lifecycle"`
 	Line           *string `json:"line"`
 	Capabilities   struct {
-		Vision     bool `json:"vision"`
 		ImageInput struct {
 			Supported bool `json:"supported"`
 		} `json:"image_input"`
+		PDFInput struct {
+			Supported bool `json:"supported"`
+		} `json:"pdf_input"`
 		Thinking struct {
 			Supported bool `json:"supported"`
 			Types     struct {
@@ -120,7 +123,7 @@ func TestModelsListDescribesEachModel(t *testing.T) {
 	h.cachedModels = []ModelInfo{
 		{ModelId: "auto", ModelName: "Auto", InputTypes: []string{"TEXT", "IMAGE"}},
 		{ModelId: "claude-haiku-4.5", ModelName: "Claude Haiku 4.5", InputTypes: []string{"TEXT", "IMAGE"}, TokenLimits: limits(200000, 64000)},
-		{ModelId: "deepseek-9.9", ModelName: "DeepSeek 9.9", InputTypes: []string{"TEXT"}, TokenLimits: limits(164000, 32000)},
+		{ModelId: "deepseek-9.9", ModelName: "DeepSeek 9.9", Description: "Preview of DeepSeek 9.9", InputTypes: []string{"TEXT"}, TokenLimits: limits(164000, 32000)},
 		{ModelId: "qwen9-coder", InputTypes: []string{"TEXT"}},
 	}
 	recordUpstreamContextWindows(h.cachedModels)
@@ -135,23 +138,41 @@ func TestModelsListDescribesEachModel(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
 	}
+	//! Only fields of the OpenAI and Anthropic model objects, plus description, are listed.
+	var raw struct {
+		Data []map[string]interface{} `json:"data"`
+	}
+	json.Unmarshal(rec.Body.Bytes(), &raw)
+	for _, m := range raw.Data {
+		for _, field := range []string{"supports_image", "input_modalities", "modalities", "info"} {
+			if _, ok := m[field]; ok {
+				t.Errorf("%v lists %s", m["id"], field)
+			}
+		}
+		caps, _ := m["capabilities"].(map[string]interface{})
+		for _, field := range []string{"vision", "image", "image_vision"} {
+			if _, ok := caps[field]; ok {
+				t.Errorf("%v lists capabilities.%s", m["id"], field)
+			}
+		}
+	}
 	byID := map[string]listedModelEntry{}
 	for _, m := range body.Data {
 		byID[m.ID] = m
 	}
 
 	for id, want := range map[string]struct {
-		owner, name   string
-		input, output int
-		image, think  bool
+		owner, name, description string
+		input, output            int
+		image, think             bool
 	}{
-		"auto":                      {"kiro", "Auto", 0, 0, true, false},
-		"claude-haiku-4.5":          {"anthropic", "Claude Haiku 4.5", 200000, 64000, true, false},
-		"deepseek-9.9":              {"deepseek", "DeepSeek 9.9", 164000, 32000, false, false},
-		"deepseek-9.9-thinking":     {"deepseek", "DeepSeek 9.9 Thinking", 164000, 32000, false, true},
-		"qwen9-coder":               {"qwen", "qwen9-coder", 0, 0, false, false},
-		"qwen9-coder-thinking":      {"qwen", "qwen9-coder-thinking", 0, 0, false, true},
-		"claude-haiku-4.5-thinking": {"anthropic", "Claude Haiku 4.5 Thinking", 200000, 64000, true, true},
+		"auto":                      {"kiro", "Auto", "", 0, 0, true, false},
+		"claude-haiku-4.5":          {"anthropic", "Claude Haiku 4.5", "", 200000, 64000, true, false},
+		"deepseek-9.9":              {"deepseek", "DeepSeek 9.9", "Preview of DeepSeek 9.9", 164000, 32000, false, false},
+		"deepseek-9.9-thinking":     {"deepseek", "DeepSeek 9.9 Thinking", "Preview of DeepSeek 9.9", 164000, 32000, false, true},
+		"qwen9-coder":               {"qwen", "qwen9-coder", "", 0, 0, false, false},
+		"qwen9-coder-thinking":      {"qwen", "qwen9-coder-thinking", "", 0, 0, false, true},
+		"claude-haiku-4.5-thinking": {"anthropic", "Claude Haiku 4.5 Thinking", "", 200000, 64000, true, true},
 	} {
 		m, ok := byID[id]
 		if !ok {
@@ -159,6 +180,10 @@ func TestModelsListDescribesEachModel(t *testing.T) {
 		}
 		if m.OwnedBy != want.owner || m.DisplayName != want.name {
 			t.Errorf("%s: owned_by %q display_name %q, want %q %q", id, m.OwnedBy, m.DisplayName, want.owner, want.name)
+		}
+		//! A model Kiro describes carries that description; one it does not has none.
+		if (m.Description == nil) != (want.description == "") || (m.Description != nil && *m.Description != want.description) {
+			t.Errorf("%s: description %v, want %q", id, m.Description, want.description)
 		}
 		//! The Anthropic SDK requires lifecycle; line is the Claude line or null.
 		wantLine := map[string]string{"anthropic": "haiku"}[want.owner]
@@ -170,8 +195,9 @@ func TestModelsListDescribesEachModel(t *testing.T) {
 			t.Errorf("%s: max_input_tokens %d max_tokens %d, want %d %d", id, m.MaxInputTokens, m.MaxTokens, want.input, want.output)
 		}
 		c := m.Capabilities
-		if c.ImageInput.Supported != want.image || c.Vision != want.image {
-			t.Errorf("%s: image_input %v vision %v, want %v", id, c.ImageInput.Supported, c.Vision, want.image)
+		//! Kiro reads documents only on the models that take images; the others refuse or drop them.
+		if c.ImageInput.Supported != want.image || c.PDFInput.Supported != want.image {
+			t.Errorf("%s: image_input %v pdf_input %v, want %v", id, c.ImageInput.Supported, c.PDFInput.Supported, want.image)
 		}
 		//! A -thinking id always thinks, so it cannot take thinking type disabled.
 		if !c.Thinking.Supported || !c.Thinking.Types.Adaptive.Supported || c.Thinking.Types.Disabled.Supported == want.think {

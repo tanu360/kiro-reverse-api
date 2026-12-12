@@ -32,8 +32,8 @@ func appendConfiguredModelAliases(models []map[string]interface{}, suffix string
 				//! An alias to a model no listed account serves only fails (404), so it is not advertised.
 				continue
 			}
-			supportsImage, _ := served["supports_image"].(bool)
-			alias := buildModelInfo(id, "", "kiro-proxy", supportsImage, suffix)
+			description, _ := served["description"].(string)
+			alias := buildModelInfo(id, "", description, "kiro-proxy", entrySupportsImage(served), suffix)
 			key := strings.ToLower(id)
 			if existing := byID[key]; existing != nil {
 				for k, v := range alias {

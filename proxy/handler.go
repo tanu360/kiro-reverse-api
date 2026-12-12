@@ -632,7 +632,7 @@ func (h *Handler) listedModels(r *http.Request) []map[string]interface{} {
 
 	//! gpt-4o and gpt-4 are not listed by hand: no account serves them and no default
 	//! mapping points them anywhere, so they only failed. A model mapping still adds them.
-	models = append(models, buildModelInfo("auto", "", "kiro-proxy", true, thinkingSuffix))
+	models = append(models, buildModelInfo("auto", "", "", "kiro-proxy", true, thinkingSuffix))
 	models = appendConfiguredModelAliases(models, thinkingSuffix)
 	return filterModelMapsForKeyModels(r.Context(), models, thinkingSuffix)
 }
@@ -657,9 +657,10 @@ func buildAnthropicModelsResponse(cached []ModelInfo, thinkingSuffix string) []m
 		if name != "" {
 			thinkingName = name + " Thinking"
 		}
+		description := strings.TrimSpace(m.Description)
 		models = append(models,
-			buildModelInfo(m.ModelId, name, owner, supportsImage, thinkingSuffix),
-			buildModelInfo(m.ModelId+thinkingSuffix, thinkingName, owner, supportsImage, thinkingSuffix),
+			buildModelInfo(m.ModelId, name, description, owner, supportsImage, thinkingSuffix),
+			buildModelInfo(m.ModelId+thinkingSuffix, thinkingName, description, owner, supportsImage, thinkingSuffix),
 		)
 	}
 	return models
@@ -679,8 +680,8 @@ func fallbackAnthropicModels(thinkingSuffix string) []map[string]interface{} {
 	models := make([]map[string]interface{}, 0, len(fallbackModelIDs)*2)
 	for _, id := range fallbackModelIDs {
 		models = append(models,
-			buildModelInfo(id, "", modelOwner(id), true, thinkingSuffix),
-			buildModelInfo(id+thinkingSuffix, "", modelOwner(id), true, thinkingSuffix),
+			buildModelInfo(id, "", "", modelOwner(id), true, thinkingSuffix),
+			buildModelInfo(id+thinkingSuffix, "", "", modelOwner(id), true, thinkingSuffix),
 		)
 	}
 	return models
@@ -696,23 +697,16 @@ func modelSupportsImage(inputTypes []string) bool {
 	return false
 }
 
-// buildModelInfo is one /v1/models entry. An empty displayName reads the id. The token limits
-// are those of the Kiro model the id is served by, as the proxy enforces them.
-func buildModelInfo(id, displayName, ownedBy string, supportsImage bool, thinkingSuffix string) map[string]interface{} {
+// buildModelInfo is one /v1/models entry: the OpenAI and Anthropic model fields, plus
+// description. An empty displayName reads the id. The token limits are those of the Kiro
+// model the id is served by, as the proxy enforces them.
+func buildModelInfo(id, displayName, description, ownedBy string, supportsImage bool, thinkingSuffix string) map[string]interface{} {
 	if displayName == "" {
 		displayName = modelDisplayName(id)
 	}
 	target, thinking := ParseModelAndThinking(id, thinkingSuffix)
-	modalities := []string{"text"}
-	if supportsImage {
-		modalities = append(modalities, "image")
-	}
-	modalitiesMap := map[string][]string{
-		"input":  modalities,
-		"output": {"text"},
-	}
 
-	return map[string]interface{}{
+	entry := map[string]interface{}{
 		"id":       id,
 		"object":   "model",
 		"owned_by": ownedBy,
@@ -725,22 +719,17 @@ func buildModelInfo(id, displayName, ownedBy string, supportsImage bool, thinkin
 		"max_tokens":       modelMaxOutputTokens(target),
 		"line":             modelLine(target),
 		//! Kiro lists only models it serves and gives no retirement dates.
-		"lifecycle":        "active",
-		"deprecated_at":    nil,
-		"retires_at":       nil,
-		"capabilities":     modelCapabilities(supportsImage, thinking),
-		"supports_image":   supportsImage,
-		"input_modalities": modalities,
-		"modalities":       modalitiesMap,
-		"info": map[string]interface{}{
-			"meta": map[string]interface{}{
-				"capabilities": map[string]bool{
-					"vision":       supportsImage,
-					"image_vision": supportsImage,
-				},
-			},
-		},
+		"lifecycle":     "active",
+		"deprecated_at": nil,
+		"retires_at":    nil,
+		"capabilities":  modelCapabilities(supportsImage, thinking),
 	}
+	//! Claude Code's model picker shows description; neither API defines it, so it is only
+	//! listed when Kiro gave one.
+	if description != "" {
+		entry["description"] = description
+	}
+	return entry
 }
 
 // refreshModelsCache lists models on every enabled account. /v1/models, the
