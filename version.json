@@ -1,5 +1,5 @@
 {
-  "version": "4.3.4",
-  "changelog": "🧹 The model list at /v1/models now holds only the OpenAI and Anthropic model fields, plus each model's description from Kiro, which Claude Code's model picker shows. PDF support is listed only for the models that read PDFs (Claude and Auto). The Codex model list at /v1/codex/models matches Codex 0.177: a command's output is cut at 10,000 tokens, as on OpenAI's own Codex models, so one long output no longer fills a third of the context, and fields Codex never read are gone.",
+  "version": "4.3.5",
+  "changelog": "📦 The admin UI runs on the latest versions of its packages, including motion 15, Vite 8.4 and TanStack Router 1.171, built with pnpm 12.29. Dependabot now proposes UI package updates every week: minor and patch updates in one pull request, each major in its own, and only once a release is at least 3 days old (7 for a major).",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
