@@ -1,5 +1,5 @@
 {
-  "version": "4.3.2",
-  "changelog": "📱 On a phone, tapping search opens the command menu without the keyboard, so its pages, actions and languages show at once; the keyboard comes up when you tap the field. Settings search now matches setting names only, so a word that only a description holds no longer lists unrelated settings. Its field sits in the tab row with the tabs' underline, and a result on another settings page waits for that page to load before gliding to it.",
+  "version": "4.3.3",
+  "changelog": "🧩 The model list at /v1/models now names each model's maker, so DeepSeek, GLM, MiniMax and Qwen no longer show as Anthropic, and uses Kiro's own model names such as DeepSeek 3.2. Each model also reports its context window, output limit and what it supports (images, PDFs, thinking, effort levels, web search) in the shape the Anthropic SDK reads, so SDK clients can pick models by those.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
