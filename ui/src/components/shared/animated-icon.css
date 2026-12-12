@@ -10,14 +10,14 @@
 
   @media (hover: hover) and (pointer: fine) {
     :is(
-        a[href],
-        button,
-        [role="button"],
-        [role^="menuitem"],
-        [role="option"],
-        [role="tab"],
-        [role="combobox"]
-      ):not(:disabled, [aria-disabled="true"], [data-disabled]):hover {
+      a[href],
+      button,
+      [role="button"],
+      [role^="menuitem"],
+      [role="option"],
+      [role="tab"],
+      [role="combobox"]
+    ):not(:disabled, [aria-disabled="true"], [data-disabled]):hover {
       .animated-icon[data-icon-motion="lift"] {
         transform: translateY(-2px);
       }

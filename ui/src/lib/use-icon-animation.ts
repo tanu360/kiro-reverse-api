@@ -30,8 +30,11 @@ export interface AnimatedIconHandle {
   stopAnimation: () => void;
 }
 
-/** Motion's own handlers clash with React's, and none of the icons need them. */
-type MotionClash = "onAnimationStart" | "onDrag" | "onDragEnd" | "onDragStart" | "values";
+/**
+ * Motion's own props of these names clash with React's SVG ones (fx is Motion's FX flag, not
+ * the gradient focus), and none of the icons need them.
+ */
+type MotionClash = "fx" | "onAnimationStart" | "onDrag" | "onDragEnd" | "onDragStart" | "values";
 
 export interface AnimatedIconProps extends Omit<SVGProps<SVGSVGElement>, "ref" | MotionClash> {
   size?: number;
