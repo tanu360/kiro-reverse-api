@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-// codexBaseInstructions is the Codex CLI's own system prompt, as Codex 0.168 sends it for
-// a model it has no metadata for (openai/codex, Copyright 2025 OpenAI, Apache-2.0;
+// codexBaseInstructions is the Codex CLI's own system prompt, as Codex 0.168 through 0.177
+// send it for a model they have no metadata for (openai/codex, Copyright 2025 OpenAI, Apache-2.0;
 // see THIRD_PARTY_NOTICES.md). A model_catalog_json entry must carry instructions:
 // Codex refuses a catalog with none, and sends no system prompt at all for an empty
 // one. So the catalog repeats Codex's prompt rather than a short one of its own, and
@@ -23,7 +23,6 @@ type codexModelsResponse struct {
 
 type codexModelEntry struct {
 	Slug                        string                `json:"slug"`
-	Model                       string                `json:"model"`
 	DisplayName                 string                `json:"display_name"`
 	Description                 string                `json:"description"`
 	ContextWindow               int                   `json:"context_window"`
@@ -33,31 +32,22 @@ type codexModelEntry struct {
 	DefaultReasoningLevel       string                `json:"default_reasoning_level"`
 	SupportedReasoningLevels    []codexReasoningLevel `json:"supported_reasoning_levels"`
 	DefaultReasoningSummary     string                `json:"default_reasoning_summary"`
-	ReasoningSummaryFormat      string                `json:"reasoning_summary_format"`
-	SupportsReasoningSummaries  bool                  `json:"supports_reasoning_summaries"`
 	DefaultVerbosity            string                `json:"default_verbosity"`
 	SupportVerbosity            bool                  `json:"support_verbosity"`
 	ApplyPatchToolType          string                `json:"apply_patch_tool_type"`
 	WebSearchToolType           string                `json:"web_search_tool_type"`
 	SupportsSearchTool          bool                  `json:"supports_search_tool"`
-	SupportsParallelToolCalls   bool                  `json:"supports_parallel_tool_calls"`
 	ExperimentalSupportedTools  []string              `json:"experimental_supported_tools"`
 	InputModalities             []string              `json:"input_modalities"`
 	SupportsImageDetailOriginal bool                  `json:"supports_image_detail_original"`
 	ShellType                   string                `json:"shell_type"`
 	Visibility                  string                `json:"visibility"`
-	MinimalClientVersion        string                `json:"minimal_client_version"`
 	SupportedInAPI              bool                  `json:"supported_in_api"`
 	AvailabilityNUX             interface{}           `json:"availability_nux"`
 	Upgrade                     interface{}           `json:"upgrade"`
 	Priority                    int                   `json:"priority"`
-	PreferWebsockets            bool                  `json:"prefer_websockets"`
-	AvailableInPlans            []string              `json:"available_in_plans"`
 	BaseInstructions            string                `json:"base_instructions"`
 	ModelMessages               *codexModelMessages   `json:"model_messages,omitempty"`
-	SupportsComputerUse         bool                  `json:"supports_computer_use"`
-	SupportsMCP                 bool                  `json:"supports_mcp"`
-	VisionBridgeEnabled         bool                  `json:"vision_bridge_enabled"`
 }
 
 type codexTruncationPolicy struct {
@@ -164,43 +154,37 @@ func buildCodexModelEntry(id, displayName, description string, contextWindow int
 		{Effort: "xhigh", Description: "Extra high reasoning"},
 	}
 
+	//! A tool output keeps 10000 tokens, as on OpenAI's own Codex models, whatever the
+	//! context window. experimental_supported_tools names Codex's own optional tools (clock,
+	//! request_user_input_async, ...), none of which is needed. Codex 0.150 through 0.177 all
+	//! take base_instructions (newer ones move it into model_messages.instructions_template),
+	//! so no model_messages is sent: its template would replace base_instructions.
 	return codexModelEntry{
 		Slug:                        id,
-		Model:                       id,
 		DisplayName:                 displayName,
 		Description:                 description,
 		ContextWindow:               contextWindow,
 		MaxContextWindow:            contextWindow,
 		AutoCompactTokenLimit:       scaledTokenLimit(contextWindow, 0.8),
-		TruncationPolicy:            codexTruncationPolicy{Mode: "tokens", Limit: scaledTokenLimit(contextWindow, 0.32)},
+		TruncationPolicy:            codexTruncationPolicy{Mode: "tokens", Limit: 10000},
 		DefaultReasoningLevel:       "medium",
 		SupportedReasoningLevels:    reasoningLevels,
 		DefaultReasoningSummary:     "none",
-		ReasoningSummaryFormat:      "none",
-		SupportsReasoningSummaries:  false,
 		DefaultVerbosity:            "low",
 		SupportVerbosity:            false,
 		ApplyPatchToolType:          "freeform",
 		WebSearchToolType:           "text_and_image",
 		SupportsSearchTool:          true,
-		SupportsParallelToolCalls:   true,
-		ExperimentalSupportedTools:  []string{"computer_use", "mcp"},
+		ExperimentalSupportedTools:  []string{},
 		InputModalities:             inputModalities,
 		SupportsImageDetailOriginal: supportsImage,
 		ShellType:                   "shell_command",
 		Visibility:                  "list",
-		MinimalClientVersion:        "0.0.1",
 		SupportedInAPI:              true,
 		AvailabilityNUX:             nil,
 		Upgrade:                     nil,
 		Priority:                    priority,
-		PreferWebsockets:            false,
-		AvailableInPlans:            []string{"free", "plus", "pro", "team", "business", "enterprise"},
-		//! No model_messages: its instructions_template would replace base_instructions.
-		BaseInstructions:    codexBaseInstructions,
-		SupportsComputerUse: true,
-		SupportsMCP:         true,
-		VisionBridgeEnabled: false,
+		BaseInstructions:            codexBaseInstructions,
 	}
 }
 

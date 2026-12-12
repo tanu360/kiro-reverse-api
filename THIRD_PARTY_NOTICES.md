@@ -279,7 +279,7 @@ The Python, Node.js, Java, PHP and curl marks in `ui/src/components/shared/langu
 - Copyright 2025 OpenAI
 - License: Apache License 2.0
 
-`proxy/codex_base_instructions.md` is the Codex CLI's default system prompt, as Codex 0.168 sends it for a model it has no metadata for. `/v1/codex/models` sends it as each model's `base_instructions`, so Codex keeps its own prompt when it reads that list through `model_catalog_json`. The text is unchanged.
+`proxy/codex_base_instructions.md` is the Codex CLI's default system prompt, as Codex 0.168 through 0.177 send it for a model they have no metadata for. `/v1/codex/models` sends it as each model's `base_instructions`, so Codex keeps its own prompt when it reads that list through `model_catalog_json`. The text is unchanged.
 
 The project's NOTICE file reads:
 

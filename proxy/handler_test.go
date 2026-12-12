@@ -1075,8 +1075,19 @@ func TestBuildCodexModelsResponseUsesKiroModelMetadata(t *testing.T) {
 	if _, ok := fields["model_messages"]; ok {
 		t.Fatalf("catalog entry still sends model_messages: %s", fields["model_messages"])
 	}
-	if models[0].ContextWindow != 1000000 || models[0].TruncationPolicy.Limit != 320000 {
-		t.Fatalf("expected Kiro token limits to drive Codex limits, got %#v", models[0])
+	//! Codex's ModelInfo (0.150 through 0.177) reads none of these, so they are not sent.
+	for _, field := range []string{"model", "reasoning_summary_format", "supports_reasoning_summaries", "supports_parallel_tool_calls", "minimal_client_version", "prefer_websockets", "available_in_plans", "supports_computer_use", "supports_mcp", "vision_bridge_enabled"} {
+		if _, ok := fields[field]; ok {
+			t.Errorf("catalog entry sends %s, which Codex does not read", field)
+		}
+	}
+	//! Codex only knows its own experimental tool names; computer_use and mcp are not among them.
+	if string(fields["experimental_supported_tools"]) != "[]" {
+		t.Errorf("experimental_supported_tools = %s, want []", fields["experimental_supported_tools"])
+	}
+	//! A tool output keeps 10000 tokens, as on OpenAI's own Codex models, whatever the window.
+	if models[0].ContextWindow != 1000000 || models[0].TruncationPolicy != (codexTruncationPolicy{Mode: "tokens", Limit: 10000}) {
+		t.Fatalf("expected Kiro's context window and a 10000-token tool output limit, got %d / %#v", models[0].ContextWindow, models[0].TruncationPolicy)
 	}
 	if levels := models[0].SupportedReasoningLevels; len(levels) != 4 || levels[3].Effort != "xhigh" {
 		t.Fatalf("expected low through xhigh efforts, got %#v", levels)
