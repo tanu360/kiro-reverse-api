@@ -1,0 +1,22 @@
+version: 2
+
+# Weekly pull requests keep the admin UI's npm packages on their latest versions. Minor and patch
+# updates arrive together in one pull request; each major update gets its own, since it can break
+# the UI. CI runs on every pull request, so a merge only needs a green run.
+updates:
+  - package-ecosystem: npm
+    directory: /ui
+    schedule:
+      interval: weekly
+      day: monday
+    # A release must be out this long before Dependabot proposes it: most malicious versions are
+    # caught and pulled from npm within days. pnpm itself refuses versions under a day old.
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    groups:
+      ui-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(ui)"
