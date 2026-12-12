@@ -189,7 +189,7 @@ importers:
         specifier: ^1.9.0
         version: 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@daypicker/react':
-        specifier: 10.0.2
+        specifier: ^10.0.2
         version: 10.0.2(@types/react@19.3.3)(react@19.3.1)
       '@dnd-kit/core':
         specifier: ^6.3.1
@@ -246,17 +246,17 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
       shiki:
-        specifier: 4.6.1
+        specifier: ^4.6.1
         version: 4.6.1
       skullet:
-        specifier: 0.0.3
+        specifier: ^0.0.3
         version: 0.0.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       tailwind-merge:
         specifier: ^3.7.3
         version: 3.7.3
     devDependencies:
       '@babel/parser':
-        specifier: 8.1.6
+        specifier: ^8.1.6
         version: 8.1.6
       '@biomejs/biome':
         specifier: ^2.6.10
