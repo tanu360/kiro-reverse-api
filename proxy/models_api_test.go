@@ -69,6 +69,120 @@ func TestModelsListHasBothSDKShapes(t *testing.T) {
 	}
 }
 
+// listedModelEntry is a /v1/models entry as the Anthropic SDK reads it, plus owned_by and the
+// flat vision flag OpenCode reads.
+type listedModelEntry struct {
+	ID             string  `json:"id"`
+	OwnedBy        string  `json:"owned_by"`
+	DisplayName    string  `json:"display_name"`
+	MaxInputTokens int     `json:"max_input_tokens"`
+	MaxTokens      int     `json:"max_tokens"`
+	Lifecycle      string  `json:"lifecycle"`
+	Line           *string `json:"line"`
+	Capabilities   struct {
+		Vision     bool `json:"vision"`
+		ImageInput struct {
+			Supported bool `json:"supported"`
+		} `json:"image_input"`
+		Thinking struct {
+			Supported bool `json:"supported"`
+			Types     struct {
+				Adaptive struct {
+					Supported bool `json:"supported"`
+				} `json:"adaptive"`
+				Disabled struct {
+					Supported bool `json:"supported"`
+				} `json:"disabled"`
+			} `json:"types"`
+		} `json:"thinking"`
+		Effort struct {
+			Max struct {
+				Supported bool `json:"supported"`
+			} `json:"max"`
+		} `json:"effort"`
+		Batch struct {
+			Supported bool `json:"supported"`
+		} `json:"batch"`
+	} `json:"capabilities"`
+}
+
+func TestModelsListDescribesEachModel(t *testing.T) {
+	h := modelTestHandler(t)
+	limits := func(in, out int) *struct {
+		MaxInputTokens  int `json:"maxInputTokens"`
+		MaxOutputTokens int `json:"maxOutputTokens"`
+	} {
+		return &struct {
+			MaxInputTokens  int `json:"maxInputTokens"`
+			MaxOutputTokens int `json:"maxOutputTokens"`
+		}{in, out}
+	}
+	h.cachedModels = []ModelInfo{
+		{ModelId: "auto", ModelName: "Auto", InputTypes: []string{"TEXT", "IMAGE"}},
+		{ModelId: "claude-haiku-4.5", ModelName: "Claude Haiku 4.5", InputTypes: []string{"TEXT", "IMAGE"}, TokenLimits: limits(200000, 64000)},
+		{ModelId: "deepseek-9.9", ModelName: "DeepSeek 9.9", InputTypes: []string{"TEXT"}, TokenLimits: limits(164000, 32000)},
+		{ModelId: "qwen9-coder", InputTypes: []string{"TEXT"}},
+	}
+	recordUpstreamContextWindows(h.cachedModels)
+	recordUpstreamMaxOutputTokens(h.cachedModels)
+	key := addTestKey(t, config.ApiKeyEntry{Key: "sk-models-describe"})
+	requireKeys(t)
+
+	rec := serveModels(h, http.MethodGet, "/v1/models", key.Key, true)
+	var body struct {
+		Data []listedModelEntry `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+	byID := map[string]listedModelEntry{}
+	for _, m := range body.Data {
+		byID[m.ID] = m
+	}
+
+	for id, want := range map[string]struct {
+		owner, name   string
+		input, output int
+		image, think  bool
+	}{
+		"auto":                      {"kiro", "Auto", 0, 0, true, false},
+		"claude-haiku-4.5":          {"anthropic", "Claude Haiku 4.5", 200000, 64000, true, false},
+		"deepseek-9.9":              {"deepseek", "DeepSeek 9.9", 164000, 32000, false, false},
+		"deepseek-9.9-thinking":     {"deepseek", "DeepSeek 9.9 Thinking", 164000, 32000, false, true},
+		"qwen9-coder":               {"qwen", "qwen9-coder", 0, 0, false, false},
+		"qwen9-coder-thinking":      {"qwen", "qwen9-coder-thinking", 0, 0, false, true},
+		"claude-haiku-4.5-thinking": {"anthropic", "Claude Haiku 4.5 Thinking", 200000, 64000, true, true},
+	} {
+		m, ok := byID[id]
+		if !ok {
+			t.Fatalf("%s not listed: %s", id, rec.Body.String())
+		}
+		if m.OwnedBy != want.owner || m.DisplayName != want.name {
+			t.Errorf("%s: owned_by %q display_name %q, want %q %q", id, m.OwnedBy, m.DisplayName, want.owner, want.name)
+		}
+		//! The Anthropic SDK requires lifecycle; line is the Claude line or null.
+		wantLine := map[string]string{"anthropic": "haiku"}[want.owner]
+		if m.Lifecycle != "active" || (m.Line == nil) != (wantLine == "") || (m.Line != nil && *m.Line != wantLine) {
+			t.Errorf("%s: lifecycle %q line %v, want active %q", id, m.Lifecycle, m.Line, wantLine)
+		}
+		//! A model Kiro gave no limits for still reports the ones the proxy works with.
+		if (want.input > 0 && m.MaxInputTokens != want.input) || (want.output > 0 && m.MaxTokens != want.output) || m.MaxInputTokens <= 0 || m.MaxTokens <= 0 {
+			t.Errorf("%s: max_input_tokens %d max_tokens %d, want %d %d", id, m.MaxInputTokens, m.MaxTokens, want.input, want.output)
+		}
+		c := m.Capabilities
+		if c.ImageInput.Supported != want.image || c.Vision != want.image {
+			t.Errorf("%s: image_input %v vision %v, want %v", id, c.ImageInput.Supported, c.Vision, want.image)
+		}
+		//! A -thinking id always thinks, so it cannot take thinking type disabled.
+		if !c.Thinking.Supported || !c.Thinking.Types.Adaptive.Supported || c.Thinking.Types.Disabled.Supported == want.think {
+			t.Errorf("%s: thinking %+v", id, c.Thinking)
+		}
+		if !c.Effort.Max.Supported || c.Batch.Supported {
+			t.Errorf("%s: effort max %v batch %v", id, c.Effort.Max.Supported, c.Batch.Supported)
+		}
+	}
+}
+
 func TestModelRetrieve(t *testing.T) {
 	h := modelTestHandler(t)
 	key := addTestKey(t, config.ApiKeyEntry{Key: "sk-models-get"})

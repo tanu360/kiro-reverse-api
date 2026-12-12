@@ -32,6 +32,95 @@ func modelDisplayName(id string) string {
 	return strings.Join(parts, " ")
 }
 
+// modelOwners names the company behind a model by how its id starts, for owned_by. The names
+// are OpenRouter's author slugs.
+var modelOwners = map[string]string{
+	"claude":   "anthropic",
+	"deepseek": "deepseek",
+	"glm":      "z-ai",
+	"gpt":      "openai",
+	"grok":     "x-ai",
+	"kimi":     "moonshotai",
+	"minimax":  "minimax",
+	"qwen":     "qwen",
+}
+
+// modelOwner is owned_by for a model Kiro lists. An id that names no known company, Kiro's
+// own auto among them, is owned by "kiro".
+func modelOwner(id string) string {
+	lower := strings.ToLower(id)
+	for prefix, owner := range modelOwners {
+		if strings.HasPrefix(lower, prefix) {
+			return owner
+		}
+	}
+	return "kiro"
+}
+
+// modelLine is the Anthropic model line a Claude id belongs to ("claude-haiku-4.5" is in
+// haiku), or nil for null: other ids belong to no line.
+func modelLine(id string) interface{} {
+	parts := strings.Split(strings.ToLower(id), "-")
+	if len(parts) > 1 && parts[0] == "claude" {
+		switch parts[1] {
+		case "haiku", "sonnet", "opus", "fable", "mythos":
+			return parts[1]
+		}
+	}
+	return nil
+}
+
+// modelCapabilities is a listed model's capabilities in the Anthropic Models API shape, with
+// supported at every leaf. It says what this proxy accepts for the model. thinkingID marks an
+// id that always thinks (a -thinking id), which cannot take thinking type disabled. vision,
+// image and image_vision are flat flags OpenCode reads to keep image input on.
+func modelCapabilities(supportsImage, thinkingID bool) map[string]interface{} {
+	support := func(ok bool) map[string]bool { return map[string]bool{"supported": ok} }
+	return map[string]interface{}{
+		"vision":       supportsImage,
+		"image":        supportsImage,
+		"image_vision": supportsImage,
+		"image_input":  support(supportsImage),
+		//! Documents go to Kiro for every model, and structured output is met by prompting.
+		"pdf_input":          support(true),
+		"structured_outputs": support(true),
+		//! Every level is taken: a model without its own effort levels gets a thinking
+		//! prompt sized to the level instead.
+		"effort": map[string]interface{}{
+			"supported": true,
+			"low":       support(true),
+			"medium":    support(true),
+			"high":      support(true),
+			"xhigh":     support(true),
+			"max":       support(true),
+		},
+		"thinking": map[string]interface{}{
+			"supported": true,
+			"types": map[string]interface{}{
+				"enabled":       support(true),
+				"adaptive":      support(true),
+				"disabled":      support(!thinkingID),
+				"between_tools": support(false),
+			},
+		},
+		"server_tools": map[string]interface{}{
+			"supported":      true,
+			"web_search":     support(true),
+			"code_execution": support(false),
+		},
+		"async_tools":    support(false),
+		"batch":          support(false),
+		"citations":      support(false),
+		"code_execution": support(false),
+		"context_management": map[string]interface{}{
+			"supported":                false,
+			"clear_thinking_20251015":  support(false),
+			"clear_tool_uses_20250919": support(false),
+			"compact_20260112":         support(false),
+		},
+	}
+}
+
 // writeModelsList answers /v1/models. Both shapes share the body: OpenAI's object and data, and
 // Anthropic's has_more, first_id and last_id. An Anthropic client may page with limit,
 // after_id and before_id; without limit the whole list comes back.

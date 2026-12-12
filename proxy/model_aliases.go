@@ -33,7 +33,7 @@ func appendConfiguredModelAliases(models []map[string]interface{}, suffix string
 				continue
 			}
 			supportsImage, _ := served["supports_image"].(bool)
-			alias := buildModelInfo(id, "kiro-proxy", supportsImage)
+			alias := buildModelInfo(id, "", "kiro-proxy", supportsImage, suffix)
 			key := strings.ToLower(id)
 			if existing := byID[key]; existing != nil {
 				for k, v := range alias {

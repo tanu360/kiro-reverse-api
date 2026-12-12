@@ -632,7 +632,7 @@ func (h *Handler) listedModels(r *http.Request) []map[string]interface{} {
 
 	//! gpt-4o and gpt-4 are not listed by hand: no account serves them and no default
 	//! mapping points them anywhere, so they only failed. A model mapping still adds them.
-	models = append(models, buildModelInfo("auto", "kiro-proxy", true))
+	models = append(models, buildModelInfo("auto", "", "kiro-proxy", true, thinkingSuffix))
 	models = appendConfiguredModelAliases(models, thinkingSuffix)
 	return filterModelMapsForKeyModels(r.Context(), models, thinkingSuffix)
 }
@@ -650,13 +650,17 @@ func buildAnthropicModelsResponse(cached []ModelInfo, thinkingSuffix string) []m
 	}
 
 	models := make([]map[string]interface{}, 0, len(cached)*2)
-	if len(cached) > 0 {
-		for _, m := range cached {
-			supportsImage := modelSupportsImage(m.InputTypes)
-			models = append(models, buildModelInfo(m.ModelId, "anthropic", supportsImage))
-
-			models = append(models, buildModelInfo(m.ModelId+thinkingSuffix, "anthropic", supportsImage))
+	for _, m := range cached {
+		supportsImage := modelSupportsImage(m.InputTypes)
+		owner := modelOwner(m.ModelId)
+		name, thinkingName := strings.TrimSpace(m.ModelName), ""
+		if name != "" {
+			thinkingName = name + " Thinking"
 		}
+		models = append(models,
+			buildModelInfo(m.ModelId, name, owner, supportsImage, thinkingSuffix),
+			buildModelInfo(m.ModelId+thinkingSuffix, thinkingName, owner, supportsImage, thinkingSuffix),
+		)
 	}
 	return models
 }
@@ -675,8 +679,8 @@ func fallbackAnthropicModels(thinkingSuffix string) []map[string]interface{} {
 	models := make([]map[string]interface{}, 0, len(fallbackModelIDs)*2)
 	for _, id := range fallbackModelIDs {
 		models = append(models,
-			buildModelInfo(id, "anthropic", true),
-			buildModelInfo(id+thinkingSuffix, "anthropic", true),
+			buildModelInfo(id, "", modelOwner(id), true, thinkingSuffix),
+			buildModelInfo(id+thinkingSuffix, "", modelOwner(id), true, thinkingSuffix),
 		)
 	}
 	return models
@@ -692,7 +696,13 @@ func modelSupportsImage(inputTypes []string) bool {
 	return false
 }
 
-func buildModelInfo(id, ownedBy string, supportsImage bool) map[string]interface{} {
+// buildModelInfo is one /v1/models entry. An empty displayName reads the id. The token limits
+// are those of the Kiro model the id is served by, as the proxy enforces them.
+func buildModelInfo(id, displayName, ownedBy string, supportsImage bool, thinkingSuffix string) map[string]interface{} {
+	if displayName == "" {
+		displayName = modelDisplayName(id)
+	}
+	target, thinking := ParseModelAndThinking(id, thinkingSuffix)
 	modalities := []string{"text"}
 	if supportsImage {
 		modalities = append(modalities, "image")
@@ -708,17 +718,20 @@ func buildModelInfo(id, ownedBy string, supportsImage bool) map[string]interface
 		"owned_by": ownedBy,
 		// type, display_name and created_at are the Anthropic shape, created the OpenAI one.
 		"type":             "model",
-		"display_name":     modelDisplayName(id),
+		"display_name":     displayName,
 		"created_at":       modelsCreatedAt.Format(time.RFC3339),
 		"created":          modelsCreatedAt.Unix(),
+		"max_input_tokens": getContextWindowSize(target),
+		"max_tokens":       modelMaxOutputTokens(target),
+		"line":             modelLine(target),
+		//! Kiro lists only models it serves and gives no retirement dates.
+		"lifecycle":        "active",
+		"deprecated_at":    nil,
+		"retires_at":       nil,
+		"capabilities":     modelCapabilities(supportsImage, thinking),
 		"supports_image":   supportsImage,
 		"input_modalities": modalities,
 		"modalities":       modalitiesMap,
-		"capabilities": map[string]bool{
-			"vision":       supportsImage,
-			"image":        supportsImage,
-			"image_vision": supportsImage,
-		},
 		"info": map[string]interface{}{
 			"meta": map[string]interface{}{
 				"capabilities": map[string]bool{
