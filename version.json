@@ -1,5 +1,5 @@
 {
-  "version": "4.3.6",
-  "changelog": "🧪 The admin UI's tests run on jsdom 31. Dependabot no longer opens weekly pull requests for UI packages: they are updated by hand.",
+  "version": "4.3.7",
+  "changelog": "🔄 Importing an account from a credentials file now fetches its models right away, like every other way of adding one — the account and any newly launched model it serves show up without waiting for the next sweep.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }

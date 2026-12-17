@@ -3847,6 +3847,9 @@ func (h *Handler) apiImportCredentials(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.pool.Reload()
+	if stored.Enabled && stored.AccessToken != "" {
+		h.refreshAccountModelsInBackground(stored, "imported account")
+	}
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"account": accountSavedRef(stored, updated),
