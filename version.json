@@ -1,5 +1,5 @@
 {
-  "version": "4.3.7",
-  "changelog": "🔄 Importing an account from a credentials file now fetches its models right away, like every other way of adding one — the account and any newly launched model it serves show up without waiting for the next sweep.",
+  "version": "4.3.8",
+  "changelog": "🚫 Suspended accounts are now caught before they take traffic. Kiro still answers usage and model listing for an account AWS has suspended, so those accounts looked active. The proxy now sends a request Kiro rejects without charging a credit, on add, import, re-login, re-enable, Refresh, Test, and once a day for idle accounts. A suspended account is banned, and the Test button bans or un-bans by what it hits.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }

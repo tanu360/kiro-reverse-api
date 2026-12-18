@@ -645,10 +645,10 @@ func refreshAccountInfo(account *config.Account, markFailure bool) (*config.Acco
 	}
 
 	if account.BanStatus != "" && account.BanStatus != "ACTIVE" {
-		logger.Infof("[RefreshAccountInfo] Account %s is now active, clearing ban status", account.Email)
-
-		if _, updateErr := clearAccountBan(account.ID); updateErr != nil {
+		if cleared, updateErr := clearAccountBan(account.ID); updateErr != nil {
 			logger.Errorf("[RefreshAccountInfo] Failed to clear account ban status: %v", updateErr)
+		} else if cleared {
+			logger.Infof("[RefreshAccountInfo] Account %s is now active, cleared its ban status", account.Email)
 		}
 	}
 

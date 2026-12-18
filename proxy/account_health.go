@@ -247,14 +247,20 @@ func keepOffForAdmin(acc *config.Account) {
 // banAccount switches the stored account off with a ban and reports whether it
 // wrote. It changes only the switch and the ban fields of the stored row: the
 // caller's copy can predate an admin's change (switch, priority, weight, proxy,
-// nickname), and writing that copy back would undo it. An auth ban on an account
-// an admin already switched off (disabled, with no proxy ban) keeps the admin's
-// DISABLED: a BANNED auth ban written over it would let self-heal switch it back on.
+// nickname), and writing that copy back would undo it. A ban on an account an
+// admin already switched off (disabled, with no proxy ban) keeps the admin's
+// DISABLED and records only the reason: a BANNED written over it would let
+// self-heal, a re-login or an answered test switch it back on. An auth ban never
+// replaces a suspension.
 func banAccount(id, banStatus, banReason string) (bool, error) {
 	return config.MutateAccount(id, func(acc *config.Account) bool {
+		//! Self-heal and a usage refresh lift an auth ban, never a suspension; an auth ban written
+		//! over a suspension would put a still suspended account back into rotation.
+		if banReason == banReasonAuthFailed && acc.BanReason == banReasonSuspended {
+			return false
+		}
 		status := banStatus
-		if banReason == banReasonAuthFailed && !acc.Enabled &&
-			(acc.BanStatus == "" || acc.BanStatus == "ACTIVE" || acc.BanStatus == "DISABLED") {
+		if !acc.Enabled && (acc.BanStatus == "" || acc.BanStatus == "ACTIVE" || acc.BanStatus == "DISABLED") {
 			status = "DISABLED"
 		}
 		if !acc.Enabled && acc.BanStatus == status && acc.BanReason == banReason {
@@ -268,14 +274,32 @@ func banAccount(id, banStatus, banReason string) (bool, error) {
 	})
 }
 
-// clearAccountBan marks the stored account active again after Kiro answered for
-// it, and reports whether it wrote. Like banAccount it changes only the ban
-// fields, so the switch stays as the admin left it.
+// clearAccountBan marks the stored account active again after Kiro answered its
+// usage, and reports whether it wrote. Like banAccount it changes only the ban
+// fields, so the switch stays as the admin left it. A suspension stays: usage
+// answers for a suspended account too.
 func clearAccountBan(id string) (bool, error) {
 	return config.MutateAccount(id, func(acc *config.Account) bool {
-		if acc.BanStatus == "" || acc.BanStatus == "ACTIVE" {
+		if acc.BanStatus == "" || acc.BanStatus == "ACTIVE" || acc.BanReason == banReasonSuspended {
 			return false
 		}
+		acc.BanStatus = "ACTIVE"
+		acc.BanReason = ""
+		acc.BanTime = 0
+		return true
+	})
+}
+
+// liftAutomaticBan switches the stored account back on after a chat request it
+// served, and reports whether it wrote. Only an automatic hold (BANNED: a
+// suspension or an auth ban the proxy set) is lifted, as a re-login lifts it; a
+// manual disable stays.
+func liftAutomaticBan(id string) (bool, error) {
+	return config.MutateAccount(id, func(acc *config.Account) bool {
+		if acc.BanStatus != "BANNED" {
+			return false
+		}
+		acc.Enabled = true
 		acc.BanStatus = "ACTIVE"
 		acc.BanReason = ""
 		acc.BanTime = 0

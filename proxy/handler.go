@@ -62,6 +62,8 @@ type Handler struct {
 	adminSessions   *adminSessionStore
 	adminTOTP       *adminTOTPState
 	usageRefresh    *refreshScheduler
+	// suspensionProbes holds when each account was last probed; see account_suspension_probe.go.
+	suspensionProbes suspensionProbeLog
 }
 
 type thinkingStreamSource int
@@ -751,6 +753,7 @@ func (h *Handler) sweepModelsCache() {
 	}
 
 	listed := make([][]ModelInfo, len(accounts))
+	stats, now := h.poolStatsByID(), time.Now()
 	forEachAccount(accounts, backgroundRefreshWorkers, func(i int, account *config.Account) {
 		results[i] = accountResult{ID: account.ID}
 		if err := h.ensureValidToken(account); err != nil {
@@ -758,6 +761,14 @@ func (h *Handler) sweepModelsCache() {
 			h.handleBackgroundAccountFailure(account, err)
 			results[i].failOr(&tokenRefreshError{prefix: "token refresh failed", err: err}, codeTokenRefreshFailed)
 			return
+		}
+		//! The sweep is the only check an idle account gets: without the probe its suspension
+		//! stays hidden until a client request lands on it and fails.
+		if h.idleSuspensionCheckDue(accountStats(stats, *account).LastUsed, account.ID, now) {
+			if err := h.checkSuspension(context.Background(), account); err != nil {
+				results[i].failOr(err, codeModelsRefreshFailed)
+				return
+			}
 		}
 
 		models, err := ListAvailableModels(account)
@@ -810,6 +821,11 @@ func (h *Handler) refreshAccountModelsInBackground(account config.Account, what 
 func (h *Handler) fetchAndCacheAccountModels(account *config.Account) error {
 	if err := h.ensureValidToken(account); err != nil {
 		return &tokenRefreshError{prefix: "token refresh failed", err: err}
+	}
+	//! Every add, import, re-login and re-enable lands here, so a suspended account is
+	//! marked before it takes traffic instead of showing as active.
+	if err := h.checkSuspension(context.Background(), account); err != nil {
+		return err
 	}
 	models, err := ListAvailableModels(account)
 	if err != nil {
@@ -4176,6 +4192,7 @@ func (h *Handler) apiTestAccount(w http.ResponseWriter, r *http.Request, id stri
 	}
 
 	if err := h.ensureValidToken(account); err != nil {
+		h.handleBackgroundAccountFailure(account, err)
 		writeAdminErrorDetail(w, http.StatusInternalServerError, codeTokenRefreshFailed, "Token refresh failed: "+err.Error(), err.Error())
 		return
 	}
@@ -4223,8 +4240,18 @@ func (h *Handler) apiTestAccount(w http.ResponseWriter, r *http.Request, id stri
 
 	err := CallKiroAPIContext(r.Context(), account, kiroPayload, callback)
 	if err != nil {
+		//! A test is a real request: a suspension or a dead token it hits bans the account as
+		//! traffic would. Without this the test showed the 403 and the account stayed active.
+		h.handleBackgroundAccountFailure(account, err)
 		writeAdminErr(w, http.StatusInternalServerError, err, codeAccountTestFailed)
 		return
+	}
+	//! The answer proves the account serves, so an automatic hold (BANNED) on it is over.
+	if lifted, liftErr := liftAutomaticBan(account.ID); liftErr != nil {
+		logger.Warnf("[AccountTest] %s answered, but its ban could not be lifted: %v", account.Email, liftErr)
+	} else if lifted {
+		logger.Infof("[AccountTest] %s answered; lifted its ban", account.Email)
+		h.pool.Reload()
 	}
 
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -4312,6 +4339,10 @@ func (h *Handler) refreshAccountNow(ctx context.Context, account *config.Account
 
 	if err := config.UpdateAccountInfo(account.ID, *info); err != nil {
 		return nil, false, err
+	}
+	//! Usage answers for a suspended account too, so a refresh that stopped there called it active.
+	if err := h.checkSuspension(ctx, account); err != nil {
+		return nil, true, nil
 	}
 	return info, false, nil
 }

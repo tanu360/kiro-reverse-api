@@ -574,9 +574,9 @@ func forgetProfileLookups(account *config.Account) {
 	})
 }
 
-// reloginVerify checks the new login in the background: usage (which re-bans a still suspended
-// account through the usual failure handling, and the admin pages hear it over SSE), then the
-// model list. Tests replace it.
+// reloginVerify checks the new login in the background: usage and the suspension probe (which
+// re-bans a still suspended account; the admin pages hear it over SSE), then the model list.
+// Tests replace it.
 var reloginVerify = func(h *Handler, account config.Account) {
 	ctx, cancel := context.WithTimeout(context.Background(), reloginVerifyTimeout)
 	defer cancel()

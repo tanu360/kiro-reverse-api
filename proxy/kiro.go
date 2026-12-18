@@ -379,6 +379,14 @@ func setPayloadProfileArnForAccount(payload *KiroPayload, account *config.Accoun
 	}
 }
 
+type singleEndpointKey struct{}
+
+// withSingleEndpoint makes callKiroLegacyAPI try only the first endpoint. A probe reads the
+// first answer; the fallback would repeat a rejection it expects on every endpoint.
+func withSingleEndpoint(ctx context.Context) context.Context {
+	return context.WithValue(ctx, singleEndpointKey{}, true)
+}
+
 func endpointsForAccount(account *config.Account) []kiroEndpoint {
 	if config.IsAPIKeyAccount(account) {
 		return []kiroEndpoint{kiroCLIEndpoint}
@@ -498,6 +506,9 @@ func callKiroAPIContextOnce(ctx context.Context, account *config.Account, payloa
 func callKiroLegacyAPI(ctx context.Context, account *config.Account, payload *KiroPayload, callback *KiroStreamCallback) error {
 	isAPIKey := config.IsAPIKeyAccount(account)
 	endpoints := endpointsForAccount(account)
+	if single, _ := ctx.Value(singleEndpointKey{}).(bool); single && len(endpoints) > 1 {
+		endpoints = endpoints[:1]
+	}
 
 	//! Requests run under streamCtx: it ends with ctx, but a stream the output limiter cut stays
 	//! open for drainCutStream, which reads on for the reply's billing event.
