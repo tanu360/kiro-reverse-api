@@ -61,6 +61,16 @@ function stubLandingPasses(): () => void {
     });
 }
 
+/**
+ * Waits until no card on the page is still a placeholder. A landing from search does nothing
+ * before then, so a pass run sooner (a slow runner still loading another card) lands nowhere.
+ */
+async function cardsLoaded(): Promise<void> {
+  await waitFor(() =>
+    expect(document.querySelector("[data-section-loading]")).not.toBeInTheDocument(),
+  );
+}
+
 /** A settings row's title, where a search result puts focus. */
 function rowTitle(name: string): HTMLElement {
   return screen.getByText(name, { selector: "[data-row-title]" });
@@ -164,6 +174,7 @@ describe("settings search on a wide screen", () => {
     expect(screen.getByRole("combobox", { name: "Search settings" })).toHaveValue("preferred");
 
     await screen.findByText("Preferred endpoint");
+    await cardsLoaded();
     runPasses();
     const row = screen
       .getByText("Preferred endpoint")
@@ -203,9 +214,7 @@ describe("settings search on a wide screen", () => {
     expect(scrollTo).not.toHaveBeenCalled();
 
     load();
-    await waitFor(() =>
-      expect(document.querySelector("[data-section-loading]")).not.toBeInTheDocument(),
-    );
+    await cardsLoaded();
     runPasses();
     runPasses();
     expect(scrollTo).toHaveBeenCalledTimes(1);
@@ -225,6 +234,7 @@ describe("settings search on a wide screen", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/server"));
     const heading = await screen.findByRole("heading", { name: "Outbound proxy" });
+    await cardsLoaded();
     runPasses();
     expect(heading).toHaveFocus();
     window.location.hash = "";
