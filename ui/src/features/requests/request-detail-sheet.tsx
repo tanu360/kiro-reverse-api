@@ -635,6 +635,12 @@ const RequestDetailBody = memo(function RequestDetailBody({
   if (record.stopReason) {
     facts.push({ label: t("stopReason"), value: stopReasonText(record.stopReason, t) });
   }
+  if (record.refusedModel) {
+    facts.push({
+      label: t("refusalFallback"),
+      value: t("refusalFallback.after", { model: record.refusedModel }),
+    });
+  }
   const effort = effortText(record, t);
   if (effort) facts.push({ label: t("effort"), value: effort });
 

@@ -15,6 +15,7 @@ export const SECTION_SEARCH: Record<SectionId, readonly string[]> = {
   "settings-image-resize": ["imageResizeEnable", "imageResizeMaxDimension", "imageResizeMaxKB"],
   "settings-thinking": ["thinkingSuffix", "openaiFormat", "claudeFormat"],
   "settings-model-mappings": [],
+  "settings-refusal-fallback": ["refusalFallbackModel"],
   "settings-endpoint": ["chatApi", "preferredEndpoint", "endpointFallback"],
   "settings-upstream": ["upstream.domain", "upstream.apiRegion", "upstream.authRegion"],
   "settings-public-link": [

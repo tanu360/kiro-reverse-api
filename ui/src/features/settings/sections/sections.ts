@@ -3,6 +3,7 @@ import {
   Alert02Icon,
   Analytics01Icon,
   ArrowDataTransferHorizontalIcon,
+  BubbleChatBlockedIcon,
   CloudServerIcon,
   Coins01Icon,
   ComputerTerminal01Icon,
@@ -83,6 +84,12 @@ export const SETTINGS_SECTIONS = [
     id: "settings-model-mappings",
     titleKey: "modelMappings",
     icon: ArrowDataTransferHorizontalIcon,
+    group: "models",
+  },
+  {
+    id: "settings-refusal-fallback",
+    titleKey: "refusalFallback",
+    icon: BubbleChatBlockedIcon,
     group: "models",
   },
   {
@@ -222,6 +229,7 @@ export const SECTION_ID = {
   selfHeal: "settings-self-heal",
   thinking: "settings-thinking",
   modelMappings: "settings-model-mappings",
+  refusalFallback: "settings-refusal-fallback",
   endpoint: "settings-endpoint",
   publicLink: "settings-public-link",
   upstream: "settings-upstream",

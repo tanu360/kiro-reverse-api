@@ -226,6 +226,9 @@ type Config struct {
 	AutoContinue    bool `json:"autoContinue,omitempty"`
 	AutoContinueMax int  `json:"autoContinueMax,omitempty"`
 
+	// RefusalFallbackModel answers turns the requested model refused; empty is off.
+	RefusalFallbackModel string `json:"refusalFallbackModel,omitempty"`
+
 	FilterClaudeCode bool `json:"filterClaudeCode,omitempty"`
 
 	FilterEnvNoise bool `json:"filterEnvNoise,omitempty"`

@@ -1083,11 +1083,6 @@ func (h *Handler) handleClaudeMessagesInternal(w http.ResponseWriter, r *http.Re
 	thinkingResponseOpts := resolveClaudeThinkingResponseOptions(req.Thinking, thinkingCfg.ClaudeFormat)
 	estimatedInputTokens := estimateClaudeRequestInputTokens(effectiveReq)
 	webSearchMode, webSearchQuery := claudeWebSearchModeFor(&req)
-	var cacheProfile *promptCacheProfile
-	//! A direct web search answers from the search alone: no model reads the prompt to cache.
-	if webSearchMode != claudeWebSearchDirect {
-		cacheProfile = h.promptCache.BuildClaudeProfile(effectiveReq, estimatedInputTokens)
-	}
 	apiKeyReservation, err := reserveApiKeyUsage(apiKeyID, apiKeyValue, tokenBudget(estimatedInputTokens))
 	if err != nil {
 		recordFinalRequestWithAPIKey(r.Context(), apiKeyID, apiKeyValue, nil, req.Model, 0, 0, 0, false, http.StatusTooManyRequests, err.Error())
@@ -1098,27 +1093,35 @@ func (h *Handler) handleClaudeMessagesInternal(w http.ResponseWriter, r *http.Re
 
 	switch webSearchMode {
 	case claudeWebSearchDirect:
+		//! It answers from the search alone: no model reads the prompt to cache.
 		h.handleClaudeDirectWebSearch(w, r, req.Model, webSearchQuery, estimatedInputTokens, apiKeyReservation, req.Stream)
 		return
 	case claudeWebSearchLoop:
+		cacheProfile := h.promptCache.BuildClaudeProfile(effectiveReq, estimatedInputTokens)
 		h.runClaudeWebSearchLoop(w, r, &req, thinking, thinkingResponseOpts, estimatedInputTokens, cacheProfile, apiKeyReservation)
 		return
 	}
 
-	kiroPayload := ClaudeToKiro(&req, thinking)
-	kiroPayload.StopSequences = req.StopSequences
-	h.applyReasoningEffort(kiroPayload, req.Model, claudeOutputEffort(&req))
-	noteRequestEffort(r.Context(), claudeOutputEffort(&req), kiroPayload)
-	applyClaudeThinkingBudget(kiroPayload, req.Thinking)
-	h.applyThinkingInstruction(kiroPayload)
-	attachStructuredOutput(kiroPayload, claudeStructuredOutputSpec(&req), req.Stream)
-	thinkingResponseOpts.Format = structuredOutputThinkingFormat(kiroPayload.StructuredOutput, thinkingResponseOpts.Format, "thinking")
+	answer := func(w http.ResponseWriter, r *http.Request, model string) {
+		req.Model, effectiveReq.Model = model, model
+		cacheProfile := h.promptCache.BuildClaudeProfile(effectiveReq, estimatedInputTokens)
+		kiroPayload := ClaudeToKiro(&req, thinking)
+		kiroPayload.StopSequences = req.StopSequences
+		h.applyReasoningEffort(kiroPayload, req.Model, claudeOutputEffort(&req))
+		noteRequestEffort(r.Context(), claudeOutputEffort(&req), kiroPayload)
+		applyClaudeThinkingBudget(kiroPayload, req.Thinking)
+		h.applyThinkingInstruction(kiroPayload)
+		attachStructuredOutput(kiroPayload, claudeStructuredOutputSpec(&req), req.Stream)
+		thinkingResponseOpts.Format = structuredOutputThinkingFormat(kiroPayload.StructuredOutput, thinkingResponseOpts.Format, "thinking")
 
-	if req.Stream {
-		h.handleClaudeStream(w, r, kiroPayload, req.Model, thinking, thinkingResponseOpts, estimatedInputTokens, cacheProfile, apiKeyReservation)
-	} else {
-		h.handleClaudeNonStream(w, r, kiroPayload, req.Model, thinking, thinkingResponseOpts, estimatedInputTokens, cacheProfile, apiKeyReservation)
+		if req.Stream {
+			h.handleClaudeStream(w, r, kiroPayload, req.Model, thinking, thinkingResponseOpts, estimatedInputTokens, cacheProfile, apiKeyReservation)
+		} else {
+			h.handleClaudeNonStream(w, r, kiroPayload, req.Model, thinking, thinkingResponseOpts, estimatedInputTokens, cacheProfile, apiKeyReservation)
+		}
 	}
+	ctx := withRefusalFallback(r.Context(), req.Model, estimatedInputTokens, func(w http.ResponseWriter, model string) { answer(w, r, model) })
+	answer(w, r.WithContext(ctx), req.Model)
 }
 
 func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, payload *KiroPayload, model string, thinking bool, thinkingOpts claudeThinkingResponseOptions, estimatedInputTokens int, cacheProfile *promptCacheProfile, apiKeyReservation *apiKeyUsageReservation) {
@@ -1131,6 +1134,8 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 		h.sendClaudeError(w, 500, "api_error", "Streaming not supported")
 		return
 	}
+	//! A refused try of this turn has opened the stream already (refusal_fallback.go).
+	streamOpen := sseStreamOpen(w)
 	keepalive := newSSEKeepaliveWriter(w, flusher, claudePingKeepalive)
 	defer keepalive.Close()
 	w, flusher = keepalive, keepalive
@@ -1162,7 +1167,20 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 				"usage":         buildClaudeUsageMap(startInputTokens, 0, cacheUsage, cacheProfile != nil),
 			},
 		})
-		messageStarted = true
+		messageStarted, streamOpen = true, true
+	}
+	openStream := func() {
+		if !mayFallBack(r.Context()) {
+			ensureMessageStart()
+			return
+		}
+		//! message_start names the model, and a refusal may still change it. A ping opens the
+		//! stream as well: the Anthropic SDKs skip it wherever it comes.
+		if !streamOpen {
+			_, _ = w.Write(claudePingKeepalive)
+			flusher.Flush()
+			streamOpen = true
+		}
 	}
 
 	retryPlan := newRequestRetryPlan()
@@ -1433,7 +1451,7 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 			callback := &KiroStreamCallback{
 				//! Kiro can stay silent for minutes once it accepts a turn (silent reasoning); committing
 				//! now gives the client message_start and pings meanwhile instead of not even headers.
-				OnStreamOpen: ensureMessageStart,
+				OnStreamOpen: openStream,
 				OnText: func(text string, isThinking bool) {
 					if text == "" {
 						return
@@ -1535,6 +1553,9 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 				sendText("", 3)
 			}
 			closeActiveBlock()
+			if nextContentIndex == 0 && !messageStarted && h.refusalFallback(r.Context(), w, account, upstreamStopReason, refusal, credits) {
+				return
+			}
 
 			outputContent, extractedReasoning := extractThinkingFromContent(rawContentBuilder.String())
 			thinkingOutput := rawThinkingBuilder.String()
@@ -1577,13 +1598,17 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 	if lastErr == nil {
 		status, errType, message := h.noAccountError(r.Context(), model, "api_error")
 		recordFinalRequestForApiKey(r.Context(), apiKeyReservation, nil, model, 0, 0, 0, false, status, message)
+		if streamOpen {
+			h.sendSSE(w, flusher, "error", map[string]interface{}{"type": "error", "error": map[string]string{"type": errType, "message": message}})
+			return
+		}
 		h.sendClaudeError(w, status, errType, message)
 		return
 	}
 
 	recordFinalRequestForApiKey(r.Context(), apiKeyReservation, lastAccount, model, 0, 0, 0, false, upstreamFailureStatus(lastErr), lastErr.Error())
 	h.noteThrottleRetryAfter(r.Context(), model, lastErr)
-	if messageStarted {
+	if streamOpen {
 		h.sendClaudeStreamError(w, flusher, lastErr)
 		return
 	}
@@ -1775,6 +1800,9 @@ func (h *Handler) handleClaudeNonStream(w http.ResponseWriter, r *http.Request, 
 				break
 			}
 
+			if h.refusalFallback(r.Context(), w, account, upstreamStopReason, refusal, credits) {
+				return
+			}
 			thinkingFormat := thinkingOpts.Format
 			finalContent, extractedReasoning := answerFromContent(content, upstreamStopReason)
 			rawThinkingContent := thinkingContent
@@ -1959,19 +1987,24 @@ func (h *Handler) handleOpenAIChat(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req.MaxTokens = openAIMaxOutputTokens(&req)
-	kiroPayload := OpenAIToKiro(&req, thinking)
-	kiroPayload.StopSequences, _ = openAIStopSequences(req.Stop)
-	h.applyReasoningEffort(kiroPayload, req.Model, req.ReasoningEffort)
-	noteRequestEffort(r.Context(), req.ReasoningEffort, kiroPayload)
-	h.applyThinkingInstruction(kiroPayload)
-	attachStructuredOutput(kiroPayload, chatStructuredOutputSpec(&req), req.Stream)
+	answer := func(w http.ResponseWriter, r *http.Request, model string) {
+		req.Model = model
+		kiroPayload := OpenAIToKiro(&req, thinking)
+		kiroPayload.StopSequences, _ = openAIStopSequences(req.Stop)
+		h.applyReasoningEffort(kiroPayload, req.Model, req.ReasoningEffort)
+		noteRequestEffort(r.Context(), req.ReasoningEffort, kiroPayload)
+		h.applyThinkingInstruction(kiroPayload)
+		attachStructuredOutput(kiroPayload, chatStructuredOutputSpec(&req), req.Stream)
 
-	if req.Stream {
-		r = withChatStreamUsage(r, req.StreamOptions)
-		h.handleOpenAIStream(w, r, kiroPayload, req.Model, thinking, estimatedInputTokens, apiKeyReservation)
-	} else {
-		h.handleOpenAINonStream(w, r, kiroPayload, req.Model, thinking, estimatedInputTokens, apiKeyReservation)
+		if req.Stream {
+			r = withChatStreamUsage(r, req.StreamOptions)
+			h.handleOpenAIStream(w, r, kiroPayload, req.Model, thinking, estimatedInputTokens, apiKeyReservation)
+		} else {
+			h.handleOpenAINonStream(w, r, kiroPayload, req.Model, thinking, estimatedInputTokens, apiKeyReservation)
+		}
 	}
+	ctx := withRefusalFallback(r.Context(), req.Model, estimatedInputTokens, func(w http.ResponseWriter, model string) { answer(w, r, model) })
+	answer(w, r.WithContext(ctx), req.Model)
 }
 
 func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, payload *KiroPayload, model string, thinking bool, estimatedInputTokens int, apiKeyReservation *apiKeyUsageReservation) {
@@ -2308,6 +2341,9 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 			if eventThinkingOpen {
 				sendChunk("", 3)
 			}
+			if !responseStarted && h.refusalFallback(r.Context(), w, account, upstreamStopReason, refusal, credits) {
+				return
+			}
 
 			outputContent, extractedReasoning := extractThinkingFromContent(rawContentBuilder.String())
 			reasoningOutput := rawReasoningBuilder.String()
@@ -2486,6 +2522,9 @@ func (h *Handler) handleOpenAINonStream(w http.ResponseWriter, r *http.Request, 
 				break
 			}
 
+			if h.refusalFallback(r.Context(), w, account, upstreamStopReason, refusal, credits) {
+				return
+			}
 			finalContent, extractedReasoning := answerFromContent(content, upstreamStopReason)
 			if thinking && reasoningContent == "" && extractedReasoning != "" {
 				reasoningContent = extractedReasoning
@@ -3989,6 +4028,7 @@ func (h *Handler) apiGetSettings(w http.ResponseWriter, _ *http.Request) {
 		"accountRpmLimit":        config.GetAccountRPMLimit(),
 		"autoContinue":           config.GetAutoContinue(),
 		"autoContinueMax":        config.GetAutoContinueMax(),
+		"refusalFallbackModel":   config.GetRefusalFallbackModel(),
 		"structuredToolHistory":  config.GetStructuredToolHistory(),
 
 		"usageRefreshIntervalMinutes": config.GetUsageRefreshIntervalMinutes(),
@@ -4080,15 +4120,16 @@ func (h *Handler) apiUpdateModelMappings(w http.ResponseWriter, r *http.Request)
 
 func (h *Handler) apiUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		RequireApiKey          *bool  `json:"requireApiKey,omitempty"`
-		Password               string `json:"password,omitempty"`
-		AllowOverUsage         *bool  `json:"allowOverUsage,omitempty"`
-		LenientStreamIntegrity *bool  `json:"lenientStreamIntegrity,omitempty"`
-		SessionAffinity        *bool  `json:"sessionAffinity,omitempty"`
-		AccountRPMLimit        *int   `json:"accountRpmLimit,omitempty"`
-		AutoContinue           *bool  `json:"autoContinue,omitempty"`
-		AutoContinueMax        *int   `json:"autoContinueMax,omitempty"`
-		StructuredToolHistory  *bool  `json:"structuredToolHistory,omitempty"`
+		RequireApiKey          *bool   `json:"requireApiKey,omitempty"`
+		Password               string  `json:"password,omitempty"`
+		AllowOverUsage         *bool   `json:"allowOverUsage,omitempty"`
+		LenientStreamIntegrity *bool   `json:"lenientStreamIntegrity,omitempty"`
+		SessionAffinity        *bool   `json:"sessionAffinity,omitempty"`
+		AccountRPMLimit        *int    `json:"accountRpmLimit,omitempty"`
+		AutoContinue           *bool   `json:"autoContinue,omitempty"`
+		AutoContinueMax        *int    `json:"autoContinueMax,omitempty"`
+		RefusalFallbackModel   *string `json:"refusalFallbackModel,omitempty"`
+		StructuredToolHistory  *bool   `json:"structuredToolHistory,omitempty"`
 
 		UsageRefreshIntervalMinutes *int `json:"usageRefreshIntervalMinutes,omitempty"`
 		routingSettingsPatch
@@ -4197,6 +4238,13 @@ func (h *Handler) apiUpdateSettings(w http.ResponseWriter, r *http.Request) {
 
 	if req.AutoContinueMax != nil {
 		if err := config.UpdateAutoContinueMax(*req.AutoContinueMax); err != nil {
+			writeSaveError(w, err)
+			return
+		}
+	}
+
+	if req.RefusalFallbackModel != nil {
+		if err := config.UpdateRefusalFallbackModel(*req.RefusalFallbackModel); err != nil {
 			writeSaveError(w, err)
 			return
 		}

@@ -103,6 +103,9 @@ type requestRecord struct {
 	// Effort is the reasoning effort the client asked for, and EffortSent the level Kiro got.
 	Effort     string `json:"effort,omitempty"`
 	EffortSent string `json:"effortSent,omitempty"`
+	// RefusedModel is the model the client asked for, when it refused and Model, the refusal
+	// fallback, answered instead.
+	RefusedModel string `json:"refusedModel,omitempty"`
 	// ConversationID groups the turns of one conversation; "" when the request never got that far.
 	ConversationID string `json:"conversationId,omitempty"`
 	// ReplayOf is the request an admin replayed to make this one.
@@ -389,6 +392,7 @@ func (s *observeStore) RecordTracedRequestWithCache(trace *requestTrace, account
 		ConversationID: trace.conversation(),
 		ReplayOf:       trace.replayOfID(),
 		StopReason:     trace.stopReasonValue(),
+		RefusedModel:   trace.refusedModelValue(),
 	}
 	rec.Effort, rec.EffortSent = trace.efforts()
 	//! Written first, so the row id is known: the request detail opens conversations and replays by it.

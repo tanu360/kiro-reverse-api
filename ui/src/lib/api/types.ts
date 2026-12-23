@@ -1149,6 +1149,8 @@ export interface RequestRecord {
   effort?: string;
   /** The level Kiro got: the nearest one the model has; absent for a model without levels */
   effortSent?: string;
+  /** The model the client asked for, when it refused and `model`, the fallback, answered */
+  refusedModel?: string;
   /** upstream attempts in order; absent on rows logged before the chain existed */
   attempts?: RequestAttempt[];
   /**
@@ -1375,6 +1377,8 @@ export interface Settings {
   autoContinue: boolean;
   /** 1..10, default 3 */
   autoContinueMax: number;
+  /** the model that answers a turn the requested one refused; "" (default) = off */
+  refusalFallbackModel: string;
   /** default true */
   structuredToolHistory: boolean;
   /** minutes between background usage sweeps: 0 = off, else 5..1440; default 30 */
@@ -1405,6 +1409,8 @@ export interface SettingsPatch {
   autoContinue?: boolean;
   /** integer 1..10 */
   autoContinueMax?: number;
+  /** "" turns the fallback off */
+  refusalFallbackModel?: string;
   structuredToolHistory?: boolean;
   /** integer: 0 (off) or 5..1440 */
   usageRefreshIntervalMinutes?: number;

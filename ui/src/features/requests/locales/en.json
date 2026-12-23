@@ -69,6 +69,8 @@
   "effort": "Effort",
   "effort.sentAs": "{effort}, sent as {sent}",
   "effort.notSent": "{effort}, not sent: the model has no levels",
+  "refusalFallback": "Fallback",
+  "refusalFallback.after": "Answered after {model} refused",
   "empty.title": "No requests yet",
   "empty.body": "Requests appear here once a client calls the proxy.",
   "outOfRange.title": "No requests on this page",

@@ -1497,6 +1497,7 @@ export function defaultSettings(): Settings {
     accountRpmLimit: 0,
     autoContinue: false,
     autoContinueMax: 3,
+    refusalFallbackModel: "",
     structuredToolHistory: true,
     usageRefreshIntervalMinutes: 30,
     imageResize: true,

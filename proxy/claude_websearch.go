@@ -409,6 +409,7 @@ func (h *Handler) runClaudeWebSearchLoop(w http.ResponseWriter, r *http.Request,
 	ctx := withRPMCarry(r.Context(), h.pool)
 	carry := rpmCarryFrom(ctx)
 
+	promptTokens, askedModel := estimatedInputTokens, req.Model
 	working := *req
 	working.Messages = append([]ClaudeMessage(nil), req.Messages...)
 	maxUses := resolveClaudeWebSearchMaxUses(req.Tools)
@@ -427,7 +428,13 @@ func (h *Handler) runClaudeWebSearchLoop(w http.ResponseWriter, r *http.Request,
 			estimatedInputTokens = estimateClaudeRequestInputTokens(cloneClaudeRequestForThinking(&working, thinking))
 		}
 		since := carry.begin()
-		round, account, err := h.callClaudeRoundWithFailover(ctx, &working, thinking, estimatedInputTokens)
+		round, account, err := h.callClaudeRoundWithFailover(ctx, &working, thinking, estimatedInputTokens, req.Model == askedModel)
+		if working.Model != req.Model {
+			//! A fallback model took a refused round over, and answers the rounds after it too.
+			w.Header().Set(refusedModelHeader, req.Model)
+			req.Model = working.Model
+			cacheProfile = h.promptCache.BuildClaudeProfile(cloneClaudeRequestForThinking(req, thinking), promptTokens)
+		}
 		if account != nil {
 			lastAccount = account
 		}
@@ -594,7 +601,9 @@ func (h *Handler) recordWebSearchLoop(ctx context.Context, apiKeyReservation *ap
 	}
 }
 
-func (h *Handler) callClaudeRoundWithFailover(ctx context.Context, req *ClaudeRequest, thinking bool, estimatedInputTokens int) (*claudeWebSearchRound, *config.Account, error) {
+// callClaudeRoundWithFailover asks req's model for one round. With canFallBack a refusal is asked
+// again of the refusal fallback model, which req then names.
+func (h *Handler) callClaudeRoundWithFailover(ctx context.Context, req *ClaudeRequest, thinking bool, estimatedInputTokens int, canFallBack bool) (*claudeWebSearchRound, *config.Account, error) {
 	payload := ClaudeToKiro(req, thinking)
 	h.applyReasoningEffort(payload, req.Model, claudeOutputEffort(req))
 	noteRequestEffort(ctx, claudeOutputEffort(req), payload)
@@ -616,6 +625,12 @@ func (h *Handler) callClaudeRoundWithFailover(ctx context.Context, req *ClaudeRe
 			traceAttemptStart(ctx, account, "")
 			round, err := h.callClaudeRound(ctx, account, payload, req.Model, thinking, estimatedInputTokens)
 			if err == nil {
+				if canFallBack {
+					if model := h.refusalFallbackModel(ctx, account, req.Model, estimatedInputTokens, round.stopReason, round.refusal, round.credits); model != "" {
+						req.Model = model
+						return h.callClaudeRoundWithFailover(ctx, req, thinking, estimatedInputTokens, false)
+					}
+				}
 				traceAttemptOK(ctx)
 				h.rememberAccount(ctx, payload, account)
 				return round, account, nil

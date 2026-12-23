@@ -27,6 +27,8 @@ type requestTrace struct {
 	stopReason string
 	effort     string
 	effortSent string
+	// refusedModel is the model that refused the turn before the fallback model was asked.
+	refusedModel string
 
 	// conversationID is the session affinity key of the request's payload.
 	conversationID string
@@ -101,6 +103,13 @@ func (t *requestTrace) stopReasonValue() string {
 		return ""
 	}
 	return t.stopReason
+}
+
+func (t *requestTrace) refusedModelValue() string {
+	if t == nil {
+		return ""
+	}
+	return t.refusedModel
 }
 
 func (t *requestTrace) efforts() (asked, sent string) {
@@ -191,10 +200,10 @@ func requestEndpointForPath(path string) string {
 
 func classifyRequestError(success bool, status int, message string) string {
 	//! Account faults come first: their messages are specific, while statuses are often a generic 500.
+	if strings.HasPrefix(message, refusedRequestPrefix) {
+		return errorTypeRefusal
+	}
 	if success {
-		if strings.HasPrefix(message, refusedRequestPrefix) {
-			return errorTypeRefusal
-		}
 		return ""
 	}
 	lower := strings.ToLower(message)

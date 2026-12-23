@@ -109,6 +109,9 @@ function readSettingsPatch(body: Json): SettingsPatch | null {
   const max = optional(body, "autoContinueMax", isInteger);
   if (max === null) return null;
   if (max !== undefined) patch.autoContinueMax = max;
+  const fallback = optional(body, "refusalFallbackModel", isString);
+  if (fallback === null) return null;
+  if (fallback !== undefined) patch.refusalFallbackModel = fallback.trim();
   const refresh = optional(body, "usageRefreshIntervalMinutes", isInteger);
   if (refresh === null) return null;
   if (refresh !== undefined) patch.usageRefreshIntervalMinutes = refresh;

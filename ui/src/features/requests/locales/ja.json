@@ -69,6 +69,8 @@
   "effort": "推論レベル",
   "effort.sentAs": "{effort}（{sent} として送信）",
   "effort.notSent": "{effort}（未送信：このモデルにはレベルがありません）",
+  "refusalFallback": "フォールバック",
+  "refusalFallback.after": "{model} が拒否したため、このモデルが応答",
   "empty.title": "リクエストはまだありません",
   "empty.body": "クライアントがプロキシを呼び出すと、ここにリクエストが表示されます。",
   "outOfRange.title": "このページにリクエストはありません",

@@ -379,6 +379,9 @@ var requestColumnMigrations = []struct{ name, definition string }{
 	// effort is the reasoning effort the client asked for, and effort_sent the level Kiro got.
 	{"effort", "TEXT NOT NULL DEFAULT ''"},
 	{"effort_sent", "TEXT NOT NULL DEFAULT ''"},
+	// refused_model is the model the client asked for when it refused the turn and the refusal
+	// fallback model, the row's model, answered instead.
+	{"refused_model", "TEXT NOT NULL DEFAULT ''"},
 }
 
 // cooldownColumnMigrations lists cooldowns columns added after the first

@@ -2073,6 +2073,7 @@ export function seedFullDataset(now: number): FullDataset {
       accountRpmLimit: 60,
       autoContinue: true,
       autoContinueMax: 10,
+      refusalFallbackModel: "",
       structuredToolHistory: false,
       usageRefreshIntervalMinutes: 60,
       imageResize: false,

@@ -69,6 +69,8 @@
   "effort": "Mức suy luận",
   "effort.sentAs": "{effort}, gửi là {sent}",
   "effort.notSent": "{effort}, không gửi: model không có mức",
+  "refusalFallback": "Dự phòng",
+  "refusalFallback.after": "Trả lời sau khi {model} từ chối",
   "empty.title": "Chưa có yêu cầu",
   "empty.body": "Yêu cầu sẽ hiện ở đây khi có client gọi proxy.",
   "outOfRange.title": "Không có yêu cầu ở trang này",

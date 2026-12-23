@@ -205,6 +205,17 @@ describe("RequestsPage", () => {
     expect(within(sheet).getByText("Stop reason").parentElement).toHaveTextContent("Refused");
   });
 
+  it("says when the fallback model answered for one that refused", async () => {
+    mockDb.requests[0] = { ...mockDb.requests[0], refusedModel: "claude-opus-5.5" };
+    const { user } = await renderApp("/requests");
+    await waitForRows();
+    await user.click(screen.getAllByRole("button", { name: /^Request details/ })[0]);
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText("Fallback").parentElement).toHaveTextContent(
+      "Answered after claude-opus-5.5 refused",
+    );
+  });
+
   it("filters by failed status", async () => {
     const seen = recordRequests();
     const { user, router } = await renderApp("/requests");

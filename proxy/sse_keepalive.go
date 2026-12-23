@@ -70,6 +70,17 @@ func (k *sseKeepaliveWriter) Flush() {
 	k.flusher.Flush()
 }
 
+// sseStreamOpen reports whether w is an event stream the client already got bytes of.
+func sseStreamOpen(w http.ResponseWriter) bool {
+	k, ok := w.(*sseKeepaliveWriter)
+	if !ok {
+		return false
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.running
+}
+
 func (k *sseKeepaliveWriter) Unwrap() http.ResponseWriter {
 	return k.ResponseWriter
 }
