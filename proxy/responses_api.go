@@ -104,13 +104,17 @@ func (h *Handler) handleOpenAIResponses(w http.ResponseWriter, r *http.Request) 
 		h.handleResponsesCompaction(r.Context(), w, prepared, buildPayload, estimatedInputTokens, apiKeyReservation)
 		return
 	}
-	kiroPayload := buildPayload(&prepared.OpenAIRequest)
-	attachStructuredOutput(kiroPayload, prepared.StructuredOutput, prepared.OpenAIRequest.Stream)
-	if prepared.OpenAIRequest.Stream {
-		h.handleOpenAIResponsesStream(r.Context(), w, kiroPayload, prepared, thinking, estimatedInputTokens, apiKeyReservation)
-		return
+	answer := func(ctx context.Context, w http.ResponseWriter, model string) {
+		prepared.OpenAIRequest.Model = model
+		kiroPayload := buildPayload(&prepared.OpenAIRequest)
+		attachStructuredOutput(kiroPayload, prepared.StructuredOutput, prepared.OpenAIRequest.Stream)
+		if prepared.OpenAIRequest.Stream {
+			h.handleOpenAIResponsesStream(ctx, w, kiroPayload, prepared, thinking, estimatedInputTokens, apiKeyReservation)
+			return
+		}
+		h.handleOpenAIResponsesNonStream(ctx, w, kiroPayload, prepared, thinking, estimatedInputTokens, apiKeyReservation)
 	}
-	h.handleOpenAIResponsesNonStream(r.Context(), w, kiroPayload, prepared, thinking, estimatedInputTokens, apiKeyReservation)
+	answer(withRefusalFallback(r.Context(), actualModel, estimatedInputTokens, func(w http.ResponseWriter, model string) { answer(r.Context(), w, model) }), w, actualModel)
 }
 
 func (h *Handler) apiGetOpenAIResponse(w http.ResponseWriter, _ *http.Request, id string) {
@@ -246,6 +250,9 @@ func (h *Handler) handleOpenAIResponsesNonStream(ctx context.Context, w http.Res
 				break
 			}
 
+			if h.refusalFallback(ctx, w, account, upstreamStopReason, refusal, credits) {
+				return
+			}
 			finalContent, extractedReasoning := answerFromContent(content, upstreamStopReason)
 			if thinking && reasoningContent == "" && extractedReasoning != "" {
 				reasoningContent = extractedReasoning
@@ -798,11 +805,14 @@ func (h *Handler) handleOpenAIResponsesStream(ctx context.Context, w http.Respon
 				return
 			}
 
-			ensureStarted()
 			//! Release the tag buffer before reading the builders; the splitter has already
 			//! separated thinking from answer text, so no post-hoc extraction is needed and
 			//! finalContent stays byte-identical to what was streamed.
 			splitter.Flush(emitTextDelta, emitTagThinking)
+			if !started && h.refusalFallback(ctx, w, account, upstreamStopReason, refusal, credits) {
+				return
+			}
+			ensureStarted()
 			finalContent := contentBuilder.String()
 			reasoningContent := reasoningBuilder.String()
 			if !thinking {

@@ -10,6 +10,7 @@ const STOP_KEYS: Record<string, string> = {
   model_context_window_exceeded: "stopReason.model_context_window_exceeded",
   pause_turn: "stopReason.pause_turn",
   refusal: "stopReason.refusal",
+  repetition: "stopReason.repetition",
 };
 
 /** Why the reply ended, in words; a reason this UI does not know shows as the server sent it. */

@@ -80,10 +80,12 @@ Nếu dự án này giúp ích cho bạn, một Star sẽ rất có ý nghĩa.
 ### 🧰 Xử lý yêu cầu
 
 - **Tự động viết tiếp** (mặc định tắt): khi câu trả lời dừng ở giới hạn đầu ra khoảng 8192 token của Kiro mà không có lệnh gọi tool, proxy yêu cầu Kiro viết tiếp và nối phần còn lại, tối đa 10 lần.
+- **Dự phòng khi bị từ chối** (mặc định tắt): khi model được yêu cầu từ chối trả lời, proxy hỏi một lần model bạn chọn, nhưng chỉ khi client chưa nhận được phần nào của câu trả lời. Câu trả lời và nhật ký yêu cầu ghi tên model đã trả lời, `X-Refused-Model` ghi tên model đã từ chối (câu trả lời Messages dạng stream lúc đó đã gửi header nên không có), và cả hai yêu cầu đều bị tính phí. Đặt trong **Cài đặt → Dự phòng khi bị từ chối**.
 - **Lịch sử tool có cấu trúc**: lệnh gọi tool và kết quả trước đó đến model dưới dạng lệnh gọi tool thật, nên các phiên agent dài vẫn tiếp tục gọi tool; yêu cầu bị từ chối sẽ được thử lại một lần ở dạng văn bản thuần.
 - **Bộ lọc system prompt**: thay system prompt tích hợp của Claude Code bằng một prompt gọn hơn, loại bỏ nhiễu môi trường (biến môi trường, git status, commit gần đây) và áp dụng các quy tắc lọc dòng hoặc regex của riêng bạn theo thứ tự.
 - **Ánh xạ model**: các quy tắc có thứ tự, kéo để sắp xếp, chuyển bất kỳ tên model nào của client sang một ID model Kiro; quy tắc khớp đầu tiên được dùng. Model mà chính Kiro liệt kê chỉ đi theo quy tắc ghi đúng tên đầy đủ của nó, nên quy tắc khớp chuỗi con như `gpt-5` không bao giờ chuyển hướng một model gốc.
 - **Toàn vẹn stream**: từ chối phản hồi kết thúc mà không có stop reason hoặc sự kiện metering, kèm chế độ nới lỏng (phải tự bật) cho tài khoản IdC và Enterprise không gửi cả hai.
+- **Phản hồi lặp vô tận** (mặc định tắt): khi bật **Cài đặt → Toàn vẹn stream → Dừng phản hồi lặp lại chính nó**, phản hồi viết đi viết lại cùng một từ hoặc một dòng, dài tới 8 KB và ít nhất 100 lần liên tiếp, sẽ kết thúc như khi chạm giới hạn đầu ra, và lệnh gọi tới Kiro bị dừng. Nhật ký yêu cầu ghi "Lặp lại nội dung". Lệnh gọi tool không bao giờ bị cắt.
 - **Chọn endpoint**: chọn một endpoint Kiro hoặc để proxy tự chọn theo tình trạng khả dụng, có thể chuyển sang các endpoint khác khi lỗi.
 - **API trò chuyện mới của Kiro**: Kiro đang chuyển một số tài khoản sang CreateResponse (`/v1/responses` trên `runtime.{region}.kiro.dev`), và các tài khoản này nhận HTTP 429 `USER_REQUEST_RATE_EXCEEDED` từ API cũ dù vẫn còn credit. Giống Kiro IDE, proxy đọc cờ của từng tài khoản từ Kiro (giữ 15 phút, và đọc lại ngay khi API cũ trả về lỗi 429 đó) rồi gửi cuộc trò chuyện của tài khoản tới API mà Kiro đã chọn. **Cài đặt → Endpoint Kiro → API trò chuyện** (`chatApi` trong cấu hình: `auto`, `responses` hoặc `legacy`) có thể cho mọi tài khoản dùng cùng một API. API key Kiro luôn dùng runtime Kiro CLI.
 - **Thu nhỏ hình ảnh** (mặc định bật): ảnh có chiều rộng hoặc chiều cao vượt 1568 px, hoặc nặng hơn 400 KB, được thu nhỏ và mã hóa lại trước khi gửi tới Kiro. Cả hai giới hạn đều chỉnh được trong cài đặt.
@@ -115,7 +117,7 @@ Nếu dự án này giúp ích cho bạn, một Star sẽ rất có ý nghĩa.
 - Tài khoản với tab trạng thái kèm số lượng, bộ lọc (gói, xác thực, khu vực, bật, thẻ), tìm kiếm theo email, biệt danh, ghi chú và thẻ, sắp xếp, thao tác hàng loạt (trên một trang hoặc mọi tài khoản phù hợp), chế độ xem chi tiết, kiểm tra kết nối, số yêu cầu mỗi phút và hôm nay theo thời gian thực, xem lại tài khoản trùng lặp và xuất. Chế độ xem chi tiết còn hiển thị tỷ lệ **trúng cache** trọn đời của tài khoản, tính theo trọng số token; khi Kiro không báo số liệu cache thì đó là ước tính. Máy chủ lọc, sắp xếp và phân trang danh sách, nên vẫn nhanh với hàng nghìn tài khoản.
 - Nhật ký yêu cầu với tab trạng thái kèm số lượng, tìm kiếm (khớp cả API key đầy đủ), sắp xếp, chế độ xem chi tiết có phân loại lỗi, Mã truy vết và dòng thời gian của từng lần thử upstream (tài khoản, endpoint, thời lượng, kết quả, failover), API key được che và lịch sử lưu trong SQLite. Dưới model của mỗi dòng, nhật ký ghi tên client đã gọi: Claude Code, Codex, opencode, Cline, Roo Code hoặc Kilo Code, nếu không thì Anthropic API, OpenAI API hoặc OpenAI Responses. Proxy nhận ra client qua User-Agent và một vài header của client, và không bao giờ lưu chính User-Agent. Phần chi tiết cho biết vì sao câu trả lời dừng, mức suy luận client yêu cầu và mức gửi tới Kiro; tab **Bị từ chối** liệt kê các câu trả lời bị model từ chối. Token hiển thị thành một thanh chia thành đầu vào, cache và đầu ra. Chi tiết một yêu cầu mở được cuộc hội thoại của nó (các lượt theo thứ tự, tài khoản của từng lượt, các lần chuyển dự phòng và tổng cộng) và lọc nhật ký theo hội thoại đó; **Chạy lại** chạy lại một yêu cầu đã ghi trên tài khoản và model bạn chọn (xem [Hội thoại và chạy lại](#-hội-thoại-và-chạy-lại)).
 - Trang API quản lý API key của client (giá trị key tùy chỉnh không bắt buộc, bật/tắt, giới hạn token, credit và lượt gọi cho từng key, số yêu cầu mỗi phút, thời gian hết hạn, model được phép, gắn key với tài khoản theo từng tài khoản hoặc theo thẻ, chế độ định tuyến riêng cho từng key, tạo lại key, đặt lại mức sử dụng), mức đã dùng so với giới hạn của từng key (màu hổ phách từ 75 %, màu đỏ khi đã dùng hết một giới hạn), biểu đồ **Mức sử dụng theo key** và trình tạo mã thiết lập client có tô sáng cú pháp: mã gọi các API Anthropic Messages, OpenAI Chat Completions và OpenAI Responses bằng curl, Python, Node.js, Go, Java, PHP và C# (SDK chính thức hoặc HTTP thuần, có hoặc không stream) kèm phản hồi mẫu, cùng cấu hình Claude Code và Codex.
-- Cài đặt cho mức sử dụng và làm mới trong nền, định tuyến (chế độ, giữ hội thoại, giới hạn mỗi tài khoản), tự động viết tiếp, lịch sử tool, thu nhỏ hình ảnh, tự phục hồi, thinking, ánh xạ model, bộ lọc system prompt, toàn vẹn stream, endpoint, liên kết công khai, tên miền và khu vực Kiro, proxy outbound, nhóm proxy, header phản hồi, cảnh báo, nhật ký máy chủ, mật khẩu quản trị, đăng nhập hai bước, chỉ số Prometheus, lưu giữ nhật ký và đặt lại thống kê; Sao lưu có lịch, tải lên và khôi phục bằng một cú nhấp.
+- Cài đặt cho mức sử dụng và làm mới trong nền, định tuyến (chế độ, giữ hội thoại, giới hạn mỗi tài khoản), tự động viết tiếp, lịch sử tool, thu nhỏ hình ảnh, tự phục hồi, thinking, ánh xạ model, dự phòng khi bị từ chối, bộ lọc system prompt, toàn vẹn stream, endpoint, liên kết công khai, tên miền và khu vực Kiro, proxy outbound, nhóm proxy, header phản hồi, cảnh báo, nhật ký máy chủ, mật khẩu quản trị, đăng nhập hai bước, chỉ số Prometheus, lưu giữ nhật ký và đặt lại thống kê; Sao lưu có lịch, tải lên và khôi phục bằng một cú nhấp.
 - Cảnh báo qua webhook, Telegram, Discord, Slack hoặc Feishu / Lark khi sắp hết credit, khi tài khoản bị cấm hoặc khi không còn tài khoản nào phục vụ được yêu cầu, cùng bản tóm tắt sử dụng hằng ngày tùy chọn (xem [Cảnh báo](#-cảnh-báo)).
 - Menu lệnh (<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd>) để mở trang và chạy thao tác, chế độ riêng tư ẩn địa chỉ email, và kiểm tra cập nhật qua `version.json` trên nhánh `main` của repo.
 - Tự cập nhật cho bản cài bằng binary: hộp thoại cập nhật tải bản phát hành mới cho nền tảng của máy chủ, kiểm tra nó bằng `SHA256SUMS.txt` của bản phát hành và đặt nó vào chỗ chương trình đang chạy. Chương trình cũ được giữ lại bên cạnh dưới tên `<name>.old`. **Khởi động lại để cập nhật** cho các yêu cầu đang chạy tối đa 30 giây để hoàn tất, rồi chạy phiên bản mới, và các phiên đăng nhập vẫn còn sau khi khởi động lại. Máy chủ chạy trong container, trên nền tảng không có bản build phát hành, hoặc không có quyền ghi vào thư mục của chính nó sẽ nhận các bước để cập nhật thủ công.
@@ -285,10 +287,30 @@ Mặc định Codex tự nén các phiên dài. Để proxy làm việc này, ch
 | `GET`    | `/v1/models`                    | Liệt kê các model khả dụng                    |
 | `GET`    | `/v1/codex/models`              | Danh sách model theo định dạng Codex CLI      |
 | `GET`    | `/v1/stats`                     | Thống kê tổng hợp mức sử dụng proxy           |
+| `GET`    | `/v1/requests/{id}`             | Chi phí của một yêu cầu, tra theo ID yêu cầu (xem [Chi phí của một yêu cầu](#-chi-phí-của-một-yêu-cầu)) |
 | `GET`    | `/metrics`                      | Chỉ số Prometheus, mặc định tắt, cần bearer token (xem [Chỉ số Prometheus](#-chỉ-số-prometheus)) |
 | `GET`    | `/health`                       | Kiểm tra tình trạng hoạt động                 |
 | `GET`    | `/user`                         | Trang người dùng, nơi người giữ API key đăng nhập bằng key tại `/user/login` và xem mức sử dụng của key |
 | `GET`    | `/`                             | Trang quản trị web (SPA nhúng; link trang như `/accounts` mở ứng dụng, link cũ `/admin/*` được chuyển hướng, client không yêu cầu HTML nhận health check) |
+
+### 🧾 Chi phí của một yêu cầu
+
+Client hoặc cổng tính phí như LiteLLM có thể đọc chi phí của từng yêu cầu:
+
+1. Trong **Cài đặt → Header phản hồi**, thêm một header như `X-Request-Id` với giá trị `{request_id}`. Từ đó mọi phản hồi đều mang ID của yêu cầu, chính là Mã truy vết trong nhật ký yêu cầu.
+2. Khi phản hồi kết thúc, gọi `GET /v1/requests/{id}` bằng API key đã gửi yêu cầu:
+
+```bash
+curl http://localhost:8080/v1/requests/req_0123456789abcdef01234567 -H "Authorization: Bearer sk-..."
+```
+
+Kết quả gồm `credits`, `status`, `success`, `model`, `inTokens`, `outTokens`, số token cache, `tries` (số lần thử upstream) và, khi model dự phòng trả lời thay cho model từ chối, `refusedModel`. `credits` là toàn bộ credit Kiro báo cho yêu cầu, gồm các vòng tìm kiếm web, tự động tiếp tục và model đầu tiên đã từ chối.
+
+- `"state": "running"` với HTTP 202: phản hồi chưa kết thúc nên chưa có số liệu.
+- `"state": "done"` với `"creditsPending": true`: proxy đã cắt phản hồi ở một giới hạn, và Kiro vẫn có thể tính phí trong vài giây. Hãy hỏi lại.
+- HTTP 404: không có yêu cầu nào mang ID này trong nhật ký. ID không tồn tại, thuộc về key khác, hoặc đã bị xóa theo thời hạn lưu giữ nhật ký.
+
+Mỗi key chỉ đọc được yêu cầu của chính nó, kể cả khi key đã tắt, hết hạn hoặc chạm giới hạn. `GET /admin/api/observe/requests/{id}` với đăng nhập quản trị đọc được mọi yêu cầu, kèm tài khoản và các lần thử.
 
 ---
 

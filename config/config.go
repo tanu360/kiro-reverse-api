@@ -188,6 +188,9 @@ type Config struct {
 
 	LenientStreamIntegrity bool `json:"lenientStreamIntegrity,omitempty"`
 
+	// StopRepetition ends a reply that only repeats itself (proxy/repeat_breaker.go).
+	StopRepetition bool `json:"stopRepetition,omitempty"`
+
 	SessionAffinity *bool `json:"sessionAffinity,omitempty"`
 
 	RoutingMode string `json:"routingMode,omitempty"`
@@ -225,6 +228,9 @@ type Config struct {
 
 	AutoContinue    bool `json:"autoContinue,omitempty"`
 	AutoContinueMax int  `json:"autoContinueMax,omitempty"`
+
+	// RefusalFallbackModel answers turns the requested model refused; empty is off.
+	RefusalFallbackModel string `json:"refusalFallbackModel,omitempty"`
 
 	FilterClaudeCode bool `json:"filterClaudeCode,omitempty"`
 
@@ -1186,6 +1192,24 @@ func GetLenientStreamIntegrity() bool {
 		return false
 	}
 	return cfg.LenientStreamIntegrity
+}
+
+// GetStopRepetition reports whether a reply that only repeats itself is ended. Off by default:
+// a client may have asked for one.
+func GetStopRepetition() bool {
+	cfgLock.RLock()
+	defer cfgLock.RUnlock()
+	if cfg == nil {
+		return false
+	}
+	return cfg.StopRepetition
+}
+
+func UpdateStopRepetition(enabled bool) error {
+	cfgLock.Lock()
+	defer cfgLock.Unlock()
+	cfg.StopRepetition = enabled
+	return Save()
 }
 
 func UpdateLenientStreamIntegrity(lenient bool) error {

@@ -90,6 +90,7 @@ func TestLoggedStopReason(t *testing.T) {
 		"guardrail_intervened": "refusal",
 		"stop_sequence":        "stop_sequence",
 		"SOMETHING_NEW":        "something_new",
+		stopRepetition:         stopRepetition,
 	} {
 		if got := loggedStopReason(raw); got != want {
 			t.Errorf("%q = %q, want %q", raw, got, want)

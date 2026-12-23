@@ -128,7 +128,9 @@ func drainCutStream(ctx context.Context, account *config.Account, reader *cutRea
 	}
 	cutAt := time.Now()
 	timer := time.AfterFunc(cutBillingGrace, func() { closeStream(errCutGraceOver) })
+	billed := requestsInProgress.awaitBilling(trace.requestIDValue())
 	go func() {
+		defer billed()
 		defer func() {
 			timer.Stop()
 			closeStream(nil)

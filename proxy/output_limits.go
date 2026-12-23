@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"unicode/utf8"
+
+	"kiro-proxy/logger"
 )
 
 //! Kiro ignores inferenceConfig.maxTokens and has no stop sequences, so a client asking for 100
@@ -16,6 +18,8 @@ import (
 //! Stop sequences only match the visible answer: text inside an inline <thinking> block and
 //! reasoning events pass through unchecked. Tool calls are never cut: a call that starts before
 //! the budget runs out is sent whole, and nothing after it is sent once the budget is spent.
+//!
+//! With the setting on, it also ends a reply that only repeats itself (repeat_breaker.go).
 
 type outputLimitsKey struct{}
 
@@ -41,6 +45,7 @@ func runeTokenUnits(r rune) int {
 type outputLimiter struct {
 	maxUnits   int
 	stops      []string
+	repeats    *repeatBreaker
 	holdBytes  int
 	downstream *KiroStreamCallback
 	cancel     context.CancelCauseFunc
@@ -74,7 +79,7 @@ type outputLimiter struct {
 	sawComplete           bool
 }
 
-// newOutputLimiter returns nil when the request sets neither limit, or when an outer call
+// newOutputLimiter returns nil when there is nothing to enforce, or when an outer call
 // already enforces them (structured output and auto-continue call back into the same entry).
 func newOutputLimiter(ctx context.Context, payload *KiroPayload, callback *KiroStreamCallback) *outputLimiter {
 	if payload == nil || callback == nil || ctx.Value(outputLimitsKey{}) != nil {
@@ -87,7 +92,8 @@ func newOutputLimiter(ctx context.Context, payload *KiroPayload, callback *KiroS
 		}
 	}
 	maxTokens := requestedMaxTokens(payload)
-	if maxTokens <= 0 && len(stops) == 0 {
+	repeats := newRepeatBreaker()
+	if maxTokens <= 0 && len(stops) == 0 && repeats == nil {
 		return nil
 	}
 	hold := 0
@@ -100,6 +106,7 @@ func newOutputLimiter(ctx context.Context, payload *KiroPayload, callback *KiroS
 	return &outputLimiter{
 		maxUnits:   max(maxTokens, 0) * tokenUnitScale,
 		stops:      stops,
+		repeats:    repeats,
 		holdBytes:  hold,
 		downstream: callback,
 	}
@@ -337,9 +344,16 @@ func (l *outputLimiter) send(text string, isThinking bool) {
 	}
 	l.forwarded = true
 	l.downstream.OnText(text, isThinking)
+	if !l.stopped && l.repeats.add(text) {
+		logger.Warnf("[Request] The reply repeated the same text for %d KB; ending it", repeatMinBytes>>10)
+		l.stop(stopRepetition, "")
+	}
 }
 
 func (l *outputLimiter) stop(reason, sequence string) {
+	if l.stopped {
+		return
+	}
 	l.stopped = true
 	l.stopReason = reason
 	l.sequence = sequence

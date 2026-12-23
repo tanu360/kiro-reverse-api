@@ -28,6 +28,7 @@ function StreamIntegrityForm({ settings }: { settings: Settings }): JSX.Element 
     "lenientStreamIntegrity",
     settings.lenientStreamIntegrity === true,
   );
+  const stopRepetition = useInstantSetting("stopRepetition", settings.stopRepetition === true);
 
   return (
     <SettingsSection id={SECTION_ID.streamIntegrity} title={t("streamIntegrity")}>
@@ -51,6 +52,22 @@ function StreamIntegrityForm({ settings }: { settings: Settings }): JSX.Element 
         }
         onCheckedChange={lenientStreamIntegrity.onCheckedChange}
         title={t("lenientStreamIntegrity")}
+      />
+      <SwitchField
+        checked={stopRepetition.checked}
+        description={t("stopRepetitionHint")}
+        notice={
+          stopRepetition.failure ? (
+            <RowActionError
+              error={stopRepetition.failure.error}
+              onDismiss={stopRepetition.failure.dismiss}
+              onRetry={stopRepetition.failure.retry}
+            />
+          ) : null
+        }
+        notes={<RowNote tone="warning">{t("stopRepetitionRisk")}</RowNote>}
+        onCheckedChange={stopRepetition.onCheckedChange}
+        title={t("stopRepetition")}
       />
     </SettingsSection>
   );

@@ -132,7 +132,7 @@ func mapClaudeStopReason(reason string, toolCount int) string {
 		return "tool_use"
 	}
 	switch normalizeStopReason(reason) {
-	case "max_tokens", "max_output_tokens", "length":
+	case "max_tokens", "max_output_tokens", "length", stopRepetition:
 		return "max_tokens"
 	case "model_context_window_exceeded", "context_window_exceeded":
 		return "model_context_window_exceeded"
@@ -153,7 +153,7 @@ func mapOpenAIFinishReason(reason string, toolCount int) string {
 		return "tool_calls"
 	}
 	switch normalizeStopReason(reason) {
-	case "max_tokens", "max_output_tokens", "length", "model_context_window_exceeded", "context_window_exceeded":
+	case "max_tokens", "max_output_tokens", "length", "model_context_window_exceeded", "context_window_exceeded", stopRepetition:
 		return "length"
 	default:
 		return "stop"
@@ -166,7 +166,7 @@ func mapResponsesCompletion(reason string) (status, incompleteReason string) {
 		return "incomplete", "content_filter"
 	}
 	switch normalizeStopReason(reason) {
-	case "max_tokens", "max_output_tokens", "length", "model_context_window_exceeded", "context_window_exceeded":
+	case "max_tokens", "max_output_tokens", "length", "model_context_window_exceeded", "context_window_exceeded", stopRepetition:
 		return "incomplete", "max_output_tokens"
 	default:
 		return "completed", ""

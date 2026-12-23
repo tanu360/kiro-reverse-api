@@ -287,6 +287,7 @@ describe("/user", () => {
       `${origin}/v1/models`,
       `${origin}/v1/codex/models`,
       `${origin}/v1/stats`,
+      `${origin}/v1/requests/{id}`,
     ]);
     // The hint speaks to the key holder: no "this page" keys, no admin password.
     expect(screen.getByTestId("endpoints-auth-hint")).toHaveTextContent(

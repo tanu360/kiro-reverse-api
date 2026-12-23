@@ -80,10 +80,12 @@ If this project helps you, a Star would mean a lot.
 ### 🧰 Request handling
 
 - **Auto-continue** (opt-in): when an answer stops at Kiro's ~8192-token output cap without a tool call, the proxy asks Kiro to continue and appends the rest, up to 10 times.
+- **Refusal fallback** (opt-in): when the requested model refuses a turn, the proxy asks a model you choose once instead, but only before any of the reply reached the client. The reply and the request log name the model that answered, `X-Refused-Model` names the one that refused (a streamed Messages reply has sent its headers by then), and both turns are billed. Set it in **Settings → Refusal fallback**.
 - **Structured tool history**: earlier tool calls and results reach the model as real tool calls, so long agent sessions keep calling tools; a rejected request is retried once as plain text.
 - **System prompt filter**: replaces Claude Code's built-in system prompt with a compact one, strips environment noise (env vars, git status, recent commits), and applies your own line or regex rules in order.
 - **Model mapping**: ordered, drag-to-reorder rules that send any client model name to a Kiro model ID; the first match wins. A model Kiro lists itself only follows a rule with its full name, so a substring rule such as `gpt-5` never redirects a native model.
 - **Stream integrity**: rejects replies that end without a stop reason or metering event, with an opt-in lenient mode for IdC and Enterprise accounts that send neither.
+- **Runaway replies** (off by default): with **Settings → Stream integrity → Stop replies that repeat themselves** on, a reply that writes the same word or line over and over, for 8 KB and at least 100 times in a row, ends as if it had reached its output limit, and the call to Kiro is stopped. The request log shows it as "Repeated itself". Tool calls are never cut.
 - **Endpoint choice**: pick a Kiro endpoint or let the proxy choose by availability, with optional fallback to the others.
 - **Kiro's newer chat API**: Kiro is moving some accounts to CreateResponse (`/v1/responses` on `runtime.{region}.kiro.dev`), and those accounts get HTTP 429 `USER_REQUEST_RATE_EXCEEDED` from the older API even with credits left. Like the Kiro IDE, the proxy reads each account's flag from Kiro (kept 15 minutes, and read again at once when the older API answers with that 429) and sends the account's chat to the API Kiro picked. **Settings → Kiro endpoint → Chat API** (`chatApi` in the config: `auto`, `responses` or `legacy`) can send every account to one API instead. Kiro API keys always use the Kiro CLI runtime.
 - **Image resizing** (on by default): an image wider or taller than 1568 px, or larger than 400 KB, is scaled down and re-encoded before it goes to Kiro. Both limits are settings.
@@ -115,7 +117,7 @@ If this project helps you, a Star would mean a lot.
 - Accounts with status tabs and counts, filters (plan, auth, region, enabled, tag), search over email, nickname, notes and tags, sorting, batch actions (on one page or on every account that matches), a detail view, connection tests, live requests per minute and today, a duplicates review, and export. The detail view also shows the account's lifetime **cache hit** rate, weighted by tokens; where Kiro does not report cache counts it is an estimate. The server filters, sorts and pages the list, so it stays fast with thousands of accounts.
 - Requests log with status tabs and counts, search (it also matches the full API key), sorting, a detail view with error categories, the Trace ID and a timeline of every upstream attempt (account, endpoint, duration, result, failover), masked API keys, and SQLite-backed history. Under each row's model, the log names the client that called: Claude Code, Codex, opencode, Cline, Roo Code or Kilo Code, else the Anthropic API, OpenAI API or OpenAI Responses. The proxy tells the client from the User-Agent and a few client headers, and never stores the User-Agent itself. The detail shows why the reply ended, the reasoning effort the client asked for and the level Kiro got, and the **Refused** tab lists the replies a model refused. Tokens show as one bar split into input, cache and output. A request's detail opens its conversation (the turns in order, the account each used, failovers and totals) and filters the log to it, and **Replay** runs a logged request again on an account and model you choose (see [Conversations and replay](#-conversations-and-replay)).
 - API page with client API key management (optional custom key values, enable/disable, per-key token, credit and call limits, requests per minute, an expiry time, allowed models, account binding by account or tag, a routing mode per key, regenerate, usage reset), each key's use of its limits (amber from 75 %, red once a limit is used up), a **Usage by key** chart, and a syntax-highlighted client setup builder: request code for the Anthropic Messages, OpenAI Chat Completions and OpenAI Responses APIs in curl, Python, Node.js, Go, Java, PHP and C# (official SDK or plain HTTP, streaming or not) with a sample response, plus Claude Code and Codex setup.
-- Settings for usage and background refresh, routing (mode, session affinity, per-account limit), auto-continue, tool history, image resizing, self-heal, thinking, model mappings, prompt filter, stream integrity, endpoint, public link, upstream domain and region, outbound proxy, proxy pool, response headers, alerts, server log, admin password, two-factor sign-in, Prometheus metrics, log retention, and statistics reset; Backups with a schedule, upload, and one-click restore.
+- Settings for usage and background refresh, routing (mode, session affinity, per-account limit), auto-continue, tool history, image resizing, self-heal, thinking, model mappings, refusal fallback, prompt filter, stream integrity, endpoint, public link, upstream domain and region, outbound proxy, proxy pool, response headers, alerts, server log, admin password, two-factor sign-in, Prometheus metrics, log retention, and statistics reset; Backups with a schedule, upload, and one-click restore.
 - Alerts to a webhook, Telegram, Discord, Slack or Feishu / Lark when credits run low, an account is banned, or no account can serve requests, and an optional daily usage summary (see [Alerts](#-alerts)).
 - Command menu (<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd>) for pages and actions, privacy mode that masks email addresses, and an update check that reads `version.json` from the repo's `main` branch.
 - Self-update for binary installs: the update dialog downloads the new release for the server's platform, checks it against the release's `SHA256SUMS.txt`, and puts it in place of the running program. The old program stays next to it as `<name>.old`. **Restart to update** gives requests in progress up to 30 seconds to finish, then starts the new version, and sign-ins survive the restart. A server in a container, on a platform with no release build, or without write access to its own folder gets the steps to update by hand.
@@ -285,10 +287,30 @@ Codex compacts long sessions on its own side by default. To let the proxy do it,
 | `GET`    | `/v1/models`                    | List available models                         |
 | `GET`    | `/v1/codex/models`              | Model list in the Codex CLI format            |
 | `GET`    | `/v1/stats`                     | Aggregate proxy usage statistics              |
+| `GET`    | `/v1/requests/{id}`             | What one request cost, by its request ID (see [Cost of one request](#-cost-of-one-request)) |
 | `GET`    | `/metrics`                      | Prometheus metrics, off by default, with a bearer token (see [Prometheus metrics](#-prometheus-metrics)) |
 | `GET`    | `/health`                       | Health check                                  |
 | `GET`    | `/user`                         | User panel, where an API key's holder signs in with the key on `/user/login` and checks its usage |
 | `GET`    | `/`                             | Web admin panel (embedded SPA; page links such as `/accounts` open the app, old `/admin/*` links redirect, and a client that does not ask for HTML gets the health check) |
+
+### 🧾 Cost of one request
+
+A client or a billing gateway such as LiteLLM can read what a single request cost:
+
+1. In **Settings → Response headers**, add a header such as `X-Request-Id` with the value `{request_id}`. Every reply then carries the request's ID, the Trace ID of the request log.
+2. After the reply ends, call `GET /v1/requests/{id}` with the API key that made the request:
+
+```bash
+curl http://localhost:8080/v1/requests/req_0123456789abcdef01234567 -H "Authorization: Bearer sk-..."
+```
+
+The answer holds `credits`, `status`, `success`, `model`, `inTokens`, `outTokens`, the cache tokens, `tries` (upstream attempts) and, when the refusal fallback answered, `refusedModel`. `credits` is all Kiro reported for the request, over web search rounds, auto-continue and a refused first model.
+
+- `"state": "running"` with HTTP 202: the reply is not finished, so nothing is known yet.
+- `"state": "done"` with `"creditsPending": true`: the proxy cut the reply at a limit, and Kiro may still bill it within a few seconds. Ask again.
+- HTTP 404: no request with this ID is in the log. It is unknown, belongs to another key, or was removed by log retention.
+
+A key reads only its own requests, also when it is turned off, expired or at a limit. `GET /admin/api/observe/requests/{id}` with admin sign-in reads any request, with its account and attempts.
 
 ---
 

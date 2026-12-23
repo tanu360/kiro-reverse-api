@@ -1,4 +1,5 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { ChatApi } from "@/lib/api/types";
 import { mockDb } from "@/lib/mocks/db";
@@ -23,5 +24,16 @@ describe("StreamIntegrityCard and the chat API", () => {
   it("says nothing more while chat can still use the older API", async () => {
     await renderWith("auto");
     expect(screen.queryByText(RESPONSES_NOTE)).not.toBeInTheDocument();
+  });
+});
+
+describe("StreamIntegrityCard and runaway replies", () => {
+  it("is off until switched on, and saves at once", async () => {
+    await renderWith("auto");
+    const toggle = screen.getByRole("switch", { name: "Stop replies that repeat themselves" });
+    expect(toggle).not.toBeChecked();
+    await userEvent.setup().click(toggle);
+    await waitFor(() => expect(mockDb.settings.stopRepetition).toBe(true));
+    expect(toggle).toBeChecked();
   });
 });

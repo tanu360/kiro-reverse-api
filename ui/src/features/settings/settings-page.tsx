@@ -67,6 +67,7 @@ import { ModelMappingsCard } from "./sections/model-mappings-card";
 import { OutboundProxyCard } from "./sections/outbound-proxy-card";
 import { PromptFilterCard } from "./sections/prompt-filter-card";
 import { PublicLinkCard } from "./sections/public-link-card";
+import { RefusalFallbackCard } from "./sections/refusal-fallback-card";
 import { ResponseHeadersCard } from "./sections/response-headers-card";
 import { RoutingCard } from "./sections/routing-card";
 import {
@@ -99,6 +100,7 @@ const SECTION_CARDS: Record<SectionId, ComponentType> = {
   "settings-image-resize": ImageResizeCard,
   "settings-thinking": ThinkingCard,
   "settings-model-mappings": ModelMappingsCard,
+  "settings-refusal-fallback": RefusalFallbackCard,
   "settings-endpoint": EndpointCard,
   "settings-upstream": UpstreamCard,
   "settings-public-link": PublicLinkCard,
@@ -118,7 +120,7 @@ const SECTION_CARDS: Record<SectionId, ComponentType> = {
 
 /**
  * Pages with a card built on GET /settings (usage, stream integrity, routing, auto-continue,
- * tool history and image resize on Requests; the server log on Server), where that query's one
+ * tool history, image resize and refusal fallback on Requests; the server log on Server), where that query's one
  * shared error shows.
  */
 const SHARED_SETTINGS_PAGES: ReadonlySet<SettingsPageId> = new Set(["requests", "server"]);
@@ -527,9 +529,12 @@ function SectionNav({
   // on, a custom header sent, a prompt filter or rule at work.
   const switchState: Partial<Record<SectionId, boolean | undefined>> = {
     "settings-usage": settings?.allowOverUsage,
-    "settings-stream-integrity": settings?.lenientStreamIntegrity,
+    "settings-stream-integrity": settings
+      ? settings.lenientStreamIntegrity || settings.stopRepetition
+      : undefined,
     "settings-auto-continue": settings?.autoContinue,
     "settings-tool-history": settings?.structuredToolHistory,
+    "settings-refusal-fallback": settings ? settings.refusalFallbackModel !== "" : undefined,
     "settings-image-resize": settings ? settings.imageResize !== false : undefined,
     "settings-outbound-proxy": proxy ? Boolean(proxy.proxyURL) : undefined,
     "settings-proxy-pool": proxyPool ? proxyPool.mode === "on" : undefined,

@@ -8,13 +8,14 @@ import type { SectionId } from "../sections/sections";
  */
 export const SECTION_SEARCH: Record<SectionId, readonly string[]> = {
   "settings-usage": ["allowOverUsage", "usageRefresh.title"],
-  "settings-stream-integrity": ["lenientStreamIntegrity"],
+  "settings-stream-integrity": ["lenientStreamIntegrity", "stopRepetition"],
   "settings-routing": ["routingMode.title", "sessionAffinity", "rpmLimit", "rpmLimitPerMinute"],
   "settings-auto-continue": ["autoContinueEnable", "autoContinueMax"],
   "settings-tool-history": ["structuredToolHistory"],
   "settings-image-resize": ["imageResizeEnable", "imageResizeMaxDimension", "imageResizeMaxKB"],
   "settings-thinking": ["thinkingSuffix", "openaiFormat", "claudeFormat"],
   "settings-model-mappings": [],
+  "settings-refusal-fallback": ["refusalFallbackModel"],
   "settings-endpoint": ["chatApi", "preferredEndpoint", "endpointFallback"],
   "settings-upstream": ["upstream.domain", "upstream.apiRegion", "upstream.authRegion"],
   "settings-public-link": [

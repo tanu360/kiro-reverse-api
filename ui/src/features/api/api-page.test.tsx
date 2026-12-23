@@ -965,6 +965,7 @@ describe("ApiPage", () => {
       `${origin}/v1/models`,
       `${origin}/v1/codex/models`,
       `${origin}/v1/stats`,
+      `${origin}/v1/requests/{id}`,
     ]);
     expect(screen.getByRole("button", { name: "Copy Claude API endpoint" })).toBeInTheDocument();
   });
