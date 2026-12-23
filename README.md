@@ -66,6 +66,7 @@ If this project helps you, a Star would mean a lot.
 - Anthropic `/v1/messages` with native tool use and streaming, plus `/v1/messages/count_tokens`.
 - OpenAI `/v1/chat/completions` with full tool-call shape parity.
 - OpenAI `/v1/responses` with `previous_response_id` chaining and stored response retrieval.
+- Codex remote compaction: `/v1/responses` answers a `compaction_trigger` with one `compaction` item that holds a summary of the conversation, and reads that item back on later turns. The summary is encoded in the item, not encrypted.
 - Codex-ready model list at `/v1/codex/models`, next to the standard `/v1/models`.
 - SSE streaming for every endpoint, with mid-stream account failover on transient upstream errors and a keepalive every 15 seconds while the upstream is silent (long reasoning, held tool arguments).
 - Anthropic's `web_search` server tool and OpenAI's hosted `web_search` tool run through Kiro's own web search: `/v1/messages` returns search result blocks, `/v1/responses` returns `web_search_call` items, and both OpenAI APIs mark the results an answer cites as `url_citation` annotations. On `/v1/chat/completions`, `web_search_options` turns on the same search as `tools: [{"type": "web_search"}]`: `search_context_size` keeps 3 (`low`), 5 (`medium`, the default) or 10 (`high`) results per search, `user_location` is given to the model to put in its queries when the place matters, and anything else in it is ignored.
@@ -265,6 +266,8 @@ curl http://localhost:8080/v1/responses \
 Claude Code and Codex work on a free account without setup: the default model mappings send Claude Code's `claude-opus`, `claude-fable`, `claude-sonnet` and `claude-haiku` models and Codex's `gpt-5` models to `claude-sonnet-4.5` and `claude-haiku-4.5`, which every free account serves. A model one of your accounts lists is used as is. Mappings you delete stay deleted through restarts, updates and backups.
 
 For Codex, save `/v1/codex/models` to a file and set `model_catalog_json` to its path in `~/.codex/config.toml`; without it Codex has no `apply_patch` tool.
+
+Codex compacts long sessions on its own side by default. To let the proxy do it, for automatic compaction and `/compact`, add `capabilities = { remote_compaction = "v2" }` to the provider in `~/.codex/config.toml` (Codex 0.162 or newer).
 
 ### 📌 Endpoints at a glance
 

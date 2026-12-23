@@ -66,6 +66,7 @@
 - Anthropic `/v1/messages`，原生工具调用与流式输出，另提供 `/v1/messages/count_tokens`。
 - OpenAI `/v1/chat/completions`，工具调用结构完全对齐。
 - OpenAI `/v1/responses`，支持 `previous_response_id` 链式调用与已存响应回查。
+- Codex 远程压缩：`/v1/responses` 收到 `compaction_trigger` 时返回一个包含对话摘要的 `compaction` 项，并在后续轮次中读回该项。摘要只是编码在该项中，并未加密。
 - `/v1/codex/models` 提供可直接用于 Codex 的模型列表，与标准的 `/v1/models` 并存。
 - 全部端点支持 SSE 流式输出：上游瞬时错误时可在流中切换账号继续；上游无输出时（长时间推理、工具参数尚在缓冲）每 15 秒发送一次保活。
 - Anthropic 的 `web_search` 服务端工具和 OpenAI 的托管 `web_search` 工具通过 Kiro 自带的网络搜索执行：`/v1/messages` 返回搜索结果块，`/v1/responses` 返回 `web_search_call` 项，两个 OpenAI API 都把回答引用的结果标为 `url_citation` 注释。在 `/v1/chat/completions` 上，`web_search_options` 开启的搜索与 `tools: [{"type": "web_search"}]` 相同：`search_context_size` 让每次搜索保留 3 条（`low`）、5 条（`medium`，默认）或 10 条（`high`）结果，`user_location` 交给模型，在与地点有关时写进搜索词，其中其他字段一律忽略。
@@ -265,6 +266,8 @@ curl http://localhost:8080/v1/responses \
 Claude Code 和 Codex 在免费账号上无需设置即可使用：默认模型映射会把 Claude Code 的 `claude-opus`、`claude-fable`、`claude-sonnet` 和 `claude-haiku` 模型以及 Codex 的 `gpt-5` 模型转到每个免费账号都提供的 `claude-sonnet-4.5` 和 `claude-haiku-4.5`。你的账号自身列出的模型会原样使用。你删除的映射在重启、更新和备份恢复后都不会再出现。
 
 使用 Codex 时，请把 `/v1/codex/models` 保存为文件，并在 `~/.codex/config.toml` 中把 `model_catalog_json` 设为该文件的路径；否则 Codex 没有 `apply_patch` 工具。
+
+Codex 默认在本地压缩长会话。如需由代理完成（自动压缩和 `/compact`），请在 `~/.codex/config.toml` 的 provider 中加入 `capabilities = { remote_compaction = "v2" }`（需要 Codex 0.162 或更新版本）。
 
 ### 📌 端点速查
 

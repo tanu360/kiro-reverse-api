@@ -66,6 +66,7 @@ Nếu dự án này giúp ích cho bạn, một Star sẽ rất có ý nghĩa.
 - Anthropic `/v1/messages` hỗ trợ tool use gốc và streaming, cùng với `/v1/messages/count_tokens`.
 - OpenAI `/v1/chat/completions` với định dạng lệnh gọi tool tương thích đầy đủ.
 - OpenAI `/v1/responses` hỗ trợ nối chuỗi bằng `previous_response_id` và truy xuất response đã lưu.
+- Nén hội thoại từ xa cho Codex: `/v1/responses` trả lời `compaction_trigger` bằng đúng một mục `compaction` chứa bản tóm tắt hội thoại, và đọc lại mục đó ở các lượt sau. Bản tóm tắt chỉ được mã hóa dạng base64 (encode), không được mã hóa bảo mật.
 - Danh sách model dành cho Codex tại `/v1/codex/models`, bên cạnh `/v1/models` tiêu chuẩn.
 - Streaming SSE cho mọi endpoint, có failover sang tài khoản khác ngay giữa stream khi upstream gặp lỗi tạm thời, và gửi keepalive mỗi 15 giây khi upstream im lặng (suy luận dài, tham số tool đang bị giữ lại).
 - Server tool `web_search` của Anthropic và tool `web_search` được host của OpenAI chạy qua tính năng tìm kiếm web của chính Kiro: `/v1/messages` trả về các khối search result, `/v1/responses` trả về các mục `web_search_call`, và cả hai API của OpenAI đánh dấu các kết quả mà câu trả lời trích dẫn bằng annotation `url_citation`. Trên `/v1/chat/completions`, `web_search_options` bật cùng kiểu tìm kiếm như `tools: [{"type": "web_search"}]`: `search_context_size` giữ 3 (`low`), 5 (`medium`, mặc định) hoặc 10 (`high`) kết quả cho mỗi lần tìm, `user_location` được đưa cho model để thêm vào câu truy vấn khi địa điểm quan trọng, còn các trường khác bị bỏ qua.
@@ -265,6 +266,8 @@ curl http://localhost:8080/v1/responses \
 Claude Code và Codex chạy được trên tài khoản miễn phí mà không cần cấu hình: các ánh xạ model mặc định chuyển các model `claude-opus`, `claude-fable`, `claude-sonnet` và `claude-haiku` của Claude Code cùng các model `gpt-5` của Codex sang `claude-sonnet-4.5` và `claude-haiku-4.5`, những model mà mọi tài khoản miễn phí đều có. Model mà một tài khoản của bạn tự liệt kê được dùng nguyên như vậy. Các ánh xạ bạn đã xóa vẫn bị xóa sau khi khởi động lại, cập nhật và khôi phục bản sao lưu.
 
 Với Codex, hãy lưu `/v1/codex/models` thành một tệp và đặt `model_catalog_json` trong `~/.codex/config.toml` thành đường dẫn của tệp đó; nếu không, Codex sẽ không có công cụ `apply_patch`.
+
+Mặc định Codex tự nén các phiên dài. Để proxy làm việc này, cho cả nén tự động và `/compact`, hãy thêm `capabilities = { remote_compaction = "v2" }` vào provider trong `~/.codex/config.toml` (Codex 0.162 trở lên).
 
 ### 📌 Danh sách endpoint
 

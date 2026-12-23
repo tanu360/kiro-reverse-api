@@ -66,6 +66,7 @@ Se este projeto ajuda você, uma Star significaria muito.
 - Anthropic `/v1/messages` com uso nativo de ferramentas e streaming, além de `/v1/messages/count_tokens`.
 - OpenAI `/v1/chat/completions` com paridade total no formato das chamadas de ferramenta.
 - OpenAI `/v1/responses` com encadeamento por `previous_response_id` e recuperação de respostas armazenadas.
+- Compactação remota do Codex: `/v1/responses` responde a um `compaction_trigger` com um único item `compaction`, que traz um resumo da conversa, e lê esse item de volta nos turnos seguintes. O resumo fica codificado no item, não criptografado.
 - Lista de modelos pronta para o Codex em `/v1/codex/models`, ao lado do `/v1/models` padrão.
 - Streaming SSE em todos os endpoints, com failover de conta no meio do stream em erros transitórios do upstream e um keepalive a cada 15 segundos enquanto o upstream fica em silêncio (raciocínio longo, argumentos de ferramenta retidos).
 - A ferramenta de servidor `web_search` da Anthropic e a ferramenta hospedada `web_search` da OpenAI rodam pela própria busca na web do Kiro: `/v1/messages` devolve blocos de resultado de busca, `/v1/responses` devolve itens `web_search_call`, e as duas APIs da OpenAI marcam os resultados citados na resposta com anotações `url_citation`. Em `/v1/chat/completions`, `web_search_options` liga a mesma busca que `tools: [{"type": "web_search"}]`: `search_context_size` mantém 3 (`low`), 5 (`medium`, o padrão) ou 10 (`high`) resultados por busca, `user_location` é passado ao modelo para que ele o inclua nas buscas quando o lugar importa, e o restante é ignorado.
@@ -265,6 +266,8 @@ curl http://localhost:8080/v1/responses \
 O Claude Code e o Codex funcionam em uma conta gratuita sem configuração: os mapeamentos de modelo padrão enviam os modelos `claude-opus`, `claude-fable`, `claude-sonnet` e `claude-haiku` do Claude Code e os modelos `gpt-5` do Codex para `claude-sonnet-4.5` e `claude-haiku-4.5`, que toda conta gratuita atende. Um modelo que uma das suas contas lista é usado como está. Mapeamentos que você apaga continuam apagados após reinícios, atualizações e backups.
 
 Para o Codex, salve `/v1/codex/models` em um arquivo e defina `model_catalog_json` com o caminho dele no `~/.codex/config.toml`; sem isso, o Codex fica sem a ferramenta `apply_patch`.
+
+Por padrão, o próprio Codex compacta as sessões longas. Para que o proxy faça isso, na compactação automática e no `/compact`, adicione `capabilities = { remote_compaction = "v2" }` ao provedor em `~/.codex/config.toml` (Codex 0.162 ou mais recente).
 
 ### 📌 Endpoints em resumo
 

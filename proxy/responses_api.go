@@ -40,6 +40,17 @@ func (h *Handler) handleOpenAIResponses(w http.ResponseWriter, r *http.Request) 
 	}
 	noteResponseModel(r.Context(), req.Model)
 
+	input, compacting, err := takeCompactionTrigger(req.Input)
+	if err == nil && compacting {
+		req.Input = input
+		err = prepareCompactionRequest(&req)
+	}
+	if err != nil {
+		recordFinalRequestWithAPIKey(r.Context(), apiKeyID, apiKeyValue, nil, requestLogModel(req.Model), 0, 0, 0, false, http.StatusBadRequest, err.Error())
+		h.sendOpenAIError(w, http.StatusBadRequest, "invalid_request_error", err.Error())
+		return
+	}
+
 	var previousMessages []OpenAIMessage
 	if req.PreviousResponseID != "" {
 		state, err := loadResponseState(req.PreviousResponseID)
@@ -73,10 +84,12 @@ func (h *Handler) handleOpenAIResponses(w http.ResponseWriter, r *http.Request) 
 	}
 	thinking = resolveThinkingWithEffort(thinking, prepared.OpenAIRequest.ReasoningEffort)
 	estimatedInputTokens := estimateOpenAIRequestInputTokens(&prepared.OpenAIRequest, thinking)
-	kiroPayload := OpenAIToKiro(&prepared.OpenAIRequest, thinking)
-	h.applyReasoningEffort(kiroPayload, prepared.OpenAIRequest.Model, prepared.OpenAIRequest.ReasoningEffort)
-	h.applyThinkingInstruction(kiroPayload)
-	attachStructuredOutput(kiroPayload, prepared.StructuredOutput, prepared.OpenAIRequest.Stream)
+	buildPayload := func(chat *OpenAIRequest) *KiroPayload {
+		payload := OpenAIToKiro(chat, thinking)
+		h.applyReasoningEffort(payload, chat.Model, chat.ReasoningEffort)
+		h.applyThinkingInstruction(payload)
+		return payload
+	}
 	apiKeyReservation, err := reserveApiKeyUsage(apiKeyID, apiKeyValue, tokenBudget(estimatedInputTokens))
 	if err != nil {
 		recordFinalRequestWithAPIKey(r.Context(), apiKeyID, apiKeyValue, nil, prepared.OpenAIRequest.Model, 0, 0, 0, false, http.StatusTooManyRequests, err.Error())
@@ -85,6 +98,12 @@ func (h *Handler) handleOpenAIResponses(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	if compacting {
+		h.handleResponsesCompaction(r.Context(), w, prepared, buildPayload, estimatedInputTokens, apiKeyReservation)
+		return
+	}
+	kiroPayload := buildPayload(&prepared.OpenAIRequest)
+	attachStructuredOutput(kiroPayload, prepared.StructuredOutput, prepared.OpenAIRequest.Stream)
 	if prepared.OpenAIRequest.Stream {
 		h.handleOpenAIResponsesStream(r.Context(), w, kiroPayload, prepared, thinking, estimatedInputTokens, apiKeyReservation)
 		return

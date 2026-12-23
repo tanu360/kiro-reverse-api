@@ -66,6 +66,7 @@
 - Anthropic `/v1/messages`：ネイティブのツール使用とストリーミングに対応し、`/v1/messages/count_tokens` も提供します。
 - OpenAI `/v1/chat/completions`：ツール呼び出しの構造を完全に再現します。
 - OpenAI `/v1/responses`：`previous_response_id` によるチェーンと、保存済みレスポンスの取得に対応します。
+- Codex のリモート圧縮：`/v1/responses` は `compaction_trigger` に対し、会話の要約を収めた `compaction` アイテムを 1 つ返し、以降のターンでそのアイテムを読み戻します。要約はエンコードされているだけで、暗号化はされていません。
 - 標準の `/v1/models` に加えて、Codex ですぐに使えるモデル一覧を `/v1/codex/models` で提供します。
 - すべてのエンドポイントで SSE ストリーミングに対応します。アップストリームで一時的なエラーが起きた場合はストリームの途中でもアカウントをフェイルオーバーし、アップストリームからの出力が途切れている間（長い推論や、ツール引数の保留中）は 15 秒ごとにキープアライブを送信します。
 - Anthropic の `web_search` サーバーツールと OpenAI のホスト型 `web_search` ツールは、Kiro 自身の Web 検索で実行されます。`/v1/messages` は検索結果ブロックを、`/v1/responses` は `web_search_call` アイテムを返し、どちらの OpenAI API も回答が引用した結果を `url_citation` アノテーションとして示します。`/v1/chat/completions` では、`web_search_options` によって `tools: [{"type": "web_search"}]` と同じ検索が有効になります。`search_context_size` は検索 1 回あたりに保持する結果を 3 件（`low`）、5 件（`medium`、デフォルト）、10 件（`high`）のいずれかにします。`user_location` は、場所が関係する場合にクエリへ含められるようモデルに渡されます。それ以外のフィールドは無視されます。
@@ -265,6 +266,8 @@ curl http://localhost:8080/v1/responses \
 Claude Code と Codex は無料アカウントでも設定なしで動きます。デフォルトのモデルマッピングが、Claude Code の `claude-opus`・`claude-fable`・`claude-sonnet`・`claude-haiku` モデルと Codex の `gpt-5` モデルを、すべての無料アカウントで使える `claude-sonnet-4.5` と `claude-haiku-4.5` に送ります。アカウント自身が一覧に出すモデルはそのまま使われます。削除したマッピングは、再起動・アップデート・バックアップの復元のあとも戻りません。
 
 Codex を使う場合は、`/v1/codex/models` の内容をファイルに保存し、`~/.codex/config.toml` の `model_catalog_json` にそのパスを設定してください。設定しないと、Codex で `apply_patch` ツールを使えません。
+
+Codex は既定では長いセッションを自分で圧縮します。自動圧縮と `/compact` をプロキシに任せるには、`~/.codex/config.toml` のプロバイダーに `capabilities = { remote_compaction = "v2" }` を追加してください（Codex 0.162 以降）。
 
 ### 📌 エンドポイント一覧
 
