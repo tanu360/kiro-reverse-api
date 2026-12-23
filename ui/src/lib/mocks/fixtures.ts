@@ -671,8 +671,14 @@ export function mockClient(
   }
 }
 
-/** How a seeded request ended and its effort, by its index: a refusal is rare. */
-function mockOutcome(
+const REFUSALS = [
+  "The model refused this request (cyber): The selected model cannot continue this conversation.",
+  "The model refused this request (bio): This topic can cause serious harm.",
+  "The model refused this request.",
+];
+
+/** How a seeded request ended and its effort, by its index or time: a refusal is rare. */
+export function mockOutcome(
   i: number,
 ): Pick<RequestRecord, "stopReason" | "effort" | "effortSent" | "errorType" | "message"> {
   if (i === 40) return {};
@@ -680,8 +686,7 @@ function mockOutcome(
     return {
       stopReason: "refusal",
       errorType: "refusal",
-      message:
-        "The model refused this request (cyber): The selected model cannot continue this conversation.",
+      message: REFUSALS[i % REFUSALS.length],
     };
   }
   const stopReason = i % 3 === 0 ? "end_turn" : "tool_use";
@@ -1514,8 +1519,7 @@ export function defaultThinking(): ThinkingConfig {
   return { suffix: "-thinking", openaiFormat: "reasoning_content", claudeFormat: "thinking" };
 }
 
-/** The built-in mappings (config/config.go), in order: order matters for substring matches. */
-export function defaultModelMappings(): ModelMappingRule[] {
+export function seedModelMappings(): ModelMappingRule[] {
   return [
     { key: "claude-opus", value: "claude-sonnet-4.5" },
     { key: "claude-fable", value: "claude-sonnet-4.5" },

@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type JSX, useId, useMemo, useRef, useState } from "react";
 import { Code } from "@/components/shared/code";
 import { useConfirm } from "@/components/shared/confirm-dialog";
+import { OptionSelect } from "@/components/shared/option-select";
 import { PasswordInput } from "@/components/shared/password-input";
 import { SettingsRow } from "@/components/shared/settings-rows";
 import { Badge } from "@/components/ui/badge";
@@ -30,13 +31,6 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Fieldset, FieldsetLegend } from "@/components/ui/fieldset";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { proxyPoolQuery } from "@/lib/api/proxy-pool";
 import { queryKeys } from "@/lib/api/query-keys";
 import { proxyQuery, updateProxyConfig } from "@/lib/api/settings";
@@ -340,24 +334,12 @@ function ProxyEditor({
           <div className="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)_6rem] sm:gap-3">
             <div className="flex min-w-0 flex-col gap-2">
               <Label id={`${id}-type`}>{t("proxyType")}</Label>
-              <Select
-                items={KINDS.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
-                onValueChange={(next) => {
-                  if (next) update(withKind(model, next as ProxyKind));
-                }}
+              <OptionSelect
+                aria-labelledby={`${id}-type`}
+                onChange={(next) => update(withKind(model, next))}
+                options={KINDS.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
                 value={kind}
-              >
-                <SelectTrigger aria-labelledby={`${id}-type`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectPopup>
-                  {KINDS.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {t(item.labelKey)}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
+              />
             </div>
             <Field className="min-w-0 items-stretch" invalid={hostInvalid}>
               <FieldLabel>{t("proxyHost")}</FieldLabel>

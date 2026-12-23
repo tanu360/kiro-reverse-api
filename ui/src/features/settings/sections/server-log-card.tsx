@@ -1,13 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { JSX } from "react";
+import { OptionSelect } from "@/components/shared/option-select";
 import { RowNote, SettingsRow } from "@/components/shared/settings-rows";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { settingsQuery } from "@/lib/api/settings";
 import type { LogLevel, Settings } from "@/lib/api/types";
 import { useT } from "@/lib/i18n";
@@ -28,40 +22,6 @@ export function ServerLogCard(): JSX.Element {
   );
 }
 
-type AriaProps = { "aria-labelledby"?: string; "aria-describedby"?: string };
-
-/** The level select. The row's label and description (SettingsRow) go to the trigger. */
-function LevelSelect({
-  value,
-  onChange,
-  ...aria
-}: AriaProps & { value: LogLevel; onChange: (level: LogLevel) => void }): JSX.Element {
-  const { t } = useT("settings");
-  const items = LOG_LEVELS.map((level) => ({ value: level, label: t(`serverLog.${level}`) }));
-  return (
-    <Select
-      items={items}
-      onValueChange={(next) => {
-        if (typeof next === "string" && LOG_LEVELS.includes(next as LogLevel)) {
-          onChange(next as LogLevel);
-        }
-      }}
-      value={value}
-    >
-      <SelectTrigger {...aria}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectPopup>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectPopup>
-    </Select>
-  );
-}
-
 function ServerLogForm({ settings }: { settings: Settings }): JSX.Element {
   const { t } = useT("settings");
   // Missing (an older server) means the default, info. It saves as it is picked, like the usage
@@ -72,7 +32,13 @@ function ServerLogForm({ settings }: { settings: Settings }): JSX.Element {
   return (
     <SettingsSection id={SECTION_ID.serverLog} title={t("serverLog.title")}>
       <SettingsRow
-        control={<LevelSelect onChange={level.onChange} value={level.value} />}
+        control={
+          <OptionSelect
+            onChange={level.onChange}
+            options={LOG_LEVELS.map((value) => ({ value, label: t(`serverLog.${value}`) }))}
+            value={level.value}
+          />
+        }
         description={
           // LOG_LEVEL picks the level again at each start: a change is not kept then.
           <Hint more={t("serverLog.more")}>

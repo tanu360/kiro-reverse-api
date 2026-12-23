@@ -31,7 +31,7 @@ describe("RefusalFallbackCard", () => {
     expect(select).toHaveTextContent("claude-opus-4.8");
 
     await user.click(select);
-    await user.click(await screen.findByRole("option", { name: "Off" }));
+    await user.click(await screen.findByRole("option", { name: /^Off/ }));
     await waitFor(() => expect(mockDb.settings.refusalFallbackModel).toBe(""));
   });
 

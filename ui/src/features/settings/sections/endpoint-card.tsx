@@ -1,17 +1,11 @@
-import { AiMagicIcon } from "@hugeicons/core-free-icons";
+import { AiMagicIcon, Clock01Icon, ZapIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { JSX, ReactNode } from "react";
 import { AmazonQLogo, AwsLogo, KiroLogo } from "@/components/shared/brand-logos";
+import { OptionSelect } from "@/components/shared/option-select";
 import { SettingsRow, SwitchField } from "@/components/shared/settings-rows";
 import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { queryKeys } from "@/lib/api/query-keys";
 import { endpointQuery, updateEndpointConfig } from "@/lib/api/settings";
 import type { ChatApi, EndpointConfig, PreferredEndpoint } from "@/lib/api/types";
@@ -45,6 +39,12 @@ const ENDPOINT_ICONS: Record<PreferredEndpoint, ReactNode> = {
   amazonq: <AmazonQLogo />,
 };
 
+const CHAT_API_ICONS: Record<ChatApi, ReactNode> = {
+  auto: <HugeiconsIcon aria-hidden="true" icon={AiMagicIcon} />,
+  responses: <HugeiconsIcon aria-hidden="true" icon={ZapIcon} />,
+  legacy: <HugeiconsIcon aria-hidden="true" icon={Clock01Icon} />,
+};
+
 export function EndpointCard(): JSX.Element {
   const { t } = useT("settings");
   const query = useQuery(endpointQuery());
@@ -55,126 +55,9 @@ export function EndpointCard(): JSX.Element {
   );
 }
 
-type AriaProps = { "aria-labelledby"?: string; "aria-describedby"?: string };
-
-/**
- * The endpoint select, each option with its mark. The row's label and description (SettingsRow
- * puts them on its control) go to the trigger.
- */
-function EndpointSelect({
-  value,
-  onChange,
-  disabled,
-  ...aria
-}: AriaProps & {
-  value: PreferredEndpoint;
-  onChange: (value: PreferredEndpoint) => void;
-  disabled?: boolean;
-}): JSX.Element {
-  const { t } = useT("settings");
-  const items = (Object.keys(ENDPOINT_LABEL_KEYS) as PreferredEndpoint[]).map((endpoint) => ({
-    value: endpoint,
-    label: t(ENDPOINT_LABEL_KEYS[endpoint]),
-  }));
-  return (
-    <Select
-      disabled={disabled}
-      items={items}
-      onValueChange={(next) => {
-        if (next) onChange(next as PreferredEndpoint);
-      }}
-      value={value}
-    >
-      <SelectTrigger {...aria}>
-        <SelectValue className="flex min-w-0 items-center gap-2">
-          {(endpoint: PreferredEndpoint) => (
-            <>
-              {ENDPOINT_ICONS[endpoint]}
-              <span className="truncate">{t(ENDPOINT_LABEL_KEYS[endpoint])}</span>
-            </>
-          )}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectPopup>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {ENDPOINT_ICONS[item.value]}
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectPopup>
-    </Select>
-  );
-}
-
-/** Kiro's newer chat API, marked New while admins are still learning it is there. */
+const ENDPOINTS = Object.keys(ENDPOINT_LABEL_KEYS) as PreferredEndpoint[];
+const CHAT_APIS = Object.keys(CHAT_API_LABEL_KEYS) as ChatApi[];
 const NEW_CHAT_API: ChatApi = "responses";
-
-function NewBadge(): JSX.Element {
-  const { t } = useT("settings");
-  return (
-    <Badge className="shrink-0" size="sm" tone="primary">
-      {t("badgeNew")}
-    </Badge>
-  );
-}
-
-/**
- * Which of Kiro's two chat APIs requests use. The row's label and description go to the
- * trigger, as on the endpoint select.
- */
-function ChatApiSelect({
-  value,
-  onChange,
-  ...aria
-}: AriaProps & {
-  value: ChatApi;
-  onChange: (value: ChatApi) => void;
-}): JSX.Element {
-  const { t } = useT("settings");
-  const items = (Object.keys(CHAT_API_LABEL_KEYS) as ChatApi[]).map((api) => ({
-    value: api,
-    label: t(CHAT_API_LABEL_KEYS[api]),
-  }));
-  return (
-    <Select
-      items={items}
-      onValueChange={(next) => {
-        if (next) onChange(next as ChatApi);
-      }}
-      value={value}
-    >
-      <SelectTrigger {...aria}>
-        <SelectValue className="flex min-w-0 items-center gap-2">
-          {(api: ChatApi) => (
-            <>
-              <span className="truncate">{t(CHAT_API_LABEL_KEYS[api])}</span>
-              {api === NEW_CHAT_API ? (
-                <>
-                  {" "}
-                  <NewBadge />
-                </>
-              ) : null}
-            </>
-          )}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectPopup>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-            {item.value === NEW_CHAT_API ? (
-              <>
-                {" "}
-                <NewBadge />
-              </>
-            ) : null}
-          </SelectItem>
-        ))}
-      </SelectPopup>
-    </Select>
-  );
-}
 
 function EndpointForm({ config }: { config: EndpointConfig }): JSX.Element {
   const { t } = useT("settings");
@@ -220,8 +103,19 @@ function EndpointForm({ config }: { config: EndpointConfig }): JSX.Element {
     >
       <SettingsRow
         control={
-          <ChatApiSelect
+          <OptionSelect
             onChange={(chatApi) => draft.set((prev) => ({ ...prev, chatApi }))}
+            options={CHAT_APIS.map((api) => ({
+              value: api,
+              label: t(CHAT_API_LABEL_KEYS[api]),
+              icon: CHAT_API_ICONS[api],
+              badge:
+                api === NEW_CHAT_API ? (
+                  <Badge className="shrink-0" size="sm" tone="primary">
+                    {t("badgeNew")}
+                  </Badge>
+                ) : null,
+            }))}
             value={draft.value.chatApi ?? "auto"}
           />
         }
@@ -230,9 +124,14 @@ function EndpointForm({ config }: { config: EndpointConfig }): JSX.Element {
       />
       <SettingsRow
         control={
-          <EndpointSelect
+          <OptionSelect
             disabled={endpointsUnused}
             onChange={(preferredEndpoint) => draft.set((prev) => ({ ...prev, preferredEndpoint }))}
+            options={ENDPOINTS.map((endpoint) => ({
+              value: endpoint,
+              label: t(ENDPOINT_LABEL_KEYS[endpoint]),
+              icon: ENDPOINT_ICONS[endpoint],
+            }))}
             value={draft.value.preferredEndpoint}
           />
         }

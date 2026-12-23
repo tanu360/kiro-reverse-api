@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "@/lib/api/query-keys";
 import { REMEMBER_KEY, setSession, TOKEN_KEY } from "@/lib/auth/session";
 import { mockDb } from "@/lib/mocks/db";
-import { defaultModelMappings } from "@/lib/mocks/fixtures";
+import { seedModelMappings } from "@/lib/mocks/fixtures";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { renderWithProviders } from "@/test/render";
@@ -318,7 +318,7 @@ describe("SettingsPage", () => {
     it("adds a mapping at the top through the editor", async () => {
       const { user } = await renderPage();
       const card = section(SECTION_ID.modelMappings);
-      expect(within(card).getAllByRole("listitem")).toHaveLength(defaultModelMappings().length);
+      expect(within(card).getAllByRole("listitem")).toHaveLength(seedModelMappings().length);
 
       await user.click(within(card).getByRole("button", { name: "Add mapping" }));
       const dialog = await screen.findByRole("dialog", { name: "Add mapping" });
@@ -332,7 +332,7 @@ describe("SettingsPage", () => {
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
       const texts = mappingTexts(card);
-      expect(texts).toHaveLength(defaultModelMappings().length + 1);
+      expect(texts).toHaveLength(seedModelMappings().length + 1);
       expect(texts[0]).toBe("my-model -> claude-opus-5");
       expect(texts[1]).toBe("claude-opus -> claude-sonnet-4.5");
       expect(await writes()).toEqual([]);
@@ -362,7 +362,7 @@ describe("SettingsPage", () => {
 
       const [write] = await writes("/model-mappings");
       const sent = (write.body as { mappings: unknown[] }).mappings;
-      expect(sent).toHaveLength(defaultModelMappings().length + 1);
+      expect(sent).toHaveLength(seedModelMappings().length + 1);
       expect(sent[0]).toEqual({ key: "GPT-5", value: "claude-opus-5" });
 
       // Sent index 5 is the built-in gpt-5 row, local row 5 after the added one.
@@ -372,70 +372,6 @@ describe("SettingsPage", () => {
       await waitFor(() =>
         expect(within(rows[5]).getByRole("button", { name: "Mapping 6 actions" })).toHaveFocus(),
       );
-    });
-
-    it("resets to the defaults after confirmation, without a request", async () => {
-      mockServer.use(
-        http.get(apiUrl("/model-mappings"), () =>
-          HttpResponse.json({
-            mappings: [
-              { key: "a", value: "b" },
-              { key: "c", value: "d" },
-            ],
-            defaults: defaultModelMappings(),
-          }),
-        ),
-      );
-      const { user } = renderWithProviders(<SettingsPage page="requests" />);
-      await waitFor(() =>
-        expect(screen.getByRole("button", { name: "Mapping 2 actions" })).toBeInTheDocument(),
-      );
-      const card = section(SECTION_ID.modelMappings);
-
-      const reset = within(card).getByRole("button", { name: "Reset to defaults" });
-      await user.click(reset);
-      const dialog = await screen.findByRole("alertdialog");
-      expect(
-        within(dialog).getByText(
-          `Your 2 mappings are replaced by the ${defaultModelMappings().length} defaults when you save.`,
-        ),
-      ).toBeInTheDocument();
-      await user.click(within(dialog).getByRole("button", { name: "Reset" }));
-
-      await waitFor(() =>
-        expect(mappingTexts(card)).toEqual(
-          defaultModelMappings().map((rule) => `${rule.key} -> ${rule.value}`),
-        ),
-      );
-      expect(within(card).getByRole("button", { name: "Save" })).not.toHaveAttribute(
-        "aria-disabled",
-      );
-      // The list is the defaults now: Reset stays focusable but does nothing.
-      expect(reset).toHaveAttribute("aria-disabled", "true");
-      expect(await writes()).toEqual([]);
-    });
-
-    it("keeps the list when the reset is canceled", async () => {
-      mockServer.use(
-        http.get(apiUrl("/model-mappings"), () =>
-          HttpResponse.json({
-            mappings: [{ key: "a", value: "b" }],
-            defaults: defaultModelMappings(),
-          }),
-        ),
-      );
-      const { user } = renderWithProviders(<SettingsPage page="requests" />);
-      await waitFor(() =>
-        expect(screen.getByRole("button", { name: "Mapping 1 actions" })).toBeInTheDocument(),
-      );
-      const card = section(SECTION_ID.modelMappings);
-
-      await user.click(within(card).getByRole("button", { name: "Reset to defaults" }));
-      const dialog = await screen.findByRole("alertdialog");
-      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-
-      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-      expect(mappingTexts(card)).toEqual(["a -> b"]);
     });
 
     it("saves the order changed through Move down", async () => {
@@ -452,27 +388,25 @@ describe("SettingsPage", () => {
 
       await expectAnnounced("Your settings were saved.");
       const [write] = await writes("/model-mappings");
-      const defaults = defaultModelMappings();
+      const seed = seedModelMappings();
       expect((write.body as { mappings: unknown[] }).mappings).toEqual([
-        defaults[1],
-        defaults[0],
-        ...defaults.slice(2),
+        seed[1],
+        seed[0],
+        ...seed.slice(2),
       ]);
     });
 
     it("filters the list by either side and keeps each row's number", async () => {
       // The filter shows from nine rules on.
       const rules = [
-        ...defaultModelMappings(),
+        ...seedModelMappings(),
         { key: "gpt-4o", value: "claude-sonnet-4.5" },
         { key: "gpt-4o-mini", value: "claude-haiku-4.5" },
         { key: "o3", value: "claude-sonnet-4.5" },
         { key: "default", value: "auto" },
       ];
       mockServer.use(
-        http.get(apiUrl("/model-mappings"), () =>
-          HttpResponse.json({ mappings: rules, defaults: defaultModelMappings() }),
-        ),
+        http.get(apiUrl("/model-mappings"), () => HttpResponse.json({ mappings: rules })),
       );
       const { user } = await renderPage();
       const card = section(SECTION_ID.modelMappings);

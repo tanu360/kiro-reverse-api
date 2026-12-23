@@ -18,6 +18,7 @@ import {
   useState,
 } from "react";
 import { ActionError } from "@/components/shared/action-error";
+import { OptionSelect } from "@/components/shared/option-select";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import {
   ResponsiveSheet,
@@ -44,18 +45,15 @@ import {
 import { RadioGroupPrimitive, RadioPrimitive } from "@/components/ui/radio-group";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { ROUTING_MODE_LABEL, useRoutingMode } from "@/features/accounts/use-routing-mode";
+  ROUTING_MODE_ICON,
+  ROUTING_MODE_LABEL,
+  useRoutingMode,
+} from "@/features/accounts/use-routing-mode";
 import { announce } from "@/lib/announce";
 import { accountsQuery } from "@/lib/api/accounts";
 import { createApiKey, keyModelsQuery, updateApiKey } from "@/lib/api/api-keys";
 import { queryKeys } from "@/lib/api/query-keys";
-import type { ApiKey, ApiKeyRoutingMode } from "@/lib/api/types";
+import type { ApiKey } from "@/lib/api/types";
 import { useT } from "@/lib/i18n";
 import { noSpaces } from "@/lib/input-filters";
 import { cn } from "@/lib/utils";
@@ -407,34 +405,21 @@ function LimitRow({
 function RoutingSelect({ form, ...aria }: AriaProps & { form: KeyForm }): JSX.Element {
   const { t } = useT("api");
   const globalMode = useRoutingMode();
-  const routingItems = KEY_ROUTING_MODES.map((mode) => ({
-    value: mode,
-    label:
-      mode === "inherit"
-        ? t("form.routingInherit", { mode: t(ROUTING_MODE_LABEL[globalMode]) })
-        : t(ROUTING_MODE_LABEL[mode]),
-  }));
   return (
-    <Select
-      items={routingItems}
-      onValueChange={(next) => {
-        if (KEY_ROUTING_MODES.includes(next as ApiKeyRoutingMode)) {
-          form.set("routingMode", next as ApiKeyRoutingMode);
-        }
-      }}
+    <OptionSelect
+      onChange={(mode) => form.set("routingMode", mode)}
+      options={KEY_ROUTING_MODES.map((mode) => {
+        const shown = mode === "inherit" ? globalMode : mode;
+        const label = t(ROUTING_MODE_LABEL[shown]);
+        return {
+          value: mode,
+          label: mode === "inherit" ? t("form.routingInherit", { mode: label }) : label,
+          icon: <HugeiconsIcon aria-hidden="true" icon={ROUTING_MODE_ICON[shown]} />,
+        };
+      })}
       value={form.values.routingMode}
-    >
-      <SelectTrigger {...aria}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectPopup>
-        {routingItems.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectPopup>
-    </Select>
+      {...aria}
+    />
   );
 }
 

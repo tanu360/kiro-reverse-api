@@ -19,7 +19,6 @@ import {
   base64ish,
   createRng,
   DEFAULT_PROFILE,
-  defaultModelMappings,
   type FailureType,
   hashSeed,
   hex,
@@ -34,6 +33,7 @@ import {
   manualNote,
   maskKey,
   mockClient,
+  mockOutcome,
   nextResetDate,
   pick,
   type Rng,
@@ -1517,6 +1517,19 @@ function makeRequest(
   }
 
   if (!failure && account) {
+    const outcome = legacy ? {} : mockOutcome(ts);
+    const usage = successFields(rng, model);
+    if (outcome.stopReason === "refusal") {
+      usage.outTokens = 1 + (ts % 40);
+      usage.credits = credits(
+        model,
+        usage.inTokens,
+        usage.outTokens,
+        usage.cacheReadTokens,
+        usage.cacheWriteTokens,
+      );
+      usage.durationMs = 900 + (ts % 3000);
+    }
     return makeRequestRecord({
       ts,
       endpoint,
@@ -1525,7 +1538,8 @@ function makeRequest(
       accountId: account.id,
       email: account.email || undefined,
       model,
-      ...successFields(rng, model),
+      ...usage,
+      ...outcome,
       ...(legacy ? { durationMs: undefined } : {}),
     });
   }
@@ -1719,6 +1733,20 @@ function edgeRequests(now: number, accounts: Account[], keys: StoredKey[]): Requ
       cacheWriteTokens: 310,
       credits: credits("auto", 2_210, 188, 1_900, 310),
       durationMs: 1_903,
+    }),
+    makeRequestRecord({
+      ts: edgeNow - 600,
+      ...of(firehose),
+      ...keyOf(prod),
+      endpoint: "claude",
+      client: "claude-code",
+      model: "claude-sonnet-5",
+      refusedModel: "claude-opus-5",
+      stopReason: "end_turn",
+      inTokens: 38_902,
+      outTokens: 1_466,
+      credits: credits("claude-sonnet-5", 38_902, 1_466, 0, 0),
+      durationMs: 21_340,
     }),
     makeRequestRecord({
       ts: edgeNow - 640,
@@ -1935,13 +1963,9 @@ function backupsFull(now: number): BackupEntry[] {
 // ---------------------------------------------------------------------------
 
 /** Many valid rules (lowercase unique sources, no chains) including a 256-byte source. */
-/**
- * The defaults plus a handful of believable client aliases: about a screen of rules, so the
- * Settings card reads as a real install's (the small seed in fixtures.ts keeps the defaults).
- */
+/** A handful of believable client aliases. */
 function modelMappingsFull(): ModelMappingRule[] {
   return [
-    ...defaultModelMappings(),
     { key: "gpt-4o", value: "claude-sonnet-5" },
     { key: "gpt-4o-mini", value: "claude-haiku-4.5" },
     { key: "o3", value: "claude-opus-4.8-thinking" },

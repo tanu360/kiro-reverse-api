@@ -1,13 +1,7 @@
 import { type FormEvent, type JSX, useRef, useState } from "react";
 import { KiroLogo } from "@/components/shared/brand-logos";
 import { Code } from "@/components/shared/code";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { OptionSelect } from "@/components/shared/option-select";
 import { Textarea } from "@/components/ui/textarea";
 import { importCredentials } from "@/lib/api/auth-flows";
 import { fillNodes, useT } from "@/lib/i18n";
@@ -82,10 +76,6 @@ export function CookieFlow(): JSX.Element {
 
   // The site's origin, where DevTools lists its cookies.
   const host = KIRO_USAGE_URL.replace(/^(https?:\/\/[^/]+).*$/, "$1");
-  const items = [
-    { value: "Google", label: t("cookie.google") },
-    { value: "Github", label: t("cookie.github") },
-  ];
 
   return (
     <form className="flex flex-col gap-4" id={formId} noValidate onSubmit={onSubmit}>
@@ -103,35 +93,23 @@ export function CookieFlow(): JSX.Element {
         <li>{fillNodes(t("cookie.step3"), { name: <Code>RefreshToken</Code> })}</li>
       </FlowGuide>
       <FormField label={t("cookie.provider")}>
-        <Select
+        <OptionSelect
           disabled={pending}
-          items={items}
-          onValueChange={(value) => {
-            if (value) setProvider(value as CookieProvider);
-          }}
+          onChange={setProvider}
+          options={[
+            {
+              value: "Google",
+              label: t("cookie.google"),
+              icon: <ProviderLogo provider="Google" />,
+            },
+            {
+              value: "Github",
+              label: t("cookie.github"),
+              icon: <ProviderLogo provider="Github" />,
+            },
+          ]}
           value={provider}
-        >
-          <SelectTrigger>
-            <SelectValue>
-              {(value: string) => (
-                <span className="flex min-w-0 items-center gap-2">
-                  <ProviderLogo provider={value} />
-                  <span className="truncate">
-                    {items.find((item) => item.value === value)?.label}
-                  </span>
-                </span>
-              )}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup>
-            {items.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                <ProviderLogo provider={item.value} />
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
+        />
       </FormField>
       <FormField error={error} label={t("cookie.refreshToken")}>
         <Textarea

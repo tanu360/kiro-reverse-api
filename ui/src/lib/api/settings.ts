@@ -50,7 +50,7 @@ export function updateThinkingConfig(body: ThinkingConfigUpdate): Promise<Succes
 
 async function getModelMappings(): Promise<ModelMappingsResponse> {
   const res = await apiRequest<ModelMappingsResponse>("/model-mappings");
-  return { mappings: res.mappings ?? [], defaults: res.defaults ?? [] };
+  return { mappings: res.mappings ?? [] };
 }
 
 export function modelMappingsQuery() {

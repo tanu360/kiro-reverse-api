@@ -1,13 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, type JSX, type ReactNode, type Ref, useRef, useState } from "react";
 import { Code } from "@/components/shared/code";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { OptionSelect } from "@/components/shared/option-select";
 import { Textarea } from "@/components/ui/textarea";
 import { announce } from "@/lib/announce";
 import { importCredentials } from "@/lib/api/auth-flows";
@@ -47,28 +41,15 @@ function ApiKeyRegionField({
   triggerRef: Ref<HTMLButtonElement>;
 }): JSX.Element {
   const { t } = useT("add-account");
-  const items = (regions ?? [value]).map((region) => ({ value: region, label: region }));
   return (
     <FormField error={error} hint={hint} label={t("region")}>
-      <Select
+      <OptionSelect
         disabled={disabled}
-        items={items}
-        onValueChange={(next) => {
-          if (next) onChange(next);
-        }}
+        onChange={onChange}
+        options={(regions ?? [value]).map((region) => ({ value: region, label: region }))}
+        triggerRef={triggerRef}
         value={value}
-      >
-        <SelectTrigger ref={triggerRef}>
-          <SelectValue>{(region: string) => region}</SelectValue>
-        </SelectTrigger>
-        <SelectPopup>
-          {items.map((item) => (
-            <SelectItem key={item.value} value={item.value}>
-              {item.label}
-            </SelectItem>
-          ))}
-        </SelectPopup>
-      </Select>
+      />
     </FormField>
   );
 }

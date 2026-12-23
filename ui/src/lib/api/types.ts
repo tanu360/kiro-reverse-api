@@ -1443,7 +1443,6 @@ export interface ModelMappingRule {
 }
 export interface ModelMappingsResponse {
   mappings: ModelMappingRule[];
-  defaults: ModelMappingRule[];
 }
 export interface ModelMappingsUpdate {
   mappings: ModelMappingRule[];

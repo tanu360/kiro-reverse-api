@@ -1,10 +1,11 @@
+import { HugeiconsIcon } from "@hugeicons/react";
 import type { JSX } from "react";
+import { OptionSelect } from "@/components/shared/option-select";
 import { ROW_DESCRIPTION, SettingsRow } from "@/components/shared/settings-rows";
-import { RadioGroupPrimitive, RadioPrimitive } from "@/components/ui/radio-group";
-import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import {
   DEFAULT_ROUTING_MODE,
   isRoutingMode,
+  ROUTING_MODE_ICON,
   ROUTING_MODE_LABEL,
   ROUTING_MODES,
   useKeysWithOwnRoutingMode,
@@ -29,28 +30,16 @@ export function RoutingModeRow({ settings }: { settings: Settings }): JSX.Elemen
   return (
     <SettingsRow
       control={
-        // A radio group: one tab stop, the arrow keys move the choice.
-        // On a phone the four names do not fit one line in every language, so the strip wraps.
-        <SegmentedControl
-          className="max-w-full max-sm:flex-wrap max-sm:justify-start"
-          render={
-            <RadioGroupPrimitive
-              onValueChange={(next) => {
-                if (isRoutingMode(next)) mode.onChange(next);
-              }}
-              value={mode.value}
-            />
-          }
-          size="sm"
-        >
-          {ROUTING_MODES.map((value) => (
-            <SegmentedControlItem key={value} render={<RadioPrimitive.Root value={value} />}>
-              {t(ROUTING_MODE_LABEL[value])}
-            </SegmentedControlItem>
-          ))}
-        </SegmentedControl>
+        <OptionSelect
+          onChange={mode.onChange}
+          options={ROUTING_MODES.map((value) => ({
+            value,
+            label: t(ROUTING_MODE_LABEL[value]),
+            icon: <HugeiconsIcon aria-hidden="true" icon={ROUTING_MODE_ICON[value]} />,
+          }))}
+          value={mode.value}
+        />
       }
-      controlWidth="actions"
       description={
         mode.value === "priority" ? (
           <Hint more={t("routingMode.priorityMore")}>{t("routingMode.priorityHint")}</Hint>

@@ -19,7 +19,7 @@ async function renderWith(
     routingMode: keyModes[i] ?? "inherit",
   }));
   renderWithProviders(<RoutingCard />);
-  await screen.findByRole("radiogroup");
+  await screen.findByRole("combobox");
 }
 
 describe("RoutingModeRow and API keys' own routing modes", () => {

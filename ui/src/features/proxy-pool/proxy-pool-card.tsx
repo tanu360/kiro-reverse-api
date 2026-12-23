@@ -7,10 +7,11 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type JSX, memo, type Ref, useEffect, useMemo, useRef, useState } from "react";
+import { type JSX, memo, useEffect, useMemo, useRef, useState } from "react";
 import { ActionError } from "@/components/shared/action-error";
 import { useConfirm } from "@/components/shared/confirm-dialog";
 import { InfoHint } from "@/components/shared/info-hint";
+import { OptionSelect } from "@/components/shared/option-select";
 import { RelativeTime } from "@/components/shared/relative-time";
 import {
   RowNote,
@@ -23,13 +24,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardPanel } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { SECTION_ID } from "@/features/settings/sections/sections";
 import { SectionQuery, SettingsGroup } from "@/features/settings/sections/settings-section";
@@ -73,53 +67,6 @@ export function ProxyPoolCard(): JSX.Element {
     <SectionQuery id={SECTION_ID.proxyPool} query={query} title={t("card.title")}>
       {(view) => <ProxyPoolPanel view={view} />}
     </SectionQuery>
-  );
-}
-
-type AriaProps = { "aria-labelledby"?: string; "aria-describedby"?: string };
-
-/** The interval select; the row's label and description go to its trigger. */
-function IntervalSelect({
-  value,
-  onChange,
-  disabled,
-  triggerRef,
-  ...aria
-}: AriaProps & {
-  value: number;
-  onChange: (minutes: number) => void;
-  disabled?: boolean;
-  triggerRef?: Ref<HTMLButtonElement>;
-}): JSX.Element {
-  const { t, lang } = useT("proxy-pool");
-  // {interval} reads "5 minutes", "1 hour" or "1 day".
-  const items = intervalOptions(value).map((minutes) => ({
-    value: String(minutes),
-    label:
-      minutes === 0
-        ? t("card.intervalOff")
-        : t("card.intervalEvery", { interval: formatDuration(minutes * 60, lang, "long") }),
-  }));
-  return (
-    <Select
-      disabled={disabled}
-      items={items}
-      onValueChange={(next) => {
-        if (next !== null && next !== undefined) onChange(Number(next));
-      }}
-      value={String(value)}
-    >
-      <SelectTrigger ref={triggerRef} {...aria}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectPopup>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectPopup>
-    </Select>
   );
 }
 
@@ -186,7 +133,7 @@ function toggled(set: ReadonlySet<string>, id: string, on: boolean): ReadonlySet
  * failure shows only then, so its Try again never runs beside the first try.
  */
 function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
-  const { t } = useT("proxy-pool");
+  const { t, lang } = useT("proxy-pool");
   // Proxy logins are often e-mail addresses: privacy mode masks them wherever a name shows.
   const mask = useMaskText();
   const queryClient = useQueryClient();
@@ -563,9 +510,18 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
       />
       <SettingsRow
         control={
-          <IntervalSelect
+          <OptionSelect
             disabled={nothingToCheck || settings.isPending}
             onChange={(checkIntervalMin) => saveSettings({ checkIntervalMin })}
+            options={intervalOptions(interval).map((minutes) => ({
+              value: minutes,
+              label:
+                minutes === 0
+                  ? t("card.intervalOff")
+                  : t("card.intervalEvery", {
+                      interval: formatDuration(minutes * 60, lang, "long"),
+                    }),
+            }))}
             triggerRef={intervalRef}
             value={interval}
           />

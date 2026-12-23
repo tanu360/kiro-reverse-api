@@ -3,15 +3,9 @@ import { type JSX, type ReactNode, useId } from "react";
 import { Code } from "@/components/shared/code";
 import { MakerLogo } from "@/components/shared/model-logo";
 import type { ModelMaker } from "@/components/shared/model-logos";
+import { OptionSelect } from "@/components/shared/option-select";
 import { SettingsRow } from "@/components/shared/settings-rows";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { queryKeys } from "@/lib/api/query-keys";
 import { thinkingQuery, updateThinkingConfig } from "@/lib/api/settings";
 import type { ThinkingConfig, ThinkingFormat } from "@/lib/api/types";
@@ -57,56 +51,6 @@ export function ThinkingCard(): JSX.Element {
   );
 }
 
-type AriaProps = { "aria-labelledby"?: string; "aria-describedby"?: string };
-
-/**
- * An output format select, each format with the mark of the company it comes from. The row's
- * label and description (SettingsRow puts them on its control) go to the trigger.
- */
-function FormatPicker({
-  value,
-  options,
-  onChange,
-  ...aria
-}: AriaProps & {
-  value: ThinkingFormat;
-  options: readonly ThinkingFormat[];
-  onChange: (value: ThinkingFormat) => void;
-}): JSX.Element {
-  const { t } = useT("settings");
-  // The server also accepts values the select does not offer; keep a stored one visible.
-  const shown = options.includes(value) ? options : [...options, value];
-  const items = shown.map((format) => ({ value: format, label: formatLabel(format, t) }));
-  return (
-    <Select
-      items={items}
-      onValueChange={(next) => {
-        if (next) onChange(next as ThinkingFormat);
-      }}
-      value={value}
-    >
-      <SelectTrigger {...aria}>
-        <SelectValue>
-          {(format: ThinkingFormat) => (
-            <span className="flex min-w-0 items-center gap-2">
-              {format in FORMAT_MAKER ? <MakerLogo maker={FORMAT_MAKER[format]} /> : null}
-              <span className="truncate">{formatLabel(format, t)}</span>
-            </span>
-          )}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectPopup>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.value in FORMAT_MAKER ? <MakerLogo maker={FORMAT_MAKER[item.value]} /> : null}
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectPopup>
-    </Select>
-  );
-}
-
 /** A select as a settings row: name and hint on the left, the select at the end. */
 function FormatSelect({
   label,
@@ -121,9 +65,22 @@ function FormatSelect({
   options: readonly ThinkingFormat[];
   onChange: (value: ThinkingFormat) => void;
 }): JSX.Element {
+  const { t } = useT("settings");
+  // The server also accepts values the select does not offer; keep a stored one visible.
+  const shown = options.includes(value) ? options : [...options, value];
   return (
     <SettingsRow
-      control={<FormatPicker onChange={onChange} options={options} value={value} />}
+      control={
+        <OptionSelect
+          onChange={onChange}
+          options={shown.map((format) => ({
+            value: format,
+            label: formatLabel(format, t),
+            icon: format in FORMAT_MAKER ? <MakerLogo maker={FORMAT_MAKER[format]} /> : null,
+          }))}
+          value={value}
+        />
+      }
       description={hint}
       title={label}
     />

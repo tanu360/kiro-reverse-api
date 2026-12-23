@@ -9,6 +9,7 @@ import { type ComponentProps, type JSX, useId, useRef, useState } from "react";
 import { ActionError } from "@/components/shared/action-error";
 import { ErrorState } from "@/components/shared/error-state";
 import { NoticeIconButton, NoticeLine } from "@/components/shared/notice-line";
+import { OptionSelect } from "@/components/shared/option-select";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { SettingsFrame } from "@/components/shared/section-card";
 import {
@@ -28,13 +29,6 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from "@/components/ui/number-field";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSavedFlash } from "@/hooks/use-saved-flash";
 import { announce } from "@/lib/announce";
@@ -71,42 +65,6 @@ const INVALID_FIELDS: Readonly<Record<string, InvalidField>> = {
 
 function seedKey(form: ScheduleForm): string {
   return `${form.enabled}-${form.cadence}-${form.keep}`;
-}
-
-/** The cadence Select; the row's title and description name and describe its trigger. */
-function FrequencySelect({
-  value,
-  disabled,
-  onValueChange,
-  ...aria
-}: RowAria & {
-  value: BackupCadence;
-  disabled: boolean;
-  onValueChange: (value: BackupCadence) => void;
-}): JSX.Element {
-  const { t } = useT("backups");
-  const items = CADENCES.map((cadence) => ({ value: cadence, label: t(cadence) }));
-  return (
-    <Select
-      disabled={disabled}
-      items={items}
-      onValueChange={(next) => {
-        if (next) onValueChange(next as BackupCadence);
-      }}
-      value={value}
-    >
-      <SelectTrigger {...aria}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectPopup>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectPopup>
-    </Select>
-  );
 }
 
 /**
@@ -409,12 +367,13 @@ function ScheduleFormCard({
           control={
             // proxy/backup_scheduler.go: a schedule that is off neither runs nor prunes, so its
             // frequency and keep do nothing until it is on.
-            <FrequencySelect
+            <OptionSelect
               disabled={!enabled}
-              onValueChange={(value) => {
+              onChange={(value) => {
                 if (invalid === "cadence") setInvalid(null);
                 setCadence(value);
               }}
+              options={CADENCES.map((value) => ({ value, label: t(value) }))}
               value={cadence}
             />
           }

@@ -1,3 +1,10 @@
+import {
+  Calendar03Icon,
+  DashboardSpeed01Icon,
+  ListOrderedIcon,
+  WeightIcon,
+} from "@hugeicons/core-free-icons";
+import type { IconSvgElement } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
 import { apiKeysQuery } from "@/lib/api/api-keys";
 import { settingsQuery } from "@/lib/api/settings";
@@ -21,6 +28,13 @@ export const ROUTING_MODE_LABEL: Readonly<Record<RoutingMode, string>> = {
   priority: "settings:routingMode.priority",
   reset_first: "settings:routingMode.resetFirst",
   least_busy: "settings:routingMode.leastBusy",
+};
+
+export const ROUTING_MODE_ICON: Readonly<Record<RoutingMode, IconSvgElement>> = {
+  weighted: WeightIcon,
+  priority: ListOrderedIcon,
+  reset_first: Calendar03Icon,
+  least_busy: DashboardSpeed01Icon,
 };
 
 export function isRoutingMode(value: unknown): value is RoutingMode {

@@ -29,8 +29,12 @@ async function expectAnnounced(text: string): Promise<void> {
 
 async function renderCard() {
   const view = renderWithProviders(<RoutingCard />);
-  const group = await screen.findByRole("radiogroup", { name: "Routing mode" });
-  return { ...view, group };
+  const select = await screen.findByRole("combobox", { name: "Routing mode" });
+  const choose = async (mode: string) => {
+    await view.user.click(select);
+    await view.user.click(await screen.findByRole("option", { name: mode }));
+  };
+  return { ...view, select, choose };
 }
 
 describe("RoutingModeRow", () => {
@@ -40,53 +44,52 @@ describe("RoutingModeRow", () => {
 
   it("shows the saved mode with its hint", async () => {
     mockDb.settings.routingMode = "priority";
-    const { group } = await renderCard();
-    expect(screen.getByRole("radio", { name: "Priority" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Weighted" })).not.toBeChecked();
-    expect(group).toHaveAccessibleDescription(/highest priority number/);
+    const { select } = await renderCard();
+    expect(select).toHaveTextContent("Priority");
+    expect(select).toHaveAccessibleDescription(/highest priority number/);
   });
 
   it("switches to Priority at once and sends only routingMode", async () => {
     const posts = capturePosts();
-    const { user, group } = await renderCard();
-    expect(screen.getByRole("radio", { name: "Weighted" })).toBeChecked();
-    expect(group).toHaveAccessibleDescription(/rotate across the enabled accounts/);
+    const { select, choose } = await renderCard();
+    expect(select).toHaveTextContent("Weighted");
+    expect(select).toHaveAccessibleDescription(/rotate across the enabled accounts/);
 
-    await user.click(screen.getByRole("radio", { name: "Priority" }));
+    await choose("Priority");
 
-    expect(screen.getByRole("radio", { name: "Priority" })).toBeChecked();
+    expect(select).toHaveTextContent("Priority");
     await expectAnnounced("Your settings were saved.");
     expect(posts).toEqual([{ routingMode: "priority" }]);
     expect(mockDb.settings.routingMode).toBe("priority");
-    expect(group).toHaveAccessibleDescription(/highest priority number/);
+    expect(select).toHaveAccessibleDescription(/highest priority number/);
     // The affinity switch under it is untouched.
     expect(mockDb.settings.sessionAffinity).toBe(true);
   });
 
   it("offers Reset first with its own hint and saves it", async () => {
     const posts = capturePosts();
-    const { user, group } = await renderCard();
-    await user.click(screen.getByRole("radio", { name: "Reset first" }));
-    expect(screen.getByRole("radio", { name: "Reset first" })).toBeChecked();
+    const { select, choose } = await renderCard();
+    await choose("Reset first");
+    expect(select).toHaveTextContent("Reset first");
     await expectAnnounced("Your settings were saved.");
     expect(posts).toEqual([{ routingMode: "reset_first" }]);
     expect(mockDb.settings.routingMode).toBe("reset_first");
-    expect(group).toHaveAccessibleDescription(/credits reset soonest/);
+    expect(select).toHaveAccessibleDescription(/credits reset soonest/);
   });
 
   it("offers Least busy with its own hint and saves it", async () => {
     const posts = capturePosts();
-    const { user, group } = await renderCard();
-    await user.click(screen.getByRole("radio", { name: "Least busy" }));
+    const { select, choose } = await renderCard();
+    await choose("Least busy");
     await expectAnnounced("Your settings were saved.");
     expect(posts).toEqual([{ routingMode: "least_busy" }]);
-    expect(group).toHaveAccessibleDescription(/fewest requests running/);
+    expect(select).toHaveAccessibleDescription(/fewest requests running/);
   });
 
   it("shows a saved reset-first mode", async () => {
     mockDb.settings.routingMode = "reset_first";
-    await renderCard();
-    expect(screen.getByRole("radio", { name: "Reset first" })).toBeChecked();
+    const { select } = await renderCard();
+    expect(select).toHaveTextContent("Reset first");
   });
 
   it("puts the choice back when the save fails", async () => {
@@ -101,15 +104,15 @@ describe("RoutingModeRow", () => {
         ),
       ),
     );
-    const { user } = await renderCard();
+    const { select, choose } = await renderCard();
 
-    await user.click(screen.getByRole("radio", { name: "Priority" }));
+    await choose("Priority");
 
     // The reason only, under the row.
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /^Choose a routing mode: weighted, priority, reset first or least busy\.$/,
     );
-    await waitFor(() => expect(screen.getByRole("radio", { name: "Weighted" })).toBeChecked());
+    await waitFor(() => expect(select).toHaveTextContent("Weighted"));
     expect(mockDb.settings.routingMode).toBe("weighted");
   });
 
@@ -124,18 +127,18 @@ describe("RoutingModeRow", () => {
       }),
     );
     const posts = capturePosts();
-    const { user } = await renderCard();
+    const { user, select, choose } = await renderCard();
 
-    await user.click(screen.getByRole("radio", { name: "Priority" }));
+    await choose("Priority");
     const notice = await screen.findByRole("alert");
-    await waitFor(() => expect(screen.getByRole("radio", { name: "Weighted" })).toBeChecked());
+    await waitFor(() => expect(select).toHaveTextContent("Weighted"));
 
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
 
     await expectAnnounced("Your settings were saved.");
-    expect(screen.getByRole("radio", { name: "Priority" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Priority" })).toHaveFocus();
+    expect(select).toHaveTextContent("Priority");
+    expect(select).toHaveFocus();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(posts).toEqual([{ routingMode: "priority" }, { routingMode: "priority" }]);
     expect(mockDb.settings.routingMode).toBe("priority");
@@ -147,9 +150,9 @@ describe("RoutingModeRow", () => {
         HttpResponse.json({ error: "store busy" }, { status: 500 }),
       ),
     );
-    const { user, queryClient } = await renderCard();
+    const { queryClient, select, choose } = await renderCard();
 
-    await user.click(screen.getByRole("radio", { name: "Priority" }));
+    await choose("Priority");
     await screen.findByRole("alert");
     // Another tab saved the same pick: Try again would do nothing, so the notice goes.
     queryClient.setQueryData<Settings>(queryKeys.settings.general(), (old) =>
@@ -157,7 +160,7 @@ describe("RoutingModeRow", () => {
     );
 
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
-    expect(screen.getByRole("radio", { name: "Priority" })).toBeChecked();
+    expect(select).toHaveTextContent("Priority");
   });
 
   it("closes a failure with focus back on the choice", async () => {
@@ -166,13 +169,13 @@ describe("RoutingModeRow", () => {
         HttpResponse.json({ error: "store busy" }, { status: 500 }),
       ),
     );
-    const { user } = await renderCard();
+    const { user, select, choose } = await renderCard();
 
-    await user.click(screen.getByRole("radio", { name: "Priority" }));
+    await choose("Priority");
     const notice = await screen.findByRole("alert");
     await user.click(within(notice).getByRole("button", { name: "Close" }));
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Weighted" })).toHaveFocus();
+    expect(select).toHaveFocus();
   });
 });

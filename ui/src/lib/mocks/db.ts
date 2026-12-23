@@ -23,7 +23,6 @@ import {
   annotateConversations,
   buildModelMix,
   defaultEndpoint,
-  defaultModelMappings,
   defaultPromptFilter,
   defaultSettings,
   defaultThinking,
@@ -33,6 +32,7 @@ import {
   seedApiKeys,
   seedBackups,
   seedErrors,
+  seedModelMappings,
   seedRequests,
 } from "./fixtures";
 import { seedFullDataset } from "./fixtures-full";
@@ -329,7 +329,7 @@ function seedDb(scenario: MockScenario): MockDb {
     schedule: { enabled: true, cadence: "daily", keep: 14, lastRun: now - 6 * 3600 },
     settings: defaultSettings(),
     thinking: defaultThinking(),
-    modelMappings: defaultModelMappings(),
+    modelMappings: seedModelMappings(),
     endpoint: defaultEndpoint(),
     upstream: defaultUpstream(),
     proxy: { proxyURL: "socks5://user:p%40ss@127.0.0.1:1080" },

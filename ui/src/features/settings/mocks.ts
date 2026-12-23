@@ -14,7 +14,6 @@ import type {
 } from "@/lib/api/types";
 import { claimMockPassword, mockDb, mockNowUnix } from "@/lib/mocks/db";
 import { publishMockEvent } from "@/lib/mocks/events";
-import { defaultModelMappings } from "@/lib/mocks/fixtures";
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
 import {
   listProblem,
@@ -543,7 +542,7 @@ export const handlers: HttpHandler[] = [
     const denied = requireAuth(request);
     if (denied) return denied;
     await mockDelay();
-    return HttpResponse.json({ mappings: mockDb.modelMappings, defaults: defaultModelMappings() });
+    return HttpResponse.json({ mappings: mockDb.modelMappings });
   }),
 
   http.post(apiUrl("/model-mappings"), async ({ request }) => {

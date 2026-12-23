@@ -1,14 +1,10 @@
+import { CircleOffIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
 import type { JSX } from "react";
 import { ModelLogo } from "@/components/shared/model-logo";
+import { OptionSelect } from "@/components/shared/option-select";
 import { SettingsRow } from "@/components/shared/settings-rows";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { keyModelsQuery } from "@/lib/api/api-keys";
 import { settingsQuery } from "@/lib/api/settings";
 import type { Settings } from "@/lib/api/types";
@@ -30,54 +26,37 @@ export function RefusalFallbackCard(): JSX.Element {
   );
 }
 
-type AriaProps = { "aria-labelledby"?: string; "aria-describedby"?: string };
-
-/** The model select. The row's label and description (SettingsRow) go to the trigger. */
-function FallbackModelSelect({
-  value,
-  onChange,
-  ...aria
-}: AriaProps & { value: string; onChange: (model: string) => void }): JSX.Element {
-  const { t } = useT("settings");
-  const offered = useQuery(keyModelsQuery()).data ?? [];
-  // A saved model stays listed while the list loads, and when no account offers it any more.
-  const models = !value || offered.includes(value) ? offered : [value, ...offered];
-  const items = [
-    { value: OFF, label: t("refusalFallback.off") },
-    ...models.map((model) => ({ value: model, label: model })),
-  ];
-  return (
-    <Select
-      items={items}
-      onValueChange={(next) => {
-        if (typeof next === "string") onChange(next === OFF ? "" : next);
-      }}
-      value={value || OFF}
-    >
-      <SelectTrigger {...aria}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectPopup>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.value === OFF ? null : <ModelLogo model={item.value} />}
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectPopup>
-    </Select>
-  );
-}
-
 function RefusalFallbackForm({ settings }: { settings: Settings }): JSX.Element {
   const { t } = useT("settings");
   const model = useInstantValue(settings.refusalFallbackModel, (refusalFallbackModel) => ({
     refusalFallbackModel,
   }));
+  const offered = useQuery(keyModelsQuery()).data ?? [];
+  // A saved model stays listed while the list loads, and when no account offers it any more.
+  const models =
+    !model.value || offered.includes(model.value) ? offered : [model.value, ...offered];
   return (
     <SettingsSection id={SECTION_ID.refusalFallback} title={t("refusalFallback")}>
       <SettingsRow
-        control={<FallbackModelSelect onChange={model.onChange} value={model.value} />}
+        control={
+          <OptionSelect
+            onChange={(next) => model.onChange(next === OFF ? "" : next)}
+            options={[
+              {
+                value: OFF,
+                label: t("refusalFallback.off"),
+                shortLabel: t("refusalFallback.offShort"),
+                icon: <HugeiconsIcon aria-hidden="true" icon={CircleOffIcon} />,
+              },
+              ...models.map((name) => ({
+                value: name,
+                label: name,
+                icon: <ModelLogo model={name} />,
+              })),
+            ]}
+            value={model.value || OFF}
+          />
+        }
         description={<Hint more={t("refusalFallbackMore")}>{t("refusalFallbackHint")}</Hint>}
         notice={
           model.failure ? (

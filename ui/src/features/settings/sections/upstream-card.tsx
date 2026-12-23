@@ -1,16 +1,12 @@
+import { AiMagicIcon, Location01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type JSX, type ReactNode, useId, useState } from "react";
 import { AwsLogo, KiroLogo } from "@/components/shared/brand-logos";
 import { Code } from "@/components/shared/code";
+import { OptionSelect } from "@/components/shared/option-select";
 import { ROW_DESCRIPTION, SettingsRow } from "@/components/shared/settings-rows";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { queryKeys } from "@/lib/api/query-keys";
 import { endpointQuery, updateUpstreamConfig, upstreamQuery } from "@/lib/api/settings";
 import type { ApiDomain, UpstreamConfig } from "@/lib/api/types";
@@ -44,6 +40,8 @@ const DOMAIN_ICONS: Record<ApiDomain, ReactNode> = {
   kiro: <KiroLogo />,
 };
 
+const DOMAINS = Object.keys(DOMAIN_LABEL_KEYS) as ApiDomain[];
+
 interface UpstreamDraft {
   apiDomain: ApiDomain;
   /** AUTO_REGION or one of apiRegions */
@@ -76,87 +74,6 @@ export function UpstreamCard(): JSX.Element {
     <SectionQuery id={SECTION_ID.upstream} query={query} title={t("upstream.title")}>
       {(config) => <UpstreamForm config={config} />}
     </SectionQuery>
-  );
-}
-
-type AriaProps = { "aria-labelledby"?: string; "aria-describedby"?: string };
-
-/** The domain select, each option with its mark; the row's label and hint go to the trigger. */
-function DomainSelect({
-  value,
-  onChange,
-  ...aria
-}: AriaProps & { value: ApiDomain; onChange: (value: ApiDomain) => void }): JSX.Element {
-  const { t } = useT("settings");
-  const items = (Object.keys(DOMAIN_LABEL_KEYS) as ApiDomain[]).map((domain) => ({
-    value: domain,
-    label: t(DOMAIN_LABEL_KEYS[domain]),
-  }));
-  return (
-    <Select
-      items={items}
-      onValueChange={(next) => {
-        if (next) onChange(next as ApiDomain);
-      }}
-      value={value}
-    >
-      <SelectTrigger {...aria}>
-        <SelectValue className="flex min-w-0 items-center gap-2">
-          {(domain: ApiDomain) => (
-            <>
-              {DOMAIN_ICONS[domain]}
-              <span className="truncate">{t(DOMAIN_LABEL_KEYS[domain])}</span>
-            </>
-          )}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectPopup>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {DOMAIN_ICONS[item.value]}
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectPopup>
-    </Select>
-  );
-}
-
-/** Automatic plus the regions the server accepts. */
-function RegionSelect({
-  value,
-  regions,
-  onChange,
-  ...aria
-}: AriaProps & {
-  value: string;
-  regions: readonly string[];
-  onChange: (value: string) => void;
-}): JSX.Element {
-  const { t } = useT("settings");
-  const items = [
-    { value: AUTO_REGION, label: t("upstream.regionAuto") },
-    ...regions.map((region) => ({ value: region, label: region })),
-  ];
-  return (
-    <Select
-      items={items}
-      onValueChange={(next) => {
-        if (next) onChange(next);
-      }}
-      value={value}
-    >
-      <SelectTrigger {...aria}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectPopup>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectPopup>
-    </Select>
   );
 }
 
@@ -221,8 +138,13 @@ function UpstreamForm({ config }: { config: UpstreamConfig }): JSX.Element {
     >
       <SettingsRow
         control={
-          <DomainSelect
+          <OptionSelect
             onChange={(apiDomain) => draft.set((prev) => ({ ...prev, apiDomain }))}
+            options={DOMAINS.map((domain) => ({
+              value: domain,
+              label: t(DOMAIN_LABEL_KEYS[domain]),
+              icon: DOMAIN_ICONS[domain],
+            }))}
             value={draft.value.apiDomain}
           />
         }
@@ -233,9 +155,20 @@ function UpstreamForm({ config }: { config: UpstreamConfig }): JSX.Element {
       </SettingsRow>
       <SettingsRow
         control={
-          <RegionSelect
+          <OptionSelect
             onChange={(apiRegion) => draft.set((prev) => ({ ...prev, apiRegion }))}
-            regions={regions}
+            options={[
+              {
+                value: AUTO_REGION,
+                label: t("upstream.regionAuto"),
+                icon: <HugeiconsIcon aria-hidden="true" icon={AiMagicIcon} />,
+              },
+              ...regions.map((region) => ({
+                value: region,
+                label: region,
+                icon: <HugeiconsIcon aria-hidden="true" icon={Location01Icon} />,
+              })),
+            ]}
             value={draft.value.apiRegion}
           />
         }

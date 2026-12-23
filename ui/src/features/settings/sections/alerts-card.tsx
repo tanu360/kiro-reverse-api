@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type JSX, type RefObject, useId, useMemo, useRef, useState } from "react";
 import { Code } from "@/components/shared/code";
 import { useConfirm } from "@/components/shared/confirm-dialog";
+import { OptionSelect } from "@/components/shared/option-select";
 import { PasswordInput } from "@/components/shared/password-input";
 import { RelativeTime } from "@/components/shared/relative-time";
 import {
@@ -43,13 +44,6 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from "@/components/ui/number-field";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { announce } from "@/lib/announce";
 import {
@@ -276,35 +270,22 @@ function SummaryTimeSelect({
   const { t, lang } = useT("alerts");
   // The language's own clock: "7:00 AM" in English (not "07:00 AM"), "07:00" where 24-hour.
   const clock = dateTimeFormat(lang, { timeStyle: "short" });
-  const items = summaryTimeOptions(value).map((minute) => ({
-    value: minute,
-    label: t("dailySummaryTimeOption", {
-      local: clock.format(summaryTimeDate(minute)),
-      utc: formatUtcMinute(minute),
-    }),
-  }));
   return (
-    <Select
+    <OptionSelect
+      // 48 half hours: laid over the field, the list would grow to the window's height.
+      alignItemWithTrigger={false}
       disabled={disabled}
-      items={items}
-      onValueChange={(next) => {
-        if (typeof next === "number") onChange(next);
-      }}
+      id={id}
+      onChange={onChange}
+      options={summaryTimeOptions(value).map((minute) => ({
+        value: minute,
+        label: t("dailySummaryTimeOption", {
+          local: clock.format(summaryTimeDate(minute)),
+          utc: formatUtcMinute(minute),
+        }),
+      }))}
       value={value}
-    >
-      <SelectTrigger id={id}>
-        <SelectValue />
-      </SelectTrigger>
-      {/* 48 half hours: a list under the field, capped at 22rem and scrolling, instead of one
-          laid over the field that grows to the window's height to line the chosen time up. */}
-      <SelectPopup alignItemWithTrigger={false}>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectPopup>
-    </Select>
+    />
   );
 }
 
@@ -1096,27 +1077,15 @@ function ChannelEditor({
           <div className="grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-3">
             <div className="flex min-w-0 flex-col gap-2">
               <Label id={`${id}-type`}>{t("type")}</Label>
-              <Select
-                items={ALERT_CHANNEL_TYPES.map((type) => ({
+              <OptionSelect
+                aria-labelledby={`${id}-type`}
+                onChange={(type) => update({ type })}
+                options={ALERT_CHANNEL_TYPES.map((type) => ({
                   value: type,
                   label: t(`type.${type}`),
                 }))}
-                onValueChange={(next) => {
-                  if (next) update({ type: next as AlertChannelType });
-                }}
                 value={draft.type}
-              >
-                <SelectTrigger aria-labelledby={`${id}-type`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectPopup>
-                  {ALERT_CHANNEL_TYPES.map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {t(`type.${type}`)}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
+              />
             </div>
             <Field className="min-w-0 items-stretch" invalid={shown.name !== undefined}>
               <FieldLabel>{t("name")}</FieldLabel>

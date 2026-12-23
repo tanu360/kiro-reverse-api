@@ -30,6 +30,7 @@ import {
   hex,
   int,
   maskKey,
+  mockOutcome,
   pick,
   type Rng,
   round,
@@ -706,8 +707,10 @@ function demoRecord(
     };
   }
   const tries = successTries(side);
+  const outcome = mockOutcome(ts);
   const inTokens = logNormal(rng, size.inMu, 1, 200, size.inMax);
-  const outTokens = logNormal(rng, size.outMu, 0.9, 12, size.outMax);
+  const drawnOut = logNormal(rng, size.outMu, 0.9, 12, size.outMax);
+  const outTokens = outcome.stopReason === "refusal" ? 12 : drawnOut;
   // Cache reads and writes are part of the input.
   const cacheReadTokens = rng() < 0.55 ? Math.floor(inTokens * (0.3 + rng() * 0.6)) : 0;
   const cacheWriteTokens =
@@ -724,6 +727,7 @@ function demoRecord(
     credits: credits(model, inTokens, outTokens, cacheReadTokens, cacheWriteTokens),
     success: true,
     status: 200,
+    ...outcome,
     // Time to first token, then the model's output speed, plus a wait for each extra try.
     durationMs: Math.round(
       400 +
