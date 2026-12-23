@@ -369,7 +369,7 @@ Para quem está em regiões com rede restrita, configure um proxy de saída no p
 | HTTPS    | `https://proxy.example.com:443` |
 
 > [!TIP]
-> A configuração vale na hora, sem reiniciar. Uma conta também pode usar o próprio proxy (detalhes da conta → **Proxy da conta**); deixe vazio para usar o proxy global. Senhas salvas aparecem como `********`; salvar o valor mascarado mantém a senha.
+> A configuração vale na hora, sem reiniciar. Uma conta também pode usar o próprio proxy (detalhes da conta → **Proxy da conta**); deixe vazio para usar o proxy global. Senhas salvas aparecem como `********`; salvar o valor mascarado mantém a senha. Os downloads que o próprio servidor faz do GitHub (uma nova release, o auxiliar do link público) também passam pelo proxy global.
 
 O proxy próprio de uma conta e o proxy global têm 15 segundos para conectar. Quando um deles falha, a requisição passa na hora para outra conta. Quando uma requisição falha porque nenhuma resposta veio do Kiro (um proxy falhou, ou o Kiro não pôde ser alcançado ou não respondeu a tempo), o cliente recebe HTTP 503 com um texto fixo: `outbound proxy failed: <reason>` (por exemplo `proxy refused the tunnel` ou `connection timed out`), `upstream connection failed` ou `upstream request timed out`. O texto nunca mostra a URL upstream nem o endereço do proxy; o log do servidor e o log de requisições guardam o erro completo. Uma falha de conexão nunca bane uma conta: ela só conta para um curto período de espera por erro.
 

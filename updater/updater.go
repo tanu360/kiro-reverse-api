@@ -72,11 +72,12 @@ type Options struct {
 	OnChange func(Status)
 	// Logf logs the update's progress.
 	Logf func(format string, args ...any)
+	// Client downloads the release.
+	Client *http.Client
 
-	// For tests: the release folder base URL, the HTTP client, the executable to replace, whether
-	// the server runs in a container, and the platform whose archive is downloaded.
+	// For tests: the release folder base URL, the executable to replace, whether the server runs
+	// in a container, and the platform whose archive is downloaded.
 	ReleaseBaseURL string
-	Client         *http.Client
 	Executable     func() (string, error)
 	InContainer    *bool
 	GOOS, GOARCH   string
@@ -99,8 +100,7 @@ func (e *startError) Unwrap() error { return e.kind }
 
 // Manager runs one update at a time. Its methods are safe to call from any goroutine.
 type Manager struct {
-	opts   Options
-	client *http.Client
+	opts Options
 	// archive is this platform's release asset and binary the program's path inside it; both
 	// are empty when no release is published for the platform.
 	archive, binary string
@@ -140,12 +140,10 @@ func New(opts Options) *Manager {
 	if opts.GOARCH == "" {
 		opts.GOARCH = runtime.GOARCH
 	}
-	client := opts.Client
-	if client == nil {
-		// The default transport, so HTTPS_PROXY applies; a slow link gets ten minutes.
-		client = &http.Client{Timeout: 10 * time.Minute}
+	if opts.Client == nil {
+		opts.Client = http.DefaultClient
 	}
-	m := &Manager{opts: opts, client: client}
+	m := &Manager{opts: opts}
 	if opts.InContainer != nil {
 		m.inContainer = *opts.InContainer
 	} else {

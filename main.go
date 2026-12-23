@@ -76,7 +76,9 @@ func main() {
 		}
 	}
 
+	downloads := proxy.NewDownloadClient()
 	tunnelManager := tunnel.New(tunnel.Options{
+		Client:   downloads,
 		DataDir:  dataDir,
 		Version:  config.Version,
 		Handler:  handler,
@@ -87,6 +89,7 @@ func main() {
 	handler.SetTunnel(tunnelManager)
 
 	upd := updater.New(updater.Options{
+		Client:   downloads,
 		Version:  config.Version,
 		OnChange: proxy.UpdateChanged,
 		Logf:     logger.Infof,

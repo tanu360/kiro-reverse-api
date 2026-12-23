@@ -369,7 +369,7 @@ For users in restricted network regions, configure an outbound proxy in the admi
 | HTTPS    | `https://proxy.example.com:443` |
 
 > [!TIP]
-> The setting takes effect immediately, no restart required. An account can also use its own proxy (account detail → **Account proxy**); leave it empty to use the global one. Saved passwords show as `********`; saving the masked value keeps the password.
+> The setting takes effect immediately, no restart required. An account can also use its own proxy (account detail → **Account proxy**); leave it empty to use the global one. Saved passwords show as `********`; saving the masked value keeps the password. The server's own downloads from GitHub (a new release, the public link's helper) use the global proxy too.
 
 An account's own proxy and the global proxy get 15 seconds to connect. When one fails, the request moves on to another account at once. When a request fails because no answer came from Kiro (a proxy failed, or Kiro could not be reached or did not answer in time), the client gets HTTP 503 with fixed text: `outbound proxy failed: <reason>` (for example `proxy refused the tunnel` or `connection timed out`), `upstream connection failed` or `upstream request timed out`. The text never shows the upstream URL or the proxy address; the server log and the request log keep the full error. A connection failure never bans an account: it only counts toward a short error cooldown.
 

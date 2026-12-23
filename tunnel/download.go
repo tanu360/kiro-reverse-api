@@ -281,7 +281,7 @@ func (m *Manager) get(ctx context.Context, release, url string) (*http.Response,
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "kiro-proxy/"+m.opts.Version)
-	resp, err := m.client.Do(req)
+	resp, err := m.opts.Client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("download the Tailscale helper: %w", err)
 	}

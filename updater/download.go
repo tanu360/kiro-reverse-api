@@ -248,7 +248,7 @@ func (m *Manager) get(ctx context.Context, version, url string) (*http.Response,
 		return nil, fail(FailDownload, err, "Could not download the update: %v", err)
 	}
 	req.Header.Set("User-Agent", "kiro-proxy/"+m.opts.Version)
-	resp, err := m.client.Do(req)
+	resp, err := m.opts.Client.Do(req)
 	if err != nil {
 		return nil, fail(FailDownload, err, "Could not download the update: %v", err)
 	}

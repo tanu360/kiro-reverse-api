@@ -117,13 +117,14 @@ type Options struct {
 	OnChange func(Status)
 	// Logf and Debugf log the link's progress and the helper's stderr.
 	Logf, Debugf func(format string, args ...any)
+	// Client downloads the helper.
+	Client *http.Client
 
 	// For tests: the release folder base URL, a helper to run instead of looking one up, extra
-	// arguments before the helper's own, the HTTP client, and the restart delays.
+	// arguments before the helper's own, and the restart delays.
 	ReleaseBaseURL string
 	Binary         string
 	BinaryArgs     []string
-	Client         *http.Client
 	RestartMin     time.Duration
 	RestartMax     time.Duration
 }
@@ -132,7 +133,6 @@ type Options struct {
 type Manager struct {
 	opts   Options
 	secret string
-	client *http.Client
 
 	// applyMu runs Apply, Logout and Close one at a time.
 	applyMu sync.Mutex
@@ -175,15 +175,14 @@ func New(opts Options) *Manager {
 	if opts.RestartMax <= 0 {
 		opts.RestartMax = 2 * time.Minute
 	}
-	client := opts.Client
-	if client == nil {
-		client = &http.Client{Timeout: 10 * time.Minute}
+	if opts.Client == nil {
+		opts.Client = http.DefaultClient
 	}
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {
 		panic(err)
 	}
-	m := &Manager{opts: opts, secret: hex.EncodeToString(buf), client: client}
+	m := &Manager{opts: opts, secret: hex.EncodeToString(buf)}
 	m.status = Status{State: StateOff, SignedIn: m.signedInMarker()}
 	return m
 }

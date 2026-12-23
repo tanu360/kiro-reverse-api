@@ -369,7 +369,7 @@ Nếu bạn ở khu vực có mạng bị hạn chế, hãy cấu hình proxy ou
 | HTTPS    | `https://proxy.example.com:443` |
 
 > [!TIP]
-> Cài đặt có hiệu lực ngay, không cần khởi động lại. Mỗi tài khoản cũng có thể dùng proxy riêng (chi tiết tài khoản → **Proxy tài khoản**); để trống để dùng proxy chung. Mật khẩu đã lưu hiển thị dạng `********`; lưu lại nguyên giá trị đã che vẫn giữ mật khẩu cũ.
+> Cài đặt có hiệu lực ngay, không cần khởi động lại. Mỗi tài khoản cũng có thể dùng proxy riêng (chi tiết tài khoản → **Proxy tài khoản**); để trống để dùng proxy chung. Mật khẩu đã lưu hiển thị dạng `********`; lưu lại nguyên giá trị đã che vẫn giữ mật khẩu cũ. Các tệp máy chủ tự tải từ GitHub (bản phát hành mới, chương trình hỗ trợ của liên kết công khai) cũng đi qua proxy chung.
 
 Proxy riêng của tài khoản và proxy chung có 15 giây để kết nối. Khi một proxy thất bại, yêu cầu chuyển ngay sang tài khoản khác. Khi một yêu cầu thất bại vì không nhận được phản hồi nào từ Kiro (proxy gặp lỗi, hoặc không kết nối được tới Kiro hay Kiro không trả lời kịp), client nhận HTTP 503 với nội dung cố định: `outbound proxy failed: <reason>` (ví dụ `proxy refused the tunnel` hoặc `connection timed out`), `upstream connection failed` hoặc `upstream request timed out`. Nội dung này không bao giờ để lộ URL upstream hay địa chỉ proxy; log máy chủ và log yêu cầu vẫn giữ lỗi đầy đủ. Lỗi kết nối không bao giờ làm tài khoản bị cấm: nó chỉ được tính vào một thời gian chờ ngắn do lỗi.
 

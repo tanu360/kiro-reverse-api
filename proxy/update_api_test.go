@@ -33,6 +33,10 @@ func setupUpdateTest(t *testing.T) *Handler {
 // testUpdater returns an updater for a linux/amd64 server whose executable is a temp file, with
 // releases at baseURL.
 func testUpdater(t *testing.T, baseURL string, inContainer bool) *updater.Manager {
+	return testUpdaterWithClient(t, baseURL, inContainer, nil)
+}
+
+func testUpdaterWithClient(t *testing.T, baseURL string, inContainer bool, client *http.Client) *updater.Manager {
 	t.Helper()
 	exe := filepath.Join(t.TempDir(), "kiro-proxy")
 	if err := os.WriteFile(exe, []byte("old program"), 0o755); err != nil {
@@ -41,6 +45,7 @@ func testUpdater(t *testing.T, baseURL string, inContainer bool) *updater.Manage
 	return updater.New(updater.Options{
 		Version:        config.Version,
 		ReleaseBaseURL: baseURL,
+		Client:         client,
 		Executable:     func() (string, error) { return exe, nil },
 		InContainer:    &inContainer,
 		GOOS:           "linux",
