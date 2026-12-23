@@ -55,7 +55,7 @@
   "errorType.rate_limit": "Bị giới hạn tốc độ",
   "errorType.timeout": "Hết thời gian chờ",
   "errorType.upstream": "Lỗi upstream",
-  "errorType.refusal": "Mô hình từ chối",
+  "errorType.refusal": "Model từ chối",
   "errorType.unknown": "Không xác định",
   "empty.title": "Chưa có yêu cầu",
   "empty.body": "Yêu cầu sẽ hiện ở đây khi có client gọi proxy.",
