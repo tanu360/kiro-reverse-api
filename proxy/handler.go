@@ -4335,8 +4335,7 @@ func (h *Handler) refreshAccountNow(ctx context.Context, account *config.Account
 			h.handleBackgroundAccountFailure(account, err)
 			return nil, true, nil
 		}
-		errMsg := err.Error()
-		if strings.Contains(errMsg, "403") || strings.Contains(errMsg, "401") || strings.Contains(errMsg, "invalid") || strings.Contains(errMsg, "expired") {
+		if isAuthError(err) {
 			if refreshErr := refreshTokenIfNeeded(); refreshErr == nil {
 				info, err = refreshAccountInfo(account, false)
 				if isSuspensionError(err) {

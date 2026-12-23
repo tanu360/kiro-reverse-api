@@ -7,6 +7,7 @@ import (
 	"kiro-proxy/logger"
 	"kiro-proxy/pool"
 	"kiro-proxy/proxypool"
+	"net/http"
 	"strings"
 	"time"
 )
@@ -92,7 +93,7 @@ func isTerminalAccountError(err error) bool {
 		isQuotaErrorMessage(msg) ||
 		isOverageErrorMessage(msg) ||
 		isProfileUnavailableErrorMessage(msg) ||
-		isAuthErrorMessage(msg)
+		isAuthError(err)
 }
 
 func (rp requestRetryPlan) waitBeforeRetry(ctx context.Context, totalAttempts int) {
@@ -137,13 +138,30 @@ func isProfileUnavailableErrorMessage(msg string) bool {
 	return strings.Contains(msg, "no available kiro profile")
 }
 
-func isAuthErrorMessage(msg string) bool {
+// isAuthError reports an error that proves the account's token bad. An answer read whole is
+// judged by its status: its body repeats request text and IDs, so a 400 holding "invalid" or a
+// 500 with 401 in its request ID says nothing about the token.
+func isAuthError(err error) bool {
+	var answer *kiroHTTPError
+	if errors.As(err, &answer) {
+		return (answer.status == http.StatusUnauthorized || answer.status == http.StatusForbidden) && !isVersionGateMessage(answer.body)
+	}
+	return isAuthErrorMessage(err.Error())
+}
+
+// isVersionGateMessage reports Kiro's refusal of an old client version. It is not an auth
+// failure: banning on it disables the account for good and hides "update the client version"
+// behind a 503.
+func isVersionGateMessage(msg string) bool {
 	msg = strings.ToLower(msg)
-	//! An upstream client-version gate is not an auth failure: banning on it disables
-	//! the account for good and hides "update the client version" behind a 503.
-	if strings.Contains(msg, "feature_not_supported") || strings.Contains(msg, "no longer supported") {
+	return strings.Contains(msg, "feature_not_supported") || strings.Contains(msg, "no longer supported")
+}
+
+func isAuthErrorMessage(msg string) bool {
+	if isVersionGateMessage(msg) {
 		return false
 	}
+	msg = strings.ToLower(msg)
 	return strings.Contains(msg, "http 401") ||
 		strings.Contains(msg, "http 403") ||
 		strings.Contains(msg, "unauthorized") ||
@@ -264,11 +282,11 @@ func (h *Handler) handleAccountFailure(account *config.Account, err error) {
 		}
 	case isProfileUnavailableErrorMessage(errMsg):
 		h.pool.RecordError(account.ID, false)
-	case isAuthErrorMessage(errMsg) && regionOverrideMismatch(account):
+	case isAuthError(err) && regionOverrideMismatch(account):
 		//! The override, not the token, may be what failed: cool the account instead of banning it.
 		logger.Warnf("[AccountFailover] %s failed auth under a region override that does not match it; not disabling it", account.Email)
 		h.pool.RecordError(account.ID, false)
-	case isAuthErrorMessage(errMsg):
+	case isAuthError(err):
 		h.disableAccount(account, "BANNED", banReasonAuthFailed)
 	default:
 		h.pool.RecordError(account.ID, false)

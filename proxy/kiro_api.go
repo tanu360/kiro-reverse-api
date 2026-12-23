@@ -644,8 +644,6 @@ func refreshAccountInfo(account *config.Account, markFailure bool) (*config.Acco
 
 	usage, err := GetUsageLimits(account)
 	if err != nil {
-
-		errMsg := err.Error()
 		var transportErr *neturl.Error
 		if errors.As(err, &transportErr) {
 			//! No HTTP answer came back (dead proxy, pool with no healthy proxy, DNS), so nothing
@@ -666,8 +664,7 @@ func refreshAccountInfo(account *config.Account, markFailure bool) (*config.Acco
 		} else if regionOverrideMismatch(account) {
 			//! Same rule as handleAccountFailure: under a mismatched region override the error proves nothing.
 			logger.Warnf("[RefreshAccountInfo] %s failed under a region override that does not match it; not disabling it: %v", account.Email, err)
-		} else if strings.Contains(errMsg, "403") || strings.Contains(errMsg, "401") ||
-			strings.Contains(errMsg, "invalid") || strings.Contains(errMsg, "expired") {
+		} else if isAuthError(err) {
 
 			logger.Warnf("[RefreshAccountInfo] Authentication error for %s: %v", account.Email, err)
 
