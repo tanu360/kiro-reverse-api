@@ -7,6 +7,15 @@ import (
 	"time"
 )
 
+// setSSEHeaders sets the headers of a server-sent event stream.
+func setSSEHeaders(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	//! nginx holds a proxied response back until its buffer is full unless told not to.
+	w.Header().Set("X-Accel-Buffering", "no")
+}
+
 var (
 	//! Clients abort a stream that stays quiet past their chunk timeout (upstream Kiro-Go #133):
 	//! tool arguments are held until the tool completes, and reasoning can be silent for minutes.

@@ -293,9 +293,7 @@ func (h *Handler) handleOpenAIResponsesNonStream(ctx context.Context, w http.Res
 
 func (h *Handler) handleOpenAIResponsesStream(ctx context.Context, w http.ResponseWriter, payload *KiroPayload, prepared *responsesPreparedRequest, thinking bool, estimatedInputTokens int, apiKeyReservation *apiKeyUsageReservation) {
 	model := prepared.OpenAIRequest.Model
-	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
+	setSSEHeaders(w)
 	defer apiKeyReservation.release()
 
 	flusher, ok := w.(http.Flusher)
