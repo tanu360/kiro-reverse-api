@@ -9,6 +9,7 @@ import (
 	"kiro-proxy/auth"
 	"kiro-proxy/config"
 	"kiro-proxy/logger"
+	"kiro-proxy/proxypool"
 	"net/http"
 	neturl "net/url"
 	"strings"
@@ -18,10 +19,6 @@ import (
 
 const (
 	kiroRestAPIBase = "https://codewhisperer.us-east-1.amazonaws.com"
-
-	//! Kiro IDE >= 0.12 asks the Amazon Q host for models; the CodeWhisperer host now
-	//! returns a reduced catalog (no Claude) for those client versions.
-	kiroModelAPIBase = "https://q.us-east-1.amazonaws.com"
 
 	//! Kiro IDE, kiro-cli and KiroCrew name this fixed profile for every AWS Builder ID sign-in.
 	//! Builder ID owns no profile and ListAvailableProfiles answers it 403, yet clients >= 0.11.133 must name one.
@@ -43,43 +40,77 @@ var inferredBuilderIDAccounts sync.Map
 
 func GetUsageLimits(account *config.Account) (*UsageLimitsResponse, error) {
 	ensureRestProfileArn(account)
-	url := fmt.Sprintf("%s/getUsageLimits?origin=AI_EDITOR&resourceType=AGENTIC_REQUEST&isEmailRequired=true", kiroRestAPIBase)
-	url = regionalizeURL(url, account)
-	url = withProfileArnQuery(url, account)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return nil, err
-	}
-
-	setKiroHeaders(req, account)
-
-	resp, err := accountClient(account, false).Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != 200 {
-		body, _ := io.ReadAll(resp.Body)
-		noteKiroVersionGate(string(body))
-		return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(body))
-	}
-
 	var result UsageLimitsResponse
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	if err := fetchUsageLimits(kiroRestAPIBase, account, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
+// fetchUsageLimits reads getUsageLimits into result. awsBase is the host it lives on at Amazon.
+func fetchUsageLimits(awsBase string, account *config.Account, result any) error {
+	awsURL := withProfileArnQuery(awsBase+"/getUsageLimits?origin=AI_EDITOR&resourceType=AGENTIC_REQUEST&isEmailRequired=true", account)
+	return acrossDomains(context.Background(), kiroManagementService, awsURL, kiroRegionForProfile(account, ""), func(ctx context.Context, url string) error {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			return err
+		}
+		setKiroHeaders(req, account)
+
+		resp, err := accountClient(account, false).Do(req)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			body, _ := io.ReadAll(resp.Body)
+			noteKiroVersionGate(string(body))
+			return &kiroHTTPError{status: resp.StatusCode, body: string(body)}
+		}
+		if err := json.NewDecoder(resp.Body).Decode(result); err != nil {
+			return fmt.Errorf("decode getUsageLimits: %w", err)
+		}
+		return nil
+	})
+}
+
+// signedInUser reads whose access token this is, for a sign-in that is not stored yet.
+func signedInUser(accessToken string) (email, userID string) {
+	var result UsageLimitsResponse
+	if err := fetchUsageLimits(kiroQAPIBase, &config.Account{AccessToken: accessToken}, &result); err != nil {
+		logger.Warnf("[Account] Could not read who signed in: %s", proxypool.LogText(err))
+		return "", ""
+	}
+	if result.UserInfo == nil {
+		return "", ""
+	}
+	return result.UserInfo.Email, result.UserInfo.UserId
+}
+
 func ListAvailableModels(account *config.Account) ([]ModelInfo, error) {
 	ensureRestProfileArn(account)
-	baseURL := fmt.Sprintf("%s/ListAvailableModels?origin=AI_EDITOR&maxResults=50", kiroModelAPIBase)
-	baseURL = regionalizeURL(baseURL, account)
-	baseURL = withProfileArnQuery(baseURL, account)
-	client := accountClient(account, false)
+	//! Kiro IDE >= 0.12 asks the Amazon Q host for models; the CodeWhisperer host now
+	//! returns a reduced catalog (no Claude) for those client versions.
+	awsURL := withProfileArnQuery(kiroQAPIBase+"/ListAvailableModels?origin=AI_EDITOR&maxResults=50", account)
+	var models []ModelInfo
+	err := acrossDomains(context.Background(), kiroManagementService, awsURL, kiroRegionForProfile(account, ""), func(ctx context.Context, url string) error {
+		var err error
+		models, err = listAvailableModels(ctx, url, account)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	//! Recorded here, not in the callers, so no listing path can skip it.
+	recordUpstreamContextWindows(models)
+	recordUpstreamMaxOutputTokens(models)
+	return models, nil
+}
 
+// listAvailableModels reads every page of the model list at baseURL.
+func listAvailableModels(ctx context.Context, baseURL string, account *config.Account) ([]ModelInfo, error) {
+	client := accountClient(account, false)
 	var models []ModelInfo
 	nextToken := ""
 	//! A page holds at most 50 models; follow nextToken (bounded) so a longer catalogue is not cut off.
@@ -88,7 +119,7 @@ func ListAvailableModels(account *config.Account) ([]ModelInfo, error) {
 		if nextToken != "" {
 			url += "&nextToken=" + neturl.QueryEscape(nextToken)
 		}
-		pageModels, token, err := listAvailableModelsPage(client, url, account)
+		pageModels, token, err := listAvailableModelsPage(ctx, client, url, account)
 		if err != nil {
 			return nil, err
 		}
@@ -97,14 +128,11 @@ func ListAvailableModels(account *config.Account) ([]ModelInfo, error) {
 			break
 		}
 	}
-	//! Recorded here, not in the callers, so no listing path can skip it.
-	recordUpstreamContextWindows(models)
-	recordUpstreamMaxOutputTokens(models)
 	return models, nil
 }
 
-func listAvailableModelsPage(client *http.Client, url string, account *config.Account) ([]ModelInfo, string, error) {
-	req, err := http.NewRequest("GET", url, nil)
+func listAvailableModelsPage(ctx context.Context, client *http.Client, url string, account *config.Account) ([]ModelInfo, string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, "", err
 	}
@@ -120,7 +148,7 @@ func listAvailableModelsPage(client *http.Client, url string, account *config.Ac
 	if resp.StatusCode != 200 {
 		body, _ := io.ReadAll(resp.Body)
 		noteKiroVersionGate(string(body))
-		return nil, "", fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(body))
+		return nil, "", &kiroHTTPError{status: resp.StatusCode, body: string(body)}
 	}
 
 	var result struct {
@@ -454,7 +482,16 @@ func listAvailableProfiles(ctx context.Context, account *config.Account, region 
 // listKiroProfiles returns the valid profiles in one region. firstOnly stops
 // paging at the first one, which is all request-time resolution needs.
 func listKiroProfiles(ctx context.Context, account *config.Account, region string, firstOnly bool) ([]KiroProfile, error) {
-	endpoint := regionalizeURLForRegion(fmt.Sprintf("%s/ListAvailableProfiles", kiroRestAPIBase), region)
+	var profiles []KiroProfile
+	err := acrossDomains(ctx, kiroManagementService, kiroRestAPIBase+"/ListAvailableProfiles", region, func(ctx context.Context, url string) error {
+		var err error
+		profiles, err = listKiroProfilesAt(ctx, url, account, firstOnly)
+		return err
+	})
+	return profiles, err
+}
+
+func listKiroProfilesAt(ctx context.Context, endpoint string, account *config.Account, firstOnly bool) ([]KiroProfile, error) {
 	client := accountClient(account, false)
 
 	var profiles []KiroProfile
@@ -484,7 +521,7 @@ func listKiroProfiles(ctx context.Context, account *config.Account, region strin
 			body, _ := io.ReadAll(io.LimitReader(resp.Body, maxProfileErrorBytes))
 			resp.Body.Close()
 			noteKiroVersionGate(string(body))
-			return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(body))
+			return nil, &kiroHTTPError{status: resp.StatusCode, body: string(body)}
 		}
 		body, err := io.ReadAll(io.LimitReader(resp.Body, maxProfileResponseBytes+1))
 		resp.Body.Close()

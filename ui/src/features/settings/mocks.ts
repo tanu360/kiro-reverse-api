@@ -46,7 +46,7 @@ const ENDPOINTS: readonly PreferredEndpoint[] = ["auto", "kiro", "codewhisperer"
 const CHAT_APIS: readonly ChatApi[] = ["auto", "responses", "legacy"];
 const PROXY_SCHEMES = ["http://", "https://", "socks5://", "socks5h://"];
 
-const API_DOMAINS: readonly ApiDomain[] = ["amazonaws", "kiro"];
+const API_DOMAINS: readonly ApiDomain[] = ["kiro", "amazonaws"];
 /** config.KiroServiceRegions */
 const API_REGIONS = ["us-east-1", "eu-central-1"];
 /** config.NormalizeAWSRegion */
@@ -608,7 +608,7 @@ export const handlers: HttpHandler[] = [
     // Patch: an omitted field keeps its value, '' clears a region (or resets the domain).
     const next = { ...mockDb.upstream };
     if (domain !== undefined) {
-      const value = domain.trim().toLowerCase() || "amazonaws";
+      const value = domain.trim().toLowerCase() || "kiro";
       if (!(API_DOMAINS as readonly string[]).includes(value)) {
         return jsonError(400, "Invalid apiDomain, must be: amazonaws or kiro", {
           code: "invalid_api_domain",

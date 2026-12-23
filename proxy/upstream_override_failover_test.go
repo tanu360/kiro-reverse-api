@@ -139,8 +139,8 @@ func TestRefreshAccountInfoUnderMismatchedAPIRegionDoesNotBan(t *testing.T) {
 		wantHost string
 		banned   bool
 	}{
-		{"mismatched apiRegion", config.UpstreamConfig{APIRegion: "us-east-1"}, "codewhisperer.us-east-1.amazonaws.com", false},
-		{"no override", config.UpstreamConfig{}, "q.eu-central-1.amazonaws.com", true},
+		{"mismatched apiRegion", config.UpstreamConfig{APIRegion: "us-east-1"}, "management.us-east-1.kiro.dev", false},
+		{"no override", config.UpstreamConfig{}, "management.eu-central-1.kiro.dev", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			initUpstreamTest(t)

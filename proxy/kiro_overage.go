@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,8 +13,6 @@ import (
 	"kiro-proxy/config"
 	"kiro-proxy/logger"
 )
-
-const kiroQAPIBase = "https://q.us-east-1.amazonaws.com"
 
 type OverageSnapshot struct {
 	Status            string  `json:"status"`
@@ -47,32 +46,9 @@ func FetchOverageStatus(account *config.Account) (*OverageSnapshot, error) {
 	}
 
 	ensureRestProfileArn(account)
-	rawURL := regionalizeURL(kiroQAPIBase+"/getUsageLimits?origin=AI_EDITOR&resourceType=AGENTIC_REQUEST&isEmailRequired=true", account)
-	rawURL = withProfileArnQuery(rawURL, account)
-
-	req, err := http.NewRequest("GET", rawURL, nil)
-	if err != nil {
-		return nil, err
-	}
-	setKiroHeaders(req, account)
-
-	resp, err := accountClient(account, false).Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(body))
-	}
-
 	var parsed upstreamOverageResponse
-	if err := json.Unmarshal(body, &parsed); err != nil {
-		return nil, fmt.Errorf("decode getUsageLimits: %w", err)
+	if err := fetchUsageLimits(kiroQAPIBase, account, &parsed); err != nil {
+		return nil, err
 	}
 
 	snap := &OverageSnapshot{
@@ -119,22 +95,29 @@ func SetOverageStatus(account *config.Account, enabled bool) (*OverageSnapshot, 
 	}
 	body, _ := json.Marshal(payload)
 
-	req, err := http.NewRequest("POST", regionalizeURLForProfile(kiroQAPIBase+"/setUserPreference", account, profileArn), bytes.NewReader(body))
+	//! It sets a value, so running it on both domains (the first one's answer got lost) is safe.
+	err = acrossDomains(context.Background(), kiroManagementService, kiroQAPIBase+"/setUserPreference", kiroRegionForProfile(account, profileArn), func(ctx context.Context, url string) error {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+		if err != nil {
+			return err
+		}
+		setKiroHeaders(req, account)
+		req.Header.Set("Content-Type", "application/json")
+
+		resp, err := accountClient(account, false).Do(req)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+
+		respBody, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != http.StatusOK {
+			return fmt.Errorf("setUserPreference %w", &kiroHTTPError{status: resp.StatusCode, body: string(respBody)})
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
-	}
-	setKiroHeaders(req, account)
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := accountClient(account, false).Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	respBody, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("setUserPreference HTTP %d: %s", resp.StatusCode, string(respBody))
 	}
 
 	logger.Infof("[Overage] account=%s flipped overageStatus=%s upstream", account.Email, status)

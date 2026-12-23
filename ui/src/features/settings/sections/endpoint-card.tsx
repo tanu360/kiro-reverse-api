@@ -194,13 +194,14 @@ function EndpointForm({ config }: { config: EndpointConfig }): JSX.Element {
   });
 
   // The endpoints serve only generateAssistantResponse (proxy/kiro.go callKiroLegacyAPI):
-  // CreateResponse has one endpoint of its own, and Automatic already tries all three in turn.
-  // The rows stay, turned off and saying why, and keep their values for when they apply again.
+  // CreateResponse has one endpoint of its own. The select stays, turned off and saying why, and
+  // keeps its value for when it applies again.
   const endpointsUnused = draft.value.chatApi === "responses";
-  const fallbackBuiltIn = draft.value.preferredEndpoint === "auto";
+  // Fallback always decides about the other API domain (proxy/upstream_domain.go), also when the
+  // endpoints are unused or Automatic tries all three anyway, so it never turns off.
   let fallbackHint = t("endpointFallbackHint");
-  if (endpointsUnused) fallbackHint = t("endpointUnusedResponses");
-  else if (fallbackBuiltIn) fallbackHint = t("endpointFallbackBuiltIn");
+  if (endpointsUnused) fallbackHint = t("endpointFallbackResponses");
+  else if (draft.value.preferredEndpoint === "auto") fallbackHint = t("endpointFallbackBuiltIn");
 
   return (
     <SettingsSection
@@ -241,7 +242,6 @@ function EndpointForm({ config }: { config: EndpointConfig }): JSX.Element {
       <SwitchField
         checked={draft.value.endpointFallback}
         description={fallbackHint}
-        disabled={endpointsUnused || fallbackBuiltIn}
         onCheckedChange={(endpointFallback) => draft.set((prev) => ({ ...prev, endpointFallback }))}
         title={t("endpointFallback")}
       />

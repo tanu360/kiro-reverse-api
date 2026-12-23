@@ -291,37 +291,6 @@ func pollForToken(oidcBase, clientID, clientSecret, deviceCode string, interval 
 	}
 }
 
-func GetUserInfo(accessToken string) (email, userID string, err error) {
-
-	url := "https://q.us-east-1.amazonaws.com/getUsageLimits?origin=AI_EDITOR&resourceType=AGENTIC_REQUEST&isEmailRequired=true"
-
-	req, _ := http.NewRequest("GET", url, nil)
-	req.Header.Set("Authorization", "Bearer "+accessToken)
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "aws-sdk-js/1.0.18 KiroAPIProxy")
-	req.Header.Set("x-amz-user-agent", "aws-sdk-js/1.0.18 KiroAPIProxy")
-
-	client := httpClient()
-	resp, err := client.Do(req)
-	if err != nil {
-		return "", "", err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != 200 {
-		return "", "", fmt.Errorf("HTTP %d", resp.StatusCode)
-	}
-
-	var result struct {
-		UserInfo struct {
-			Email  string `json:"email"`
-			UserID string `json:"userId"`
-		} `json:"userInfo"`
-	}
-	json.NewDecoder(resp.Body).Decode(&result)
-	return result.UserInfo.Email, result.UserInfo.UserID, nil
-}
-
 func GenerateAccountID() string {
 	return uuid.New().String()
 }

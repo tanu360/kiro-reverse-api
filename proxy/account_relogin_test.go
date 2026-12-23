@@ -35,7 +35,7 @@ func (f *reloginFakeAWS) RoundTrip(req *http.Request) (*http.Response, error) {
 	f.mu.Unlock()
 	host, path := req.URL.Hostname(), req.URL.Path
 	switch {
-	case host == "q.us-east-1.amazonaws.com" && path == "/getUsageLimits":
+	case path == "/getUsageLimits":
 		token := strings.TrimPrefix(req.Header.Get("Authorization"), "Bearer ")
 		user, ok := f.users[token]
 		if !ok || f.failInfo {
@@ -68,7 +68,7 @@ func (f *reloginFakeAWS) hitCount() int {
 }
 
 // newReloginHandler starts each test on an empty store, fresh relogin state, a fake AWS and a
-// recorder in place of the background verify. Kiro REST calls fail the test.
+// recorder in place of the background verify. Kiro REST calls other than the user lookup fail.
 func newReloginHandler(t *testing.T) (*Handler, *reloginFakeAWS, chan config.Account) {
 	t.Helper()
 	h := newMicrosoftHandlerForTest(t)
@@ -93,6 +93,9 @@ func newReloginHandler(t *testing.T) (*Handler, *reloginFakeAWS, chan config.Acc
 	prevClient := auth.SetGlobalAuthClientForTest(&http.Client{Timeout: 5 * time.Second, Transport: fake})
 	t.Cleanup(func() { auth.SetGlobalAuthClientForTest(prevClient) })
 	stubRestTransport(t, func(req *http.Request) (*http.Response, error) {
+		if req.URL.Path == "/getUsageLimits" {
+			return fake.RoundTrip(req)
+		}
 		fake.mu.Lock()
 		fake.hits++
 		fake.mu.Unlock()
@@ -603,7 +606,7 @@ func reloginMicrosoftSignIn(t *testing.T, h *Handler, targetID, oid, email strin
 			return nil, fmt.Errorf("unexpected Kiro REST request: %s", request.URL)
 		}
 		profiles := []map[string]string{}
-		if request.URL.Hostname() == "codewhisperer.us-east-1.amazonaws.com" {
+		if request.URL.Hostname() == "management.us-east-1.kiro.dev" {
 			for i, arn := range profileARNs {
 				profiles = append(profiles, map[string]string{"arn": arn, "profileName": fmt.Sprintf("P%d", i)})
 			}

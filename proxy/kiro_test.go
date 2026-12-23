@@ -346,13 +346,13 @@ func TestEndpointsForAccountUsesCLIForAPIKey(t *testing.T) {
 	if len(eps) != 1 || eps[0].Name != "Kiro CLI" || eps[0].Origin != "KIRO_CLI" {
 		t.Fatalf("expected single CLI endpoint, got %+v", eps)
 	}
-	if got := kiroEndpointURL(eps[0], account, ""); got != "https://runtime.eu-central-1.kiro.dev/" {
+	if got := kiroEndpointURL(eps[0], account, "", config.APIDomainKiro); got != "https://runtime.eu-central-1.kiro.dev/" {
 		t.Fatalf("cli url = %q", got)
 	}
 
 	//! A stale ARN (from before a re-import) must not move the key to another region's runtime.
 	account.ProfileArn = "arn:aws:codewhisperer:us-east-1:123456789012:profile/STALE"
-	if got := kiroEndpointURL(eps[0], account, account.ProfileArn); got != "https://runtime.eu-central-1.kiro.dev/" {
+	if got := kiroEndpointURL(eps[0], account, account.ProfileArn, config.APIDomainKiro); got != "https://runtime.eu-central-1.kiro.dev/" {
 		t.Fatalf("API key region must ignore profile ARNs, got %q", got)
 	}
 

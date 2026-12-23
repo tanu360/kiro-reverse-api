@@ -45,6 +45,7 @@ func stubOIDCAndUserInfo(t *testing.T, email func() string) {
 		}
 		return nil, fmt.Errorf("unexpected request in test: %s %s", r.Method, r.URL)
 	})}
+	stubRestTransport(t, client.Transport.(roundTripFunc))
 	previous := auth.SetGlobalAuthClientForTest(client)
 	t.Cleanup(func() { auth.SetGlobalAuthClientForTest(previous) })
 	oldOIDC := auth.GetOIDCTokenURLForTest()

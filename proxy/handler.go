@@ -3444,7 +3444,7 @@ func (h *Handler) apiCompleteIamSso(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	email, userID, _ := auth.GetUserInfo(accessToken)
+	email, userID := signedInUser(accessToken)
 
 	account := config.Account{
 		ID:           auth.GenerateAccountID(),
@@ -3549,7 +3549,7 @@ func (h *Handler) apiPollBuilderIdAuth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	email, userID, _ := auth.GetUserInfo(accessToken)
+	email, userID := signedInUser(accessToken)
 
 	account := config.Account{
 		ID:           auth.GenerateAccountID(),
@@ -3637,7 +3637,7 @@ func (h *Handler) apiImportSsoToken(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		email, userID, _ := auth.GetUserInfo(accessToken)
+		email, userID := signedInUser(accessToken)
 
 		account := config.Account{
 			ID:           auth.GenerateAccountID(),
@@ -3823,7 +3823,7 @@ func (h *Handler) apiImportCredentials(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	} else {
-		email, kiroUserID, _ = auth.GetUserInfo(accessToken)
+		email, kiroUserID = signedInUser(accessToken)
 		userID = kiroUserID
 	}
 	if email == "" {

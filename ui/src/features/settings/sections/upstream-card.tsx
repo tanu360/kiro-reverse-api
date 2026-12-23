@@ -34,8 +34,8 @@ const AUTO_REGION = "auto";
 const AWS_REGION = /^[a-z]{2}(?:-[a-z0-9]+)+-[0-9]+$/;
 
 const DOMAIN_LABEL_KEYS: Record<ApiDomain, string> = {
-  amazonaws: "upstream.domainAmazonaws",
   kiro: "upstream.domainKiro",
+  amazonaws: "upstream.domainAmazonaws",
 };
 
 /** The AWS wordmark is pinned to the text colour, as in the endpoint card. */
@@ -54,7 +54,7 @@ interface UpstreamDraft {
 
 function toDraft(config: Pick<UpstreamConfig, "apiDomain" | "apiRegion" | "authRegion">) {
   return {
-    apiDomain: config.apiDomain === "kiro" ? "kiro" : "amazonaws",
+    apiDomain: config.apiDomain === "amazonaws" ? "amazonaws" : "kiro",
     apiRegion: config.apiRegion || AUTO_REGION,
     authRegion: config.authRegion ?? "",
   } satisfies UpstreamDraft;
@@ -192,7 +192,7 @@ function UpstreamForm({ config }: { config: UpstreamConfig }): JSX.Element {
 
   const host = effectiveHost(draft.value.apiDomain, draft.value.apiRegion);
   // With every account on CreateResponse, chat goes to runtime.<region>.kiro.dev whatever the
-  // domain (proxy/kiro_responses.go); the domain then only moves web search.
+  // domain (proxy/kiro_responses.go); the domain then only moves web search and account calls.
   const chatOnResponses = useQuery(endpointQuery()).data?.chatApi === "responses";
   const autoRegion = draft.value.apiRegion === AUTO_REGION;
   let hostLine = autoRegion ? "upstream.effectiveHostAuto" : "upstream.effectiveHost";

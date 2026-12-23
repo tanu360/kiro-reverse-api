@@ -35,7 +35,10 @@ async function renderCard(endpoint: EndpointConfig) {
 
 const ENDPOINT_UNUSED =
   "Not used: the newer chat API (CreateResponse) has one endpoint of its own.";
-const FALLBACK_BUILT_IN = "Automatic already tries every endpoint in turn.";
+const FALLBACK_BUILT_IN =
+  "Automatic already tries every endpoint in turn. When this is on, requests also try the other API domain if the chosen one does not work.";
+const FALLBACK_RESPONSES =
+  "Chat has one endpoint on the newer chat API (CreateResponse). When this is on, web search and account calls try the other API domain if the chosen one does not work.";
 
 describe("EndpointCard", () => {
   it("puts the chat API first, as the endpoint rows depend on it", async () => {
@@ -52,7 +55,7 @@ describe("EndpointCard", () => {
     expect(order[2]).toContain("Fall back to other endpoints");
   });
 
-  it("turns the endpoint rows off while every account uses CreateResponse", async () => {
+  it("turns only the endpoint select off while every account uses CreateResponse", async () => {
     const { card } = await renderCard({
       preferredEndpoint: "amazonq",
       endpointFallback: true,
@@ -61,25 +64,28 @@ describe("EndpointCard", () => {
     const preferred = within(card).getByRole("combobox", { name: "Preferred endpoint" });
     const fallback = within(card).getByRole("switch", { name: "Fall back to other endpoints" });
     expect(preferred).toHaveAttribute("data-disabled");
-    expect(fallback).toHaveAttribute("data-disabled");
     expect(preferred).toHaveAccessibleDescription(ENDPOINT_UNUSED);
-    expect(fallback).toHaveAccessibleDescription(ENDPOINT_UNUSED);
+    // Web search and account calls still follow it.
+    expect(fallback).not.toHaveAttribute("data-disabled");
+    expect(fallback).toHaveAccessibleDescription(FALLBACK_RESPONSES);
   });
 
-  it("turns the fallback switch off for Automatic, which tries every endpoint", async () => {
+  it("keeps the fallback switch for Automatic, where it is about the API domain", async () => {
     const { card, user } = await renderCard({
       preferredEndpoint: "auto",
       endpointFallback: false,
       chatApi: "auto",
     });
     const fallback = within(card).getByRole("switch", { name: "Fall back to other endpoints" });
-    expect(fallback).toHaveAttribute("data-disabled");
+    expect(fallback).not.toHaveAttribute("data-disabled");
     expect(fallback).toHaveAccessibleDescription(FALLBACK_BUILT_IN);
 
     await user.click(within(card).getByRole("combobox", { name: "Preferred endpoint" }));
     await user.click(await screen.findByRole("option", { name: "Amazon Q" }));
     expect(fallback).not.toHaveAttribute("data-disabled");
-    expect(fallback).toHaveAccessibleDescription("When off, only the selected endpoint is used.");
+    expect(fallback).toHaveAccessibleDescription(
+      "When the selected endpoint or API domain does not work, requests try the others. When off, only the selected ones are used.",
+    );
   });
 
   it("follows the chat API picked in the form, before it is saved", async () => {

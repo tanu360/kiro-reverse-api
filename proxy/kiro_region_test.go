@@ -27,6 +27,8 @@ func clearProfileArnResolutionCooldowns() {
 // the calls of account work its requests left running in the background.
 func stubRestTransport(t *testing.T, fn roundTripFunc) {
 	t.Helper()
+	//! An error from an earlier test's stub must not reorder this test's hosts.
+	downHosts.Clear()
 	kiroRestHttpStore.Store(&http.Client{Transport: fn})
 	t.Cleanup(func() {
 		//! Wait before putting the real client back: it would carry a refresh still running to Kiro.
@@ -110,17 +112,6 @@ func TestRegionalizeURLFollowsProfileRegion(t *testing.T) {
 	}
 }
 
-func TestWebSearchMCPHostUsesProfileRegionNotAuthRegion(t *testing.T) {
-	account := &config.Account{Region: "ap-southeast-2"}
-	if got := webSearchMCPHost(account); got != "https://q.us-east-1.amazonaws.com" {
-		t.Fatalf("auth region must not pick the MCP host, got %q", got)
-	}
-	account.ProfileArn = "arn:aws:codewhisperer:eu-central-1:123456789012:profile/test"
-	if got := webSearchMCPHost(account); got != "https://q.eu-central-1.amazonaws.com" {
-		t.Fatalf("expected profile region MCP host, got %q", got)
-	}
-}
-
 func TestKiroProfileRegionCandidates(t *testing.T) {
 	want := []string{"us-east-1", "eu-central-1"}
 	for _, account := range []*config.Account{
@@ -145,7 +136,7 @@ func TestResolveProfileArnFallsBackToSecondRegion(t *testing.T) {
 	var hosts []string
 	stubRestTransport(t, func(req *http.Request) (*http.Response, error) {
 		hosts = append(hosts, req.URL.Host)
-		if req.URL.Host == "q.eu-central-1.amazonaws.com" {
+		if req.URL.Host == "management.eu-central-1.kiro.dev" {
 			return jsonResponse(http.StatusOK, `{"profiles":[{"arn":"arn:aws:codewhisperer:eu-central-1:123456789012:profile/eu"}]}`), nil
 		}
 		return jsonResponse(http.StatusOK, `{"profiles":[]}`), nil
@@ -159,7 +150,7 @@ func TestResolveProfileArnFallsBackToSecondRegion(t *testing.T) {
 	if got != "arn:aws:codewhisperer:eu-central-1:123456789012:profile/eu" {
 		t.Fatalf("expected eu profile, got %q", got)
 	}
-	if !reflect.DeepEqual(hosts, []string{"codewhisperer.us-east-1.amazonaws.com", "q.eu-central-1.amazonaws.com"}) {
+	if !reflect.DeepEqual(hosts, []string{"management.us-east-1.kiro.dev", "management.eu-central-1.kiro.dev"}) {
 		t.Fatalf("expected us-east-1 then eu-central-1 probes, got %v", hosts)
 	}
 	if account.Region != "us-east-1" {

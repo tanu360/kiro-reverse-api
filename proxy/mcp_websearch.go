@@ -272,8 +272,24 @@ func performKiroWebSearch(ctx context.Context, account *config.Account, query st
 		},
 	})
 
-	endpoint := webSearchMCPHost(account) + "/mcp"
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, endpoint, bytes.NewReader(body))
+	//! account.Region is the login region; MCP lives next to the profile, like every other data-plane call.
+	region := kiroRegionForProfile(account, "")
+	var data []byte
+	err := acrossDomains(reqCtx, kiroRuntimeService, kiroQAPIBase+"/mcp", region, func(ctx context.Context, url string) error {
+		var err error
+		data, err = postMCP(ctx, url, account, body)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	results, err := parseMCPWebSearchResponse(data)
+	return capWebSearchResults(results, limit), err
+}
+
+// postMCP sends one JSON-RPC call to Kiro's MCP server and returns the answer.
+func postMCP(ctx context.Context, url string, account *config.Account, body []byte) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -299,15 +315,9 @@ func performKiroWebSearch(ctx context.Context, account *config.Account, query st
 		return nil, err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("MCP HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
+		return nil, fmt.Errorf("MCP %w", &kiroHTTPError{status: resp.StatusCode, body: strings.TrimSpace(string(data))})
 	}
-	results, err := parseMCPWebSearchResponse(data)
-	return capWebSearchResults(results, limit), err
-}
-
-func webSearchMCPHost(account *config.Account) string {
-	//! account.Region is the login region; MCP lives next to the profile, like every other data-plane call.
-	return "https://" + kiroDataPlaneHost(kiroRegionForProfile(account, ""))
+	return data, nil
 }
 
 func webSearchQueryFromInput(input map[string]interface{}) string {

@@ -1386,8 +1386,11 @@ export interface EndpointConfigUpdate {
   chatApi?: ChatApi;
 }
 
-/** Host family of chat and web search: q.{region}.amazonaws.com or runtime.{region}.kiro.dev. */
-export type ApiDomain = "amazonaws" | "kiro";
+/**
+ * Where calls to Kiro go: kiro.dev (runtime.{region} for chat and web search, management.{region}
+ * for account calls), the default, or q.{region}.amazonaws.com.
+ */
+export type ApiDomain = "kiro" | "amazonaws";
 /** GET /upstream. An empty region means no override. */
 export interface UpstreamConfig {
   apiDomain: ApiDomain;

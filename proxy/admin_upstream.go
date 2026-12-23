@@ -21,7 +21,7 @@ func (h *Handler) apiGetUpstreamConfig(w http.ResponseWriter, _ *http.Request) {
 }
 
 // POST /admin/api/upstream: patch semantics. An omitted field keeps its value; "" clears an
-// override (or resets apiDomain to amazonaws). Applies to the next upstream call, no restart.
+// override (or resets apiDomain to the default, kiro). Applies to the next upstream call, no restart.
 func (h *Handler) apiUpdateUpstreamConfig(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		APIDomain  *string `json:"apiDomain"`

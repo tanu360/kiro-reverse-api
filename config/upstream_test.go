@@ -15,11 +15,11 @@ func initUpstreamTestConfig(t *testing.T) {
 
 func TestUpstreamConfigDefaults(t *testing.T) {
 	initUpstreamTestConfig(t)
-	want := UpstreamConfig{APIDomain: APIDomainAmazonaws}
+	want := UpstreamConfig{APIDomain: APIDomainKiro}
 	if got := GetUpstreamConfig(); got != want {
 		t.Fatalf("defaults = %+v, want %+v", got, want)
 	}
-	if GetAPIDomain() != APIDomainAmazonaws || GetAPIRegionOverride() != "" || GetAuthRegionOverride() != "" {
+	if GetAPIDomain() != APIDomainKiro || GetAPIRegionOverride() != "" || GetAuthRegionOverride() != "" {
 		t.Fatalf("getters must return the defaults")
 	}
 }
@@ -41,15 +41,15 @@ func TestUpdateUpstreamConfigValidates(t *testing.T) {
 			t.Errorf("%s: err = %v, want %v", name, err, tc.want)
 		}
 	}
-	if got := GetUpstreamConfig(); got != (UpstreamConfig{APIDomain: APIDomainAmazonaws}) {
+	if got := GetUpstreamConfig(); got != (UpstreamConfig{APIDomain: APIDomainKiro}) {
 		t.Fatalf("a rejected update must change nothing, got %+v", got)
 	}
 
 	//! Case and spaces are normalised; Identity Center can live outside Kiro's data-plane regions.
-	if err := UpdateUpstreamConfig(UpstreamConfig{APIDomain: " KIRO ", APIRegion: "EU-CENTRAL-1", AuthRegion: " ap-southeast-2 "}); err != nil {
+	if err := UpdateUpstreamConfig(UpstreamConfig{APIDomain: " AMAZONAWS ", APIRegion: "EU-CENTRAL-1", AuthRegion: " ap-southeast-2 "}); err != nil {
 		t.Fatalf("valid update: %v", err)
 	}
-	want := UpstreamConfig{APIDomain: APIDomainKiro, APIRegion: "eu-central-1", AuthRegion: "ap-southeast-2"}
+	want := UpstreamConfig{APIDomain: APIDomainAmazonaws, APIRegion: "eu-central-1", AuthRegion: "ap-southeast-2"}
 	if got := GetUpstreamConfig(); got != want {
 		t.Fatalf("after update = %+v, want %+v", got, want)
 	}
@@ -57,14 +57,14 @@ func TestUpdateUpstreamConfigValidates(t *testing.T) {
 	if err := UpdateUpstreamConfig(UpstreamConfig{}); err != nil {
 		t.Fatalf("clearing update: %v", err)
 	}
-	if got := GetUpstreamConfig(); got != (UpstreamConfig{APIDomain: APIDomainAmazonaws}) {
+	if got := GetUpstreamConfig(); got != (UpstreamConfig{APIDomain: APIDomainKiro}) {
 		t.Fatalf("empty values must clear every override, got %+v", got)
 	}
 }
 
 func TestUpstreamConfigPersistsAcrossLoad(t *testing.T) {
 	initUpstreamTestConfig(t)
-	want := UpstreamConfig{APIDomain: APIDomainKiro, APIRegion: "us-east-1", AuthRegion: "eu-west-1"}
+	want := UpstreamConfig{APIDomain: APIDomainAmazonaws, APIRegion: "us-east-1", AuthRegion: "eu-west-1"}
 	if err := UpdateUpstreamConfig(want); err != nil {
 		t.Fatalf("update: %v", err)
 	}
@@ -73,14 +73,6 @@ func TestUpstreamConfigPersistsAcrossLoad(t *testing.T) {
 	}
 	if got := GetUpstreamConfig(); got != want {
 		t.Fatalf("after reload = %+v, want %+v", got, want)
-	}
-
-	//! The default domain is stored as "", so a config saved without the feature reads the same.
-	if err := UpdateUpstreamConfig(UpstreamConfig{APIDomain: APIDomainAmazonaws}); err != nil {
-		t.Fatalf("update: %v", err)
-	}
-	if stored := Get().APIDomain; stored != "" {
-		t.Fatalf("default domain stored as %q, want empty", stored)
 	}
 }
 
@@ -92,10 +84,10 @@ func TestUpstreamGettersIgnoreTamperedValues(t *testing.T) {
 	cfg.AuthRegion = "evil.com/x"
 	cfgLock.Unlock()
 
-	if got := GetUpstreamConfig(); got != (UpstreamConfig{APIDomain: APIDomainAmazonaws}) {
+	if got := GetUpstreamConfig(); got != (UpstreamConfig{APIDomain: APIDomainKiro}) {
 		t.Fatalf("tampered values must read as defaults, got %+v", got)
 	}
-	if GetAPIDomain() != APIDomainAmazonaws || GetAPIRegionOverride() != "" || GetAuthRegionOverride() != "" {
+	if GetAPIDomain() != APIDomainKiro || GetAPIRegionOverride() != "" || GetAuthRegionOverride() != "" {
 		t.Fatalf("getters must ignore tampered values")
 	}
 }
@@ -111,10 +103,10 @@ func TestUpstreamGettersNilConfig(t *testing.T) {
 		cfgLock.Unlock()
 	})
 
-	if got := GetUpstreamConfig(); got != (UpstreamConfig{APIDomain: APIDomainAmazonaws}) {
+	if got := GetUpstreamConfig(); got != (UpstreamConfig{APIDomain: APIDomainKiro}) {
 		t.Fatalf("nil config = %+v, want defaults", got)
 	}
-	if GetAPIDomain() != APIDomainAmazonaws || GetAPIRegionOverride() != "" || GetAuthRegionOverride() != "" {
+	if GetAPIDomain() != APIDomainKiro || GetAPIRegionOverride() != "" || GetAuthRegionOverride() != "" {
 		t.Fatalf("getters must not panic and must return defaults without a config")
 	}
 	if err := UpdateUpstreamConfig(UpstreamConfig{APIDomain: APIDomainKiro}); err == nil {

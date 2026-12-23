@@ -383,8 +383,9 @@ func setPayloadProfileArnForAccount(payload *KiroPayload, account *config.Accoun
 
 type singleEndpointKey struct{}
 
-// withSingleEndpoint makes callKiroLegacyAPI try only the first endpoint. A probe reads the
-// first answer; the fallback would repeat a rejection it expects on every endpoint.
+// withSingleEndpoint makes callKiroLegacyAPI ask only the first endpoint. A probe reads the
+// first answer; the fallback would repeat a rejection it expects on every endpoint. A host that
+// does not work is no answer, so the probe still moves to the other domain.
 func withSingleEndpoint(ctx context.Context) context.Context {
 	return context.WithValue(ctx, singleEndpointKey{}, true)
 }
@@ -396,15 +397,40 @@ func endpointsForAccount(account *config.Account) []kiroEndpoint {
 	return getSortedEndpoints(config.GetPreferredEndpoint())
 }
 
-func kiroEndpointURL(ep kiroEndpoint, account *config.Account, profileArn string) string {
-	//! Endpoints are declared for us-east-1; the profile (or an API key's region) decides the real data plane.
+// kiroEndpointURL is ep on one API domain. Endpoints are declared for us-east-1 at Amazon; the
+// profile (or an API key's region) decides the real data plane. The domain swaps only the host,
+// so the X-Amz-Target variants work on both.
+func kiroEndpointURL(ep kiroEndpoint, account *config.Account, profileArn, domain string) string {
+	region := kiroRegionForProfile(account, profileArn)
+	//! API keys live on the Kiro CLI runtime, whatever the domain setting says.
 	if config.IsAPIKeyAccount(account) {
-		return "https://runtime." + kiroRegionForProfile(account, "") + ".kiro.dev/"
+		return "https://" + kiroDevHost(kiroRuntimeService, region) + "/"
 	}
-	//! apiDomain swaps only the host; it is read per call, so a switch applies to the next request.
-	return applyAPIDomain(regionalizeURLForProfile(ep.URL, account, profileArn), kiroRegionForProfile(account, profileArn))
+	return domainURL(domain, kiroRuntimeService, ep.URL, region)
 }
 
+// chatDomains lists the domains a chat request may use, in the order to try them.
+func chatDomains(account *config.Account, ep kiroEndpoint, profileArn string) []string {
+	if config.IsAPIKeyAccount(account) {
+		return []string{config.APIDomainKiro}
+	}
+	return apiDomains(kiroRuntimeService, ep.URL, kiroRegionForProfile(account, profileArn))
+}
+
+// endpointName is ep's name in logs and attempts. The domain is named only when the request
+// left the chosen one, so the attempts show why an endpoint appears twice.
+func endpointName(ep kiroEndpoint, account *config.Account, domain string) string {
+	if config.IsAPIKeyAccount(account) || domain == config.GetAPIDomain() {
+		return ep.Name
+	}
+	if domain == config.APIDomainKiro {
+		return ep.Name + " (kiro.dev)"
+	}
+	return ep.Name + " (amazonaws.com)"
+}
+
+// getSortedEndpoints lists the endpoints to try. Automatic always tries all three: endpoint
+// fallback then only decides about the other API domain (apiDomains).
 func getSortedEndpoints(preferred string) []kiroEndpoint {
 	fallback := config.GetEndpointFallback()
 
@@ -527,37 +553,55 @@ func callKiroLegacyAPI(ctx context.Context, account *config.Account, payload *Ki
 	//! A 429 USER_REQUEST_RATE_EXCEEDED is what an account Kiro just moved to CreateResponse gets
 	//! here; the flag is read again once per call to find out (recheckKiroResponsesAPI).
 	rechecked := false
+
+	//! A host that does not work moves the request to the same endpoint on the other domain; any
+	//! other failure moves it to the next endpoint. The number of tries stays the number of
+	//! endpoints (two for a single one), however the two mix.
+	domains := chatDomains(account, endpoints[0], payload.ProfileArn)
+	tries := max(len(endpoints), len(domains))
+	deadHosts := map[string]bool{}
+	epIndex, domainIndex := 0, 0
+	nextTarget := func(hostFailed bool) {
+		if hostFailed && domainIndex+1 < len(domains) {
+			domainIndex++
+			return
+		}
+		epIndex++
+	}
 endpointLoop:
-	for epIndex, ep := range endpoints {
-		if epIndex > 0 && lastErr != nil {
-			traceEndpointFallback(ctx, account, ep.Name, lastErr)
+	for try := 1; try <= tries && epIndex < len(endpoints); try++ {
+		ep := endpoints[epIndex]
+		epURL := kiroEndpointURL(ep, account, payload.ProfileArn, domains[domainIndex])
+		//! Endpoints share hosts, so this one would only repeat the failed dial.
+		if deadHosts[hostOf(epURL)] {
+			epIndex++
+			continue
+		}
+		epName := endpointName(ep, account, domains[domainIndex])
+		if lastErr != nil {
+			traceEndpointFallback(ctx, account, epName, lastErr)
 		} else {
-			noteAttemptEndpoint(ctx, ep.Name)
+			noteAttemptEndpoint(ctx, epName)
 		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 
 		payload.ConversationState.CurrentMessage.UserInputMessage.Origin = ep.Origin
-		epURL := kiroEndpointURL(ep, account, payload.ProfileArn)
 
 		reqBody, _ := json.Marshal(payload)
-		host := ""
-		if parsedURL, parseErr := url.Parse(epURL); parseErr == nil {
-			host = parsedURL.Host
-		}
-		headerValues := buildStreamingHeaderValues(account, host)
+		headerValues := buildStreamingHeaderValues(account, hostOf(epURL))
 		invocationID := uuid.New().String()
 
 		for streamAttempt := 1; streamAttempt <= maxStreamAttemptsPerEndpoint; streamAttempt++ {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
+			reqCtx, connected := watchConnect(streamCtx)
 			//! A request body cannot be reused after an HTTP attempt.
-			req, err := http.NewRequestWithContext(streamCtx, "POST", epURL, bytes.NewReader(reqBody))
+			req, err := http.NewRequestWithContext(reqCtx, "POST", epURL, bytes.NewReader(reqBody))
 			if err != nil {
-				lastErr = err
-				continue endpointLoop
+				return err
 			}
 
 			req.Header.Set("Accept", "*/*")
@@ -592,10 +636,18 @@ endpointLoop:
 					logger.Warnf("[KiroAPI] %s: outbound proxy failed (%s): %v", accountEmailForLog(account), text, err)
 					return err
 				}
-				logger.Warnf("[KiroAPI] Endpoint %s failed: %s", ep.Name, proxypool.LogText(err))
-				if !isRetryableStreamError(err) {
+				logger.Warnf("[KiroAPI] Endpoint %s failed: %s", epName, proxypool.LogText(err))
+				hostFailed := isHostFailure(err)
+				if hostFailed && !connected() {
+					markHostDown(epURL)
+					deadHosts[hostOf(epURL)] = true
+				}
+				//! A timeout with a connection means Kiro has the request, so it is not sent again. One
+				//! without can go to the other domain, but not to one more host that may take as long.
+				if !isRetryableStreamError(err) && (connected() || domainIndex+1 == len(domains)) {
 					return err
 				}
+				nextTarget(hostFailed)
 				continue endpointLoop
 			}
 
@@ -604,21 +656,27 @@ endpointLoop:
 				errBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxUpstreamErrorBytes))
 				resp.Body.Close()
 				noteKiroVersionGate(string(errBody))
-				lastErr = fmt.Errorf("HTTP %d from %s: %s", resp.StatusCode, ep.Name, string(errBody))
+				lastErr = fmt.Errorf("HTTP %d from %s: %s", resp.StatusCode, epName, string(errBody))
 				//! About the account, not this endpoint or this moment, whatever the status.
 				if isSuspensionError(lastErr) {
 					return lastErr
+				}
+				if domainIndex+1 < len(domains) && isHostFailureStatus(resp.StatusCode, string(errBody)) {
+					logger.Warnf("[KiroAPI] Endpoint %s does not work: %v", epName, lastErr)
+					nextTarget(true)
+					continue endpointLoop
 				}
 				if isClientHTTPStatus(resp.StatusCode) {
 					//! A 4xx can be endpoint-specific, so keep the endpoint fallback; only account-level retries stop.
 					clientErr = &upstreamClientError{status: resp.StatusCode, message: lastErr.Error()}
 					lastErr = clientErr
-					logger.Warnf("[KiroAPI] Endpoint %s rejected request: %v", ep.Name, lastErr)
+					logger.Warnf("[KiroAPI] Endpoint %s rejected request: %v", epName, lastErr)
 					//! Asking the other endpoints only made the client wait for the same answer
 					//! (5-6 s for all three, live).
 					if isRequestContentRejection(clientErr) {
 						return clientErr
 					}
+					nextTarget(false)
 					continue endpointLoop
 				}
 				if resp.StatusCode == http.StatusTooManyRequests {
@@ -632,7 +690,7 @@ endpointLoop:
 					if throttled {
 						kind = "throttled"
 					}
-					logger.Warnf("[KiroAPI] Endpoint %s %s (429, retry-after %s), trying next...", ep.Name, kind, textfmt.Duration(delay))
+					logger.Warnf("[KiroAPI] Endpoint %s %s (429, retry-after %s), trying next...", epName, kind, textfmt.Duration(delay))
 					if !rechecked && throttled && strings.Contains(string(errBody), "USER_REQUEST_RATE_EXCEEDED") {
 						rechecked = true
 						if recheckKiroResponsesAPI(ctx, account, payload.ProfileArn) {
@@ -647,7 +705,8 @@ endpointLoop:
 				if resp.StatusCode == 401 || resp.StatusCode == 403 || resp.StatusCode == 402 {
 					return lastErr
 				}
-				logger.Warnf("[KiroAPI] Endpoint %s error: %v", ep.Name, lastErr)
+				logger.Warnf("[KiroAPI] Endpoint %s error: %v", epName, lastErr)
+				nextTarget(false)
 				continue endpointLoop
 			}
 
@@ -679,17 +738,17 @@ endpointLoop:
 			}
 
 			hasSameEndpointRetry := streamAttempt < maxStreamAttemptsPerEndpoint
-			hasEndpointFallback := epIndex+1 < len(endpoints)
-			if !hasSameEndpointRetry && !hasEndpointFallback {
+			if !hasSameEndpointRetry && try == tries {
 				break endpointLoop
 			}
 
 			logger.Warnf("[KiroAPI] Endpoint %s stream failed before any output (attempt %d/%d): %v",
-				ep.Name, streamAttempt, maxStreamAttemptsPerEndpoint, err)
+				epName, streamAttempt, maxStreamAttemptsPerEndpoint, err)
 			if err := streamRetryWait(ctx, streamRetryBackoff); err != nil {
 				return err
 			}
 			if !hasSameEndpointRetry {
+				nextTarget(true)
 				continue endpointLoop
 			}
 		}

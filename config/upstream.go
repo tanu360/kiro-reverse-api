@@ -5,13 +5,13 @@ import (
 	"strings"
 )
 
-// API domains for the Kiro data plane (chat streaming and MCP).
+// API domains: where the proxy sends its calls to Kiro.
 const (
-	// APIDomainAmazonaws sends data-plane calls to q.{region}.amazonaws.com (and
-	// codewhisperer.us-east-1.amazonaws.com), as the proxy always has.
-	APIDomainAmazonaws = "amazonaws"
-	// APIDomainKiro sends them to runtime.{region}.kiro.dev, the host newer Kiro clients use.
+	// APIDomainKiro, the default, is kiro.dev, which newer Kiro clients use: chat and MCP on
+	// runtime.{region}.kiro.dev, account calls on management.{region}.kiro.dev.
 	APIDomainKiro = "kiro"
+	// APIDomainAmazonaws is q.{region}.amazonaws.com and codewhisperer.us-east-1.amazonaws.com.
+	APIDomainAmazonaws = "amazonaws"
 )
 
 var ErrInvalidAPIDomain = errors.New("invalid apiDomain, must be: amazonaws or kiro")
@@ -28,7 +28,7 @@ type UpstreamConfig struct {
 func NormalizeAPIDomain(s string) (string, error) {
 	switch d := strings.ToLower(strings.TrimSpace(s)); d {
 	case "":
-		return APIDomainAmazonaws, nil
+		return APIDomainKiro, nil
 	case APIDomainAmazonaws, APIDomainKiro:
 		return d, nil
 	default:
@@ -59,7 +59,7 @@ func NormalizeAPIRegionOverride(s string) (string, error) {
 	return s, nil
 }
 
-// GetAPIDomain returns the stored API domain, or amazonaws when none (or an invalid one) is stored.
+// GetAPIDomain returns the stored API domain, or kiro when none (or an invalid one) is stored.
 func GetAPIDomain() string {
 	cfgLock.RLock()
 	defer cfgLock.RUnlock()
@@ -112,10 +112,6 @@ func UpdateUpstreamConfig(u UpstreamConfig) error {
 	if cfg == nil {
 		return errors.New("config not initialized")
 	}
-	//! The default is stored as "", so an unchanged install keeps an unchanged config blob.
-	if domain == APIDomainAmazonaws {
-		domain = ""
-	}
 	cfg.APIDomain = domain
 	cfg.AuthRegion = authRegion
 	cfg.APIRegion = apiRegion
@@ -126,11 +122,11 @@ func UpdateUpstreamConfig(u UpstreamConfig) error {
 
 func apiDomainLocked() string {
 	if cfg == nil {
-		return APIDomainAmazonaws
+		return APIDomainKiro
 	}
 	domain, err := NormalizeAPIDomain(cfg.APIDomain)
 	if err != nil {
-		return APIDomainAmazonaws
+		return APIDomainKiro
 	}
 	return domain
 }

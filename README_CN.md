@@ -126,7 +126,7 @@
 
 - 支持出站代理：SOCKS5、HTTP 或 HTTPS，热切换无需重启，并可按账号单独设置。已保存的代理密码显示为 `********`。
 - 代理池：没有自有代理的账号各自从代理池分到一个代理，支持健康检查、每个代理单独的开关、连续三次失败后转到健康代理，并把全局代理和账号代理作为「检测到的代理」一并检查（参见 [代理池](#-代理池)）。
-- 上游域名与区域（「**设置 → 上游域名与区域**」）：将对话与网络搜索发往 `runtime.{region}.kiro.dev`，而不是 `q.{region}.amazonaws.com`（用量与模型列表仍走 AWS）；还可为所有账号统一覆盖 API 区域（`us-east-1` 或 `eu-central-1`），或 Builder ID 与 IAM Identity Center 令牌的刷新区域。区域与账号不匹配时请求会失败，但账号不会因此被封禁。
+- 上游域名与区域（「**设置 → 上游域名与区域**」）：将请求发往 Kiro 自有域名（默认：对话与网络搜索走 `runtime.{region}.kiro.dev`，用量、模型与 Profile 请求走 `management.{region}.kiro.dev`）或 AWS（`q.{region}.amazonaws.com`）；所选域名无法连接或返回服务器错误时，会自动切换到另一个域名（「**设置 → Kiro 端点 → 端点不可用时切换到其他端点**」，默认开启）；还可为所有账号统一覆盖 API 区域（`us-east-1` 或 `eu-central-1`），或 Builder ID 与 IAM Identity Center 令牌的刷新区域。区域与账号不匹配时请求会失败，但账号不会因此被封禁。
 - 思考模式后缀可配置，Anthropic `thinking` 配置直通透传。
 - 公开链接：一个开关即可通过 Tailscale Funnel 把管理面板和 API 放到公网 HTTPS 地址上（例如 `https://kiro-proxy.tail1234.ts.net`），无需端口转发（参见 [公开链接](#-公开链接)）。
 

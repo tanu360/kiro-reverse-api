@@ -170,6 +170,7 @@ type Config struct {
 
 	PreferredEndpoint string `json:"preferredEndpoint,omitempty"`
 
+	// EndpointFallback lets a request try the other endpoints and the other API domain; nil means on.
 	EndpointFallback *bool `json:"endpointFallback,omitempty"`
 
 	// ChatAPI picks Kiro's chat API; see chat_api.go. Empty means ChatAPIAuto.

@@ -138,13 +138,13 @@ func TestDiscoverKiroProfilesAcrossRegionsDeduplicatesAndPreservesAuthRegion(t *
 			}
 			var body string
 			switch req.URL.Host {
-			case "codewhisperer.us-east-1.amazonaws.com":
+			case "management.us-east-1.kiro.dev":
 				body = `{"profiles":[
 					{"arn":"` + usARN + `","profileName":"US profile"},
 					{"arn":"` + usARN + `","profileName":"duplicate"},
 					{"arn":"arn:aws:codewhisperer:bad","profileName":"invalid"}
 				]}`
-			case "q.eu-central-1.amazonaws.com":
+			case "management.eu-central-1.kiro.dev":
 				body = `{"profiles":[
 					{"arn":"` + euARN + `","profileName":"EU profile"},
 					{"arn":"` + usARN + `","profileName":"cross-region duplicate"}
@@ -196,7 +196,7 @@ func TestDiscoverKiroProfilesReturnsPartialSuccess(t *testing.T) {
 		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 			status := http.StatusOK
 			body := `{"profiles":[{"arn":"` + euARN + `","profileName":"EU profile"}]}`
-			if req.URL.Host == "codewhisperer.us-east-1.amazonaws.com" {
+			if req.URL.Host == "management.us-east-1.kiro.dev" {
 				status = http.StatusForbidden
 				body = `{"message":"not provisioned in this region"}`
 			}

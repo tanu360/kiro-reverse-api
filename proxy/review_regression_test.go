@@ -138,7 +138,7 @@ func TestReviewSearchResolvesMissingProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if profileCalls == 0 || host != "q.eu-central-1.amazonaws.com" || arn == "" {
+	if profileCalls == 0 || host != "runtime.eu-central-1.kiro.dev" || arn == "" {
 		t.Fatalf("profileCalls=%d MCP host=%s profile header=%q", profileCalls, host, arn)
 	}
 }

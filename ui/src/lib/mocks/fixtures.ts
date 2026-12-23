@@ -1511,7 +1511,7 @@ export function defaultEndpoint(): EndpointConfig {
 }
 
 export function defaultUpstream(): MockDb["upstream"] {
-  return { apiDomain: "amazonaws", authRegion: "", apiRegion: "" };
+  return { apiDomain: "kiro", authRegion: "", apiRegion: "" };
 }
 
 export function defaultPromptFilter(): PromptFilterConfig {

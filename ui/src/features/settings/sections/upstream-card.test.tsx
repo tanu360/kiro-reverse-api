@@ -41,35 +41,35 @@ async function renderCard() {
 }
 
 describe("UpstreamCard", () => {
-  it("shows amazonaws and Automatic by default", async () => {
+  it("shows Kiro and Automatic by default", async () => {
     const { card } = await renderCard();
     expect(within(card).getByRole("combobox", { name: "API domain" })).toHaveTextContent(
-      "AWS (amazonaws.com)",
+      "Kiro (kiro.dev)",
     );
     expect(within(card).getByRole("combobox", { name: "API region" })).toHaveTextContent(
       "Automatic",
     );
     expect(within(card).getByLabelText("Sign-in region")).toHaveValue("");
-    expect(within(card).getByText("q.<region>.amazonaws.com")).toBeInTheDocument();
+    expect(within(card).getByText("runtime.<region>.kiro.dev")).toBeInTheDocument();
   });
 
-  it("sends kiro with eu-central-1 and an empty auth region", async () => {
+  it("sends amazonaws with eu-central-1 and an empty auth region", async () => {
     const { user, card } = await renderCard();
 
     await user.click(within(card).getByRole("combobox", { name: "API domain" }));
-    await user.click(await screen.findByRole("option", { name: "Kiro (kiro.dev)" }));
+    await user.click(await screen.findByRole("option", { name: "AWS (amazonaws.com)" }));
     await user.click(within(card).getByRole("combobox", { name: "API region" }));
     await user.click(await screen.findByRole("option", { name: "eu-central-1" }));
-    expect(within(card).getByText("runtime.eu-central-1.kiro.dev")).toBeInTheDocument();
+    expect(within(card).getByText("q.eu-central-1.amazonaws.com")).toBeInTheDocument();
 
     await user.click(within(card).getByRole("button", { name: "Save" }));
 
     await expectAnnounced("Your settings were saved.");
     expect(await Promise.all(posts)).toEqual([
-      { apiDomain: "kiro", apiRegion: "eu-central-1", authRegion: "" },
+      { apiDomain: "amazonaws", apiRegion: "eu-central-1", authRegion: "" },
     ]);
     expect(mockDb.upstream).toEqual({
-      apiDomain: "kiro",
+      apiDomain: "amazonaws",
       apiRegion: "eu-central-1",
       authRegion: "",
     });
@@ -83,7 +83,7 @@ describe("UpstreamCard", () => {
 
     await expectAnnounced("Your settings were saved.");
     expect(await Promise.all(posts)).toEqual([
-      { apiDomain: "amazonaws", apiRegion: "", authRegion: "eu-west-1" },
+      { apiDomain: "kiro", apiRegion: "", authRegion: "eu-west-1" },
     ]);
   });
 
@@ -121,7 +121,7 @@ describe("UpstreamCard", () => {
     const { user, card } = await renderCard();
 
     await user.click(within(card).getByRole("combobox", { name: "API domain" }));
-    await user.click(await screen.findByRole("option", { name: "Kiro (kiro.dev)" }));
+    await user.click(await screen.findByRole("option", { name: "AWS (amazonaws.com)" }));
     await user.click(within(card).getByRole("button", { name: "Save" }));
 
     // The reason only, in the card over Save; the draft stays.
@@ -129,7 +129,7 @@ describe("UpstreamCard", () => {
       /^Choose an API domain: amazonaws or kiro\.$/,
     );
     expect(within(card).getByText("Unsaved changes")).toBeInTheDocument();
-    expect(mockDb.upstream.apiDomain).toBe("amazonaws");
+    expect(mockDb.upstream.apiDomain).toBe("kiro");
   });
 
   it("sends the draft again from Try again, then Save reads Saved", async () => {

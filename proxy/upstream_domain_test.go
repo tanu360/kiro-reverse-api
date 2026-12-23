@@ -25,7 +25,9 @@ func initUpstreamTest(t *testing.T) {
 	if err := config.Init(tempDBPath(t)); err != nil {
 		t.Fatalf("config.Init: %v", err)
 	}
+	downHosts.Clear()
 	t.Cleanup(func() {
+		downHosts.Clear()
 		_ = config.UpdateUpstreamConfig(config.UpstreamConfig{})
 		_ = config.UpdatePreferredEndpoint("auto")
 		_ = config.UpdateEndpointFallback(true)
@@ -103,7 +105,7 @@ func TestKiroEndpointURLDomainRegionMatrix(t *testing.T) {
 					account.ProfileArn, payloadArn = arn, ""
 				}
 				for epName, wantURL := range want[domain][arnName] {
-					if got := kiroEndpointURL(endpointByName(t, epName), account, payloadArn); got != wantURL {
+					if got := kiroEndpointURL(endpointByName(t, epName), account, payloadArn, domain); got != wantURL {
 						t.Errorf("%s / %s (%s) / %s: got %q, want %q", domain, arnName, source, epName, got, wantURL)
 					}
 				}
@@ -116,7 +118,7 @@ func TestKiroEndpointURLDomainRegionMatrix(t *testing.T) {
 		if len(eps) != 1 || eps[0].Name != "Kiro CLI" {
 			t.Fatalf("%s: API key endpoints = %+v", domain, eps)
 		}
-		if got := kiroEndpointURL(eps[0], apiKey, upstreamTestUSArn); got != "https://runtime.eu-central-1.kiro.dev/" {
+		if got := kiroEndpointURL(eps[0], apiKey, upstreamTestUSArn, domain); got != "https://runtime.eu-central-1.kiro.dev/" {
 			t.Errorf("%s: API key URL = %q", domain, got)
 		}
 	}
@@ -162,7 +164,7 @@ func TestAPIRegionOverridePrecedence(t *testing.T) {
 	if got := regionalizeURLForProfile("https://q.us-east-1.amazonaws.com/generateAssistantResponse", oauthEU, ""); got != "https://q.us-east-1.amazonaws.com/generateAssistantResponse" {
 		t.Errorf("override us-east-1 must keep the us host, got %q", got)
 	}
-	if got := kiroEndpointURL(kiroCLIEndpoint, apiKeyEU, ""); got != "https://runtime.us-east-1.kiro.dev/" {
+	if got := kiroEndpointURL(kiroCLIEndpoint, apiKeyEU, "", config.APIDomainAmazonaws); got != "https://runtime.us-east-1.kiro.dev/" {
 		t.Errorf("API key under override = %q", got)
 	}
 
@@ -175,10 +177,10 @@ func TestAPIRegionOverridePrecedence(t *testing.T) {
 	//! Both settings together: the override picks the region, the domain picks the host family.
 	setUpstreamForTest(t, config.UpstreamConfig{APIDomain: config.APIDomainKiro, APIRegion: "eu-central-1"})
 	usAccount := &config.Account{AccessToken: "token", ProfileArn: upstreamTestUSArn}
-	if got := kiroEndpointURL(endpointByName(t, "CodeWhisperer"), usAccount, ""); got != "https://runtime.eu-central-1.kiro.dev/generateAssistantResponse" {
+	if got := kiroEndpointURL(endpointByName(t, "CodeWhisperer"), usAccount, "", config.APIDomainKiro); got != "https://runtime.eu-central-1.kiro.dev/generateAssistantResponse" {
 		t.Errorf("kiro + eu override = %q", got)
 	}
-	if got := webSearchMCPHost(usAccount); got != "https://runtime.eu-central-1.kiro.dev" {
+	if got := mcpHostCalled(t, usAccount); got != "runtime.eu-central-1.kiro.dev" {
 		t.Errorf("kiro + eu override MCP host = %q", got)
 	}
 
@@ -189,38 +191,52 @@ func TestAPIRegionOverridePrecedence(t *testing.T) {
 	})
 }
 
-func TestWebSearchMCPHostFollowsAPIDomain(t *testing.T) {
+// mcpHostCalled runs a web search for account and returns the host its MCP call went to.
+func mcpHostCalled(t *testing.T, account *config.Account) string {
+	t.Helper()
+	host := ""
+	stubRestTransport(t, func(req *http.Request) (*http.Response, error) {
+		if req.URL.Path != "/mcp" || req.Host != req.URL.Host {
+			t.Errorf("unexpected call to %s (Host %q)", req.URL, req.Host)
+		}
+		host = req.URL.Host
+		return jsonResponse(http.StatusOK, `{"result":{"content":[{"type":"text","text":"{\"results\":[]}"}]}}`), nil
+	})
+	if _, err := performKiroWebSearch(context.Background(), account, "kiro", 0); err != nil {
+		t.Fatalf("web search: %v", err)
+	}
+	return host
+}
+
+func TestWebSearchFollowsAPIDomain(t *testing.T) {
 	initUpstreamTest(t)
 
-	noArn := &config.Account{AccessToken: "token", Region: "ap-southeast-2"}
+	us := &config.Account{AccessToken: "token", Region: "ap-southeast-2", ProfileArn: upstreamTestUSArn}
 	eu := &config.Account{AccessToken: "token", ProfileArn: upstreamTestEUArn}
 	apiKey := &config.Account{AuthMethod: config.AuthMethodAPIKey, KiroApiKey: "ksk_x", Region: "eu-central-1"}
 	cases := map[string]map[*config.Account]string{
 		config.APIDomainAmazonaws: {
-			noArn:  "https://q.us-east-1.amazonaws.com",
-			eu:     "https://q.eu-central-1.amazonaws.com",
-			apiKey: "https://q.eu-central-1.amazonaws.com",
+			us:     "q.us-east-1.amazonaws.com",
+			eu:     "q.eu-central-1.amazonaws.com",
+			apiKey: "q.eu-central-1.amazonaws.com",
 		},
 		config.APIDomainKiro: {
-			noArn:  "https://runtime.us-east-1.kiro.dev",
-			eu:     "https://runtime.eu-central-1.kiro.dev",
-			apiKey: "https://runtime.eu-central-1.kiro.dev",
+			us:     "runtime.us-east-1.kiro.dev",
+			eu:     "runtime.eu-central-1.kiro.dev",
+			apiKey: "runtime.eu-central-1.kiro.dev",
 		},
 	}
 	for _, domain := range []string{config.APIDomainAmazonaws, config.APIDomainKiro} {
 		setUpstreamForTest(t, config.UpstreamConfig{APIDomain: domain})
 		for account, want := range cases[domain] {
-			if got := webSearchMCPHost(account); got != want {
+			if got := mcpHostCalled(t, account); got != want {
 				t.Errorf("%s / %s: MCP host = %q, want %q", domain, account.AuthMethod+account.ProfileArn, got, want)
 			}
 		}
 	}
 }
 
-func TestApplyAPIDomainOnlyMovesDataPlaneHosts(t *testing.T) {
-	initUpstreamTest(t)
-	setUpstreamForTest(t, config.UpstreamConfig{APIDomain: config.APIDomainKiro})
-
+func TestDomainURLOnlyMovesDataPlaneHosts(t *testing.T) {
 	for raw, want := range map[string]string{
 		"https://q.us-east-1.amazonaws.com/generateAssistantResponse":             "https://runtime.eu-central-1.kiro.dev/generateAssistantResponse",
 		"https://codewhisperer.us-east-1.amazonaws.com/generateAssistantResponse": "https://runtime.eu-central-1.kiro.dev/generateAssistantResponse",
@@ -229,24 +245,23 @@ func TestApplyAPIDomainOnlyMovesDataPlaneHosts(t *testing.T) {
 		"https://oidc.us-east-1.amazonaws.com/token":                              "https://oidc.us-east-1.amazonaws.com/token",
 		"https://q.evil.example.amazonaws.com/x":                                  "https://q.evil.example.amazonaws.com/x",
 	} {
-		if got := applyAPIDomain(raw, "eu-central-1"); got != want {
-			t.Errorf("applyAPIDomain(%q) = %q, want %q", raw, got, want)
+		if got := domainURL(config.APIDomainKiro, kiroRuntimeService, raw, "eu-central-1"); got != want {
+			t.Errorf("domainURL(%q) = %q, want %q", raw, got, want)
 		}
 	}
 	//! A region that is not a plain region code never reaches the hostname.
-	if got := applyAPIDomain("https://q.us-east-1.amazonaws.com/x", "evil.example/"); got != "https://runtime.us-east-1.kiro.dev/x" {
+	if got := domainURL(config.APIDomainKiro, kiroRuntimeService, "https://q.us-east-1.amazonaws.com/x", "evil.example/"); got != "https://runtime.us-east-1.kiro.dev/x" {
 		t.Errorf("unsafe region = %q", got)
 	}
-
-	setUpstreamForTest(t, config.UpstreamConfig{})
-	if got := applyAPIDomain("https://q.us-east-1.amazonaws.com/x", "eu-central-1"); got != "https://q.us-east-1.amazonaws.com/x" {
-		t.Errorf("amazonaws mode must pass URLs through, got %q", got)
+	if got := domainURL(config.APIDomainAmazonaws, kiroRuntimeService, "https://q.us-east-1.amazonaws.com/x", "eu-central-1"); got != "https://q.eu-central-1.amazonaws.com/x" {
+		t.Errorf("on amazonaws only the region changes, got %q", got)
 	}
 }
 
-func TestRESTCallsStayOnAmazonawsUnderKiroDomain(t *testing.T) {
+// TestAccountCallsFollowTheAPIDomain: usage, models, profiles, the overage status and its switch
+// go to management.{region}.kiro.dev, or to the Amazon hosts, with a matching Host header.
+func TestAccountCallsFollowTheAPIDomain(t *testing.T) {
 	initUpstreamTest(t)
-	setUpstreamForTest(t, config.UpstreamConfig{APIDomain: config.APIDomainKiro})
 
 	var hosts []string
 	stubRestTransport(t, func(req *http.Request) (*http.Response, error) {
@@ -254,42 +269,53 @@ func TestRESTCallsStayOnAmazonawsUnderKiroDomain(t *testing.T) {
 		if req.Host != "" && req.Host != req.URL.Host {
 			t.Errorf("Host header %q does not match URL host %q", req.Host, req.URL.Host)
 		}
-		if strings.HasSuffix(req.URL.Path, "/ListAvailableModels") {
+		switch req.URL.Path {
+		case "/ListAvailableModels":
 			return jsonResponse(http.StatusOK, `{"models":[]}`), nil
+		case "/ListAvailableProfiles":
+			return jsonResponse(http.StatusOK, `{"profiles":[{"arn":"`+upstreamTestUSArn+`"}]}`), nil
 		}
 		return jsonResponse(http.StatusOK, `{}`), nil
 	})
 
-	account := &config.Account{AccessToken: "token", AuthMethod: "social", ProfileArn: upstreamTestUSArn}
-	if _, err := GetUsageLimits(account); err != nil {
-		t.Fatalf("GetUsageLimits: %v", err)
-	}
-	if _, err := ListAvailableModels(account); err != nil {
-		t.Fatalf("ListAvailableModels: %v", err)
-	}
-	want := []string{
-		"codewhisperer.us-east-1.amazonaws.com/getUsageLimits",
-		"q.us-east-1.amazonaws.com/ListAvailableModels",
-	}
-	if !reflect.DeepEqual(hosts, want) {
-		t.Fatalf("REST hosts = %v, want %v", hosts, want)
-	}
-
-	//! apiRegion still moves REST calls, on the amazonaws hosts.
-	hosts = nil
-	setUpstreamForTest(t, config.UpstreamConfig{APIDomain: config.APIDomainKiro, APIRegion: "eu-central-1"})
-	if _, err := GetUsageLimits(account); err != nil {
-		t.Fatalf("GetUsageLimits: %v", err)
-	}
-	if _, err := ListAvailableModels(account); err != nil {
-		t.Fatalf("ListAvailableModels: %v", err)
-	}
-	want = []string{
-		"q.eu-central-1.amazonaws.com/getUsageLimits",
-		"q.eu-central-1.amazonaws.com/ListAvailableModels",
-	}
-	if !reflect.DeepEqual(hosts, want) {
-		t.Fatalf("REST hosts with eu override = %v, want %v", hosts, want)
+	const usQ, usCW, euQ = "q.us-east-1.amazonaws.com", "codewhisperer.us-east-1.amazonaws.com", "q.eu-central-1.amazonaws.com"
+	const usManagement, euManagement = "management.us-east-1.kiro.dev", "management.eu-central-1.kiro.dev"
+	for _, tc := range []struct {
+		upstream                config.UpstreamConfig
+		usage, profiles, others string
+	}{
+		{config.UpstreamConfig{}, usManagement, usManagement, usManagement},
+		{config.UpstreamConfig{APIDomain: config.APIDomainKiro, APIRegion: "eu-central-1"}, euManagement, usManagement, euManagement},
+		{config.UpstreamConfig{APIDomain: config.APIDomainAmazonaws}, usCW, usCW, usQ},
+		{config.UpstreamConfig{APIDomain: config.APIDomainAmazonaws, APIRegion: "eu-central-1"}, euQ, usCW, euQ},
+	} {
+		setUpstreamForTest(t, tc.upstream)
+		hosts = nil
+		account := &config.Account{AccessToken: "token", AuthMethod: "social", ProfileArn: upstreamTestUSArn}
+		if _, err := GetUsageLimits(account); err != nil {
+			t.Fatalf("GetUsageLimits: %v", err)
+		}
+		if _, err := listAvailableProfiles(context.Background(), account, "us-east-1"); err != nil {
+			t.Fatalf("ListAvailableProfiles: %v", err)
+		}
+		if _, err := ListAvailableModels(account); err != nil {
+			t.Fatalf("ListAvailableModels: %v", err)
+		}
+		if _, err := SetOverageStatus(account, true); err != nil {
+			t.Fatalf("SetOverageStatus: %v", err)
+		}
+		signedInUser("token")
+		want := []string{
+			tc.usage + "/getUsageLimits",
+			tc.profiles + "/ListAvailableProfiles",
+			tc.others + "/ListAvailableModels",
+			tc.others + "/setUserPreference",
+			tc.others + "/getUsageLimits",
+			tc.others + "/getUsageLimits",
+		}
+		if !reflect.DeepEqual(hosts, want) {
+			t.Errorf("%+v:\n got %v\nwant %v", tc.upstream, hosts, want)
+		}
 	}
 }
 
@@ -309,7 +335,7 @@ func TestEndpointPreferenceComposesWithKiroDomain(t *testing.T) {
 	if len(eps) != 1 || eps[0].AmzTarget != "AmazonQDeveloperStreamingService.SendMessage" {
 		t.Fatalf("amazonq without fallback = %+v", eps)
 	}
-	if got := kiroEndpointURL(eps[0], account, ""); got != runtimeURL {
+	if got := kiroEndpointURL(eps[0], account, "", config.APIDomainKiro); got != runtimeURL {
 		t.Fatalf("amazonq URL = %q", got)
 	}
 
@@ -319,7 +345,7 @@ func TestEndpointPreferenceComposesWithKiroDomain(t *testing.T) {
 	var names []string
 	for _, ep := range endpointsForAccount(account) {
 		names = append(names, ep.Name)
-		if got := kiroEndpointURL(ep, account, ""); got != runtimeURL {
+		if got := kiroEndpointURL(ep, account, "", config.APIDomainKiro); got != runtimeURL {
 			t.Errorf("%s URL = %q, want %q", ep.Name, got, runtimeURL)
 		}
 	}
@@ -365,10 +391,11 @@ func TestAPIDomainHotSwitch(t *testing.T) {
 		}
 	}
 
+	setUpstreamForTest(t, config.UpstreamConfig{APIDomain: config.APIDomainAmazonaws})
 	checkHost(call(), "q.us-east-1.amazonaws.com")
 
-	//! No restart, no new client: the next request reads the new domain.
-	setUpstreamForTest(t, config.UpstreamConfig{APIDomain: config.APIDomainKiro})
+	//! No restart, no new client: the next request reads the new domain, the default one.
+	setUpstreamForTest(t, config.UpstreamConfig{})
 	req := call()
 	checkHost(req, "runtime.us-east-1.kiro.dev")
 	for header, want := range map[string]string{
@@ -386,7 +413,7 @@ func TestAPIDomainHotSwitch(t *testing.T) {
 		t.Errorf("User-Agent = %q, want the IDE streaming agent", ua)
 	}
 
-	setUpstreamForTest(t, config.UpstreamConfig{})
+	setUpstreamForTest(t, config.UpstreamConfig{APIDomain: config.APIDomainAmazonaws})
 	checkHost(call(), "q.us-east-1.amazonaws.com")
 }
 
@@ -422,7 +449,7 @@ func TestAdminUpstreamGetPost(t *testing.T) {
 	}
 
 	want := map[string]interface{}{
-		"apiDomain":  "amazonaws",
+		"apiDomain":  "kiro",
 		"authRegion": "",
 		"apiRegion":  "",
 		"apiRegions": []interface{}{"us-east-1", "eu-central-1"},
@@ -431,14 +458,14 @@ func TestAdminUpstreamGetPost(t *testing.T) {
 		t.Fatalf("default GET = %v, want %v", got, want)
 	}
 
-	if rec := post(`{"apiDomain":"kiro"}`); rec.Code != http.StatusOK {
+	if rec := post(`{"apiDomain":"amazonaws"}`); rec.Code != http.StatusOK {
 		t.Fatalf("POST domain: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := post(`{"apiRegion":"EU-CENTRAL-1","authRegion":"eu-west-1"}`); rec.Code != http.StatusOK {
 		t.Fatalf("POST regions: %d %s", rec.Code, rec.Body.String())
 	}
 	got := get()
-	if got["apiDomain"] != "kiro" || got["apiRegion"] != "eu-central-1" || got["authRegion"] != "eu-west-1" {
+	if got["apiDomain"] != "amazonaws" || got["apiRegion"] != "eu-central-1" || got["authRegion"] != "eu-west-1" {
 		t.Fatalf("after partial updates = %v", got)
 	}
 
@@ -446,7 +473,7 @@ func TestAdminUpstreamGetPost(t *testing.T) {
 	if rec := post(`{"authRegion":""}`); rec.Code != http.StatusOK {
 		t.Fatalf("POST clear: %d %s", rec.Code, rec.Body.String())
 	}
-	if got := config.GetUpstreamConfig(); got != (config.UpstreamConfig{APIDomain: "kiro", APIRegion: "eu-central-1"}) {
+	if got := config.GetUpstreamConfig(); got != (config.UpstreamConfig{APIDomain: "amazonaws", APIRegion: "eu-central-1"}) {
 		t.Fatalf("after clearing authRegion = %+v", got)
 	}
 
@@ -454,7 +481,7 @@ func TestAdminUpstreamGetPost(t *testing.T) {
 	expectError(post(`{"apiDomain":"evil.example"}`), "invalid_api_domain")
 	expectError(post(`{"apiRegion":"us-west-2"}`), "invalid_region")
 	expectError(post(`{"authRegion":"evil.com/x"}`), "invalid_region")
-	expectError(post(`{"apiDomain":"amazonaws","apiRegion":"us-west-2"}`), "invalid_region")
+	expectError(post(`{"apiDomain":"kiro","apiRegion":"us-west-2"}`), "invalid_region")
 	expectError(post(`{"apiDomain":`), "invalid_json")
 	expectError(post(`{"apiDomain":1}`), "invalid_json")
 	if got := config.GetUpstreamConfig(); got != before {
@@ -462,13 +489,13 @@ func TestAdminUpstreamGetPost(t *testing.T) {
 	}
 
 	//! The route sits behind admin auth like every other /admin/api route.
-	req := httptest.NewRequest(http.MethodPost, "/admin/api/upstream", strings.NewReader(`{"apiDomain":"amazonaws"}`))
+	req := httptest.NewRequest(http.MethodPost, "/admin/api/upstream", strings.NewReader(`{"apiDomain":"kiro"}`))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated POST status = %d, want 401", rec.Code)
 	}
-	if got := config.GetAPIDomain(); got != "kiro" {
+	if got := config.GetAPIDomain(); got != "amazonaws" {
 		t.Fatalf("unauthenticated POST changed the domain to %q", got)
 	}
 }

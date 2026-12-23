@@ -100,7 +100,7 @@ func TestMicrosoftSSOHandlerTwoStageProfileSelectionPersistsOnlyOfferedProfile(t
 				return nil, fmt.Errorf("unexpected Kiro REST request: %s %s", request.Method, request.URL)
 			}
 			switch request.URL.Hostname() {
-			case "codewhisperer.us-east-1.amazonaws.com":
+			case "management.us-east-1.kiro.dev":
 				profileRegions = append(profileRegions, "us-east-1")
 				return handlerMicrosoftJSONResponse(request, http.StatusOK, map[string]interface{}{
 					"profiles": []map[string]string{{
@@ -108,7 +108,7 @@ func TestMicrosoftSSOHandlerTwoStageProfileSelectionPersistsOnlyOfferedProfile(t
 						"profileName": "US profile",
 					}},
 				}), nil
-			case "q.eu-central-1.amazonaws.com":
+			case "management.eu-central-1.kiro.dev":
 				profileRegions = append(profileRegions, "eu-central-1")
 				return handlerMicrosoftJSONResponse(request, http.StatusOK, map[string]interface{}{
 					"profiles": []map[string]string{{

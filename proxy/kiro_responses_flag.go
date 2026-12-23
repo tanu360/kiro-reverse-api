@@ -268,7 +268,7 @@ func noteChatAPIUsed(account *config.Account, responses bool) {
 
 // kiroRuntimeHost is the runtime host CreateResponse and the feature configuration live on.
 func kiroRuntimeHost(account *config.Account, profileArn string) string {
-	return "runtime." + kiroRegionForProfile(account, profileArn) + ".kiro.dev"
+	return kiroDevHost(kiroRuntimeService, kiroRegionForProfile(account, profileArn))
 }
 
 func newChatAPIFlagRequest(account *config.Account, profileArn string) (*http.Request, error) {
