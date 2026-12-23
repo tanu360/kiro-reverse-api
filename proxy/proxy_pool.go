@@ -176,6 +176,9 @@ func upstreamErrorText(err error) string {
 	if isUpstreamTransportError(err) {
 		return upstreamTransportText(err)
 	}
+	if advice := attachmentRejectionAdvice[attachmentRejectionReason(err)]; advice != "" {
+		return advice + " (" + err.Error() + ")"
+	}
 	return err.Error()
 }
 

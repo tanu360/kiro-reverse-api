@@ -5,6 +5,7 @@ import (
 	"errors"
 	"kiro-proxy/proxypool"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -144,6 +145,35 @@ func isContextOverflowError(err error) bool {
 		return false
 	}
 	return strings.Contains(client.message, "CONTENT_LENGTH_EXCEEDS_THRESHOLD") || strings.Contains(client.message, "Input is too long")
+}
+
+// attachmentRejection matches Kiro's reasons for an image or document it does not take, such as
+// IMAGE_FORMAT_UNSUPPORTED and DOCUMENT_MODEL_NOT_SUPPORTED.
+var attachmentRejection = regexp.MustCompile(`"reason"\s*:\s*"((?:IMAGE|DOCUMENT)_[A-Z_]+)"`)
+
+// attachmentRejectionReason is the reason of Kiro's 400 for an image or document, "" for any
+// other error.
+func attachmentRejectionReason(err error) string {
+	var client *upstreamClientError
+	if !errors.As(err, &client) || client.status != http.StatusBadRequest {
+		return ""
+	}
+	if m := attachmentRejection.FindStringSubmatch(client.message); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// isRequestContentRejection reports Kiro's verdict on what the request holds: every endpoint
+// and every account gives the same one, so nothing is tried again with the same content.
+func isRequestContentRejection(err error) bool {
+	return isContextOverflowError(err) || isReasoningRejection(err) || attachmentRejectionReason(err) != ""
+}
+
+// attachmentRejectionAdvice says in plain words what the client can change.
+var attachmentRejectionAdvice = map[string]string{
+	"IMAGE_FORMAT_UNSUPPORTED":     "Kiro refused an image in this request: this model takes no images, or the image is not PNG, JPEG, GIF or WebP.",
+	"DOCUMENT_MODEL_NOT_SUPPORTED": "This model cannot read documents. Use a model that takes images, or send the document as text.",
 }
 
 // claudeContextOverflowPrefix starts the Anthropic error for an input over the context window,

@@ -236,10 +236,9 @@ func flattenedToolHistory(payload *KiroPayload) *KiroPayload {
 // before any stream output, so the retry cannot duplicate text.
 func callWithToolHistoryFallback(payload *KiroPayload, call func(*KiroPayload) error) error {
 	err := call(payload)
-	//! Narrating the tool history does not shorten an input over the context window, and a 400
-	//! about the model (another account may serve it) or the replayed reasoning is not about
-	//! tool history.
-	if !isUpstreamBadRequest(err) || isContextOverflowError(err) || isModelRefusal(err) || isReasoningRejection(err) {
+	//! A 400 about the model (another account may serve it) or about other content of the
+	//! request is not about tool history.
+	if !isUpstreamBadRequest(err) || isModelRefusal(err) || isRequestContentRejection(err) {
 		return err
 	}
 	flat := flattenedToolHistory(payload)

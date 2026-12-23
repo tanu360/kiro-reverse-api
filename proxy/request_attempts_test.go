@@ -544,11 +544,11 @@ func TestAttemptChainListsEveryEndpointTried(t *testing.T) {
 	var hits []string
 	h := newAttemptChainHandler(t, 1, func(w http.ResponseWriter, r *http.Request) {
 		hits = append(hits, r.URL.Path)
-		http.Error(w, `{"message":"Improperly formed request.","reason":"IMAGE_FORMAT_UNSUPPORTED"}`, http.StatusBadRequest)
+		http.Error(w, `{"message":"Improperly formed request.","reason":"REQUEST_BODY_INVALID"}`, http.StatusBadRequest)
 	})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits = append(hits, r.URL.Path)
-		http.Error(w, `{"message":"Improperly formed request.","reason":"IMAGE_FORMAT_UNSUPPORTED"}`, http.StatusBadRequest)
+		http.Error(w, `{"message":"Improperly formed request.","reason":"REQUEST_BODY_INVALID"}`, http.StatusBadRequest)
 	}))
 	t.Cleanup(server.Close)
 	kiroEndpoints = []kiroEndpoint{

@@ -123,7 +123,8 @@ func TestLastEndpointAttemptKeepsItsOwnErrorUnderAnEarlier429(t *testing.T) {
 // One endpoint throttling while the others call the request invalid is an invalid request, not a
 // throttled account. Live on 2026-11-20 an image sent to minimax-m2.1 got 400 from Kiro IDE and
 // AmazonQ but 429 from CodeWhisperer; the 429 cooled the only account that served the paid
-// models, and every request for them answered 503 "No available accounts" for a minute.
+// models, and every request for them answered 503 "No available accounts" for a minute. (An
+// image's 400 now ends at the first endpoint; other reasons still ask the next one.)
 func TestThrottleBesideAnInvalidRequestIsTheClientError(t *testing.T) {
 	h := newAttemptChainHandler(t, 1, http.NotFound)
 	var calls atomic.Int32
@@ -133,7 +134,7 @@ func TestThrottleBesideAnInvalidRequestIsTheClientError(t *testing.T) {
 			http.Error(w, `{"__type":"ThrottlingException","message":"Too many requests, please wait before trying again."}`, http.StatusTooManyRequests)
 			return
 		}
-		http.Error(w, `{"message":"Model does not support image modality","reason":"IMAGE_FORMAT_UNSUPPORTED"}`, http.StatusBadRequest)
+		http.Error(w, `{"message":"Improperly formed request.","reason":"REQUEST_BODY_INVALID"}`, http.StatusBadRequest)
 	})
 
 	rec := httptest.NewRecorder()
