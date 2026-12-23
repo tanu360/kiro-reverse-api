@@ -333,8 +333,7 @@ func TestGetContextWindowSizeClassifiesLargeContextModels(t *testing.T) {
 	}
 }
 
-// Live ListAvailableModels reported these; the name guess said 200K for all three.
-// auto's contextUsagePercentage was exactly 1/5 of sonnet's for the same prompt.
+// The limits differ from the built-in ones, so only the listing can explain the answers.
 func TestGetContextWindowSizePrefersUpstreamLimit(t *testing.T) {
 	limits := func(in int) *struct {
 		MaxInputTokens  int `json:"maxInputTokens"`
@@ -346,10 +345,11 @@ func TestGetContextWindowSizePrefersUpstreamLimit(t *testing.T) {
 		}{MaxInputTokens: in}
 	}
 	models := []ModelInfo{
-		{ModelId: "auto", TokenLimits: limits(1_000_000)},
-		{ModelId: "deepseek-3.2", TokenLimits: limits(164_000)},
-		{ModelId: "qwen3-coder-next", TokenLimits: limits(256_000)},
+		{ModelId: "auto", TokenLimits: limits(900_000)},
+		{ModelId: "deepseek-3.2", TokenLimits: limits(170_000)},
+		{ModelId: "qwen3-coder-next", TokenLimits: limits(260_000)},
 		{ModelId: "no-limits-model"},
+		{ModelId: "new-model", TokenLimits: limits(300_000)},
 	}
 	t.Cleanup(func() {
 		for _, m := range models {
@@ -359,11 +359,12 @@ func TestGetContextWindowSizePrefersUpstreamLimit(t *testing.T) {
 	recordUpstreamContextWindows(models)
 
 	for model, want := range map[string]int{
-		"auto":             1_000_000,
-		"AUTO":             1_000_000,
-		"deepseek-3.2":     164_000,
-		"qwen3-coder-next": 256_000,
+		"auto":             900_000,
+		"AUTO":             900_000,
+		"deepseek-3.2":     170_000,
+		"qwen3-coder-next": 260_000,
 		"no-limits-model":  200_000,
+		"new-model":        300_000,
 	} {
 		if got := getContextWindowSize(model); got != want {
 			t.Fatalf("getContextWindowSize(%q) = %d, want %d", model, got, want)
@@ -463,5 +464,14 @@ func TestToolHistoryWithoutToolsIsNarrated(t *testing.T) {
 				t.Fatalf("tool result text appears %d times, want 1: %s", n, raw)
 			}
 		})
+	}
+}
+
+// Codex compacts at a share of the window it is told, so the catalog must use the proxy's own.
+func TestCodexCatalogKnowsTheWindowsOfUnlistedLimits(t *testing.T) {
+	for _, m := range append(fallbackCodexModelInfos(), ModelInfo{ModelId: "grok-4.7"}, ModelInfo{ModelId: "qwen3-coder-next"}) {
+		if got, want := modelContextWindow(m), getContextWindowSize(m.ModelId); got != want {
+			t.Errorf("%s: %d, want %d", m.ModelId, got, want)
+		}
 	}
 }

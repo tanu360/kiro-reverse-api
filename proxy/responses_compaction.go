@@ -241,7 +241,8 @@ func openAICompactionErrorCode(err error) string {
 	if errors.Is(err, errCompactionOverflow) || isContextOverflowError(err) {
 		return openAIContextOverflowCode
 	}
-	if errors.Is(err, errCompactionRefused) {
+	//! Kiro rejects the same request again too.
+	if errors.Is(err, errCompactionRefused) || isUpstreamClientError(err) {
 		return "invalid_prompt"
 	}
 	return "server_error"

@@ -284,6 +284,23 @@ func TestCompactionWithoutASummaryFails(t *testing.T) {
 		}
 	})
 
+	//! Codex sends the whole history again after a server_error, and Kiro would reject it again.
+	t.Run("rejected after the stream opened", func(t *testing.T) {
+		var bodies []string
+		h := newResponsesTestHandler(t, kiroRequestBodies(t, &bodies, func(call int, w http.ResponseWriter) {
+			if call == 1 {
+				writeKiroEvents(t, w, "tool_use", tool(t))
+				return
+			}
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"message":"Improperly formed request."}`))
+		}))
+		body := postResponses(h, compactionBody(true, false, compactionHistory)).Body.String()
+		if !strings.Contains(body, "event: response.failed") || !strings.Contains(body, `"code":"invalid_prompt"`) {
+			t.Fatal(body)
+		}
+	})
+
 	t.Run("tool call then summary", func(t *testing.T) {
 		var bodies []string
 		h := newResponsesTestHandler(t, kiroRequestBodies(t, &bodies, func(call int, w http.ResponseWriter) {

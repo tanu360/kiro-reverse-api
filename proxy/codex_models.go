@@ -193,7 +193,7 @@ func modelContextWindow(model ModelInfo) int {
 	if model.TokenLimits != nil && model.TokenLimits.MaxInputTokens > 0 {
 		return model.TokenLimits.MaxInputTokens
 	}
-	return 200000
+	return getContextWindowSize(model.ModelId)
 }
 
 func scaledTokenLimit(contextWindow int, factor float64) int {
@@ -234,10 +234,7 @@ var codexCompatibilityAliases = []struct {
 
 func fallbackCodexModelInfos() []ModelInfo {
 	return []ModelInfo{
-		{ModelId: "auto", ModelName: "Auto", Description: "Models chosen by task for optimal usage and consistent quality", InputTypes: []string{"TEXT", "IMAGE"}, TokenLimits: &struct {
-			MaxInputTokens  int `json:"maxInputTokens"`
-			MaxOutputTokens int `json:"maxOutputTokens"`
-		}{MaxInputTokens: 200000, MaxOutputTokens: 64000}},
+		{ModelId: "auto", ModelName: "Auto", Description: "Models chosen by task for optimal usage and consistent quality", InputTypes: []string{"TEXT", "IMAGE"}},
 		{ModelId: "claude-sonnet-5", ModelName: "Claude Sonnet 5", InputTypes: []string{"TEXT", "IMAGE"}},
 		{ModelId: "claude-opus-5", ModelName: "Claude Opus 5", InputTypes: []string{"TEXT", "IMAGE"}},
 		{ModelId: "claude-sonnet-4.5", ModelName: "Claude Sonnet 4.5", InputTypes: []string{"TEXT", "IMAGE"}},
