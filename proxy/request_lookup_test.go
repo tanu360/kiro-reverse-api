@@ -179,6 +179,24 @@ func TestRequestLookupSaysWhenARequestStillRuns(t *testing.T) {
 	}
 }
 
+// The row is written before a refused try's credits are added to it, so the cost is final only
+// once the handler has returned.
+func TestRequestLookupWaitsForTheHandlerOfALoggedRequest(t *testing.T) {
+	h := lookupHandler(t, billedAnswer(t))
+	id := sentHeaders(serveClient(h, http.MethodPost, "/v1/messages", "sk-lookup-mine", lookupTestBody)).Get("X-Request-Id")
+	rec, _, err := loadRequestByRequestID(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vars := &responseHeaderVars{requestID: id}
+	vars.keyID = rec.APIKeyID
+	stop := requestsInProgress.start(vars)
+	lookedUp(t, serveClient(h, http.MethodGet, "/v1/requests/"+id, "sk-lookup-mine", ""), http.StatusAccepted)
+	lookedUp(t, serveClient(h, http.MethodGet, "/v1/requests/"+id, "sk-lookup-other", ""), http.StatusNotFound)
+	stop()
+	lookedUp(t, serveClient(h, http.MethodGet, "/v1/requests/"+id, "sk-lookup-mine", ""), http.StatusOK)
+}
+
 func TestRequestLookupSaysWhenCreditsMayStillCome(t *testing.T) {
 	setCutBillingGrace(t, 5*time.Second)
 	upstream := newHeldTrailerUpstream()

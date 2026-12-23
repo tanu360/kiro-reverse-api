@@ -114,7 +114,9 @@ func lookUpRequest(id string, mayRead func(keyID string) bool) (view requestProg
 	if err != nil {
 		return view, rec, err
 	}
-	if !logged {
+	//! A row can be there before the credits of the request's earlier tries (a refused model's) are
+	//! added to it, so the request counts as running until its handler has returned.
+	if running || !logged {
 		if running && mayRead(keyID) {
 			view.State = requestStateRunning
 		}
