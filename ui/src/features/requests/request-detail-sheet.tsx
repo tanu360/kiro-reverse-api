@@ -591,7 +591,7 @@ const RequestDetailBody = memo(function RequestDetailBody({
   const facts: KeyValueItem[] = [];
   // Without the message notice, a failure's category is the table's pill, without the code:
   // the status code is a fact of its own here.
-  if ((failed || refused) && !messages) {
+  if (failed && !messages) {
     facts.push({
       label: t("error"),
       value: <ErrorPill record={record} status={false} />,

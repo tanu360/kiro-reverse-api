@@ -71,11 +71,12 @@ function request(index: number): UserRequest {
 
 /**
  * GET /user/api/requests over 23 requests (every fifth failed), sorted by time or model, with
- * the counts per status; records each query.
+ * the counts per status; records each query. `newest` changes the first row.
  */
-function serveRequests(): URLSearchParams[] {
+function serveRequests(newest: Partial<UserRequest> = {}): URLSearchParams[] {
   const seen: URLSearchParams[] = [];
   const all = Array.from({ length: 23 }, (_, index) => request(index));
+  Object.assign(all[0], newest);
   const failed = all.filter((row) => !row.success).length;
   mockServer.use(
     http.get(`${USER_API_BASE}/requests`, ({ request: req }) => {
@@ -361,6 +362,15 @@ describe("/user", () => {
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     // Rows open the detail sheet, by click or key, as on Requests.
     for (const row of bodyRows(table)) expect(row).toHaveAttribute("tabindex", "0");
+  });
+
+  it("says once in the detail sheet that a request was refused", async () => {
+    serveRequests({ errorType: "refusal" });
+    await signIn();
+    const { user } = await renderPanel();
+    await user.click(within(bodyRows(await requestsTable())[0]).getByText("claude-model-0"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getAllByText("Refused by the model")).toHaveLength(1);
   });
 
   it("opens the Requests detail sheet from a row, a key or a narrow row, with only the key's own facts", async () => {

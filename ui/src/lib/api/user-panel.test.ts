@@ -261,6 +261,8 @@ describe("normalisers", () => {
     expect(row).not.toHaveProperty("email");
     expect(row).not.toHaveProperty("message");
     expect(normalizeUserRequest({ success: true, errorType: "timeout" }).errorType).toBe("");
+    // A refused request is a success that the log still names.
+    expect(normalizeUserRequest({ success: true, errorType: "refusal" }).errorType).toBe("refusal");
   });
 
   it("keeps the try count and never an attempt's account", () => {

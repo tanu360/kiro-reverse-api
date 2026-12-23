@@ -126,7 +126,7 @@ export interface UserRequest {
   status: number;
   /** 0 when not recorded. */
   durationMs: number;
-  /** "" on success; a type this UI does not know reads as "unknown". */
+  /** "" on success, but "refusal" when the model refused; an unknown type reads as "unknown". */
   errorType: RequestErrorType | "";
   /** "req_" + 24 hex, the {request_id} the client got; "" when absent. */
   requestId: string;
@@ -390,7 +390,10 @@ export function normalizeUserRequest(value: unknown): UserRequest {
     success,
     status: count(res.status),
     durationMs: count(res.durationMs),
-    errorType: success || !errorType ? "" : oneOf(errorType, REQUEST_ERROR_TYPES, "unknown"),
+    errorType:
+      !errorType || (success && errorType !== "refusal")
+        ? ""
+        : oneOf(errorType, REQUEST_ERROR_TYPES, "unknown"),
     requestId: str(res.requestId),
     tries: count(res.tries),
   };
