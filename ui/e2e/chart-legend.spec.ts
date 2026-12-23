@@ -29,7 +29,13 @@ test("hiding the tallest series rescales the traffic chart to the rest", async (
 
   await succeeded.click();
   await expect(succeeded).toHaveAttribute("aria-pressed", "false");
-  await expect.poll(top).toBeLessThan(before);
+  // An axis with no labels reads as 0: the other series must still have one.
+  await expect
+    .poll(async () => {
+      const now = await top();
+      return now > 0 && now < before;
+    })
+    .toBe(true);
 
   await succeeded.click();
   await expect.poll(top).toBe(before);

@@ -71,7 +71,7 @@
   "effort.sentAs": "{effort}，实际发送 {sent}",
   "effort.notSent": "{effort}，未发送给 Kiro",
   "refusalFallback": "模型回退",
-  "refusalFallback.after": "{model} 拒绝后由此模型回答",
+  "refusalFallback.after": "{model} 拒绝后改问此模型",
   "empty.title": "暂无请求",
   "empty.body": "客户端调用代理后，请求会显示在这里。",
   "outOfRange.title": "此页没有请求",

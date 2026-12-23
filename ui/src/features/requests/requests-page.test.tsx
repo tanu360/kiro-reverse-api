@@ -212,7 +212,7 @@ describe("RequestsPage", () => {
     await user.click(screen.getAllByRole("button", { name: /^Request details/ })[0]);
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByText("Fallback").parentElement).toHaveTextContent(
-      "Answered after claude-opus-5.5 refused",
+      "Asked after claude-opus-5.5 refused",
     );
   });
 

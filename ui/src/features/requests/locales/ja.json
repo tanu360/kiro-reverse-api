@@ -71,7 +71,7 @@
   "effort.sentAs": "{effort}（{sent} として送信）",
   "effort.notSent": "{effort}（Kiro には未送信）",
   "refusalFallback": "フォールバック",
-  "refusalFallback.after": "{model} が拒否したため、このモデルが応答",
+  "refusalFallback.after": "{model} が拒否したため、このモデルに再送信",
   "empty.title": "リクエストはまだありません",
   "empty.body": "クライアントがプロキシを呼び出すと、ここにリクエストが表示されます。",
   "outOfRange.title": "このページにリクエストはありません",

@@ -321,10 +321,11 @@ describe("change events", () => {
     ]);
   });
 
-  it("refetches settings and the overview on settings_changed", async () => {
-    // allowOverUsage changes the overview's available count.
+  it("refetches settings, the account list and the overview on settings_changed", async () => {
+    // allowOverUsage changes the accounts' statuses and the overview's available count.
     expect(await invalidatedAfterBurst("settings_changed")).toEqual([
       queryKeys.settings.all,
+      queryKeys.accounts.list(),
       queryKeys.observe.overview(),
     ]);
   });
@@ -337,6 +338,8 @@ describe("change events", () => {
       queryKeys.settings.logRetention(),
       // The usage by key sits under the API keys' key.
       queryKeys.apiKeys.all,
+      queryKeys.accounts.forecast(),
+      queryKeys.accounts.cacheUsage(),
     ]);
   });
 

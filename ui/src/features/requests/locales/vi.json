@@ -71,7 +71,7 @@
   "effort.sentAs": "{effort}, gửi là {sent}",
   "effort.notSent": "{effort}, không gửi tới Kiro",
   "refusalFallback": "Dự phòng",
-  "refusalFallback.after": "Trả lời sau khi {model} từ chối",
+  "refusalFallback.after": "Được hỏi lại sau khi {model} từ chối",
   "empty.title": "Chưa có yêu cầu",
   "empty.body": "Yêu cầu sẽ hiện ở đây khi có client gọi proxy.",
   "outOfRange.title": "Không có yêu cầu ở trang này",

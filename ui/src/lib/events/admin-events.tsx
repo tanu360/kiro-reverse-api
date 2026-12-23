@@ -74,7 +74,11 @@ const CHANGE_INVALIDATIONS: Record<ChangeEventType, ReadonlyArray<readonly unkno
   ],
   // The public link's status says whether a key is enabled (proxy/tunnel_api.go apiKeys).
   api_keys_changed: [queryKeys.apiKeys.all, queryKeys.settings.tunnel()],
-  settings_changed: [queryKeys.settings.all, queryKeys.observe.overview()],
+  settings_changed: [
+    queryKeys.settings.all,
+    queryKeys.accounts.list(),
+    queryKeys.observe.overview(),
+  ],
   // The self-update's download progress and state (proxy/update_api.go).
   update_changed: [queryKeys.update],
   stats_reset: [
@@ -83,6 +87,8 @@ const CHANGE_INVALIDATIONS: Record<ChangeEventType, ReadonlyArray<readonly unkno
     queryKeys.requests.all,
     queryKeys.settings.logRetention(),
     queryKeys.apiKeys.all,
+    queryKeys.accounts.forecast(),
+    queryKeys.accounts.cacheUsage(),
   ],
   backup_deleted: [queryKeys.backups.all],
 };

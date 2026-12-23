@@ -71,7 +71,7 @@
   "effort.sentAs": "{effort}, sent as {sent}",
   "effort.notSent": "{effort}, not sent to Kiro",
   "refusalFallback": "Fallback",
-  "refusalFallback.after": "Answered after {model} refused",
+  "refusalFallback.after": "Asked after {model} refused",
   "empty.title": "No requests yet",
   "empty.body": "Requests appear here once a client calls the proxy.",
   "outOfRange.title": "No requests on this page",
