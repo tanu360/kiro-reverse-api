@@ -207,8 +207,8 @@ func TestOutputLimitHoldsNoMoreThanAStopSequenceCanNeed(t *testing.T) {
 	if strings.Join(seen, "") == "" {
 		t.Fatalf("text far from any stop sequence must not wait for the stream end")
 	}
-	if held := len(l.pending); held > len(inlineThinkingClose)-1 {
-		t.Fatalf("held %d bytes, want at most %d", held, len(inlineThinkingClose)-1)
+	if held := len(l.pending); held > len(thinkingCloseTag)-1 {
+		t.Fatalf("held %d bytes, want at most %d", held, len(thinkingCloseTag)-1)
 	}
 }
 

@@ -923,14 +923,14 @@ func TestThinkingTagSplitterHoldsPartialTagsAndUnterminatedBlocks(t *testing.T) 
 	onText := func(v string) { text.WriteString(v) }
 	onReasoning := func(v string) { reasoning.WriteString(v) }
 
-	for _, chunk := range []string{"a<", "thi", "nking>r1", "</thinking", ">b<thinking>r2"} {
+	for _, chunk := range []string{"\n<", "thi", "nking>r1", "</thinking", "><thinking>r2"} {
 		s.Push(chunk, onText, onReasoning)
 	}
 	//! No closing tag arrived, so the trailing block flushes as reasoning, never as answer.
 	s.Flush(onText, onReasoning)
 
-	if text.String() != "ab" {
-		t.Fatalf("expected visible text %q, got %q", "ab", text.String())
+	if text.String() != "\n" {
+		t.Fatalf("expected visible text %q, got %q", "\n", text.String())
 	}
 	if reasoning.String() != "r1r2" {
 		t.Fatalf("expected reasoning %q, got %q", "r1r2", reasoning.String())

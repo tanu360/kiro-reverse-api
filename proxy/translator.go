@@ -2446,36 +2446,16 @@ func answerFromContent(content, stopReason string) (string, string) {
 	return strings.TrimSpace(answer), reasoning
 }
 
-// splitInlineThinking takes the <thinking> blocks out of an answer.
+// splitInlineThinking takes the <thinking> blocks that open an answer out of it, by the same
+// rules as the streams. A block that never closes was cut off mid-thought (max_tokens).
 func splitInlineThinking(content string) (string, string) {
-	var reasoning string
-	result := content
-
-	for {
-		start := strings.Index(result, "<thinking>")
-		if start == -1 {
-			break
-		}
-		end := strings.Index(result[start:], "</thinking>")
-		if end == -1 {
-			//! A block that opens the answer and never closes was cut off mid-thought (max_tokens),
-			//! as the stream reads it too; left in, the answer began with a raw <thinking> tag. A
-			//! tag after answer text is the answer quoting it.
-			if strings.TrimSpace(result[:start]) == "" {
-				reasoning += result[start+10:]
-				result = result[:start]
-			}
-			break
-		}
-		end += start
-
-		thinkingContent := result[start+10 : end]
-		reasoning += thinkingContent
-
-		result = result[:start] + result[end+11:]
-	}
-
-	return result, reasoning
+	var answer, reasoning strings.Builder
+	var splitter thinkingTagSplitter
+	onText := func(text string) { answer.WriteString(text) }
+	onThinking := func(text string) { reasoning.WriteString(text) }
+	splitter.Push(content, onText, onThinking)
+	splitter.Flush(onText, onThinking)
+	return answer.String(), reasoning.String()
 }
 
 func KiroToOpenAIResponseWithReasoning(content, reasoningContent string, toolUses []KiroToolUse, inputTokens, outputTokens int, model, thinkingFormat string) map[string]interface{} {

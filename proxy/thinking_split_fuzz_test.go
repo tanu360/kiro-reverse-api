@@ -11,23 +11,18 @@ type thinkingSegment struct {
 	text     string
 }
 
-// referenceThinkingSplit is the splitter's contract on the whole stream at once: text up to
-// <thinking> is answer, text up to </thinking> is reasoning, an unterminated block is reasoning.
+// referenceThinkingSplit is the splitter's contract on the whole stream at once: blocks that
+// open the answer are reasoning (an unterminated one to the end), the rest is answer, tags included.
 func referenceThinkingSplit(s string) []thinkingSegment {
 	var segments []thinkingSegment
-	inBlock := false
 	for {
-		tag := thinkingOpenTag
-		if inBlock {
-			tag = thinkingCloseTag
+		space, rest, ok := strings.Cut(s, thinkingOpenTag)
+		if !ok || strings.TrimSpace(space) != "" {
+			return append(segments, thinkingSegment{false, s})
 		}
-		idx := strings.Index(s, tag)
-		if idx == -1 {
-			return append(segments, thinkingSegment{inBlock, s})
-		}
-		segments = append(segments, thinkingSegment{inBlock, s[:idx]})
-		s = s[idx+len(tag):]
-		inBlock = !inBlock
+		block, after, _ := strings.Cut(rest, thinkingCloseTag)
+		segments = append(segments, thinkingSegment{false, space}, thinkingSegment{true, block})
+		s = after
 	}
 }
 

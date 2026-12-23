@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -13,10 +14,14 @@ const (
 // ! Kiro has no native reasoning channel for the Responses API; thinking arrives inline
 // ! as <thinking>...</thinking> inside the normal assistant text stream. Tags can be split
 // ! across chunks, so by default the splitter holds back only the buffer suffix that could
-// ! still grow into a tag and releases everything else immediately.
+// ! still grow into a tag and releases everything else immediately. Only blocks that open the
+// ! answer are thinking: a tag after visible text is the answer quoting it, and reading it as a
+// ! block sent the rest of the answer to the thinking channel.
 type thinkingTagSplitter struct {
 	buf     string
 	inBlock bool
+	// answering is set once visible answer text started; from then on tags are plain text.
+	answering bool
 	// hold, when set, replaces the partial-tag hold-back: it returns how many trailing bytes
 	// of a buffer with no complete tag stay buffered for the next chunk.
 	hold func(buf string, inBlock bool) int
@@ -68,21 +73,26 @@ func plainThinkingSplitSink(onText, onThinking func(string)) thinkingSplitSink {
 
 func (s *thinkingTagSplitter) drain(final bool, sink thinkingSplitSink) {
 	for {
-		if !s.inBlock {
-			if idx := strings.Index(s.buf, thinkingOpenTag); idx != -1 {
-				emitSplit(sink.text, s.buf[:idx])
-				s.buf = s.buf[idx+len(thinkingOpenTag):]
+		if !s.inBlock && !s.answering {
+			head := strings.TrimLeftFunc(s.buf, unicode.IsSpace)
+			if strings.HasPrefix(head, thinkingOpenTag) {
+				emitSplit(sink.text, s.buf[:len(s.buf)-len(head)])
+				s.buf = head[len(thinkingOpenTag):]
 				s.inBlock = true
 				if sink.open != nil {
 					sink.open()
 				}
 				continue
 			}
-		} else if idx := strings.Index(s.buf, thinkingCloseTag); idx != -1 {
-			sink.thinking(s.buf[:idx], true)
-			s.buf = s.buf[idx+len(thinkingCloseTag):]
-			s.inBlock = false
-			continue
+			s.answering = head != "" && (final || !strings.HasPrefix(thinkingOpenTag, head))
+		}
+		if s.inBlock {
+			if idx := strings.Index(s.buf, thinkingCloseTag); idx != -1 {
+				sink.thinking(s.buf[:idx], true)
+				s.buf = s.buf[idx+len(thinkingCloseTag):]
+				s.inBlock = false
+				continue
+			}
 		}
 		if final {
 			s.release(len(s.buf), true, sink)
@@ -111,11 +121,13 @@ func (s *thinkingTagSplitter) holdLen() int {
 	if s.hold != nil {
 		return s.hold(s.buf, s.inBlock)
 	}
-	tag := thinkingOpenTag
-	if s.inBlock {
-		tag = thinkingCloseTag
+	switch {
+	case s.inBlock:
+		return partialTagSuffixLen(s.buf, thinkingCloseTag)
+	case s.answering:
+		return 0
 	}
-	return partialTagSuffixLen(s.buf, tag)
+	return partialTagSuffixLen(s.buf, thinkingOpenTag)
 }
 
 func emitSplit(sink func(string), text string) {

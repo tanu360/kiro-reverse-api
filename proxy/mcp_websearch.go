@@ -467,7 +467,10 @@ func callKiroWithHostedSearch(ctx context.Context, account *config.Account, payl
 		roundIn, roundOut := 0, 0
 		var contextUsage []float64
 		cb := *callback
-		cb.OnText = func(text string, isThinking bool) {
+		//! Each round is a message of its own and may open with an inline <thinking> block; the
+		//! handler's splitter reads one answer and would take a later round's block for text.
+		var splitter thinkingTagSplitter
+		onText := func(text string, isThinking bool) {
 			if isThinking {
 				reasoning.WriteString(text)
 			} else if text != "" {
@@ -483,13 +486,24 @@ func callKiroWithHostedSearch(ctx context.Context, account *config.Account, payl
 				callback.OnText(text, isThinking)
 			}
 		}
+		onAnswer := func(text string) { onText(text, false) }
+		onInlineThinking := func(text string) { onText(text, true) }
+		cb.OnText = func(text string, isThinking bool) {
+			if isThinking {
+				onText(text, true)
+				return
+			}
+			splitter.Push(text, onAnswer, onInlineThinking)
+		}
 		cb.OnToolUse = func(tu KiroToolUse) { tools = append(tools, tu) }
 		cb.OnComplete = func(in, out int) { roundIn, roundOut = in, out }
 		cb.OnContextUsage = func(pct float64) { contextUsage = append(contextUsage, pct) }
 		cb.OnCredits = func(c float64) { totalCredits += c }
 		cb.OnStopReason = func(reason string) { stop = reason }
 		cb.OnCacheUsage = func(read, write int) { totalCache.Read += read; totalCache.Write += write }
-		if err := CallKiroAPIContext(ctx, account, next, &cb); err != nil {
+		err := CallKiroAPIContext(ctx, account, next, &cb)
+		splitter.Flush(onAnswer, onInlineThinking)
+		if err != nil {
 			return err
 		}
 		var searches, clientTools []KiroToolUse
@@ -552,11 +566,10 @@ func callKiroWithHostedSearch(ctx context.Context, account *config.Account, payl
 			finish()
 			return nil
 		}
-		//! generateAssistantResponse streams thinking inline as <thinking> text; the follow-up
-		//! replays only the answer, since Claude 5 refuses reasoning as history text.
-		answer, inlineThinking := splitInlineThinking(said.String())
+		//! The follow-up replays only the answer, since Claude 5 refuses reasoning as history text.
+		answer := said.String()
 		next = buildWebSearchFollowupPayload(next, searches, results, answer)
-		hooks.countRound(searchRoundUsage(roundIn, roundOut, contextUsage, answer, reasoning.String()+inlineThinking, searches, next))
+		hooks.countRound(searchRoundUsage(roundIn, roundOut, contextUsage, answer, reasoning.String(), searches, next))
 		if callback.onFollowupPayload != nil {
 			callback.onFollowupPayload(next)
 		}

@@ -38,11 +38,6 @@ func runeTokenUnits(r rune) int {
 	}
 }
 
-const (
-	inlineThinkingOpen  = "<thinking>"
-	inlineThinkingClose = "</thinking>"
-)
-
 type outputLimiter struct {
 	maxUnits   int
 	stops      []string
@@ -56,7 +51,10 @@ type outputLimiter struct {
 	// pending is answer text held back while it could still be the start of a stop sequence.
 	pending       string
 	inThinkingTag bool
-	forwarded     bool
+	// answering is set once visible answer text went out; a later <thinking> is the answer
+	// quoting the tag, as thinkingTagSplitter reads it.
+	answering bool
+	forwarded bool
 	// spent is set when a whole tool call used up the budget; any later output ends the turn.
 	spent bool
 
@@ -92,7 +90,7 @@ func newOutputLimiter(ctx context.Context, payload *KiroPayload, callback *KiroS
 	}
 	hold := 0
 	if len(stops) > 0 {
-		hold = len(inlineThinkingClose) - 1
+		hold = len(thinkingCloseTag) - 1
 		for _, s := range stops {
 			hold = max(hold, len(s)-1)
 		}
@@ -210,18 +208,23 @@ func (l *outputLimiter) callback() *KiroStreamCallback {
 func (l *outputLimiter) drain(final bool) {
 	for l.pending != "" && !l.stopped {
 		if l.inThinkingTag {
-			if i := strings.Index(l.pending, inlineThinkingClose); i >= 0 {
-				end := i + len(inlineThinkingClose)
+			if i := strings.Index(l.pending, thinkingCloseTag); i >= 0 {
+				end := i + len(thinkingCloseTag)
 				l.forwardCounted(l.pending[:end], false)
 				l.pending = l.pending[end:]
 				l.inThinkingTag = false
 				continue
 			}
-			l.release(final, len(inlineThinkingClose)-1)
+			l.release(final, len(thinkingCloseTag)-1)
 			return
 		}
 		at, sequence := l.firstStop(l.pending)
-		tag := strings.Index(l.pending, inlineThinkingOpen)
+		tag := -1
+		if !l.answering {
+			if i := strings.Index(l.pending, thinkingOpenTag); i >= 0 && strings.TrimSpace(l.pending[:i]) == "" {
+				tag = i
+			}
+		}
 		if at >= 0 && (tag < 0 || at < tag) {
 			l.forwardCounted(l.pending[:at], false)
 			l.pending = ""
@@ -231,7 +234,7 @@ func (l *outputLimiter) drain(final bool) {
 			return
 		}
 		if tag >= 0 {
-			end := tag + len(inlineThinkingOpen)
+			end := tag + len(thinkingOpenTag)
 			l.forwardCounted(l.pending[:end], false)
 			l.pending = l.pending[end:]
 			l.inThinkingTag = true
@@ -256,6 +259,9 @@ func (l *outputLimiter) release(final bool, hold int) {
 	}
 	text := l.pending[:n]
 	l.pending = l.pending[n:]
+	if !l.inThinkingTag && strings.TrimSpace(text) != "" {
+		l.answering = true
+	}
 	l.forwardCounted(text, false)
 }
 
