@@ -10,10 +10,14 @@ import "errors"
 //   - reset_first: the account whose credits reset soonest (NextResetDate),
 //     among those with credits left; ties go to the one with more credits
 //     left, then to the account-list order. Weight and priority are ignored.
+//   - least_busy: the account with the fewest requests in flight for its weight;
+//     ties follow the weighted rotation. It is a mode of its own because weighted
+//     promises each account its share of the requests, which this gives up.
 const (
 	RoutingModeWeighted   = "weighted"
 	RoutingModePriority   = "priority"
 	RoutingModeResetFirst = "reset_first"
+	RoutingModeLeastBusy  = "least_busy"
 
 	// MaxAccountPriority bounds Account.Priority (0..999, higher is tried first).
 	MaxAccountPriority = 999
@@ -24,7 +28,7 @@ const (
 	MaxAccountWeight = 100
 )
 
-var ErrInvalidRoutingMode = errors.New(`routingMode must be "weighted", "priority" or "reset_first"`)
+var ErrInvalidRoutingMode = errors.New(`routingMode must be "weighted", "priority", "reset_first" or "least_busy"`)
 
 // GetRoutingMode returns the routing mode, weighted when it is unset or not a
 // known mode (a hand-edited config), so a typo never strands the pool.
@@ -51,7 +55,11 @@ func UpdateRoutingMode(mode string) error {
 
 // ValidRoutingMode reports whether mode is one of the routing modes.
 func ValidRoutingMode(mode string) bool {
-	return mode == RoutingModeWeighted || mode == RoutingModePriority || mode == RoutingModeResetFirst
+	switch mode {
+	case RoutingModeWeighted, RoutingModePriority, RoutingModeResetFirst, RoutingModeLeastBusy:
+		return true
+	}
+	return false
 }
 
 // ValidAccountWeight reports whether n is an account weight the admin API accepts.

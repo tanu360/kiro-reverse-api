@@ -16,6 +16,7 @@ export const KEY_ROUTING_MODES: readonly ApiKeyRoutingMode[] = [
   "weighted",
   "priority",
   "reset_first",
+  "least_busy",
 ];
 
 /** Every account, or only the picked ones. */

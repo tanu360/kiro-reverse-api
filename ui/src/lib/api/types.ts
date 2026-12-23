@@ -1284,10 +1284,11 @@ export interface ApiKeyRegenerateResponse {
 
 /**
  * How the pool picks the account for a new request: `weighted` round-robin (the default),
- * `priority`, the available account with the highest Account.priority, or `reset_first`, the
- * available account with credits left whose credits reset soonest (ties: more credits left).
+ * `priority`, the available account with the highest Account.priority, `reset_first`, the
+ * available account with credits left whose credits reset soonest (ties: more credits left), or
+ * `least_busy`, the available account with the fewest requests running for its weight.
  */
-export type RoutingMode = "weighted" | "priority" | "reset_first";
+export type RoutingMode = "weighted" | "priority" | "reset_first" | "least_busy";
 
 /** How much the server writes to its own log; `info` is the default. */
 export type LogLevel = "debug" | "info" | "warn" | "error";

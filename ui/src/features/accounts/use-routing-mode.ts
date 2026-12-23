@@ -5,13 +5,19 @@ import { type TunnelStatus, tunnelQuery } from "@/lib/api/tunnel";
 import type { Account, ApiKey, RoutingMode, Settings } from "@/lib/api/types";
 import { hasTag } from "./account-metadata";
 
-export const ROUTING_MODES: readonly RoutingMode[] = ["weighted", "priority", "reset_first"];
+export const ROUTING_MODES: readonly RoutingMode[] = [
+  "weighted",
+  "priority",
+  "reset_first",
+  "least_busy",
+];
 
 /** The full locale key of each mode's label, for any namespace. */
 export const ROUTING_MODE_LABEL: Readonly<Record<RoutingMode, string>> = {
   weighted: "settings:routingMode.weighted",
   priority: "settings:routingMode.priority",
   reset_first: "settings:routingMode.resetFirst",
+  least_busy: "settings:routingMode.leastBusy",
 };
 
 export function isRoutingMode(value: unknown): value is RoutingMode {
@@ -69,8 +75,8 @@ function keyReaches(key: ApiKey, account: Pick<Account, "id" | "tags">): boolean
 
 /**
  * Whether some routing over the account uses mode: the server's own, or the own mode of a key that
- * reaches the account. A weight is read only in weighted routing and a priority only in priority
- * routing.
+ * reaches the account. A priority is read only in priority routing, and a weight in weighted and
+ * least-busy routing: asked about "weighted", both count.
  */
 export function useRoutingModeInUse(
   mode: RoutingMode,
@@ -78,7 +84,7 @@ export function useRoutingModeInUse(
 ): boolean {
   const global = useRoutingMode();
   const keys = useKeysWithOwnRoutingMode();
-  return (
-    global === mode || keys.some((key) => key.routingMode === mode && keyReaches(key, account))
-  );
+  const reads = (used: ApiKey["routingMode"]) =>
+    used === mode || (mode === "weighted" && used === "least_busy");
+  return reads(global) || keys.some((key) => reads(key.routingMode) && keyReaches(key, account));
 }

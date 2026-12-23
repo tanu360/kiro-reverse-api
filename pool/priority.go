@@ -51,7 +51,8 @@ func (p *AccountPool) bestByPriorityLocked(model string, excluded map[string]boo
 // higher Priority number can serve model right now; an account of the same
 // priority never outranks bound, so the conversation keeps its prompt cache.
 // In reset-first mode, an account that ranks above bound on credits left or on
-// its reset day can serve (resetOutranks). Always false in weighted mode.
+// its reset day can serve (resetOutranks). Always false in weighted and least-busy
+// mode.
 func (p *AccountPool) outrankedLocked(bound *config.Account, model string, excluded map[string]bool, mode string) bool {
 	switch mode {
 	case config.RoutingModePriority:

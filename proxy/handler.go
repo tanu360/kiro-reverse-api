@@ -420,6 +420,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if endpoint := requestEndpointForPath(path); endpoint != "" {
 		r = withRequestTrace(r, endpoint)
 		r = r.WithContext(withRPMPicks(r.Context(), h.pool))
+		var endLease func()
+		r, endLease = withPoolLease(r, h.pool)
+		defer endLease()
 	}
 
 	controller := http.NewResponseController(w)
@@ -4254,6 +4257,9 @@ func (h *Handler) apiTestAccount(w http.ResponseWriter, r *http.Request, id stri
 		OnStopReason: func(reason string) { stopReason = reason },
 	}
 
+	lease := h.pool.NewLease()
+	defer lease.Release()
+	lease.Take(account.ID)
 	err := CallKiroAPIContext(r.Context(), account, kiroPayload, callback)
 	if err != nil {
 		//! A test is a real request: a suspension or a dead token it hits bans the account as

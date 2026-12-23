@@ -70,6 +70,15 @@ describe("RoutingModeRow", () => {
     expect(group).toHaveAccessibleDescription(/credits reset soonest/);
   });
 
+  it("offers Least busy with its own hint and saves it", async () => {
+    const posts = capturePosts();
+    const { user, group } = await renderCard();
+    await user.click(screen.getByRole("radio", { name: "Least busy" }));
+    await expectAnnounced("Your settings were saved.");
+    expect(posts).toEqual([{ routingMode: "least_busy" }]);
+    expect(group).toHaveAccessibleDescription(/fewest requests running/);
+  });
+
   it("shows a saved reset-first mode", async () => {
     mockDb.settings.routingMode = "reset_first";
     await renderCard();
@@ -94,7 +103,7 @@ describe("RoutingModeRow", () => {
 
     // The reason only, under the row.
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      /^Choose a routing mode: weighted, priority or reset first\.$/,
+      /^Choose a routing mode: weighted, priority, reset first or least busy\.$/,
     );
     await waitFor(() => expect(screen.getByRole("radio", { name: "Weighted" })).toBeChecked());
     expect(mockDb.settings.routingMode).toBe("weighted");

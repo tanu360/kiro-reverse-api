@@ -34,6 +34,8 @@ type AccountPool struct {
 	rpm rpmStarts
 	// spend is each account's credits since its last usage refresh (reset_first.go).
 	spend map[string]localSpend
+	// inFlight counts the client requests running on each account (in_flight.go).
+	inFlight map[string]int
 }
 
 var (
@@ -265,7 +267,8 @@ func (p *AccountPool) getNextForModel(model string, excluded map[string]bool, sc
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	return p.nextAccountLocked(model, p.excludeOutsideLocked(scope.Allowed, excluded), mode)
+	scope.Lease.moveLocked("")
+	return scope.leaseLocked(p.nextAccountLocked(model, p.excludeOutsideLocked(scope.Allowed, excluded), mode))
 }
 
 // resolveRoutingMode is mode when it is a routing mode, and the global routing
@@ -298,6 +301,8 @@ func (p *AccountPool) getPreferredForModel(preferredID, model string, excluded m
 	//! The allowlist joins the exclusions under the same hold as the pick, so a Reload cannot
 	//! slip in an account outside it between the two.
 	excluded = p.excludeOutsideLocked(scope.Allowed, excluded)
+	//! The request's own last try is over; it must not count against the account it left.
+	scope.Lease.moveLocked("")
 	if preferredID != "" {
 		allowOverUsage := config.GetAllowOverUsage()
 		now := time.Now()
@@ -309,12 +314,12 @@ func (p *AccountPool) getPreferredForModel(preferredID, model string, excluded m
 			if p.canServeLocked(acc, model, excluded, now, allowOverUsage) && !p.outrankedLocked(acc, model, excluded, mode) {
 				p.noteRPMStartLocked(acc.ID)
 				accCopy := *acc
-				return &accCopy
+				return scope.leaseLocked(&accCopy)
 			}
 			break
 		}
 	}
-	return p.nextAccountLocked(model, excluded, mode)
+	return scope.leaseLocked(p.nextAccountLocked(model, excluded, mode))
 }
 
 // nextAccountLocked is mode's pick, which must be a routing mode.
@@ -327,6 +332,8 @@ func (p *AccountPool) nextAccountLocked(model string, excluded map[string]bool, 
 		return p.firstByPriorityLocked(model, excluded)
 	case config.RoutingModeResetFirst:
 		return p.firstByResetLocked(model, excluded)
+	case config.RoutingModeLeastBusy:
+		return p.leastBusyLocked(model, excluded)
 	}
 
 	return p.findNextAvailableLocked(model, excluded)
