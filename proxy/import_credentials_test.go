@@ -252,3 +252,11 @@ func TestApiImportCredentialsAPIKeyRejectsInvalidRegion(t *testing.T) {
 		t.Fatalf("expected no account on invalid region, got %d", n)
 	}
 }
+
+func TestApiImportCredentialsRejectsANegativeCreditLimit(t *testing.T) {
+	rec := httptest.NewRecorder()
+	(&Handler{}).apiImportCredentials(rec, httptest.NewRequest("POST", "/auth/credentials", strings.NewReader(`{"refreshToken":"rt","creditLimit":-1}`)))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), codeCreditLimitRange) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+}

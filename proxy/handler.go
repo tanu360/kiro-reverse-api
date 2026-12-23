@@ -3107,61 +3107,67 @@ func (h *Handler) apiUpdateAccount(w http.ResponseWriter, r *http.Request, id st
 	}
 
 	//! Back in rotation is what needs fresh models: turning on a silenced account counts too.
-	wasInRotation := config.InRotation(*existing)
-	if v, ok := updates["enabled"].(bool); ok {
-		existing.Enabled = v
-		if v && existing.BanStatus != "" && existing.BanStatus != "ACTIVE" {
-			existing.BanStatus = "ACTIVE"
-			existing.BanReason = ""
-			existing.BanTime = 0
-		}
-		//! The pool leaves out every silent account (config.GetEnabledAccounts): turning one on
-		//! clears it, as the batch Enable does, or it reads as on while no request reaches it.
-		if v {
-			existing.Silent = false
-			existing.SilentReason = ""
-			existing.SilentTime = 0
-		}
-		if !v {
-			keepOffForAdmin(existing)
-		}
-	}
-	if v, ok := updates["nickname"].(string); ok {
-		existing.Nickname = v
-	}
-	if v, ok := updates["machineId"].(string); ok {
-		existing.MachineId = v
-	}
-	if hasWeight {
-		existing.Weight = weight
-	}
-	if hasPriority {
-		existing.Priority = priority
-	}
-	if hasCreditLimit {
-		existing.CreditLimit = creditLimit
-	}
-	if hasProxyURL {
-		existing.ProxyURL = proxyURL
-	}
-	if v, ok := updates["silent"].(bool); ok {
-		existing.Silent = v
-		if v {
-			existing.Enabled = false
-			if reason, ok := updates["silentReason"].(string); ok && strings.TrimSpace(reason) != "" {
-				existing.SilentReason = strings.TrimSpace(reason)
-			} else if existing.SilentReason == "" {
-				existing.SilentReason = "manual"
+	wasInRotation := false
+	//! On the stored row, so that another edit or a ban made meanwhile keeps its fields.
+	_, err = config.MutateAccount(id, func(acc *config.Account) bool {
+		wasInRotation = config.InRotation(*acc)
+		if v, ok := updates["enabled"].(bool); ok {
+			acc.Enabled = v
+			if v && acc.BanStatus != "" && acc.BanStatus != "ACTIVE" {
+				acc.BanStatus = "ACTIVE"
+				acc.BanReason = ""
+				acc.BanTime = 0
 			}
-			if existing.SilentTime == 0 {
-				existing.SilentTime = time.Now().Unix()
+			//! The pool leaves out every silent account (config.GetEnabledAccounts): turning one on
+			//! clears it, as the batch Enable does, or it reads as on while no request reaches it.
+			if v {
+				acc.Silent = false
+				acc.SilentReason = ""
+				acc.SilentTime = 0
 			}
-		} else {
-			existing.SilentReason = ""
-			existing.SilentTime = 0
+			if !v {
+				keepOffForAdmin(acc)
+			}
 		}
-	}
-	if err := config.UpdateAccount(id, *existing); err != nil {
+		if v, ok := updates["nickname"].(string); ok {
+			acc.Nickname = v
+		}
+		if v, ok := updates["machineId"].(string); ok {
+			acc.MachineId = v
+		}
+		if hasWeight {
+			acc.Weight = weight
+		}
+		if hasPriority {
+			acc.Priority = priority
+		}
+		if hasCreditLimit {
+			acc.CreditLimit = creditLimit
+		}
+		if hasProxyURL {
+			acc.ProxyURL = proxyURL
+		}
+		if v, ok := updates["silent"].(bool); ok {
+			acc.Silent = v
+			if v {
+				acc.Enabled = false
+				if reason, ok := updates["silentReason"].(string); ok && strings.TrimSpace(reason) != "" {
+					acc.SilentReason = strings.TrimSpace(reason)
+				} else if acc.SilentReason == "" {
+					acc.SilentReason = "manual"
+				}
+				if acc.SilentTime == 0 {
+					acc.SilentTime = time.Now().Unix()
+				}
+			} else {
+				acc.SilentReason = ""
+				acc.SilentTime = 0
+			}
+		}
+		*existing = *acc
+		return true
+	})
+	if err != nil {
 		writeSaveError(w, err)
 		return
 	}
@@ -3352,21 +3358,27 @@ func (h *Handler) batchSetEnabled(w http.ResponseWriter, ids []string, enabled b
 	matched, slots, results := matchAccounts(ids)
 	var toRefreshModels []config.Account
 	for i, a := range matched {
-		wasInRotation := config.InRotation(a)
-		a.Enabled = enabled
-		if enabled {
-			if a.BanStatus != "" && a.BanStatus != "ACTIVE" {
-				a.BanStatus = "ACTIVE"
-				a.BanReason = ""
-				a.BanTime = 0
+		wasInRotation := false
+		//! On the stored row: the matched copy misses edits and bans made since the batch began.
+		_, err := config.MutateAccount(a.ID, func(acc *config.Account) bool {
+			wasInRotation = config.InRotation(*acc)
+			acc.Enabled = enabled
+			if enabled {
+				if acc.BanStatus != "" && acc.BanStatus != "ACTIVE" {
+					acc.BanStatus = "ACTIVE"
+					acc.BanReason = ""
+					acc.BanTime = 0
+				}
+				acc.Silent = false
+				acc.SilentReason = ""
+				acc.SilentTime = 0
+			} else {
+				keepOffForAdmin(acc)
 			}
-			a.Silent = false
-			a.SilentReason = ""
-			a.SilentTime = 0
-		} else {
-			keepOffForAdmin(&a)
-		}
-		if err := config.UpdateAccount(a.ID, a); err != nil {
+			a = *acc
+			return true
+		})
+		if err != nil {
 			results[slots[i]].failOr(err, codeSaveFailed)
 			continue
 		}
@@ -3792,6 +3804,10 @@ func (h *Handler) apiImportCredentials(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeAdminError(w, http.StatusBadRequest, codeInvalidJSON, "Invalid JSON")
+		return
+	}
+	if req.CreditLimit < 0 {
+		writeCreditLimitRange(w)
 		return
 	}
 	if req.ReloginAccountID != "" && !reloginTargetOK(w, req.ReloginAccountID) {
