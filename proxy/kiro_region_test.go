@@ -34,6 +34,8 @@ func stubRestTransport(t *testing.T, fn roundTripFunc) {
 		//! Wait before putting the real client back: it would carry a refresh still running to Kiro.
 		waitForBackgroundWork()
 		InitKiroHttpClient("")
+		//! Nor may an error from this one reorder the hosts of a test that sets its own client.
+		downHosts.Clear()
 	})
 }
 
