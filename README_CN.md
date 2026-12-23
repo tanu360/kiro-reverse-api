@@ -287,10 +287,30 @@ Codex 默认在本地压缩长会话。如需由代理完成（自动压缩和 `
 | `GET`    | `/v1/models`                    | 列出可用模型                                  |
 | `GET`    | `/v1/codex/models`              | Codex CLI 格式的模型列表                      |
 | `GET`    | `/v1/stats`                     | 代理使用聚合统计                              |
+| `GET`    | `/v1/requests/{id}`             | 按请求 ID 查询单个请求的成本（参见 [单个请求的成本](#-单个请求的成本)） |
 | `GET`    | `/metrics`                      | Prometheus 指标，默认关闭，需 Bearer Token（参见 [Prometheus 指标](#-prometheus-指标)） |
 | `GET`    | `/health`                       | 健康检查                                      |
 | `GET`    | `/user`                         | 用户面板，API Key 持有者在 `/user/login` 用该 Key 登录并查看其用量 |
 | `GET`    | `/`                             | Web 管理面板（内嵌 SPA；`/accounts` 等页面链接直接打开应用，旧的 `/admin/*` 链接会重定向，不请求 HTML 的客户端得到健康检查） |
+
+### 🧾 单个请求的成本
+
+客户端或 LiteLLM 之类的计费网关可以查询单个请求的成本：
+
+1. 在 **设置 → 响应头** 中添加一个响应头，例如名称 `X-Request-Id`、值 `{request_id}`。之后每个回复都会带上请求 ID，即请求日志中的追踪 ID。
+2. 回复结束后，用发起该请求的 API Key 调用 `GET /v1/requests/{id}`：
+
+```bash
+curl http://localhost:8080/v1/requests/req_0123456789abcdef01234567 -H "Authorization: Bearer sk-..."
+```
+
+返回内容包括 `credits`、`status`、`success`、`model`、`inTokens`、`outTokens`、缓存 Token、`tries`（上游尝试次数），以及由拒绝回退模型回答时的 `refusedModel`。`credits` 是 Kiro 为该请求报告的全部 Credits，包含网页搜索各轮、自动续写以及先前拒绝的模型。
+
+- `"state": "running"`，HTTP 202：回复尚未结束，暂时没有任何数据。
+- `"state": "done"` 且 `"creditsPending": true`：代理在达到上限时截断了回复，Kiro 可能在几秒内补发计费，请稍后再查。
+- HTTP 404：日志中没有此 ID 的请求。它可能不存在、属于其他 Key，或已被日志保留策略删除。
+
+每个 Key 只能读取自己的请求，即使该 Key 已停用、过期或达到上限也可以读取。管理员登录后可用 `GET /admin/api/observe/requests/{id}` 读取任意请求，并看到其账号与各次尝试。
 
 ---
 

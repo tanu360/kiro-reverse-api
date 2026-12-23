@@ -287,10 +287,30 @@ Mặc định Codex tự nén các phiên dài. Để proxy làm việc này, ch
 | `GET`    | `/v1/models`                    | Liệt kê các model khả dụng                    |
 | `GET`    | `/v1/codex/models`              | Danh sách model theo định dạng Codex CLI      |
 | `GET`    | `/v1/stats`                     | Thống kê tổng hợp mức sử dụng proxy           |
+| `GET`    | `/v1/requests/{id}`             | Chi phí của một yêu cầu, tra theo ID yêu cầu (xem [Chi phí của một yêu cầu](#-chi-phí-của-một-yêu-cầu)) |
 | `GET`    | `/metrics`                      | Chỉ số Prometheus, mặc định tắt, cần bearer token (xem [Chỉ số Prometheus](#-chỉ-số-prometheus)) |
 | `GET`    | `/health`                       | Kiểm tra tình trạng hoạt động                 |
 | `GET`    | `/user`                         | Trang người dùng, nơi người giữ API key đăng nhập bằng key tại `/user/login` và xem mức sử dụng của key |
 | `GET`    | `/`                             | Trang quản trị web (SPA nhúng; link trang như `/accounts` mở ứng dụng, link cũ `/admin/*` được chuyển hướng, client không yêu cầu HTML nhận health check) |
+
+### 🧾 Chi phí của một yêu cầu
+
+Client hoặc cổng tính phí như LiteLLM có thể đọc chi phí của từng yêu cầu:
+
+1. Trong **Cài đặt → Header phản hồi**, thêm một header như `X-Request-Id` với giá trị `{request_id}`. Từ đó mọi phản hồi đều mang ID của yêu cầu, chính là Mã truy vết trong nhật ký yêu cầu.
+2. Khi phản hồi kết thúc, gọi `GET /v1/requests/{id}` bằng API key đã gửi yêu cầu:
+
+```bash
+curl http://localhost:8080/v1/requests/req_0123456789abcdef01234567 -H "Authorization: Bearer sk-..."
+```
+
+Kết quả gồm `credits`, `status`, `success`, `model`, `inTokens`, `outTokens`, số token cache, `tries` (số lần thử upstream) và, khi model dự phòng trả lời thay cho model từ chối, `refusedModel`. `credits` là toàn bộ credit Kiro báo cho yêu cầu, gồm các vòng tìm kiếm web, tự động tiếp tục và model đầu tiên đã từ chối.
+
+- `"state": "running"` với HTTP 202: phản hồi chưa kết thúc nên chưa có số liệu.
+- `"state": "done"` với `"creditsPending": true`: proxy đã cắt phản hồi ở một giới hạn, và Kiro vẫn có thể tính phí trong vài giây. Hãy hỏi lại.
+- HTTP 404: không có yêu cầu nào mang ID này trong nhật ký. ID không tồn tại, thuộc về key khác, hoặc đã bị xóa theo thời hạn lưu giữ nhật ký.
+
+Mỗi key chỉ đọc được yêu cầu của chính nó, kể cả khi key đã tắt, hết hạn hoặc chạm giới hạn. `GET /admin/api/observe/requests/{id}` với đăng nhập quản trị đọc được mọi yêu cầu, kèm tài khoản và các lần thử.
 
 ---
 

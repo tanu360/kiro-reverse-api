@@ -422,6 +422,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if endpoint := requestEndpointForPath(path); endpoint != "" {
 		r = withRequestTrace(r, endpoint)
+		defer requestsInProgress.start(responseHeaderVarsFrom(r.Context()))()
 		r = r.WithContext(withRPMPicks(r.Context(), h.pool))
 		var endLease func()
 		r, endLease = withPoolLease(r, h.pool)
@@ -501,6 +502,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		h.handleCodexModels(w, ar)
+	case strings.HasPrefix(path, "/v1/requests/"):
+		h.handleRequestLookup(w, r, strings.TrimPrefix(path, "/v1/requests/"))
 	case path == "/api/event_logging/batch":
 
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -2891,6 +2894,8 @@ func (h *Handler) handleAdminAPI(w http.ResponseWriter, r *http.Request) {
 		h.apiRequestBody(w, strings.TrimSuffix(strings.TrimPrefix(path, "/observe/requests/"), "/body"))
 	case strings.HasPrefix(path, "/observe/requests/") && strings.HasSuffix(path, "/replay") && r.Method == "POST":
 		h.apiReplayRequest(w, r, strings.TrimSuffix(strings.TrimPrefix(path, "/observe/requests/"), "/replay"))
+	case strings.HasPrefix(path, "/observe/requests/") && r.Method == "GET":
+		h.apiRequestLookup(w, strings.TrimPrefix(path, "/observe/requests/"))
 	case path == "/backups" && r.Method == "GET":
 		h.apiBackupsList(w, r)
 	case path == "/backups" && r.Method == "POST":

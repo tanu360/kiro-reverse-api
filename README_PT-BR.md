@@ -287,10 +287,30 @@ Por padrão, o próprio Codex compacta as sessões longas. Para que o proxy faç
 | `GET`    | `/v1/models`                    | Lista os modelos disponíveis                  |
 | `GET`    | `/v1/codex/models`              | Lista de modelos no formato do Codex CLI      |
 | `GET`    | `/v1/stats`                     | Estatísticas agregadas de uso do proxy        |
+| `GET`    | `/v1/requests/{id}`             | Quanto custou uma requisição, pelo ID dela (veja [Custo de uma requisição](#-custo-de-uma-requisição)) |
 | `GET`    | `/metrics`                      | Métricas do Prometheus, desligadas por padrão, com bearer token (veja [Métricas do Prometheus](#-métricas-do-prometheus)) |
 | `GET`    | `/health`                       | Verificação de saúde                          |
 | `GET`    | `/user`                         | Painel do usuário, onde quem tem uma chave de API entra com ela em `/user/login` e consulta o uso dela |
 | `GET`    | `/`                             | Painel de administração web (SPA embutido; links de página como `/accounts` abrem o app, links antigos `/admin/*` redirecionam e um cliente que não pede HTML recebe o health check) |
+
+### 🧾 Custo de uma requisição
+
+Um cliente ou um gateway de cobrança como o LiteLLM pode consultar quanto custou uma única requisição:
+
+1. Em **Configurações → Cabeçalhos de resposta**, adicione um cabeçalho como `X-Request-Id` com o valor `{request_id}`. A partir daí, toda resposta traz o ID da requisição, o ID de rastreio do log de requisições.
+2. Quando a resposta terminar, chame `GET /v1/requests/{id}` com a chave de API que fez a requisição:
+
+```bash
+curl http://localhost:8080/v1/requests/req_0123456789abcdef01234567 -H "Authorization: Bearer sk-..."
+```
+
+A resposta traz `credits`, `status`, `success`, `model`, `inTokens`, `outTokens`, os tokens de cache, `tries` (tentativas no upstream) e, quando o modelo alternativo para recusas respondeu, `refusedModel`. `credits` é tudo o que o Kiro informou para a requisição, somando rodadas de busca na web, continuação automática e o primeiro modelo que recusou.
+
+- `"state": "running"` com HTTP 202: a resposta ainda não terminou, então nada é conhecido.
+- `"state": "done"` com `"creditsPending": true`: o proxy cortou a resposta em um limite, e o Kiro ainda pode cobrá-la em alguns segundos. Consulte de novo.
+- HTTP 404: nenhuma requisição com esse ID está no log. Ela não existe, é de outra chave ou foi removida pela retenção de logs.
+
+Uma chave lê só as próprias requisições, mesmo desativada, expirada ou no limite. `GET /admin/api/observe/requests/{id}`, com login de administrador, lê qualquer requisição, com a conta e as tentativas.
 
 ---
 

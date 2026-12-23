@@ -345,6 +345,9 @@ func open(dir string) (*sql.DB, bool, error) {
 	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_requests_conversation ON requests(conversation_id, ts)`); err != nil {
 		return fail(err)
 	}
+	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_requests_request_id ON requests(request_id)`); err != nil {
+		return fail(err)
+	}
 	//! Partial: only a refused request costs this index a write.
 	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_requests_refused ON requests(ts DESC, id DESC) WHERE stop_reason = 'refusal'`); err != nil {
 		return fail(err)

@@ -2,6 +2,7 @@ import {
   CalculatorIcon,
   ChartColumnIcon,
   CodeIcon,
+  Coins01Icon,
   Globe02Icon,
   KeyRoundIcon,
   Layers01Icon,
@@ -87,6 +88,14 @@ const ENDPOINTS: readonly Endpoint[] = [
     copyKey: "endpoints.copyStats",
     method: "GET",
     path: "/v1/stats",
+  },
+  {
+    id: "request-cost",
+    icon: Coins01Icon,
+    titleKey: "endpoints.requestCost",
+    copyKey: "endpoints.copyRequestCost",
+    method: "GET",
+    path: "/v1/requests/{id}",
   },
 ];
 

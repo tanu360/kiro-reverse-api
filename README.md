@@ -287,10 +287,30 @@ Codex compacts long sessions on its own side by default. To let the proxy do it,
 | `GET`    | `/v1/models`                    | List available models                         |
 | `GET`    | `/v1/codex/models`              | Model list in the Codex CLI format            |
 | `GET`    | `/v1/stats`                     | Aggregate proxy usage statistics              |
+| `GET`    | `/v1/requests/{id}`             | What one request cost, by its request ID (see [Cost of one request](#-cost-of-one-request)) |
 | `GET`    | `/metrics`                      | Prometheus metrics, off by default, with a bearer token (see [Prometheus metrics](#-prometheus-metrics)) |
 | `GET`    | `/health`                       | Health check                                  |
 | `GET`    | `/user`                         | User panel, where an API key's holder signs in with the key on `/user/login` and checks its usage |
 | `GET`    | `/`                             | Web admin panel (embedded SPA; page links such as `/accounts` open the app, old `/admin/*` links redirect, and a client that does not ask for HTML gets the health check) |
+
+### 🧾 Cost of one request
+
+A client or a billing gateway such as LiteLLM can read what a single request cost:
+
+1. In **Settings → Response headers**, add a header such as `X-Request-Id` with the value `{request_id}`. Every reply then carries the request's ID, the Trace ID of the request log.
+2. After the reply ends, call `GET /v1/requests/{id}` with the API key that made the request:
+
+```bash
+curl http://localhost:8080/v1/requests/req_0123456789abcdef01234567 -H "Authorization: Bearer sk-..."
+```
+
+The answer holds `credits`, `status`, `success`, `model`, `inTokens`, `outTokens`, the cache tokens, `tries` (upstream attempts) and, when the refusal fallback answered, `refusedModel`. `credits` is all Kiro reported for the request, over web search rounds, auto-continue and a refused first model.
+
+- `"state": "running"` with HTTP 202: the reply is not finished, so nothing is known yet.
+- `"state": "done"` with `"creditsPending": true`: the proxy cut the reply at a limit, and Kiro may still bill it within a few seconds. Ask again.
+- HTTP 404: no request with this ID is in the log. It is unknown, belongs to another key, or was removed by log retention.
+
+A key reads only its own requests, also when it is turned off, expired or at a limit. `GET /admin/api/observe/requests/{id}` with admin sign-in reads any request, with its account and attempts.
 
 ---
 
