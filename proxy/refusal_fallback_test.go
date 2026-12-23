@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"kiro-proxy/config"
 )
@@ -141,6 +142,17 @@ func TestRefusalStandsWithoutAUsableFallback(t *testing.T) {
 		},
 		"no account serves it": func(t *testing.T, h *Handler, r *http.Request) *http.Request {
 			h.pool.SetModelList("responses-account", []string{"claude-sonnet-4.5"})
+			return r
+		},
+		"its only account is cooling down": func(t *testing.T, h *Handler, r *http.Request) *http.Request {
+			h.pool.SetModelList("responses-account", []string{"claude-sonnet-4.5"})
+			if err := config.AddAccount(config.Account{ID: "fallback-only", Enabled: true, AccessToken: "t", ExpiresAt: time.Now().Add(time.Hour).Unix()}); err != nil {
+				t.Fatal(err)
+			}
+			h.pool.Reload()
+			h.pool.SetModelList("fallback-only", []string{fallbackTestModel})
+			h.pool.RecordQuotaError("fallback-only", time.Hour)
+			t.Cleanup(func() { h.pool.RecordSuccess("fallback-only"); h.pool.SetModelList("fallback-only", nil) })
 			return r
 		},
 		"the key may not use it": func(t *testing.T, _ *Handler, r *http.Request) *http.Request {

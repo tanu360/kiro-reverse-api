@@ -17,7 +17,7 @@ import (
 //!     reasoning keeps its refusal: its first event named the model, and one reply must not mix two.
 //!   - Only once: the second answer stands, refusal or not.
 //!   - Never around a key's limits: a key that may not use the fallback model, or whose accounts
-//!     do not serve it, gets the refusal.
+//!     cannot serve it now, gets the refusal.
 //!   - The reply names the model that answered, and the request log that one and the one that
 //!     refused. The refused try stays in the request's attempts, and its credits are added to
 //!     the request's.
@@ -85,8 +85,8 @@ func (h *Handler) refusalFallbackModel(ctx context.Context, account *config.Acco
 		reason = "it was refused as " + refusal.Category
 	case apiKeyModelRefusal(ctx, model) != "":
 		reason = "the API key may not use it"
-	case !h.pool.AllowedKnowsModel(allowedAccountsFromContext(ctx), model):
-		reason = "no account serves it"
+	case !h.pool.CanServeModel(model, allowedAccountsFromContext(ctx)):
+		reason = "no account can serve it now"
 	case inputTokens >= getContextWindowSize(model):
 		//! The client would get "prompt is too long" for a prompt its own model has room for.
 		reason = "the prompt does not fit it"

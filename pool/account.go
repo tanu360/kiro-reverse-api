@@ -374,6 +374,21 @@ func (p *AccountPool) canServeLocked(acc *config.Account, model string, excluded
 	return p.eligibleLocked(acc, model, excluded, now, allowOverUsage) && !p.rpmLimitedLocked(acc.ID)
 }
 
+// CanServeModel reports whether one of the accounts in allowed (nil is every account) could take
+// a request for model now.
+func (p *AccountPool) CanServeModel(model string, allowed map[string]bool) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	now, allowOverUsage := time.Now(), config.GetAllowOverUsage()
+	for i := range p.accounts {
+		acc := &p.accounts[i]
+		if (allowed == nil || allowed[acc.ID]) && p.canServeLocked(acc, model, nil, now, allowOverUsage) {
+			return true
+		}
+	}
+	return false
+}
+
 // eligibleLocked is canServeLocked without the per-account RPM limit.
 func (p *AccountPool) eligibleLocked(acc *config.Account, model string, excluded map[string]bool, now time.Time, allowOverUsage bool) bool {
 	if excluded != nil && excluded[acc.ID] {
