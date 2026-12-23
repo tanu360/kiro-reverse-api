@@ -841,17 +841,16 @@ func ensureObjectSchema(schema interface{}) interface{} {
 	//! Anthropic rejects oneOf/allOf/anyOf at the schema root ("input_schema does not
 	//! support oneOf, allOf, or anyOf at the top level"); flatten them into properties.
 	flattenTopLevelComposition(cleaned)
-	if _, hasType := cleaned["type"]; !hasType {
-		cleaned["type"] = "object"
-	}
+	//! A tool takes named arguments, so whatever root type the client declared is replaced: Kiro
+	//! answers 400 (TOOL_SCHEMA_INVALID) to null, "", "array" and ["object", "null"].
+	cleaned["type"] = "object"
 	return cleaned
 }
 
 // ! flattenTopLevelComposition lifts oneOf/anyOf/allOf branch properties to the root
 // ! and drops the composition keyword. Nested composition (inside properties) is left
-// ! untouched since Anthropic only forbids it at the top level.
+// ! untouched since Anthropic only forbids it at the top level. The caller sets the root type.
 func flattenTopLevelComposition(m map[string]interface{}) {
-	flattened := false
 	for _, keyword := range []string{"oneOf", "anyOf", "allOf"} {
 		if _, present := m[keyword]; !present {
 			continue
@@ -860,12 +859,6 @@ func flattenTopLevelComposition(m map[string]interface{}) {
 			mergeBranchesIntoRoot(m, branches)
 		}
 		delete(m, keyword)
-		flattened = true
-	}
-	//! Only a schema that actually carried a root composition keyword is forced back to an
-	//! object; every other schema keeps the type it declared, exactly as before.
-	if flattened {
-		m["type"] = "object"
 	}
 }
 

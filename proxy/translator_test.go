@@ -3,6 +3,7 @@ package proxy
 import (
 	"encoding/json"
 	"kiro-proxy/config"
+	"reflect"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -605,23 +606,39 @@ func TestEnsureObjectSchemaLeavesClaudeCodeToolSchemasIntact(t *testing.T) {
 	}
 }
 
-// ! A schema with no root composition keyword keeps whatever type it declared; only a
-// ! flattened schema is forced back to "object".
-func TestEnsureObjectSchemaKeepsDeclaredTypeWithoutComposition(t *testing.T) {
-	got := ensureObjectSchema(map[string]interface{}{
-		"type":       "string",
-		"properties": map[string]interface{}{"a": map[string]interface{}{"type": "string"}},
-	}).(map[string]interface{})
-	if got["type"] != "string" {
-		t.Fatalf("expected declared type preserved, got %#v", got["type"])
-	}
-
-	flattened := ensureObjectSchema(map[string]interface{}{
-		"type":  "string",
-		"oneOf": []interface{}{map[string]interface{}{"properties": map[string]interface{}{"a": map[string]interface{}{"type": "string"}}}},
-	}).(map[string]interface{})
-	if flattened["type"] != "object" {
-		t.Fatalf("expected flattened schema forced to object, got %#v", flattened["type"])
+// Live, Kiro answers 400 to a tool whose schema root is typed null, "", "array" or
+// ["object","null"]; only "object" is taken.
+func TestToolSchemaRootIsAlwaysAnObject(t *testing.T) {
+	branches := []interface{}{map[string]interface{}{"properties": map[string]interface{}{"b": map[string]interface{}{"type": "string"}}}}
+	for name, schema := range map[string]map[string]interface{}{
+		"null":         {"type": nil},
+		"empty":        {"type": ""},
+		"array":        {"type": "array"},
+		"nullable":     {"type": []interface{}{"object", "null"}},
+		"string":       {"type": "string"},
+		"missing":      {},
+		"object":       {"type": "object"},
+		"string oneOf": {"type": "string", "oneOf": branches},
+	} {
+		schema["properties"] = map[string]interface{}{"a": map[string]interface{}{"type": []interface{}{"string", "null"}}}
+		declared := schema["type"]
+		claude, _ := convertClaudeTools([]ClaudeTool{{Name: "run", InputSchema: schema}})
+		openAI := OpenAITool{Type: "function"}
+		openAI.Function.Name, openAI.Function.Parameters = "run", schema
+		chat, _ := convertOpenAITools([]OpenAITool{openAI})
+		for api, tools := range map[string][]KiroToolWrapper{"claude": claude, "openai": chat} {
+			got := tools[0].ToolSpecification.InputSchema.JSON.(map[string]interface{})
+			if got["type"] != "object" {
+				t.Errorf("%s, root type %s: sent %#v", api, name, got["type"])
+			}
+			nested := got["properties"].(map[string]interface{})["a"].(map[string]interface{})
+			if !reflect.DeepEqual(nested["type"], []interface{}{"string", "null"}) {
+				t.Errorf("%s, root type %s: a property's own type became %#v", api, name, nested["type"])
+			}
+		}
+		if !reflect.DeepEqual(schema["type"], declared) {
+			t.Errorf("root type %s: the client's schema was changed", name)
+		}
 	}
 }
 
