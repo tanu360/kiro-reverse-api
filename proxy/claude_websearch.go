@@ -330,7 +330,10 @@ func (h *Handler) searchWebWithFailover(ctx context.Context, model, query string
 		if ctx.Err() != nil {
 			return nil, account, ctx.Err()
 		}
-		//! MCP errors never touch account health: its 403 would otherwise ban an account that chats fine.
+		//! Other MCP errors never touch account health: a 403 would ban an account that chats fine.
+		if isSuspensionError(err) {
+			h.handleAccountFailure(account, err)
+		}
 		lastErr = err
 		logger.Warnf("[WebSearch] %s: search failed: %s", accountEmailForLog(account), proxypool.LogText(err))
 		recordAttemptError(ctx, account, model, 0, err)

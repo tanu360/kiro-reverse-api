@@ -3,6 +3,7 @@ package proxy
 import (
 	"context"
 	"errors"
+	"kiro-proxy/auth"
 	"kiro-proxy/config"
 	"kiro-proxy/logger"
 	"kiro-proxy/pool"
@@ -90,7 +91,7 @@ func isContextCanceledError(err error) bool {
 func isTerminalAccountError(err error) bool {
 	msg := err.Error()
 	return isSuspensionError(err) ||
-		isQuotaErrorMessage(msg) ||
+		isQuotaError(err) ||
 		isOverageErrorMessage(msg) ||
 		isProfileUnavailableErrorMessage(msg) ||
 		isAuthError(err)
@@ -101,6 +102,20 @@ func (rp requestRetryPlan) waitBeforeRetry(ctx context.Context, totalAttempts in
 	if delay > 0 {
 		_ = streamRetryWait(ctx, delay)
 	}
+}
+
+// isQuotaError reports a throttle or spent credits. An answer read whole is judged by its status,
+// as in isAuthError.
+func isQuotaError(err error) bool {
+	var answer *kiroHTTPError
+	if errors.As(err, &answer) {
+		return answer.status == http.StatusTooManyRequests || isUsageQuotaExhaustedMessage(answer.body)
+	}
+	var refresh *auth.RefreshError
+	if errors.As(err, &refresh) {
+		return refresh.Status == http.StatusTooManyRequests
+	}
+	return isQuotaErrorMessage(err.Error())
 }
 
 func isQuotaErrorMessage(msg string) bool {
@@ -144,7 +159,17 @@ func isProfileUnavailableErrorMessage(msg string) bool {
 func isAuthError(err error) bool {
 	var answer *kiroHTTPError
 	if errors.As(err, &answer) {
-		return (answer.status == http.StatusUnauthorized || answer.status == http.StatusForbidden) && !isVersionGateMessage(answer.body)
+		//! An HTML page is a firewall's or a proxy's answer, not Kiro's.
+		return (answer.status == http.StatusUnauthorized || answer.status == http.StatusForbidden) &&
+			!isVersionGateMessage(answer.body) && !auth.IsHTMLBody(answer.body)
+	}
+	var refresh *auth.RefreshError
+	if errors.As(err, &refresh) {
+		return refresh.LoginDead()
+	}
+	//! The token had opened the stream by then, and the text may name a tool like check_unauthorized.
+	if errors.Is(err, errKiroEventStreamUpstream) {
+		return false
 	}
 	return isAuthErrorMessage(err.Error())
 }
@@ -268,7 +293,7 @@ func (h *Handler) handleAccountFailure(account *config.Account, err error) {
 	case isOverageErrorMessage(errMsg):
 		h.disableAccountOverage(account)
 		h.pool.RecordError(account.ID, false)
-	case isQuotaErrorMessage(errMsg):
+	case isQuotaError(err):
 		var quota *upstreamQuotaError
 		switch {
 		case errors.As(err, &quota) && quota.throttled:

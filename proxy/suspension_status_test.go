@@ -165,3 +165,17 @@ func TestSuspensionNeedsKirosReasonPastA403(t *testing.T) {
 		t.Errorf("the log misses a suspension in a stream: %q", text)
 	}
 }
+
+// TestWebSearchReportsASuspension: other MCP errors leave the account alone, this one ends it.
+func TestWebSearchReportsASuspension(t *testing.T) {
+	for body, banned := range map[string]bool{kiroSuspendedBody: true, `{"message":"no web search for this profile"}`: false} {
+		h := &Handler{pool: setupHealTest(t, housekeepingAccount("acc", time.Now().Add(time.Hour).Unix()))}
+		stubMCPWebSearch(t, http.StatusForbidden, body)
+		if _, _, err := h.searchWebWithFailover(t.Context(), "claude-sonnet-4.5", "kiro"); err == nil {
+			t.Fatal("the search worked")
+		}
+		if got := storedHealAccount(t, "acc"); (got.BanStatus == "BANNED") != banned {
+			t.Errorf("%s: ban = %q, want banned=%v", body, got.BanStatus, banned)
+		}
+	}
+}

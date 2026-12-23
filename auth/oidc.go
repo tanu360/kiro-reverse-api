@@ -94,7 +94,7 @@ func refreshOIDCToken(ctx context.Context, refreshToken, clientID, clientSecret,
 
 	if resp.StatusCode != 200 {
 		respBody, _ := io.ReadAll(resp.Body)
-		return "", "", 0, "", fmt.Errorf("refresh failed: %d %s", resp.StatusCode, string(respBody))
+		return "", "", 0, "", &RefreshError{Status: resp.StatusCode, Body: string(respBody)}
 	}
 
 	var result struct {
@@ -134,7 +134,7 @@ func refreshSocialToken(ctx context.Context, refreshToken string, client *http.C
 
 	if resp.StatusCode != 200 {
 		respBody, _ := io.ReadAll(resp.Body)
-		return "", "", 0, "", fmt.Errorf("refresh failed: %d %s", resp.StatusCode, string(respBody))
+		return "", "", 0, "", &RefreshError{Status: resp.StatusCode, Body: string(respBody)}
 	}
 
 	var result struct {

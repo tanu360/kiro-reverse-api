@@ -76,7 +76,9 @@ func refreshStoredAccount(ctx context.Context, account *config.Account, force bo
 	if config.IsAPIKeyAccount(account) || ((!force || rotated) && valid) {
 		return nil
 	}
-	access, refresh, expiry, arn, err := auth.RefreshTokenContext(ctx, account)
+	//! A client that leaves now must not end the call: the endpoint may have replaced the refresh
+	//! token already, and the new one would be lost with the answer. The HTTP client has a timeout.
+	access, refresh, expiry, arn, err := auth.RefreshTokenContext(context.WithoutCancel(ctx), account)
 	if err != nil {
 		return err
 	}

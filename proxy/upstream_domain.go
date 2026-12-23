@@ -100,13 +100,19 @@ func acrossDomains(ctx context.Context, service, awsURL, region string, call fun
 	return nil
 }
 
-// kiroHTTPError is an answer other than 200 to an account or MCP call.
+// kiroHTTPError is an answer of Kiro's other than 200. from names the endpoint of a chat call.
 type kiroHTTPError struct {
 	status int
 	body   string
+	from   string
 }
 
-func (e *kiroHTTPError) Error() string { return fmt.Sprintf("HTTP %d: %s", e.status, e.body) }
+func (e *kiroHTTPError) Error() string {
+	if e.from != "" {
+		return fmt.Sprintf("HTTP %d from %s: %s", e.status, e.from, e.body)
+	}
+	return fmt.Sprintf("HTTP %d: %s", e.status, e.body)
+}
 
 // isHostFailure reports an error that says something about the host a call went to, so the same
 // call can work on the other domain: no answer came, or isHostFailureStatus.

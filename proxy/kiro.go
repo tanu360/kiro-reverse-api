@@ -674,7 +674,7 @@ endpointLoop:
 				errBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxUpstreamErrorBytes))
 				resp.Body.Close()
 				noteKiroVersionGate(string(errBody))
-				lastErr = fmt.Errorf("HTTP %d from %s: %s", resp.StatusCode, epName, string(errBody))
+				lastErr = &kiroHTTPError{status: resp.StatusCode, body: string(errBody), from: epName}
 				//! About the account, not this endpoint or this moment, whatever the status.
 				if isSuspensionAnswer(resp.StatusCode, string(errBody)) {
 					return &suspendedError{message: lastErr.Error()}

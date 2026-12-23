@@ -405,7 +405,8 @@ func (f responsesFailure) is(values ...string) bool {
 // for a throttle and "quota exhausted" for spent credits.
 func (f responsesFailure) proxyError() error {
 	body := f.legacyBody()
-	text := fmt.Sprintf("HTTP %d from %s: %s", f.status, kiroResponsesEndpointName, body)
+	answer := &kiroHTTPError{status: f.status, body: body, from: kiroResponsesEndpointName}
+	text := answer.Error()
 	if f.status == 0 {
 		text = fmt.Sprintf("%s stream error: %s", kiroResponsesEndpointName, body)
 	}
@@ -429,7 +430,7 @@ func (f responsesFailure) proxyError() error {
 		//! compact a long conversation look for a 400.
 		return &upstreamClientError{status: http.StatusBadRequest, message: text}
 	case f.status == http.StatusUnauthorized || f.status == http.StatusForbidden:
-		return errors.New(text)
+		return answer
 	case isClientHTTPStatus(f.status):
 		return &upstreamClientError{status: f.status, message: text}
 	case f.status == 0 && f.is("invalid_request", "not_found", "invalid_function_parameters", "invalid_json",
@@ -439,7 +440,7 @@ func (f responsesFailure) proxyError() error {
 		//! Overloaded or a server fault mid-stream: an upstream hiccup, retried like an event-stream exception.
 		return fmt.Errorf("%w: %s", errKiroEventStreamUpstream, text)
 	}
-	return errors.New(text)
+	return answer
 }
 
 // responsesStreamFailure is an error or response.failed event's error: {type, code, message}.

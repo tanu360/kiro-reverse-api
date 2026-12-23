@@ -86,11 +86,34 @@ func TestAuthErrorIsReadFromTheStatusOfAnAnswer(t *testing.T) {
 		{fmt.Errorf("MCP %w", &kiroHTTPError{status: 400, body: `query "HTTP 403 forbidden" rejected`}), false},
 		{fmt.Errorf("MCP %w", &kiroHTTPError{status: 403, body: "no"}), true},
 		{&kiroHTTPError{status: 403, body: "FEATURE_NOT_SUPPORTED"}, false},
-		{errors.New("HTTP 403 from Kiro IDE: forbidden"), true},
-		{errors.New("refresh failed: 400 invalid_grant"), true},
+		{&kiroHTTPError{status: 403, body: "<html>403 Forbidden</html>"}, false},
+		{&kiroHTTPError{status: 403, body: `{"message":"The bearer token included in the request is invalid."}`, from: "Kiro IDE"}, true},
+		{&kiroHTTPError{status: 500, body: `{"message":"upstream said Unauthorized"}`, from: "Kiro IDE"}, false},
+		{fmt.Errorf("%w: InternalServerException: tool check_unauthorized_access failed", errKiroEventStreamUpstream), false},
+		{responsesStreamFailure(map[string]interface{}{"code": "invalid_value", "message": "unknown tool forbidden_words_check"}), false},
+		{&auth.RefreshError{Status: 400, Body: `{"error":"invalid_grant"}`}, true},
 	} {
 		if got := isAuthError(tc.err); got != tc.want {
 			t.Errorf("isAuthError(%v) = %v, want %v", tc.err, got, tc.want)
+		}
+	}
+}
+
+// Nor do the words "quota" or 429 make an answer with another status a throttle.
+func TestQuotaErrorIsReadFromTheStatusOfAnAnswer(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want bool
+	}{
+		{&kiroHTTPError{status: 500, body: "the quota service failed"}, false},
+		{&auth.RefreshError{Status: 500, Body: `{"requestId":"a-429-b"}`}, false},
+		{&auth.RefreshError{Status: 429, Body: "slow down"}, true},
+		{&kiroHTTPError{status: 429, body: "Too many requests"}, true},
+		{&kiroHTTPError{status: 402, body: `{"reason":"MONTHLY_REQUEST_COUNT"}`}, true},
+		{&upstreamQuotaError{message: "HTTP 429 from Kiro IDE: Too many requests", throttled: true}, true},
+	} {
+		if got := isQuotaError(tc.err); got != tc.want {
+			t.Errorf("isQuotaError(%v) = %v, want %v", tc.err, got, tc.want)
 		}
 	}
 }
@@ -112,7 +135,9 @@ func TestDeadRefreshTokenIsRecordedByEveryRefresh(t *testing.T) {
 			banned bool
 		}{
 			{"invalid_grant", 400, `{"error":"invalid_grant"}`, true},
+			{"bad credentials", 401, `{"message":"Bad credentials"}`, true},
 			{"unauthorized client", 400, `{"error":"invalid_client"}`, false},
+			{"firewall page", 403, "<html><title>403 Forbidden</title></html>", false},
 			{"server error", 503, "down", false},
 		} {
 			t.Run(name+"/"+tc.name, func(t *testing.T) {
@@ -141,18 +166,24 @@ func TestCancelledRowRefreshLeavesTheAccountAlone(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	stubTokenRefresh(t, func(r *http.Request) (*http.Response, error) {
 		cancel()
-		return nil, r.Context().Err()
+		if err := r.Context().Err(); err != nil {
+			return nil, err
+		}
+		//! The old refresh token is dead from here on.
+		return jsonResponse(http.StatusOK, `{"accessToken":"new-access","refreshToken":"new-refresh","expiresIn":3600}`), nil
 	})
+	stubRestTransport(t, func(*http.Request) (*http.Response, error) { return jsonResponse(http.StatusOK, "{}"), nil })
 	account := storedHealAccount(t, "acc")
 
-	if _, _, err := h.refreshAccountNow(ctx, &account); !errors.Is(err, context.Canceled) {
-		t.Fatalf("err = %v, want the cancellation", err)
-	}
+	_, _, _ = h.refreshAccountNow(ctx, &account)
 
 	if got := storedHealAccount(t, "acc"); !got.Enabled || got.BanStatus != "" {
 		t.Fatalf("enabled=%v ban=%q after a cancelled refresh", got.Enabled, got.BanStatus)
 	}
 	if errs := h.poolStatsByID()["acc"].ErrorCount; errs != 0 {
 		t.Fatalf("a cancelled refresh counted %d errors against the account", errs)
+	}
+	if got := storedHealAccount(t, "acc"); got.RefreshToken != "new-refresh" {
+		t.Fatalf("stored refresh token %q: the rotated one was lost with the client", got.RefreshToken)
 	}
 }
