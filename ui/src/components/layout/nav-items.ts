@@ -51,6 +51,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     views: [
       { id: "ok", labelKey: "requests:ok", to: "/requests", status: "success" },
       { id: "fail", labelKey: "requests:fail", to: "/requests", status: "failed" },
+      { id: "refused", labelKey: "requests:refused", to: "/requests", status: "refused" },
     ],
   },
   {
