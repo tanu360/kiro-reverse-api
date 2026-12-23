@@ -45,6 +45,27 @@ func parseAccountWeight(updates map[string]interface{}) (value int, present bool
 	return int(n), true, nil
 }
 
+var errCreditLimitRange = errors.New("creditLimit must be a number of credits, 0 or more")
+
+// parseAccountCreditLimit reads "creditLimit" from a PUT /admin/api/accounts/{id}
+// body: when present it must be a JSON number, 0 (no limit) or more.
+func parseAccountCreditLimit(updates map[string]interface{}) (value float64, present bool, err error) {
+	raw, ok := updates["creditLimit"]
+	if !ok {
+		return 0, false, nil
+	}
+	n, isNumber := raw.(float64)
+	if !isNumber || n < 0 {
+		return 0, true, errCreditLimitRange
+	}
+	return n, true, nil
+}
+
+// writeCreditLimitRange answers 400 credit_limit_range.
+func writeCreditLimitRange(w http.ResponseWriter) {
+	writeAdminError(w, http.StatusBadRequest, codeCreditLimitRange, errCreditLimitRange.Error())
+}
+
 // writeWeightRange answers 400 weight_range.
 func writeWeightRange(w http.ResponseWriter) {
 	writeAdminError(w, http.StatusBadRequest, codeWeightRange, errWeightRange.Error())

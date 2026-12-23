@@ -327,6 +327,7 @@ func TestAdminModelMappingsSaveAndApply(t *testing.T) {
 		t.Fatalf("config.Init: %v", err)
 	}
 	config.SetPassword("admin-password")
+	t.Cleanup(func() { _ = config.UpdateModelMappings(config.DefaultModelMappings()) })
 	h := newHandlerWithoutBackgroundForTest(t)
 
 	body := strings.NewReader(`{"mappings":[{"key":"my-real-life-model","value":"claude-haiku-4.5"}]}`)

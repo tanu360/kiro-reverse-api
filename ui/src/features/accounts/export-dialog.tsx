@@ -6,8 +6,11 @@ import {
   SquareLock02Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { useQuery } from "@tanstack/react-query";
 import { type JSX, memo, useCallback, useId, useMemo, useRef, useState } from "react";
 import { ActionError } from "@/components/shared/action-error";
+import { ChoiceListSkeleton } from "@/components/shared/choice-card";
+import { ErrorState } from "@/components/shared/error-state";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,7 +21,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useSavedFlash } from "@/hooks/use-saved-flash";
 import { announce } from "@/lib/announce";
-import { exportAccounts } from "@/lib/api/accounts";
+import { accountsQuery, exportAccounts } from "@/lib/api/accounts";
 import type { Account, ExportData } from "@/lib/api/types";
 import { copyText } from "@/lib/clipboard";
 import { saveJson } from "@/lib/download";
@@ -29,12 +32,15 @@ import {
   accountStatus,
   buildExportCopy,
   exportFilename,
-  filterAccounts,
+  matchesQuery,
   STATUS_GROUPS,
   type StatusGroup,
   statusGroup,
 } from "./account-model";
 import { useAllowOverUsage } from "./use-allow-over-usage";
+
+const NO_ACCOUNTS: Account[] = [];
+const NOTHING: ReadonlySet<string> = new Set();
 
 type ExportTask = "copy" | "download";
 type QuickGroup = "all" | StatusGroup;
@@ -99,12 +105,10 @@ const ExportRow = memo(function ExportRow({
  * Copy JSON shows a tick for two seconds; a failed request is said in the dialog, with Try again.
  */
 export const ExportDialog = memo(function ExportDialog({
-  accounts,
   open,
   onOpenChange,
   initialSelection,
 }: {
-  accounts: Account[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The ids checked when the dialog opens (the list's selection); every account without it. */
@@ -113,7 +117,12 @@ export const ExportDialog = memo(function ExportDialog({
   const { t, lang } = useT("accounts");
   const { t: tc } = useT();
   const selectAllId = useId();
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  // The pick list needs every account; the page behind it holds only its own rows.
+  const list = useQuery({ ...accountsQuery(), enabled: open });
+  const accounts = list.data ?? NO_ACCOUNTS;
+  // null: every account, once the list is here.
+  const [chosen, setChosen] = useState<Set<string> | null>(null);
+  const selected = chosen ?? NOTHING;
   const [query, setQuery] = useState("");
   // The quick pick pressed last: of two picks with the same accounts (All and Active when every
   // account is active), the one pressed is the one shown pressed.
@@ -136,13 +145,19 @@ export const ExportDialog = memo(function ExportDialog({
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setSelected(new Set(initialSelection ?? accounts.map((account) => account.id)));
+      setChosen(initialSelection ? new Set(initialSelection) : null);
       setQuery("");
       setPick(null);
       setFailure(null);
       copied.clear();
     }
   }
+
+  // A list from an earlier visit may lack the newest accounts, so wait for a refetch under way.
+  if (open && chosen === null && list.data && !list.isFetching) {
+    setChosen(new Set(list.data.map((account) => account.id)));
+  }
+  const loading = list.data === undefined || chosen === null;
 
   // The status of every account, for the quick picks: All, Active, Needs attention, Disabled.
   const allowOverUsage = useAllowOverUsage();
@@ -180,7 +195,7 @@ export const ExportDialog = memo(function ExportDialog({
 
   // The search narrows the list by email or nickname; the selection keeps hidden rows.
   const visible = useMemo(
-    () => (query.trim() ? filterAccounts(accounts, { q: query }, 0) : accounts),
+    () => accounts.filter((account) => matchesQuery(account, query)),
     [accounts, query],
   );
   const visibleSelected = useMemo(
@@ -192,7 +207,7 @@ export const ExportDialog = memo(function ExportDialog({
 
   const toggle = useCallback(
     (id: string) =>
-      setSelected((current) => {
+      setChosen((current) => {
         const next = new Set(current);
         if (next.has(id)) next.delete(id);
         else next.add(id);
@@ -202,7 +217,7 @@ export const ExportDialog = memo(function ExportDialog({
   );
 
   const toggleVisible = () =>
-    setSelected((current) => {
+    setChosen((current) => {
       const next = new Set(current);
       for (const account of visible) {
         if (allVisible) next.delete(account.id);
@@ -404,7 +419,7 @@ export const ExportDialog = memo(function ExportDialog({
                   key={group}
                   onClick={() => {
                     setPick(group);
-                    setSelected(new Set(groupIds(group)));
+                    setChosen(new Set(groupIds(group)));
                   }}
                   type="button"
                 >
@@ -423,9 +438,11 @@ export const ExportDialog = memo(function ExportDialog({
               aria-live="polite"
               className="ms-auto ps-1.5 text-meta text-muted-foreground tabular-nums"
             >
-              {nothingSelected
-                ? t("export.noSelection")
-                : t("export.selected", { count: selectedCount })}
+              {loading
+                ? null
+                : nothingSelected
+                  ? t("export.noSelection")
+                  : t("export.selected", { count: selectedCount })}
             </p>
           </fieldset>
           {/*
@@ -446,7 +463,17 @@ export const ExportDialog = memo(function ExportDialog({
             {/* One name in every state: checked, mixed and unchecked already say which. */}
             {t("export.selectAll")}
           </label>
-          {visible.length > 0 ? (
+          {list.isError && !list.data ? (
+            <ErrorState
+              compact
+              error={list.error}
+              onRetry={() => void list.refetch()}
+              retrying={list.isFetching}
+              title={t("loadError")}
+            />
+          ) : loading ? (
+            <ChoiceListSkeleton description label={tc("state.loading")} />
+          ) : visible.length > 0 ? (
             // Compact rows, so a long pool shows about seven at a time; the list scrolls inside
             // its border.
             <ScrollArea

@@ -128,6 +128,7 @@ type structuredAttempt struct {
 	answer          strings.Builder
 	thinking        strings.Builder
 	toolUses        []KiroToolUse
+	cutCalls        []KiroToolInput
 	followup        *KiroPayload
 	stopReason      string
 	inputTokens     int
@@ -155,6 +156,8 @@ func (a *structuredAttempt) callback() *KiroStreamCallback {
 		cb.OnRedactedThinking = nil
 	}
 	cb.OnToolUse = func(toolUse KiroToolUse) { a.toolUses = append(a.toolUses, toolUse) }
+	cb.OnToolInput = nil
+	cb.OnToolCut = func(call KiroToolInput) { a.cutCalls = append(a.cutCalls, call) }
 	cb.onFollowupPayload = func(payload *KiroPayload) { a.followup = payload }
 	cb.OnStopReason = func(reason string) { a.stopReason = reason }
 	cb.OnCredits = func(credits float64) { a.credits += credits }
@@ -183,9 +186,9 @@ func (a *structuredAttempt) flush() {
 
 // canRetry rules out answers a retry cannot fix: one cut at the output cap would be cut again,
 // and a refusal (the model declined the prompt) would be paid for again and, answered in prose,
-// lose its stop reason.
+// lose its stop reason. An answer that ended inside a tool call ends the same way again.
 func (a *structuredAttempt) canRetry(payload *KiroPayload) bool {
-	if isRefusalStop(a.stopReason) {
+	if isRefusalStop(a.stopReason) || len(a.cutCalls) > 0 {
 		return false
 	}
 	return !isOutputCapStopReason(inferMaxTokensStop(a.stopReason, a.outputTokens, requestedMaxTokens(payload)))
@@ -199,6 +202,11 @@ func finishStructured(callback *KiroStreamCallback, maxTokens int, used *structu
 	if callback.OnToolUse != nil {
 		for _, toolUse := range used.toolUses {
 			callback.OnToolUse(toolUse)
+		}
+	}
+	if callback.OnToolCut != nil {
+		for _, call := range used.cutCalls {
+			callback.OnToolCut(call)
 		}
 	}
 	totalIn, totalOut := 0, 0
@@ -302,6 +310,12 @@ func callKiroStructuredStream(ctx context.Context, account *config.Account, payl
 		cb.OnToolUse = func(toolUse KiroToolUse) {
 			flush()
 			callback.OnToolUse(toolUse)
+		}
+	}
+	if callback.OnToolInput != nil {
+		cb.OnToolInput = func(input KiroToolInput) {
+			flush()
+			callback.OnToolInput(input)
 		}
 	}
 	if callback.OnStopReason != nil {

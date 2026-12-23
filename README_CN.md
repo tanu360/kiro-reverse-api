@@ -66,6 +66,7 @@
 - Anthropic `/v1/messages`，原生工具调用与流式输出，另提供 `/v1/messages/count_tokens`。
 - OpenAI `/v1/chat/completions`，工具调用结构完全对齐。
 - OpenAI `/v1/responses`，支持 `previous_response_id` 链式调用与已存响应回查。
+- Codex 远程压缩：`/v1/responses` 收到 `compaction_trigger` 时返回一个包含对话摘要的 `compaction` 项，并在后续轮次中读回该项。摘要只是编码在该项中，并未加密。
 - `/v1/codex/models` 提供可直接用于 Codex 的模型列表，与标准的 `/v1/models` 并存。
 - 全部端点支持 SSE 流式输出：上游瞬时错误时可在流中切换账号继续；上游无输出时（长时间推理、工具参数尚在缓冲）每 15 秒发送一次保活。
 - Anthropic 的 `web_search` 服务端工具和 OpenAI 的托管 `web_search` 工具通过 Kiro 自带的网络搜索执行：`/v1/messages` 返回搜索结果块，`/v1/responses` 返回 `web_search_call` 项，两个 OpenAI API 都把回答引用的结果标为 `url_citation` 注释。在 `/v1/chat/completions` 上，`web_search_options` 开启的搜索与 `tools: [{"type": "web_search"}]` 相同：`search_context_size` 让每次搜索保留 3 条（`low`）、5 条（`medium`，默认）或 10 条（`high`）结果，`user_location` 交给模型，在与地点有关时写进搜索词，其中其他字段一律忽略。
@@ -73,6 +74,7 @@
 - 结构化输出：OpenAI `response_format`（`json_object`、`json_schema`）、Claude `output_config.format` 与 Responses `text.format` 返回纯 JSON，并按 Schema 校验（见[结构化输出](#-结构化输出)）。
 - Thinking 签名：在 `/v1/messages` 中，思考块会携带 Kiro 返回的 `signature`（流式输出时为 `signature_delta`），`redacted_thinking` 块原样透传。
 - 工具调用还原：Kiro 以标记形式混入回复文本的工具调用会被还原为真正的工具调用（可用 `KIRO_TOOL_MARKUP_RESCUE=off` 关闭）。
+- 三种 API 上的长工具调用都会边生成边推送：参数超过前 256 字节后，其余部分随 Kiro 的输出即时到达。较短的调用、强制 tool choice 以及带托管网页搜索的轮次仍会一次性收到完整调用。
 - 支持请求体解压（gzip/deflate），方便预压缩负载的客户端接入。
 
 ### 🧰 请求处理
@@ -90,8 +92,9 @@
 
 ### 👥 账号池
 
-- 多个 Kiro 账号，支持三种路由模式。**加权**（默认）：按模型粒度轮询，并可为每个账号设置权重（权重为 N 的账号承接约 N 倍的新请求）。**优先级**：每个新请求交给能处理它、且优先级数字最大（0–999）的账号；该账号冷却中、Credits 用尽、被停用或不支持该模型时，由下一个账号接手。账号默认均为 0，只需调高某个账号的数字即可让它优先；数字相同的账号按列表顺序排列。**先重置先用**：每个新请求交给仍有剩余 Credits、且 Credits 最先重置的账号，让重置时会过期的 Credits 先被用掉；同一天重置的账号中，剩余 Credits 最多的优先。没有剩余 Credits 的账号排在最后，仅在允许超额使用时才承接请求。
+- 多个 Kiro 账号，支持四种路由模式。**加权**（默认）：按模型粒度轮询，并可为每个账号设置权重（权重为 N 的账号承接约 N 倍的新请求）。**优先级**：每个新请求交给能处理它、且优先级数字最大（0–999）的账号；该账号冷却中、Credits 用尽、被停用或不支持该模型时，由下一个账号接手。账号默认均为 0，只需调高某个账号的数字即可让它优先；数字相同的账号按列表顺序排列。**先重置先用**：每个新请求交给仍有剩余 Credits、且 Credits 最先重置的账号，让重置时会过期的 Credits 先被用掉；同一天重置的账号中，剩余 Credits 最多的优先。没有剩余 Credits 的账号排在最后，仅在允许超额使用时才承接请求。**最空闲优先**：每个新请求交给按权重折算后正在处理的请求最少的账号，避免长回复堆积在同一个账号上；同样空闲的账号按权重轮流承接，进行中的会话留在原账号上。
 - 会话亲和（「**同一会话固定使用同一账号**」）：会话的后续轮次会回到上一轮应答的账号，该账号已持有提示缓存；新会话仍按路由模式分配。优先级模式下以优先级为先：优先级更高的账号重新空闲后，进行中会话的下一轮就会发往该账号；优先级相同的账号不会接走会话。先重置先用模式下，只有 Credits 更早一天重置的账号才会接走会话的下一轮。关闭后，每个请求都按路由模式重新选择账号。
+- 每个账号的 **Credit 上限**（账号详情）：该账号在 Credits 重置前最多可使用的套餐 Credits。达到上限后，在 Credits 重置或更改上限之前不会再收到请求，即使启用了超额用量也一样。账号显示为**已达 Credit 上限**，不会被禁用或封禁。导出、备份和重新登录都会保留该上限。
 - 可选的单账号每分钟请求上限（1 至 1000）：达到上限的账号会被跳过，所有账号都达到上限时，客户端收到 HTTP 429。没有到达 Kiro 的尝试（代理或连接失败）不计入上限。账号页实时显示每个账号的每分钟请求数与今日请求数。
 - Credits 预测：根据每个账号最近 7 天的 Credits 消耗，详情中显示按此速度 Credits 何时用尽、重置时还会剩多少未用。账号列表会标出在 Credits 重置前就会用尽的账号。
 - **自动恢复**（默认开启）：没有账号可用时，代理会解除由它自己施加的鉴权封禁与错误冷却并重试；两次恢复至少间隔 5 分钟，连续 5 次恢复后仍没有成功的请求就停止（两项均可调整）。Kiro 的封停（"locked your account" 的 403 也算作封停）、你手动停用的账号以及额度冷却永远不会被解除。
@@ -108,9 +111,9 @@
 ### 🛡 管理面板
 
 - React 单页应用内嵌于二进制文件，无需另行部署 Web 服务。
-- 实时更新的概览仪表盘：四张 KPI 卡片（账号、套餐 Credits，以及最近一小时的请求与失败），以堆叠柱状图展示最近 1 小时、6 小时、24 小时或全部时间的流量趋势，需要处理的账号列表，各账号流量，模型分布环形图，以及最活跃的账号。「**套餐 Credits**」卡片把 Kiro Credits 用量分为经由本代理使用的部分与在代理之外使用的部分。
-- 账号页支持带计数的状态标签页、筛选（套餐、认证、区域、启用、标签）、按邮箱、昵称、备注与标签搜索、排序、批量操作、详情视图、连接测试、实时的每分钟请求数与今日请求数、重复账号检查与导出。
-- 请求日志支持带计数的状态标签页、搜索（也会匹配完整的 API Key）、排序、含错误分类的详情视图、追踪 ID 与每次上游尝试的时间线（账号、端点、耗时、结果、故障转移）、脱敏 API Key，以及基于 SQLite 的历史记录。日志在每行的模型下方标出发起调用的客户端：Claude Code、Codex、opencode、Cline、Roo Code 或 Kilo Code，都不是时显示 Anthropic API、OpenAI API 或 OpenAI Responses。代理根据 User-Agent 和几个客户端请求头识别客户端，从不保存 User-Agent 本身。Token 显示为一根条形，分为输入、缓存与输出三段。请求详情可打开所属对话（按顺序列出各轮、每轮所用账号、故障转移和合计），并把日志筛选到该对话；「**重放**」可用你选择的账号和模型再次运行一条已记录的请求（参见 [对话与重放](#-对话与重放)）。
+- 实时更新的概览仪表盘：四张 KPI 卡片（账号、套餐 Credits，以及最近一小时的请求与失败），以堆叠柱状图展示最近 1 小时、6 小时、24 小时或全部时间的流量趋势，需要处理的账号列表，各账号流量，模型分布环形图，以及最活跃的账号。「**套餐 Credits**」卡片把 Kiro Credits 用量分为经由本代理使用的部分与在代理之外使用的部分。点击图表图例中的某个系列可隐藏或显示它，纵轴会按剩余数据重新缩放。
+- 账号页支持带计数的状态标签页、筛选（套餐、认证、区域、启用、标签）、按邮箱、昵称、备注与标签搜索、排序、批量操作（本页或全部符合条件的账号）、详情视图、连接测试、实时的每分钟请求数与今日请求数、重复账号检查与导出。详情视图还显示账号的历史**缓存命中**率（按 Token 加权）；Kiro 未报告缓存数量时为估算值。列表由服务器筛选、排序和分页，数千个账号也能保持流畅。
+- 请求日志支持带计数的状态标签页、搜索（也会匹配完整的 API Key）、排序、含错误分类的详情视图、追踪 ID 与每次上游尝试的时间线（账号、端点、耗时、结果、故障转移）、脱敏 API Key，以及基于 SQLite 的历史记录。日志在每行的模型下方标出发起调用的客户端：Claude Code、Codex、opencode、Cline、Roo Code 或 Kilo Code，都不是时显示 Anthropic API、OpenAI API 或 OpenAI Responses。代理根据 User-Agent 和几个客户端请求头识别客户端，从不保存 User-Agent 本身。详情会显示回复停止的原因、客户端请求的推理强度以及实际发送给 Kiro 的级别；「**已拒绝**」标签页列出被模型拒绝的回复。Token 显示为一根条形，分为输入、缓存与输出三段。请求详情可打开所属对话（按顺序列出各轮、每轮所用账号、故障转移和合计），并把日志筛选到该对话；「**重放**」可用你选择的账号和模型再次运行一条已记录的请求（参见 [对话与重放](#-对话与重放)）。
 - 接口页管理客户端 API Key（可自定义 Key 值、启用/禁用、按 Key 设置 Token、Credits 与调用次数限额、每分钟请求数、过期时间、允许的模型、按账号或标签绑定账号、按 Key 设置路由模式、重新生成、重置用量），显示每个 Key 的限额使用情况（用到 75% 起显示为琥珀色，限额用完后显示为红色），提供「**各 API Key 用量**」图表，以及语法高亮的接入示例生成器：为 Anthropic Messages、OpenAI Chat Completions 与 OpenAI Responses 接口生成 curl、Python、Node.js、Go、Java、PHP 与 C# 请求代码（官方 SDK 或纯 HTTP，可选流式）及示例响应，另含 Claude Code 与 Codex 配置。
 - 设置页涵盖用量与后台刷新、账号路由（路由模式、会话亲和、单账号限额）、自动续写、工具历史、图片缩放、自动恢复、Thinking、模型映射、System Prompt 过滤、流完整性、Kiro 端点、公开链接、上游域名与区域、出站代理、代理池、响应头、告警、服务器日志、管理员密码、两步验证登录、Prometheus 指标、日志保留与重置统计；备份页支持定时备份、上传与一键恢复。
 - Credits 不足、账号被封禁或没有账号可处理请求时，通过 Webhook、Telegram、Discord、Slack 或飞书 / Lark 发送告警，并可选每日用量摘要（见[告警](#-告警)）。
@@ -267,6 +270,8 @@ Claude Code 和 Codex 在免费账号上无需设置即可使用：默认模型�
 
 使用 Codex 时，请把 `/v1/codex/models` 保存为文件，并在 `~/.codex/config.toml` 中把 `model_catalog_json` 设为该文件的路径；否则 Codex 没有 `apply_patch` 工具。
 
+Codex 默认在本地压缩长会话。如需由代理完成（自动压缩和 `/compact`），请在 `~/.codex/config.toml` 的 provider 中加入 `capabilities = { remote_compaction = "v2" }`（需要 Codex 0.162 或更新版本）。
+
 ### 📌 端点速查
 
 | 方法     | 路径                            | 说明                                          |
@@ -297,7 +302,7 @@ Claude Code 和 Codex 在免费账号上无需设置即可使用：默认模型�
 - Token、Credit 或调用次数限额为 `0` 表示该维度不限制。
 - **调用次数限额**只统计成功的调用；失败的请求、`/v1/models` 与 `count_tokens` 不计入。次数用完的 Key 会收到 HTTP 429，直到你提高限额或重置用量。
 - 在「**账号 → 仅限所选账号**」中可将 Key 绑定到部分账号，可逐个选择，也可按标签选择：带有该 Key 任一标签的账号都会加入，之后才打上标签的账号也一样。该 Key 的请求只使用这些账号，绝不会转到其他账号（这些账号都不可用时返回 HTTP 503；Key 的标签没有匹配到任何账号时，错误信息会单独说明），其模型列表也只显示这些账号支持的模型。
-- 「**路由模式**」可为 Key 在其账号范围内单独设置路由模式（加权、优先级或先重置先用），或跟随「**设置**」。冷却、封禁、模型检查与单账号限额照常生效。拥有自己账号范围或路由模式的 Key 会单独记录会话绑定，其他 Key 发送同一会话时不会把它挪走。
+- 「**路由模式**」可为 Key 在其账号范围内单独设置路由模式（加权、优先级、先重置先用或最空闲优先），或跟随「**设置**」。冷却、封禁、模型检查与单账号限额照常生效。拥有自己账号范围或路由模式的 Key 会单独记录会话绑定，其他 Key 发送同一会话时不会把它挪走。
 - 「**每分钟请求数**」限制 Key 在滑动的一分钟内可发起的请求数（`0` 表示不限）。每个发往 `/v1/messages`、`/v1/chat/completions` 与 `/v1/responses` 的请求都计入，失败的也算；`/v1/models` 与 `count_tokens` 不计入。超过上限时客户端收到 HTTP 429，`Retry-After` 为距离可再次发起请求的秒数，与单账号限额一致。
 - 「**过期时间**」让 Key 在你按本地时间选定的时刻停止工作（以 Unix 时间保存）。此后其客户端收到 HTTP 401 `API key expired at … UTC`，正在流式输出的响应仍会完成，接口页将该 Key 显示为「**已过期**」。清空时间即可让 Key 恢复使用。
 - 「**允许的模型**」把 Key 限制在部分模型上。检查的是请求经 Thinking 后缀与模型映射处理后实际使用的模型（不区分大小写），而不是客户端发送的名称：`claude-haiku-4-5`、`claude-haiku-4.5-thinking` 以及指向 `claude-haiku-4.5` 的映射都算作 `claude-haiku-4.5`，任何别名都无法访问列表之外的模型。其他模型返回 HTTP 403（Anthropic 接口为 `permission_error`，OpenAI 接口的 code 为 `model_not_allowed`），`/v1/models` 也只列出允许的模型。
@@ -432,7 +437,7 @@ Kiro 没有 JSON 模式，因此代理会要求模型输出 JSON，去掉代码�
 | `kiro_request_duration_seconds` | histogram | `endpoint`、`outcome` |
 | `kiro_upstream_errors_total` | counter | `category`（请求日志的错误类型）、`account` |
 | `kiro_account_state`、`kiro_accounts` | gauge | `account`、`state`（active、cooldown、over_limit、banned、disabled） |
-| `kiro_account_usage_ratio` | gauge | `account` |
+| `kiro_account_usage_ratio`、`kiro_account_requests_in_flight` | gauge | `account` |
 | `kiro_proxy_state`、`kiro_proxy_failures`、`kiro_proxy_latency_seconds`、`kiro_proxies` | gauge | `proxy`、`kind`（pool、detected）、`state` |
 | `kiro_build_info`、`kiro_uptime_seconds` | gauge | `version` |
 

@@ -423,6 +423,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if endpoint := requestEndpointForPath(path); endpoint != "" {
 		r = withRequestTrace(r, endpoint)
 		r = r.WithContext(withRPMPicks(r.Context(), h.pool))
+		var endLease func()
+		r, endLease = withPoolLease(r, h.pool)
+		defer endLease()
 	}
 
 	controller := http.NewResponseController(w)
@@ -1105,6 +1108,7 @@ func (h *Handler) handleClaudeMessagesInternal(w http.ResponseWriter, r *http.Re
 	kiroPayload := ClaudeToKiro(&req, thinking)
 	kiroPayload.StopSequences = req.StopSequences
 	h.applyReasoningEffort(kiroPayload, req.Model, claudeOutputEffort(&req))
+	noteRequestEffort(r.Context(), claudeOutputEffort(&req), kiroPayload)
 	applyClaudeThinkingBudget(kiroPayload, req.Thinking)
 	h.applyThinkingInstruction(kiroPayload)
 	attachStructuredOutput(kiroPayload, claudeStructuredOutputSpec(&req), req.Stream)
@@ -1389,6 +1393,43 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 				}
 			}
 
+			var openTool openToolCall
+			var toolBlockIndex int
+			sendToolInput := func(input KiroToolInput) {
+				if openTool.begin(input) {
+					processClaudeText("", false, true)
+					ensureMessageStart()
+					closeActiveBlock()
+					toolBlockIndex = nextContentIndex
+					nextContentIndex++
+					h.sendSSE(w, flusher, "content_block_start", map[string]interface{}{
+						"type":  "content_block_start",
+						"index": toolBlockIndex,
+						"content_block": map[string]interface{}{
+							"type":  "tool_use",
+							"id":    input.ToolUseID,
+							"name":  input.Name,
+							"input": map[string]interface{}{},
+						},
+					})
+				}
+				h.sendSSE(w, flusher, "content_block_delta", map[string]interface{}{
+					"type":  "content_block_delta",
+					"index": toolBlockIndex,
+					"delta": map[string]interface{}{
+						"type":         "input_json_delta",
+						"partial_json": input.Fragment,
+					},
+				})
+			}
+			closeToolBlock := func() {
+				openTool.end()
+				h.sendSSE(w, flusher, "content_block_stop", map[string]interface{}{
+					"type":  "content_block_stop",
+					"index": toolBlockIndex,
+				})
+			}
+
 			callback := &KiroStreamCallback{
 				//! Kiro can stay silent for minutes once it accepts a turn (silent reasoning); committing
 				//! now gives the client message_start and pings meanwhile instead of not even headers.
@@ -1404,40 +1445,19 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 					}
 					processClaudeText(text, isThinking, false)
 				},
+				OnToolInput: sendToolInput,
 				OnToolUse: func(tu KiroToolUse) {
-					processClaudeText("", false, true)
 					toolUses = append(toolUses, tu)
-					ensureMessageStart()
-					closeActiveBlock()
-
-					idx := nextContentIndex
-					nextContentIndex++
-
-					h.sendSSE(w, flusher, "content_block_start", map[string]interface{}{
-						"type":  "content_block_start",
-						"index": idx,
-						"content_block": map[string]interface{}{
-							"type":  "tool_use",
-							"id":    tu.ToolUseID,
-							"name":  tu.Name,
-							"input": map[string]interface{}{},
-						},
-					})
-
-					inputJSON, _ := json.Marshal(tu.Input)
-					h.sendSSE(w, flusher, "content_block_delta", map[string]interface{}{
-						"type":  "content_block_delta",
-						"index": idx,
-						"delta": map[string]interface{}{
-							"type":         "input_json_delta",
-							"partial_json": string(inputJSON),
-						},
-					})
-
-					h.sendSSE(w, flusher, "content_block_stop", map[string]interface{}{
-						"type":  "content_block_stop",
-						"index": idx,
-					})
+					if openTool.id != tu.ToolUseID || openTool.id == "" {
+						inputJSON, _ := json.Marshal(tu.Input)
+						sendToolInput(KiroToolInput{ToolUseID: tu.ToolUseID, Name: tu.Name, Fragment: string(inputJSON)})
+					}
+					closeToolBlock()
+				},
+				OnToolCut: func(call KiroToolInput) {
+					if openTool.cutShort(call) {
+						closeToolBlock()
+					}
 				},
 				OnComplete: func(inTok, outTok int) {
 					inputTokens = inTok
@@ -1524,7 +1544,7 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 			if !thinking {
 				thinkingOutput = ""
 			}
-			estimatedOutputTokens := estimateClaudeOutputTokens(outputContent, thinkingOutput, toolUses)
+			estimatedOutputTokens := estimateClaudeOutputTokens(outputContent, thinkingOutput, toolUses) + openTool.cutOutput
 			inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), cut, inputTokens, outputTokens, estimatedInputTokens, realInputTokens, estimatedOutputTokens)
 			//! The log and the API key count the prompt message_delta reports with message_start's split.
 			inputTokens = reportedClaudeInputTokens(inputTokens, cacheUsage)
@@ -1537,7 +1557,7 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 			h.pool.RecordOutcome(account.ID, true, inputTokens+outputTokens, credits)
 			h.promptCache.Update(account.ID, cacheProfile)
 
-			stopReason := mapClaudeStopReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), len(toolUses))
+			stopReason := mapClaudeStopReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), openTool.finished(len(toolUses)))
 
 			ensureMessageStart()
 			h.sendSSE(w, flusher, "message_delta", map[string]interface{}{
@@ -1690,6 +1710,7 @@ func (h *Handler) handleClaudeNonStream(w http.ResponseWriter, r *http.Request, 
 			// reasoning since the last signature.
 			var signedThinking []ClaudeContentBlock
 			var openThinking string
+			var openTool openToolCall
 
 			callback := &KiroStreamCallback{
 				OnText: func(text string, isThinking bool) {
@@ -1703,6 +1724,7 @@ func (h *Handler) handleClaudeNonStream(w http.ResponseWriter, r *http.Request, 
 				OnToolUse: func(tu KiroToolUse) {
 					toolUses = append(toolUses, tu)
 				},
+				OnToolCut: func(call KiroToolInput) { openTool.cutShort(call) },
 				OnComplete: func(inTok, outTok int) {
 					inputTokens = inTok
 					outputTokens = outTok
@@ -1763,7 +1785,7 @@ func (h *Handler) handleClaudeNonStream(w http.ResponseWriter, r *http.Request, 
 				rawThinkingContent = ""
 			}
 
-			estimatedOutputTokens := estimateClaudeOutputTokens(finalContent, rawThinkingContent, toolUses)
+			estimatedOutputTokens := estimateClaudeOutputTokens(finalContent, rawThinkingContent, toolUses) + openTool.cutOutput
 			inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), cut, inputTokens, outputTokens, estimatedInputTokens, realInputTokens, estimatedOutputTokens)
 			//! Without a message_start sent before Kiro counted, the split is computed against
 			//! Kiro's count, as the OpenAI handlers compute theirs, so the usage adds up to it.
@@ -1801,7 +1823,7 @@ func (h *Handler) handleClaudeNonStream(w http.ResponseWriter, r *http.Request, 
 			resp := KiroToClaudeResponse(finalContent, responseThinkingContent, includeEmptyThinkingBlock, toolUses, inputTokens, outputTokens, model)
 			resp.Content = applyClaudeThinkingExtras(resp.Content, thinkingSignature, redactedThinking)
 			resp.Content = splitSignedThinking(resp.Content, signedThinking)
-			resp.StopReason = mapClaudeStopReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), len(toolUses))
+			resp.StopReason = mapClaudeStopReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), openTool.finished(len(toolUses)))
 			resp.StopSequence = claudeStopSequence(resp.StopReason, stopSequence)
 			resp.StopDetails = claudeStopDetails(resp.StopReason, refusal)
 			resp.Usage.InputTokens = billedClaudeInputTokens(inputTokens, cacheUsage)
@@ -1940,6 +1962,7 @@ func (h *Handler) handleOpenAIChat(w http.ResponseWriter, r *http.Request) {
 	kiroPayload := OpenAIToKiro(&req, thinking)
 	kiroPayload.StopSequences, _ = openAIStopSequences(req.Stop)
 	h.applyReasoningEffort(kiroPayload, req.Model, req.ReasoningEffort)
+	noteRequestEffort(r.Context(), req.ReasoningEffort, kiroPayload)
 	h.applyThinkingInstruction(kiroPayload)
 	attachStructuredOutput(kiroPayload, chatStructuredOutputSpec(&req), req.Stream)
 
@@ -2186,6 +2209,17 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 				}
 			}
 
+			var openTool openToolCall
+			sendToolInput := func(input KiroToolInput) {
+				if openTool.begin(input) {
+					processText("", false, true)
+					sendDelta(chatToolCallDelta(payload, toolCallIndex, input))
+					toolCallIndex++
+					return
+				}
+				sendDelta(chatToolArgumentsDelta(payload, toolCallIndex-1, input.Fragment))
+			}
+
 			callback := &KiroStreamCallback{
 				OnText: func(text string, isThinking bool) {
 					if text == "" {
@@ -2198,34 +2232,21 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 					}
 					processText(text, isThinking, false)
 				},
+				OnToolInput: sendToolInput,
 				OnToolUse: func(tu KiroToolUse) {
-					processText("", false, true)
-
 					args, _ := json.Marshal(tu.Input)
+					if openTool.id != tu.ToolUseID || openTool.id == "" {
+						sendToolInput(KiroToolInput{ToolUseID: tu.ToolUseID, Name: tu.Name, Fragment: string(args)})
+					}
+					openTool.end()
 					tc := ToolCall{ID: tu.ToolUseID, Type: "function"}
 					tc.Function.Name = tu.Name
 					tc.Function.Arguments = string(args)
 					toolCalls = append(toolCalls, tc)
-
-					chunk := map[string]interface{}{
-						"id":      chatID,
-						"object":  "chat.completion.chunk",
-						"created": time.Now().Unix(),
-						"model":   model,
-						"choices": []map[string]interface{}{{
-							"index":         0,
-							"delta":         chatToolCallDelta(payload, toolCallIndex, tu, string(args)),
-							"finish_reason": nil,
-						}},
-					}
-					toolCallIndex++
-					if !responseStarted {
-						withAssistantRole(chunk)
-					}
-					data, _ := json.Marshal(chunk)
-					fmt.Fprintf(w, "data: %s\n\n", string(data))
-					flusher.Flush()
-					responseStarted = true
+				},
+				OnToolCut: func(call KiroToolInput) {
+					openTool.cutShort(call)
+					openTool.end()
 				},
 				OnComplete: func(inTok, outTok int) {
 					inputTokens = inTok
@@ -2301,6 +2322,7 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 				estimatedOutputTokens += estimateApproxTokens(tc.Function.Name)
 				estimatedOutputTokens += estimateApproxTokens(tc.Function.Arguments)
 			}
+			estimatedOutputTokens += openTool.cutOutput
 			inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), cut, inputTokens, outputTokens, searches.promptEstimate(estimatedInputTokens), realInputTokens, estimatedOutputTokens)
 			inputTokens, outputTokens = searches.total(inputTokens, outputTokens)
 
@@ -2312,7 +2334,7 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 			h.rememberAccount(r.Context(), payload, account)
 			h.pool.RecordOutcome(account.ID, true, inputTokens+outputTokens, credits)
 
-			finishReason := chatFinishReason(payload, mapOpenAIFinishReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), len(toolCalls)))
+			finishReason := chatFinishReason(payload, mapOpenAIFinishReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), openTool.finished(len(toolCalls))))
 
 			if annotations := chatURLAnnotations(searchCitations(streamedContent.String(), searches.searches)); len(annotations) > 0 {
 				//! The cited search results, as OpenAI's search models stream them: in a delta after the text.
@@ -2415,6 +2437,7 @@ func (h *Handler) handleOpenAINonStream(w http.ResponseWriter, r *http.Request, 
 			var cut outputCut
 			var upstreamStopReason string
 			var refusal kiroRefusal
+			var openTool openToolCall
 
 			callback := &KiroStreamCallback{
 				OnText: func(text string, isThinking bool) {
@@ -2425,6 +2448,7 @@ func (h *Handler) handleOpenAINonStream(w http.ResponseWriter, r *http.Request, 
 					}
 				},
 				OnToolUse:  func(tu KiroToolUse) { toolUses = append(toolUses, tu) },
+				OnToolCut:  func(call KiroToolInput) { openTool.cutShort(call) },
 				OnComplete: func(inTok, outTok int) { inputTokens = inTok; outputTokens = outTok },
 				OnCredits:  func(c float64) { credits = c },
 				OnContextUsage: func(pct float64) {
@@ -2469,7 +2493,7 @@ func (h *Handler) handleOpenAINonStream(w http.ResponseWriter, r *http.Request, 
 				reasoningContent = ""
 			}
 
-			estimatedOutputTokens := estimateOpenAIOutputTokens(finalContent, reasoningContent, toolUses)
+			estimatedOutputTokens := estimateOpenAIOutputTokens(finalContent, reasoningContent, toolUses) + openTool.cutOutput
 			inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), cut, inputTokens, outputTokens, searches.promptEstimate(estimatedInputTokens), realInputTokens, estimatedOutputTokens)
 			inputTokens, outputTokens = searches.total(inputTokens, outputTokens)
 
@@ -2489,7 +2513,7 @@ func (h *Handler) handleOpenAINonStream(w http.ResponseWriter, r *http.Request, 
 			resp := KiroToOpenAIResponseWithReasoning(finalContent, reasoningContent, toolUses, inputTokens, outputTokens, model, thinkingFormat)
 			resp["usage"] = buildOpenAIUsage(inputTokens, outputTokens, cacheDetails, reasoningTokenCount(reasoningContent, outputTokens))
 			if choices, ok := resp["choices"].([]map[string]interface{}); ok && len(choices) > 0 {
-				choices[0]["finish_reason"] = chatFinishReason(payload, mapOpenAIFinishReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), len(toolUses)))
+				choices[0]["finish_reason"] = chatFinishReason(payload, mapOpenAIFinishReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), openTool.finished(len(toolUses))))
 				if message, ok := choices[0]["message"].(map[string]interface{}); ok {
 					withLegacyFunctionCall(payload, message)
 					if refused && refusal.Explanation != "" {
@@ -2649,12 +2673,18 @@ func (h *Handler) handleAdminAPI(w http.ResponseWriter, r *http.Request) {
 		h.apiGetAccounts(w, r)
 	case path == "/accounts" && r.Method == "POST":
 		h.apiAddAccount(w, r)
+	case path == "/accounts/page" && r.Method == "GET":
+		h.apiAccountsPage(w, r)
+	case path == "/accounts/refs" && r.Method == "GET":
+		h.apiAccountRefs(w, r)
 	case path == "/accounts/batch" && r.Method == "POST":
 		h.apiBatchAccounts(w, r)
 	case path == "/accounts/duplicates" && r.Method == "GET":
 		h.apiListDuplicateAccounts(w, r)
 	case path == "/accounts/forecast" && r.Method == "GET":
 		h.apiAccountForecast(w, r)
+	case path == "/accounts/cache-usage" && r.Method == "GET":
+		h.apiAccountCacheUsage(w, r)
 	case path == "/models" && r.Method == "GET":
 		h.apiListModels(w, r)
 	case path == "/accounts/duplicates/merge" && r.Method == "POST":
@@ -2700,6 +2730,8 @@ func (h *Handler) handleAdminAPI(w http.ResponseWriter, r *http.Request) {
 		h.apiConfirmRelogin(w, r, strings.TrimSuffix(strings.TrimPrefix(path, "/accounts/"), "/relogin/confirm"))
 	case strings.HasPrefix(path, "/accounts/") && strings.HasSuffix(path, "/relogin/discard") && r.Method == "POST":
 		h.apiDiscardRelogin(w, r, strings.TrimSuffix(strings.TrimPrefix(path, "/accounts/"), "/relogin/discard"))
+	case strings.HasPrefix(path, "/accounts/") && r.Method == "GET":
+		h.apiGetAccount(w, r, strings.TrimPrefix(path, "/accounts/"))
 	case strings.HasPrefix(path, "/accounts/") && r.Method == "DELETE":
 		h.apiDeleteAccount(w, r, strings.TrimPrefix(path, "/accounts/"))
 	case strings.HasPrefix(path, "/accounts/") && r.Method == "PUT":
@@ -2857,71 +2889,70 @@ func (h *Handler) handleAdminAPI(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) apiGetAccounts(w http.ResponseWriter, _ *http.Request) {
 	accounts := config.GetAccounts()
-	poolAccounts := h.pool.GetAllAccounts()
-
-	statsMap := make(map[string]config.Account)
-	for _, a := range poolAccounts {
-		statsMap[a.ID] = a
-	}
-
+	poolAccounts := h.poolAccountsByID()
 	result := make([]map[string]interface{}, len(accounts))
 	for i, a := range accounts {
-		stats := accountStats(statsMap, a)
-
-		result[i] = map[string]interface{}{
-			"id":                a.ID,
-			"email":             a.Email,
-			"userId":            a.UserId,
-			"nickname":          a.Nickname,
-			"notes":             a.Notes,
-			"tags":              tagsOrEmpty(a.Tags),
-			"authMethod":        a.AuthMethod,
-			"provider":          a.Provider,
-			"region":            a.Region,
-			"profileArn":        a.ProfileArn,
-			"profileArnPinned":  a.ProfileArnPinned,
-			"activeRegion":      kiroRegionForProfile(&a, ""),
-			"enabled":           a.Enabled,
-			"silent":            a.Silent,
-			"silentReason":      a.SilentReason,
-			"silentTime":        a.SilentTime,
-			"banStatus":         a.BanStatus,
-			"banReason":         a.BanReason,
-			"banTime":           a.BanTime,
-			"expiresAt":         a.ExpiresAt,
-			"hasToken":          a.AccessToken != "",
-			"machineId":         a.MachineId,
-			"weight":            a.Weight,
-			"priority":          a.Priority,
-			"overageStatus":     a.OverageStatus,
-			"overageCapability": a.OverageCapability,
-			"overageCap":        a.OverageCap,
-			"overageRate":       a.OverageRate,
-			"currentOverages":   a.CurrentOverages,
-			"overageCheckedAt":  a.OverageCheckedAt,
-			"proxyURL":          maskProxyURL(a.ProxyURL),
-			"subscriptionType":  a.SubscriptionType,
-			"subscriptionTitle": a.SubscriptionTitle,
-			"daysRemaining":     a.DaysRemaining,
-			"usageCurrent":      a.UsageCurrent,
-			"usageLimit":        a.UsageLimit,
-			"usagePercent":      a.UsagePercent,
-			"nextResetDate":     a.NextResetDate,
-			"nextResetAt":       a.NextResetAt,
-			"lastRefresh":       a.LastRefresh,
-			"trialUsageCurrent": a.TrialUsageCurrent,
-			"trialUsageLimit":   a.TrialUsageLimit,
-			"trialUsagePercent": a.TrialUsagePercent,
-			"trialStatus":       a.TrialStatus,
-			"trialExpiresAt":    a.TrialExpiresAt,
-			"requestCount":      stats.RequestCount,
-			"errorCount":        stats.ErrorCount,
-			"totalTokens":       stats.TotalTokens,
-			"totalCredits":      stats.TotalCredits,
-			"lastUsed":          stats.LastUsed,
-		}
+		result[i] = h.accountListItem(a, accountStats(poolAccounts, a))
 	}
 	json.NewEncoder(w).Encode(result)
+}
+
+// accountListItem is an account as the admin API shows it, without its secrets.
+func (h *Handler) accountListItem(a, stats config.Account) map[string]interface{} {
+	return map[string]interface{}{
+		"id":                a.ID,
+		"email":             a.Email,
+		"userId":            a.UserId,
+		"nickname":          a.Nickname,
+		"notes":             a.Notes,
+		"tags":              tagsOrEmpty(a.Tags),
+		"authMethod":        a.AuthMethod,
+		"provider":          a.Provider,
+		"region":            a.Region,
+		"profileArn":        a.ProfileArn,
+		"profileArnPinned":  a.ProfileArnPinned,
+		"activeRegion":      kiroRegionForProfile(&a, ""),
+		"enabled":           a.Enabled,
+		"silent":            a.Silent,
+		"silentReason":      a.SilentReason,
+		"silentTime":        a.SilentTime,
+		"banStatus":         a.BanStatus,
+		"banReason":         a.BanReason,
+		"banTime":           a.BanTime,
+		"expiresAt":         a.ExpiresAt,
+		"hasToken":          a.AccessToken != "",
+		"machineId":         a.MachineId,
+		"weight":            a.Weight,
+		"priority":          a.Priority,
+		"creditLimit":       a.CreditLimit,
+		"creditLimitHit":    h.pool.CreditLimitReached(a),
+		"overageStatus":     a.OverageStatus,
+		"overageCapability": a.OverageCapability,
+		"overageCap":        a.OverageCap,
+		"overageRate":       a.OverageRate,
+		"currentOverages":   a.CurrentOverages,
+		"overageCheckedAt":  a.OverageCheckedAt,
+		"proxyURL":          maskProxyURL(a.ProxyURL),
+		"subscriptionType":  a.SubscriptionType,
+		"subscriptionTitle": a.SubscriptionTitle,
+		"daysRemaining":     a.DaysRemaining,
+		"usageCurrent":      a.UsageCurrent,
+		"usageLimit":        a.UsageLimit,
+		"usagePercent":      a.UsagePercent,
+		"nextResetDate":     a.NextResetDate,
+		"nextResetAt":       a.NextResetAt,
+		"lastRefresh":       a.LastRefresh,
+		"trialUsageCurrent": a.TrialUsageCurrent,
+		"trialUsageLimit":   a.TrialUsageLimit,
+		"trialUsagePercent": a.TrialUsagePercent,
+		"trialStatus":       a.TrialStatus,
+		"trialExpiresAt":    a.TrialExpiresAt,
+		"requestCount":      stats.RequestCount,
+		"errorCount":        stats.ErrorCount,
+		"totalTokens":       stats.TotalTokens,
+		"totalCredits":      stats.TotalCredits,
+		"lastUsed":          stats.LastUsed,
+	}
 }
 
 // accountStats picks the live pool copy of an account's counters, else the
@@ -2956,6 +2987,10 @@ func (h *Handler) apiAddAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	if !config.ValidAccountWeight(account.Weight) {
 		writeWeightRange(w)
+		return
+	}
+	if account.CreditLimit < 0 {
+		writeCreditLimitRange(w)
 		return
 	}
 
@@ -2996,6 +3031,11 @@ func (h *Handler) apiUpdateAccount(w http.ResponseWriter, r *http.Request, id st
 	weight, hasWeight, err := parseAccountWeight(updates)
 	if err != nil {
 		writeWeightRange(w)
+		return
+	}
+	creditLimit, hasCreditLimit, err := parseAccountCreditLimit(updates)
+	if err != nil {
+		writeCreditLimitRange(w)
 		return
 	}
 
@@ -3058,6 +3098,9 @@ func (h *Handler) apiUpdateAccount(w http.ResponseWriter, r *http.Request, id st
 	}
 	if hasPriority {
 		existing.Priority = priority
+	}
+	if hasCreditLimit {
+		existing.CreditLimit = creditLimit
 	}
 	if hasProxyURL {
 		existing.ProxyURL = proxyURL
@@ -3698,8 +3741,9 @@ func (h *Handler) apiImportCredentials(w http.ResponseWriter, r *http.Request) {
 		UserID       string `json:"userId"`
 		ProfileArn   string `json:"profileArn"`
 
-		Notes string   `json:"notes"`
-		Tags  []string `json:"tags"`
+		Notes       string   `json:"notes"`
+		Tags        []string `json:"tags"`
+		CreditLimit float64  `json:"creditLimit"`
 
 		TokenEndpoint string `json:"tokenEndpoint"`
 		IssuerURL     string `json:"issuerUrl"`
@@ -3726,16 +3770,17 @@ func (h *Handler) apiImportCredentials(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.KiroApiKey != "" {
 		h.importKiroAPIKeyAccountFor(w, r, req.ReloginAccountID, config.Account{
-			ID:         auth.GenerateAccountID(),
-			Email:      strings.TrimSpace(req.Email),
-			Nickname:   strings.TrimSpace(req.Nickname),
-			Notes:      req.Notes,
-			Tags:       req.Tags,
-			KiroApiKey: req.KiroApiKey,
-			AuthMethod: config.AuthMethodAPIKey,
-			Provider:   strings.TrimSpace(req.Provider),
-			Region:     strings.TrimSpace(req.Region),
-			Enabled:    true,
+			ID:          auth.GenerateAccountID(),
+			Email:       strings.TrimSpace(req.Email),
+			Nickname:    strings.TrimSpace(req.Nickname),
+			Notes:       req.Notes,
+			Tags:        req.Tags,
+			CreditLimit: req.CreditLimit,
+			KiroApiKey:  req.KiroApiKey,
+			AuthMethod:  config.AuthMethodAPIKey,
+			Provider:    strings.TrimSpace(req.Provider),
+			Region:      strings.TrimSpace(req.Region),
+			Enabled:     true,
 		})
 		return
 	}
@@ -3844,6 +3889,7 @@ func (h *Handler) apiImportCredentials(w http.ResponseWriter, r *http.Request) {
 		Nickname:      strings.TrimSpace(req.Nickname),
 		Notes:         req.Notes,
 		Tags:          req.Tags,
+		CreditLimit:   req.CreditLimit,
 		AccessToken:   accessToken,
 		RefreshToken:  req.RefreshToken,
 		ClientID:      req.ClientID,
@@ -4261,6 +4307,9 @@ func (h *Handler) apiTestAccount(w http.ResponseWriter, r *http.Request, id stri
 		OnStopReason: func(reason string) { stopReason = reason },
 	}
 
+	lease := h.pool.NewLease()
+	defer lease.Release()
+	lease.Take(account.ID)
 	err := CallKiroAPIContext(r.Context(), account, kiroPayload, callback)
 	if err != nil {
 		//! A test is a real request: a suspension or a dead token it hits bans the account as
@@ -4412,6 +4461,8 @@ func (h *Handler) apiGetAccountFull(w http.ResponseWriter, _ *http.Request, id s
 		"machineId":         account.MachineId,
 		"weight":            account.Weight,
 		"priority":          account.Priority,
+		"creditLimit":       account.CreditLimit,
+		"creditLimitHit":    h.pool.CreditLimitReached(*account),
 		"overageStatus":     account.OverageStatus,
 		"overageCapability": account.OverageCapability,
 		"overageCap":        account.OverageCap,
@@ -4748,6 +4799,7 @@ func (h *Handler) apiExportAccounts(w http.ResponseWriter, r *http.Request) {
 		Subscription ExportSubscription `json:"subscription"`
 		Usage        ExportUsage        `json:"usage"`
 		Tags         []string           `json:"tags"`
+		CreditLimit  float64            `json:"creditLimit,omitempty"`
 		Status       string             `json:"status"`
 		CreatedAt    int64              `json:"createdAt"`
 		LastUsedAt   int64              `json:"lastUsedAt"`
@@ -4814,10 +4866,11 @@ func (h *Handler) apiExportAccounts(w http.ResponseWriter, r *http.Request) {
 				PercentUsed: a.UsagePercent,
 				LastUpdated: time.Now().UnixMilli(),
 			},
-			Tags:       tagsOrEmpty(a.Tags),
-			Status:     "active",
-			CreatedAt:  time.Now().UnixMilli(),
-			LastUsedAt: time.Now().UnixMilli(),
+			Tags:        tagsOrEmpty(a.Tags),
+			CreditLimit: a.CreditLimit,
+			Status:      "active",
+			CreatedAt:   time.Now().UnixMilli(),
+			LastUsedAt:  time.Now().UnixMilli(),
 		})
 	}
 

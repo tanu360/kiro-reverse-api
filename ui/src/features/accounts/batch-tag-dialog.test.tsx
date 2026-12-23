@@ -25,16 +25,10 @@ async function expectAnnounced(text: string): Promise<void> {
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
 }
 
-function renderDialog(ids: string[]) {
+function renderDialog(ids: string[], tagsInUse: string[] = []) {
   const onDone = vi.fn();
   const view = renderWithProviders(
-    <BatchTagDialog
-      accounts={mockDb.accounts}
-      ids={ids}
-      onDone={onDone}
-      onOpenChange={() => {}}
-      open
-    />,
+    <BatchTagDialog ids={ids} onDone={onDone} onOpenChange={() => {}} open tagsInUse={tagsInUse} />,
     { privacy: true },
   );
   return { ...view, onDone };
@@ -49,11 +43,11 @@ function ReopenHarness() {
         Open
       </button>
       <BatchTagDialog
-        accounts={mockDb.accounts}
         ids={[mockDb.accounts[0].id]}
         onDone={() => {}}
         onOpenChange={setOpen}
         open={open}
+        tagsInUse={[]}
       />
     </>
   );
@@ -84,9 +78,7 @@ describe("BatchTagDialog", () => {
   });
 
   it("offers the tags in use as quick picks", async () => {
-    const [first] = mockDb.accounts;
-    first.tags = ["team-a"];
-    const { user } = renderDialog([first.id]);
+    const { user } = renderDialog([mockDb.accounts[0].id], ["team-a"]);
     const dialog = await screen.findByRole("dialog", { name: "Edit tags for 1 account" });
     const picks = within(dialog).getByRole("group", { name: "Tags in use" });
     await user.click(within(picks).getByRole("button", { name: "team-a" }));
@@ -96,8 +88,7 @@ describe("BatchTagDialog", () => {
   it("keeps a picked email tag masked in the field under privacy, and sends it whole", async () => {
     const bodies = captureBatch();
     const [first] = mockDb.accounts;
-    first.tags = ["ops@example.com"];
-    const { user } = renderDialog([first.id]);
+    const { user } = renderDialog([first.id], ["ops@example.com"]);
     const dialog = await screen.findByRole("dialog", { name: "Edit tags for 1 account" });
     const picks = within(dialog).getByRole("group", { name: "Tags in use" });
     await user.click(within(picks).getByRole("button", { name: /^op\S+@\S+\.com$/ }));
@@ -111,8 +102,7 @@ describe("BatchTagDialog", () => {
 
   async function pickMaskedTag() {
     const [first] = mockDb.accounts;
-    first.tags = ["ops@example.com"];
-    const view = renderDialog([first.id]);
+    const view = renderDialog([first.id], ["ops@example.com"]);
     const dialog = await screen.findByRole("dialog", { name: "Edit tags for 1 account" });
     const picks = within(dialog).getByRole("group", { name: "Tags in use" });
     await view.user.click(within(picks).getByRole("button", { name: /^op\S+@\S+\.com$/ }));

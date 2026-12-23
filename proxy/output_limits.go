@@ -57,6 +57,8 @@ type outputLimiter struct {
 	forwarded bool
 	// spent is set when a whole tool call used up the budget; any later output ends the turn.
 	spent bool
+	// openTool is the ID of the call whose arguments are streaming.
+	openTool string
 
 	stopped    bool
 	stopReason string
@@ -157,20 +159,32 @@ func (l *outputLimiter) callback() *KiroStreamCallback {
 			if l.stopped {
 				return
 			}
-			//! A stop sequence in the text before a call ends the turn before the call.
-			l.drain(true)
-			if l.stopped {
+			if (l.openTool == "" || toolUse.ToolUseID != l.openTool) && !l.admitToolCall() {
 				return
 			}
-			if l.spent || (l.maxUnits > 0 && l.usedUnits >= l.maxUnits) {
-				l.stop("max_tokens", "")
-				return
-			}
+			l.openTool = ""
 			l.usedUnits += units
 			l.forwarded = true
 			l.downstream.OnToolUse(toolUse)
 			if l.maxUnits > 0 && l.usedUnits >= l.maxUnits {
 				l.spent = true
+			}
+		}
+	}
+	if l.downstream.OnToolInput != nil {
+		cb.OnToolInput = func(input KiroToolInput) {
+			if l.stopped || (input.ToolUseID != l.openTool && !l.admitToolCall()) {
+				return
+			}
+			l.openTool = input.ToolUseID
+			l.forwarded = true
+			l.downstream.OnToolInput(input)
+		}
+	}
+	if l.downstream.OnToolCut != nil {
+		cb.OnToolCut = func(call KiroToolInput) {
+			if !l.stopped {
+				l.downstream.OnToolCut(call)
 			}
 		}
 	}
@@ -202,6 +216,20 @@ func (l *outputLimiter) callback() *KiroStreamCallback {
 		l.inputTokens, l.outputTokens, l.sawComplete = inputTokens, outputTokens, true
 	}
 	return &cb
+}
+
+// admitToolCall reports whether a call may still start. A stop sequence in the text before it
+// ends the turn before the call, and so does a spent budget.
+func (l *outputLimiter) admitToolCall() bool {
+	l.drain(true)
+	if l.stopped {
+		return false
+	}
+	if l.spent || (l.maxUnits > 0 && l.usedUnits >= l.maxUnits) {
+		l.stop("max_tokens", "")
+		return false
+	}
+	return true
 }
 
 // drain forwards held answer text that can no longer start a stop sequence; final releases the rest.

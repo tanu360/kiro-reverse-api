@@ -345,6 +345,10 @@ func open(dir string) (*sql.DB, bool, error) {
 	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_requests_conversation ON requests(conversation_id, ts)`); err != nil {
 		return fail(err)
 	}
+	//! Partial: only a refused request costs this index a write.
+	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_requests_refused ON requests(ts DESC, id DESC) WHERE stop_reason = 'refusal'`); err != nil {
+		return fail(err)
+	}
 	if err := addMissingColumns(db, "cooldowns", cooldownColumnMigrations); err != nil {
 		return fail(err)
 	}
@@ -369,6 +373,12 @@ var requestColumnMigrations = []struct{ name, definition string }{
 	// client is the coding tool that sent the request ("claude-code", "codex"), classified from
 	// its User-Agent; the User-Agent itself is never kept.
 	{"client", "TEXT NOT NULL DEFAULT ''"},
+	// stop_reason is why the reply ended, named as Anthropic names it ("end_turn", "refusal");
+	// empty when Kiro gave none.
+	{"stop_reason", "TEXT NOT NULL DEFAULT ''"},
+	// effort is the reasoning effort the client asked for, and effort_sent the level Kiro got.
+	{"effort", "TEXT NOT NULL DEFAULT ''"},
+	{"effort_sent", "TEXT NOT NULL DEFAULT ''"},
 }
 
 // cooldownColumnMigrations lists cooldowns columns added after the first

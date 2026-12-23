@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import { isMicrosoftCredential, mapCredential, parseCredentialsJson } from "./credentials-mapping";
 
 describe("parseCredentialsJson", () => {
-  it("carries nickname, notes and tags from a Kiro Account Manager export, resolving tag ids", () => {
+  it("carries nickname, notes, tags and credit limit from a Kiro Account Manager export, resolving tag ids", () => {
     const text = JSON.stringify({
       accounts: [
         {
           nickname: "Primary",
           notes: "Owner: ops",
+          creditLimit: 250,
           tags: ["7d0c6a8e-uuid", "kept-as-is", "", 5],
           credentials: { refreshToken: "r1" },
         },
@@ -19,6 +20,7 @@ describe("parseCredentialsJson", () => {
     expect(first).toMatchObject({
       nickname: "Primary",
       notes: "Owner: ops",
+      creditLimit: 250,
       tags: ["Team-A", "kept-as-is", "5"],
     });
     expect(second).not.toHaveProperty("tags");
@@ -31,6 +33,7 @@ describe("parseCredentialsJson", () => {
         refreshToken: "r1",
         nickname: "Primary",
         notes: "Owner: ops",
+        creditLimit: 250,
         tags: ["Team-A", "kept-as-is", "5"],
       }),
     });
@@ -204,15 +207,15 @@ describe("mapCredential", () => {
 });
 
 describe("mapCredential metadata", () => {
-  it("passes nickname, notes and tags on every kind of request, and leaves empty ones out", () => {
-    const metadata = { nickname: " Ops ", notes: "note", tags: ["a", " "] };
+  it("passes nickname, notes, tags and credit limit on every kind of request, and leaves empty ones out", () => {
+    const metadata = { nickname: " Ops ", notes: "note", tags: ["a", " "], creditLimit: 250 };
     const apiKey = mapCredential({ kiroApiKey: "ksk_x", region: "us-east-1", ...metadata });
     const microsoft = mapCredential({ refreshToken: "r", authMethod: "external_idp", ...metadata });
     const social = mapCredential({ refreshToken: "r", ...metadata });
     for (const mapped of [apiKey, microsoft, social]) {
       expect(mapped).toMatchObject({
         kind: "request",
-        payload: { nickname: "Ops", notes: "note", tags: ["a"] },
+        payload: { nickname: "Ops", notes: "note", tags: ["a"], creditLimit: 250 },
       });
     }
     const bare = mapCredential({ refreshToken: "r", nickname: "", notes: "  ", tags: [] });

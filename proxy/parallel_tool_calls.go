@@ -46,8 +46,33 @@ func withSingleToolCall(callback *KiroStreamCallback) *KiroStreamCallback {
 	}
 	next := callback.OnToolUse
 	var called atomic.Bool
+	// open is the ID of the first call while its arguments stream.
+	open := ""
 	wrapped := *callback
+	if onToolInput := callback.OnToolInput; onToolInput != nil {
+		wrapped.OnToolInput = func(input KiroToolInput) {
+			if !called.Swap(true) {
+				open = input.ToolUseID
+			}
+			if input.ToolUseID == open {
+				onToolInput(input)
+			}
+		}
+	}
+	if onToolCut := callback.OnToolCut; onToolCut != nil {
+		//! Once the client has its one call, a cut second one was never going to reach it.
+		wrapped.OnToolCut = func(call KiroToolInput) {
+			if !called.Load() || (open != "" && call.ToolUseID == open) {
+				onToolCut(call)
+			}
+		}
+	}
 	wrapped.OnToolUse = func(tu KiroToolUse) {
+		if open != "" && tu.ToolUseID == open {
+			open = ""
+			next(tu)
+			return
+		}
 		if called.Swap(true) {
 			logger.Infof("[ToolChoice] Dropped tool call %s (%s): the client turned parallel tool use off", tu.ToolUseID, tu.Name)
 			return

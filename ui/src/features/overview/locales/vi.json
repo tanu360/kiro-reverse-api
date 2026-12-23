@@ -94,6 +94,8 @@
   "attention.reason.noToken": "Không có access token. Hãy đăng nhập lại.",
   "attention.reason.outOfCredits": "Đã hết hạn mức gói",
   "attention.reason.outOfCreditsReset": "Đã hết hạn mức gói, đặt lại vào {date}",
+  "attention.reason.creditLimit": "Đã đạt giới hạn {limit} credit",
+  "attention.reason.creditLimitReset": "Đã đạt giới hạn {limit} credit, đặt lại vào {date}",
   "attention.reason.expired": "Token hết hạn lúc {time}",
   "topAccounts.title": "Tài khoản",
   "topAccounts.description": "Hoạt động nhiều nhất từ lần đặt lại gần nhất",

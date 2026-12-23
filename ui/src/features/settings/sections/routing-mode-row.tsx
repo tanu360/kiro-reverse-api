@@ -14,8 +14,8 @@ import { useInstantValue } from "./general-settings";
 import { Hint, RowActionError } from "./settings-section";
 
 /**
- * Weighted round-robin, strict priority order, or the credits that reset first, for new
- * requests. A missing or unknown mode (an older server) reads as weighted, the server's default.
+ * Weighted round-robin, strict priority order, the credits that reset first, or the account with
+ * the fewest requests running, for new requests. A missing or unknown mode (an older server) reads as weighted, the server's default.
  * It saves as it is picked, like the affinity switch under it (useInstantValue).
  */
 export function RoutingModeRow({ settings }: { settings: Settings }): JSX.Element {
@@ -29,7 +29,9 @@ export function RoutingModeRow({ settings }: { settings: Settings }): JSX.Elemen
     <SettingsRow
       control={
         // A radio group: one tab stop, the arrow keys move the choice.
+        // On a phone the four names do not fit one line in every language, so the strip wraps.
         <SegmentedControl
+          className="max-w-full max-sm:flex-wrap max-sm:justify-start"
           render={
             <RadioGroupPrimitive
               onValueChange={(next) => {
@@ -53,6 +55,8 @@ export function RoutingModeRow({ settings }: { settings: Settings }): JSX.Elemen
           <Hint more={t("routingMode.priorityMore")}>{t("routingMode.priorityHint")}</Hint>
         ) : mode.value === "reset_first" ? (
           <Hint more={t("routingMode.resetFirstMore")}>{t("routingMode.resetFirstHint")}</Hint>
+        ) : mode.value === "least_busy" ? (
+          <Hint more={t("routingMode.leastBusyMore")}>{t("routingMode.leastBusyHint")}</Hint>
         ) : (
           t("routingMode.weightedHint")
         )

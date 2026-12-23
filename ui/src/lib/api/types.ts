@@ -171,6 +171,7 @@ export type ServerErrorCode =
   | "replay_account_invalid"
   | "conversation_not_found"
   | "weight_range"
+  | "credit_limit_range"
   | "tunnel_hostname"
   | "tunnel_rename_remote"
   | "tunnel_logout"
@@ -473,6 +474,8 @@ export interface CredentialsImportRequest {
   /** Normalized and clamped by the server, like PUT /accounts/{id}. */
   notes?: string;
   tags?: string[];
+  /** 0 or absent is no limit; a stored one wins. */
+  creditLimit?: number;
   userId?: string;
   profileArn?: string;
   tokenEndpoint?: string;
@@ -539,6 +542,10 @@ export interface Account {
   weight: number;
   /** 0..999, higher first (default 0); only used in the priority routing mode */
   priority: number;
+  /** The admin's cap on the plan credits used per quota period; 0 = none. */
+  creditLimit: number;
+  /** Held out of rotation by creditLimit; counts spend the last usage refresh does not show yet. */
+  creditLimitHit: boolean;
   overageStatus: OverageStatus;
   /** 'NOT_OVERAGE_CAPABLE' | 'OVERAGE_CAPABLE' | '' */
   overageCapability: string;
@@ -581,6 +588,53 @@ export interface Account {
   lastUsed: number;
 }
 
+/** One view of the accounts list (proxy/account_list.go); an absent filter matches every account. */
+export interface AccountListParams {
+  /** In the email, nickname, notes and tags, ignoring case. */
+  search?: string;
+  /** A row status, or "attention" for every one that needs a look. */
+  status?: string;
+  plan?: string;
+  auth?: string;
+  region?: string;
+  enabled?: "on" | "off";
+  tag?: string;
+  /** default: the order the accounts were added in */
+  sort?: string;
+  order?: "asc" | "desc";
+}
+
+export interface AccountsPageParams extends AccountListParams {
+  /** >= 1, default 1; past the end it is the last page */
+  page?: number;
+  /** default 25, clamp 200 */
+  pageSize?: number;
+}
+
+/** A value a filter offers, and how many of all the accounts have it. */
+export interface AccountFilterOption {
+  value: string;
+  /** The account's own text, for a value the UI has no name for. */
+  label: string;
+  count: number;
+}
+
+export interface AccountsPage {
+  accounts: Account[];
+  /** Accounts that match, on every page. */
+  total: number;
+  page: number;
+  pageSize: number;
+  /** Every account, whatever the filters. */
+  allAccounts: number;
+  /** Accounts the pool may pick: on, not silenced and not held back. */
+  inRotation: number;
+  filters: Record<"status" | "plan" | "auth" | "region" | "enabled" | "tag", AccountFilterOption[]>;
+}
+
+/** An account as a selection needs it: its name, and the ban a batch Enable leaves alone. */
+export type AccountRef = Pick<Account, "id" | "email" | "banStatus">;
+
 /** GET /accounts/{id}/full */
 export interface AccountFull extends Omit<Account, "hasToken" | "activeRegion"> {
   accessToken: string;
@@ -601,6 +655,8 @@ export interface UpdateAccountRequest {
   weight?: number;
   /** integer 0..999; anything else is 400 priority_range */
   priority?: number;
+  /** 0 or more credits, 0 = no limit; anything else is 400 credit_limit_range */
+  creditLimit?: number;
   proxyURL?: string;
   silent?: boolean;
   silentReason?: string;
@@ -806,6 +862,7 @@ export interface ExportAccount {
   /** lastUpdated in ms */
   usage: { current: number; limit: number; percentUsed: number; lastUpdated: number };
   /** Tag ids; this server's ids are the tag names (see ExportData.tags). */
+  creditLimit?: number;
   tags: string[];
   status: "active";
   /** ms */
@@ -1083,6 +1140,15 @@ export interface RequestRecord {
   durationMs?: number;
   /** only when !success */
   errorType?: RequestErrorType;
+  /**
+   * Why the reply ended, in Anthropic's names ("end_turn", "tool_use", "refusal") or as Kiro
+   * wrote it when the server knows no name; absent when Kiro gave none, and on older rows.
+   */
+  stopReason?: string;
+  /** The reasoning effort the client asked for */
+  effort?: string;
+  /** The level Kiro got: the nearest one the model has; absent for a model without levels */
+  effortSent?: string;
   /** upstream attempts in order; absent on rows logged before the chain existed */
   attempts?: RequestAttempt[];
   /**
@@ -1105,7 +1171,7 @@ export interface RecentRequestsParams {
   /** default 25, clamp 200 (alias: limit) */
   pageSize?: number;
   search?: string;
-  status?: "success" | "failed" | "";
+  status?: "success" | "failed" | "refused" | "";
   /** Only failed rows of this error type (a search that names a type by its label). */
   errorType?: string;
   /** Only the turns of one conversation. */
@@ -1202,6 +1268,12 @@ export interface AccountForecastResponse {
   forecasts: Record<string, AccountForecast>;
 }
 
+/** GET /accounts/cache-usage: each account's lifetime input and how much of it the cache served. */
+export interface AccountCacheUsageResponse {
+  /** An account missing here has no cache counts at all: no data, not 0 %. */
+  accounts: Record<string, { inTokens: number; cacheReadTokens: number }>;
+}
+
 /** A key's routing mode: its own, or the global one. */
 export type ApiKeyRoutingMode = "inherit" | RoutingMode;
 export interface ApiKeyListResponse {
@@ -1277,10 +1349,11 @@ export interface ApiKeyRegenerateResponse {
 
 /**
  * How the pool picks the account for a new request: `weighted` round-robin (the default),
- * `priority`, the available account with the highest Account.priority, or `reset_first`, the
- * available account with credits left whose credits reset soonest (ties: more credits left).
+ * `priority`, the available account with the highest Account.priority, `reset_first`, the
+ * available account with credits left whose credits reset soonest (ties: more credits left), or
+ * `least_busy`, the available account with the fewest requests running for its weight.
  */
-export type RoutingMode = "weighted" | "priority" | "reset_first";
+export type RoutingMode = "weighted" | "priority" | "reset_first" | "least_busy";
 
 /** How much the server writes to its own log; `info` is the default. */
 export type LogLevel = "debug" | "info" | "warn" | "error";

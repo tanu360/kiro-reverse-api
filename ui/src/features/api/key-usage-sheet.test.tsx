@@ -135,6 +135,38 @@ describe("ApiKeyUsageSheet", () => {
     expect(await within(legend(sheet)).findByText("1.50")).toBeInTheDocument();
   });
 
+  it("switches a series off and on in the legend, by mouse and keyboard", async () => {
+    serveUsage();
+    const { user } = renderWithProviders(
+      <ApiKeyUsageSheet
+        entryRef="key:a"
+        identity={{ kind: "key", name: "alpha", keyMasked: "sk-alp****0001" }}
+        onOpenChange={() => {}}
+        open
+      />,
+    );
+    const sheet = await screen.findByRole("dialog", { name: "alpha" });
+    await within(legend(sheet)).findByText("3");
+    const item = (name: RegExp) => within(legend(sheet)).getByRole("button", { name });
+    expect(item(/Succeeded/)).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(item(/Succeeded/));
+    expect(item(/Succeeded/)).toHaveAttribute("aria-pressed", "false");
+    expect(item(/Failed/)).toHaveAttribute("aria-pressed", "true");
+    // The total stays: only the bars go.
+    expect(within(legend(sheet)).getByText("3")).toBeInTheDocument();
+
+    // The last visible one brings every series back instead of a blank chart.
+    item(/Failed/).focus();
+    await user.keyboard("{Enter}");
+    expect(item(/Succeeded/)).toHaveAttribute("aria-pressed", "true");
+    expect(item(/Failed/)).toHaveAttribute("aria-pressed", "true");
+
+    // One series has nothing to compare with, so its legend is plain text.
+    await user.click(within(sheet).getByRole("radio", { name: "Credits" }));
+    expect(within(legend(sheet)).queryByRole("button")).toBeNull();
+  });
+
   it("charts All time by the server's bucket and notes the requests without a date", async () => {
     const dated = totals({ requests: 4, succeeded: 3, failed: 1, credits: 1 });
     const earlier = totals({ requests: 1200, succeeded: 1200, credits: 40 });

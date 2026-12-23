@@ -127,6 +127,7 @@ export const SERVER_ERROR_CODES: Readonly<Partial<Record<ServerErrorCode, string
   replay_account_invalid: "errors:serverError.replayAccountInvalid",
   conversation_not_found: "errors:serverError.conversationNotFound",
   weight_range: "errors:serverError.weightRange",
+  credit_limit_range: "errors:serverError.creditLimitRange",
   log_retention_range: "errors:serverError.logRetentionRange",
   log_level_invalid: "errors:serverError.logLevelInvalid",
   self_heal_interval_range: "errors:serverError.selfHealIntervalRange",

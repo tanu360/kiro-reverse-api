@@ -1,8 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import { type JSX, lazy, type ReactNode, Suspense, useCallback, useState } from "react";
-import { accountsQuery } from "@/lib/api/accounts";
 import type { Account } from "@/lib/api/types";
 import { ReloginProvider } from "./relogin-context";
+import { useAccount } from "./use-account";
 
 // The dialog's code loads on first use, so a page that only lists accounts does not carry it.
 const AddAccountDialog = lazy(() =>
@@ -13,10 +12,9 @@ const AddAccountDialog = lazy(() =>
 
 /**
  * "Sign in again" for every account menu below it, on a page that has no add-account dialog of
- * its own (the Overview's accounts card). The dialog follows the account in the list cache.
+ * its own (the Overview's accounts card). The dialog follows the account's refetches.
  */
 export function ReloginHost({ children }: { children: ReactNode }): JSX.Element {
-  const { data } = useQuery(accountsQuery());
   const [target, setTarget] = useState<{ id: string; open: boolean; session: number } | null>(null);
   const onRelogin = useCallback(
     (account: Account) =>
@@ -27,7 +25,7 @@ export function ReloginHost({ children }: { children: ReactNode }): JSX.Element 
       })),
     [],
   );
-  const account = target ? data?.find((item) => item.id === target.id) : undefined;
+  const account = useAccount(target?.id);
   return (
     <ReloginProvider onRelogin={onRelogin}>
       {children}

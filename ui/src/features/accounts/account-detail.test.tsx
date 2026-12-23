@@ -315,7 +315,7 @@ describe("AccountDetailSheet", () => {
     expect(within(sheet).getByRole("button", { name: "Edit Machine ID" })).toBeInTheDocument();
   });
 
-  it("pins the selected profile and refetches the accounts list", async () => {
+  it("pins the selected profile and refetches the account", async () => {
     const account = notCapable();
     const pins = capture("post", "/accounts/:id/profile");
     const { sheet, user, queryClient } = await openSheet(account);
@@ -325,18 +325,17 @@ describe("AccountDetailSheet", () => {
     // The current profile is selected first.
     expect(within(profile).getByRole("radio", { name: /Fabrikam Engineering/ })).toBeChecked();
     await user.click(sandbox);
-    const lists: unknown[] = capture("get", "/accounts");
+    const reads: unknown[] = capture("get", "/accounts/:id");
     await user.click(within(profile).getByRole("button", { name: "Use selected profile" }));
 
     const sandboxArn = "arn:aws:codewhisperer:us-east-1:381492027763:profile/HV4N8TQW2JDE";
     await waitFor(() => expect(pins).toEqual([{ profileArn: sandboxArn }]));
     const pinned = await screen.findByText("The account now uses the us-east-1 profile.");
     expect(pinned.closest('[data-slot="live-announcer"]')).not.toBeNull();
-    await waitFor(() => expect(lists.length).toBeGreaterThan(0));
+    await waitFor(() => expect(reads.length).toBeGreaterThan(0));
     await waitFor(() =>
       expect(
-        queryClient.getQueryData<Account[]>(["accounts", "list"])?.find((a) => a.id === account.id)
-          ?.activeRegion,
+        queryClient.getQueryData<Account>(["accounts", "list", "one", account.id])?.activeRegion,
       ).toBe("us-east-1"),
     );
   });
@@ -424,6 +423,35 @@ describe("AccountDetailSheet", () => {
     const { sheet } = await openSheet(dana());
     await waitFor(() => expect(sheet).toHaveFocus());
     expect(document.activeElement?.tagName).not.toBe("INPUT");
+  });
+
+  it("shows the weighted cache hit rate, and no data where no request had cache counts", async () => {
+    const [first, second, third] = mockDb.accounts;
+    mockServer.use(
+      http.get(apiUrl("/accounts/cache-usage"), () =>
+        HttpResponse.json({
+          accounts: {
+            [first.id]: { inTokens: 1_000_000, cacheReadTokens: 634_000 },
+            [third.id]: { inTokens: 1_000_000, cacheReadTokens: 10 },
+          },
+        }),
+      ),
+    );
+    for (const [account, text] of [
+      [first, "63.4%"],
+      [second, "No data"],
+      [third, "<0.1%"],
+    ] as const) {
+      const view = renderWithProviders(
+        <AccountDetailSheet accountId={account.id} onOpenChange={() => {}} open />,
+      );
+      const sheet = await screen.findByRole("dialog");
+      // The loading bar is measured from its text, so wait for the loaded one.
+      const row = within(sheet).getByRole("button", { name: "Cache hit" }).closest("div");
+      await waitFor(() => expect(row?.querySelector('[aria-busy="true"]')).toBeNull());
+      expect(row).toHaveTextContent(text);
+      view.unmount();
+    }
   });
 
   it("puts the credits meter first, with the reset date in the UI locale under it", async () => {

@@ -171,6 +171,7 @@ func preserveAccountMetadata(account *Account, current Account) {
 
 func normalizeAccountMetadata(account *Account) {
 	account.Notes = NormalizeAccountNotes(account.Notes)
+	account.CreditLimit = max(account.CreditLimit, 0)
 	account.Tags = NormalizeAccountTags(account.Tags)
 }
 

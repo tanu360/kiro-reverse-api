@@ -196,12 +196,25 @@ func apiKeyFromContext(ctx context.Context) (apiKeyContextValue, bool) {
 	return v, ok
 }
 
+// poolLeaseKey holds the request's place in the pool's in-flight counts.
+type poolLeaseKey struct{}
+
+// withPoolLease counts the request in flight on each account it picks, until done runs.
+func withPoolLease(r *http.Request, p *pool.AccountPool) (leased *http.Request, done func()) {
+	if p == nil {
+		return r, func() {}
+	}
+	lease := p.NewLease()
+	return r.WithContext(context.WithValue(r.Context(), poolLeaseKey{}, lease)), lease.Release
+}
+
 // poolScopeFromContext is the pool view of the request's key: its accounts
-// and its routing mode. A request without a key sees the whole pool with the
+// and its routing mode, with the request's lease. A request without a key sees the whole pool with the
 // global mode.
 func poolScopeFromContext(ctx context.Context) pool.Scope {
 	v, _ := apiKeyFromContext(ctx)
-	return pool.Scope{Allowed: v.allowed, Mode: v.mode}
+	lease, _ := ctx.Value(poolLeaseKey{}).(*pool.Lease)
+	return pool.Scope{Allowed: v.allowed, Mode: v.mode, Lease: lease}
 }
 
 func apiKeyIDFromContext(ctx context.Context) string {

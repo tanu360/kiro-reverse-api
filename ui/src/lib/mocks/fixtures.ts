@@ -208,6 +208,8 @@ export function makeAccount(overrides: Partial<Account> = {}): Account {
     machineId: uuid(factoryRng),
     weight: 0,
     priority: 0,
+    creditLimit: 0,
+    creditLimitHit: false,
     overageStatus: "",
     overageCapability: "",
     overageCap: 0,
@@ -669,6 +671,25 @@ export function mockClient(
   }
 }
 
+/** How a seeded request ended and its effort, by its index: a refusal is rare. */
+function mockOutcome(
+  i: number,
+): Pick<RequestRecord, "stopReason" | "effort" | "effortSent" | "errorType" | "message"> {
+  if (i === 40) return {};
+  if (i % 97 === 11) {
+    return {
+      stopReason: "refusal",
+      errorType: "refusal",
+      message:
+        "The model refused this request (cyber): The selected model cannot continue this conversation.",
+    };
+  }
+  const stopReason = i % 3 === 0 ? "end_turn" : "tool_use";
+  if (i % 4 === 1) return { stopReason, effort: "max", effortSent: "xhigh" };
+  if (i % 4 === 2) return { stopReason, effort: "high", effortSent: "high" };
+  return i % 8 === 3 ? { stopReason, effort: "medium" } : { stopReason };
+}
+
 /** The types a failed row can carry: a refusal is a success with a type (see seedRequests). */
 export type FailureType = Exclude<RequestErrorType, "refusal">;
 
@@ -831,14 +852,8 @@ export function seedRequests(nowUnix: number, count: number): RequestRecord[] {
         endpoint: rowEndpoint,
         // Logged before endpoints were, so before clients were too.
         ...(rowEndpoint ? {} : { client: undefined }),
+        ...mockOutcome(i),
         durationMs,
-        ...(i === 41
-          ? {
-              errorType: "refusal",
-              message:
-                "The model refused this request (cyber): The selected model cannot continue this conversation.",
-            }
-          : {}),
       }),
     );
   }
@@ -1053,7 +1068,7 @@ export function buildAvailability(
   for (const a of accounts) {
     if (!a.enabled) continue;
     enabledAccts += 1;
-    if (a.silent || isBanned(a)) continue;
+    if (a.silent || isBanned(a) || a.creditLimitHit) continue;
     if (isExhausted(a) && !allowOverUsage && a.overageStatus.toUpperCase() !== "ENABLED") continue;
     availableAccts += 1;
   }
@@ -1252,6 +1267,7 @@ export function buildStatus(db: MockDb): StatusResponse {
       a.enabled &&
       a.hasToken &&
       !isBanned(a) &&
+      !a.creditLimitHit &&
       (!isExhausted(a) ||
         a.overageStatus.toUpperCase() === "ENABLED" ||
         db.settings.allowOverUsage),
@@ -1410,6 +1426,7 @@ export function makeExport(accounts: Account[]): ExportData {
         email: account.email,
         ...(account.nickname ? { nickname: account.nickname } : {}),
         ...(account.notes ? { notes: account.notes } : {}),
+        ...(account.creditLimit ? { creditLimit: account.creditLimit } : {}),
         idp: account.provider || account.authMethod,
         ...(account.userId ? { userId: account.userId } : {}),
         ...(account.profileArn ? { profileArn: account.profileArn } : {}),

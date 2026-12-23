@@ -6,17 +6,9 @@ import {
   UsersRoundIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import {
-  type JSX,
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "@/components/shared/confirm-dialog";
 import { DataTableCard } from "@/components/shared/data-table-card";
 import { DataTablePagination } from "@/components/shared/data-table-pagination";
@@ -29,8 +21,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
 import { AddAccountDialog } from "@/features/add-account/add-account-dialog";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { announce } from "@/lib/announce";
-import { accountsQuery, refreshAllModels } from "@/lib/api/accounts";
-import type { Account, BatchAction } from "@/lib/api/types";
+import { accountRefsQuery, accountsPageQuery, refreshAllModels } from "@/lib/api/accounts";
+import type { Account, AccountListParams, BatchAction } from "@/lib/api/types";
 import { useT } from "@/lib/i18n";
 import type { AccountSort, AccountsSearch } from "@/routes/-search";
 import { AccountDetailSheet } from "./account-detail-sheet";
@@ -44,21 +36,18 @@ import {
   defaultSortDesc,
   describeFailures,
   FILTER_DIMENSIONS,
-  filterAccounts,
-  inRotation,
-  sortAccounts,
+  filterOptions,
 } from "./account-model";
 import { AccountsTable } from "./accounts-table";
 import { AccountsToolbar } from "./accounts-toolbar";
-import { BatchBar, useAccountNameOf, useBatchActions } from "./batch-bar";
+import { BatchBar, useAccountNames, useAccountRefs, useBatchActions } from "./batch-bar";
 import { BatchTagDialog } from "./batch-tag-dialog";
 import { DuplicatesNotice } from "./duplicates-notice";
 import { ExportDialog } from "./export-dialog";
 import { ReloginProvider } from "./relogin-context";
 import { TestAccountDialog } from "./test-account-dialog";
-import { useAllowOverUsage } from "./use-allow-over-usage";
+import { useAccount } from "./use-account";
 
-const NO_ACCOUNTS: Account[] = [];
 const PAGE_SIZES = [10, 25, 50, 100];
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -84,16 +73,16 @@ function useDialogTarget(): [DialogTarget | null, (id: string) => void, () => vo
   return [target, open, close];
 }
 
-/**
- * The time in whole seconds, read again only when `tick` changes (a fetch's `dataUpdatedAt`), so
- * everything computed from one fetch shares one clock.
- */
-function useClockAt(tick: number): number {
-  const [clock, setClock] = useState(() => ({ tick, nowSec: Math.floor(Date.now() / 1000) }));
-  if (clock.tick === tick) return clock.nowSec;
-  const next = { tick, nowSec: Math.floor(Date.now() / 1000) };
-  setClock(next);
-  return next.nowSec;
+const SEARCH_DEBOUNCE_MS = 250;
+
+/** The search text once the typing pauses; a cleared search counts at once. */
+function useSettledSearch(q: string | undefined): string | undefined {
+  const [settled, setSettled] = useState(q);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(q), q ? SEARCH_DEBOUNCE_MS : 0);
+    return () => clearTimeout(timer);
+  }, [q]);
+  return q ? settled : undefined;
 }
 
 /** The list's shown, enabled select-all checkbox (the table header's or the cards' row), if any. */
@@ -116,10 +105,42 @@ export function AccountsPage(): JSX.Element {
   const confirm = useConfirm();
   const phone = useMediaQuery("max-sm");
 
-  const query = useQuery(accountsQuery());
-  const accounts = query.data ?? NO_ACCOUNTS;
+  // Filter, sort and page all live in the URL, so a reload or a shared link keeps the view.
+  const { q, status, plan, auth, region, enabled, tag, sort } = search;
+  const filters = useMemo<AccountFilters>(
+    () => ({ q, status, plan, auth, region, enabled, tag }),
+    [q, status, plan, auth, region, enabled, tag],
+  );
+  const desc = search.order ? search.order === "desc" : sort ? defaultSortDesc(sort) : false;
+  const pageSize = search.pageSize ?? DEFAULT_PAGE_SIZE;
+  // The search field follows every key at once; the server is asked once the typing pauses.
+  const settledQ = useSettledSearch(q);
+  const view = useMemo<AccountListParams>(
+    () => ({
+      search: settledQ,
+      status,
+      plan,
+      auth,
+      region,
+      enabled,
+      tag,
+      sort,
+      order: sort ? (desc ? "desc" : "asc") : undefined,
+    }),
+    [settledQ, status, plan, auth, region, enabled, tag, sort, desc],
+  );
+  const query = useQuery(accountsPageQuery({ ...view, page: search.page, pageSize }));
+  const data = query.data;
+  // A new array after each fetch, so every row reads the time again: a token that expired turns
+  // its pill and its time left on the next refetch.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: dataUpdatedAt marks each fetch; an unchanged answer keeps its object.
+  const rows = useMemo(() => [...(data?.accounts ?? [])], [data, query.dataUpdatedAt]);
+  const total = data?.total ?? 0;
+  const allAccounts = data?.allAccounts ?? 0;
+  // The page asked for while its rows load, so Next twice goes two pages on.
+  const page = query.isPlaceholderData ? (search.page ?? 1) : (data?.page ?? 1);
   // The models sweep reads only the accounts in rotation (sweepModelsCache, GetEnabledAccounts).
-  const nothingToRefresh = !accounts.some(inRotation);
+  const nothingToRefresh = !data?.inRotation;
 
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   // The export dialog opens on every account (header Export) or on the selection (batch bar).
@@ -157,9 +178,10 @@ export function AccountsPage(): JSX.Element {
   };
 
   const selectedIds = [...selected];
-  const nameOf = useAccountNameOf(accounts);
+  const queryClient = useQueryClient();
+  const readRefs = useAccountRefs();
+  const namesIn = useAccountNames();
   const batch = useBatchActions({
-    accounts,
     selectedIds,
     select: (ids) => (ids.length > 0 ? setSelected(new Set(ids)) : clearSelection()),
     report: setFailure,
@@ -173,58 +195,34 @@ export function AccountsPage(): JSX.Element {
     },
   });
 
+  // The selection and a failure reach past this page, so while there is one, every account's id
+  // is read with the list to notice those that are gone.
+  const refs = useQuery({
+    ...accountRefsQuery(),
+    enabled: selected.size > 0 || failure !== null,
+  });
+  // A copy from an earlier selection may lack a new account: only a finished read counts.
+  const existing = refs.isFetching ? undefined : refs.data;
+
   // Drop selected ids that are gone after a refetch. The selection survives filter changes.
   useEffect(() => {
-    if (!query.data) return;
-    const ids = new Set(query.data.map((account) => account.id));
+    if (!existing) return;
+    const ids = new Set(existing.map((account) => account.id));
     setSelected((current) => {
       const next = new Set([...current].filter((id) => ids.has(id)));
       return next.size === current.size ? current : next;
     });
-  }, [query.data]);
+  }, [existing]);
 
   // A row's failure goes with its account (deleted in its sheet, merged away), a batch's with the
   // last of its accounts: Try again would only find them gone.
   useEffect(() => {
-    if (!failure || !query.data) return;
+    if (!failure || !existing) return;
     const ids = failure.accountIds ?? (failure.accountId ? [failure.accountId] : []);
-    if (ids.length > 0 && !query.data.some((account) => ids.includes(account.id))) {
+    if (ids.length > 0 && !existing.some((account) => ids.includes(account.id))) {
       setFailure(null);
     }
-  }, [failure, query.data]);
-
-  // Filter, sort and page all live in the URL, so a reload or a shared link keeps the view.
-  const { q, status, plan, auth, region, enabled, tag } = search;
-  const filters = useMemo<AccountFilters>(
-    () => ({ q, status, plan, auth, region, enabled, tag }),
-    [q, status, plan, auth, region, enabled, tag],
-  );
-  // The search field follows every key at once; the rows follow the filters (and the page, which
-  // a filter change resets) at a lower priority, so typing never waits for the table.
-  const listView = useMemo(() => ({ filters, page: search.page }), [filters, search.page]);
-  const shownView = useDeferredValue(listView);
-  const sort = search.sort;
-  const desc = search.order ? search.order === "desc" : sort ? defaultSortDesc(sort) : false;
-  // One clock per fetch, so the token-expiry status does not change between filter and sort.
-  const nowSec = useClockAt(query.dataUpdatedAt);
-  const allowOverUsage = useAllowOverUsage();
-  const filtered = useMemo(
-    () => filterAccounts(accounts, shownView.filters, nowSec, allowOverUsage),
-    [accounts, shownView.filters, nowSec, allowOverUsage],
-  );
-  const sorted = useMemo(
-    () => sortAccounts(filtered, sort, desc, nowSec, allowOverUsage),
-    [filtered, sort, desc, nowSec, allowOverUsage],
-  );
-  const pageSize = search.pageSize ?? DEFAULT_PAGE_SIZE;
-  const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
-  const page = Math.min(shownView.page ?? 1, pageCount);
-  // A new array after each fetch (its clock moves), so every row reads the time again: a token
-  // that expired turns its pill and its time left on the next refetch.
-  const pageRows = useMemo(
-    () => sorted.slice((page - 1) * pageSize, page * pageSize),
-    [sorted, page, pageSize],
-  );
+  }, [failure, existing]);
 
   // Stable callbacks (navigate is), so the memoised table and toolbar skip unrelated renders.
   const updateSearch = useCallback(
@@ -275,7 +273,8 @@ export function AccountsPage(): JSX.Element {
       const failed = result.failed ?? 0;
       if (failed > 0) {
         const title = t("models.refreshAllPartial", { count: result.models ?? 0, failed });
-        const details = describeFailures(result.results, nameOf, t);
+        const names = namesIn(await readRefs().catch(() => []));
+        const details = describeFailures(result.results, names, t);
         setFailure({
           error: null,
           message: details ? tc("text.joinSentences", { first: title, second: details }) : title,
@@ -303,7 +302,7 @@ export function AccountsPage(): JSX.Element {
     await runRefreshAll();
   };
 
-  const listEmpty = accounts.length === 0;
+  const listEmpty = allAccounts === 0;
   // The Export buttons show only once the list has accounts.
   const onExport = useCallback(
     (ids?: string[]) => {
@@ -320,11 +319,8 @@ export function AccountsPage(): JSX.Element {
   const onDetails = useCallback((account: Account) => openDetail(account.id), [openDetail]);
   const onRelogin = useCallback((account: Account) => openRelogin(account.id), [openRelogin]);
 
-  // The filters the rows were drawn with, so the empty state matches the rows it stands for.
-  const shownFilters = shownView.filters;
   const hasFilters =
-    Boolean(shownFilters.q) ||
-    FILTER_DIMENSIONS.some((dimension) => shownFilters[dimension] !== undefined);
+    Boolean(q) || FILTER_DIMENSIONS.some((dimension) => filters[dimension] !== undefined);
   const emptyState = useMemo(
     () =>
       listEmpty ? (
@@ -357,12 +353,10 @@ export function AccountsPage(): JSX.Element {
     [listEmpty, hasFilters, setAddOpen, clearFilters, t, tc],
   );
 
-  const testAccount = test ? accounts.find((account) => account.id === test.id) : undefined;
-  const reloginAccount = relogin
-    ? accounts.find((account) => account.id === relogin.id)
-    : undefined;
+  const testAccount = useAccount(test?.id);
+  const reloginAccount = useAccount(relogin?.id);
   // Loaded and empty: the card holds only the empty state, and there is nothing to refresh.
-  const noAccounts = !query.isPending && !query.isError && accounts.length === 0;
+  const noAccounts = !query.isPending && !query.isError && listEmpty;
   const loadFailed = query.isError && !query.data;
 
   const onPageSizeChange = useCallback(
@@ -372,6 +366,33 @@ export function AccountsPage(): JSX.Element {
         page: undefined,
       }),
     [updateSearch],
+  );
+
+  // The header checkbox selects the page's rows; with them all selected, the line over the table
+  // offers the rest of what the filters match.
+  const offerAll =
+    total > rows.length &&
+    selected.size < total &&
+    rows.length > 0 &&
+    rows.every((account) => selected.has(account.id));
+  const [selectingAll, setSelectingAll] = useState(false);
+  const selectAllMatching = async () => {
+    setFailure(null);
+    setSelectingAll(true);
+    try {
+      const matching = await queryClient.fetchQuery(accountRefsQuery(view));
+      // The line goes with the click, so focus moves to the checkbox that now stands for it.
+      shownSelectAll(listRef.current)?.focus();
+      setSelected((current) => new Set([...current, ...matching.map((account) => account.id)]));
+    } catch (error) {
+      setFailure({ error, retry: () => void selectAllMatching() });
+    } finally {
+      setSelectingAll(false);
+    }
+  };
+  const tagsInUse = useMemo(
+    () => filterOptions(data?.filters.tag ?? [], "tag", t).map((option) => option.label),
+    [data, t],
   );
 
   const pending = query.isPending;
@@ -418,9 +439,9 @@ export function AccountsPage(): JSX.Element {
   const toolbar =
     noAccounts || loadFailed ? undefined : (
       <AccountsToolbar
-        accounts={accounts}
         desc={desc}
         filters={filters}
+        filterValues={data?.filters}
         loading={pending}
         onClearFilters={clearFilters}
         onFiltersChange={setFilters}
@@ -428,21 +449,22 @@ export function AccountsPage(): JSX.Element {
         onSortChange={setSort}
         pageSize={pageSize}
         pageSizeOptions={PAGE_SIZES}
-        shown={sorted.length}
+        shown={total}
         sort={sort}
         tabActions={tabActions}
+        total={allAccounts}
       />
     );
 
   // The pager sits under the card; the page size is the "Rows" select at the end of the filter
   // row, and a new size starts again at page 1.
   const pager =
-    sorted.length > PAGE_SIZES[0] ? (
+    total > PAGE_SIZES[0] ? (
       <DataTablePagination
         onPageChange={(next) => updateSearch({ page: next > 1 ? next : undefined }, false)}
         page={page}
         pageSize={pageSize}
-        total={sorted.length}
+        total={total}
       />
     ) : null;
 
@@ -503,8 +525,21 @@ export function AccountsPage(): JSX.Element {
                     />
                   </CardPanel>
                 ) : null}
+                {offerAll ? (
+                  <CardPanel className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 text-sm">
+                    <p>{t("selectAll.page", { count: rows.length })}</p>
+                    <Button
+                      loading={selectingAll}
+                      onClick={() => void selectAllMatching()}
+                      size="sm"
+                      variant="secondary"
+                    >
+                      {t(hasFilters ? "selectAll.matching" : "selectAll.all", { count: total })}
+                    </Button>
+                  </CardPanel>
+                ) : null}
                 <AccountsTable
-                  accounts={pageRows}
+                  accounts={rows}
                   desc={desc}
                   emptyState={emptyState}
                   filtered={hasFilters && !listEmpty}
@@ -554,13 +589,11 @@ export function AccountsPage(): JSX.Element {
           />
         ) : null}
         <ExportDialog
-          accounts={accounts}
           initialSelection={exportState.ids}
           onOpenChange={onExportOpenChange}
           open={exportState.open}
         />
         <BatchTagDialog
-          accounts={accounts}
           ids={tagState.ids}
           // Once a run clears the selection the Tags button that opened it is gone with the bar.
           finalFocus={() =>
@@ -580,6 +613,7 @@ export function AccountsPage(): JSX.Element {
           }}
           onOpenChange={(open) => setTagState((current) => ({ ...current, open }))}
           open={tagState.open}
+          tagsInUse={tagsInUse}
         />
         <AddAccountDialog onOpenChange={setAddOpen} open={search.add === true} />
         {relogin && reloginAccount ? (

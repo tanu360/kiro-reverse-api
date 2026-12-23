@@ -27,10 +27,20 @@ func AllowedSet(ids []string) map[string]bool {
 // Scope is one client API key's view of the pool. Allowed is the accounts the
 // key may use: nil is every account, and an empty set is none (a key whose
 // account tags match no account). Mode is the routing mode its picks use: ""
-// is the global routing mode.
+// is the global routing mode. Lease, when set, is the request's place in the
+// in-flight counts, which the pick moves to its account.
 type Scope struct {
 	Allowed map[string]bool
 	Mode    string
+	Lease   *Lease
+}
+
+// leaseLocked moves the scope's lease to the picked account, or to none for nil.
+func (s Scope) leaseLocked(picked *config.Account) *config.Account {
+	if picked != nil {
+		s.Lease.moveLocked(picked.ID)
+	}
+	return picked
 }
 
 // GetPreferredForModelAllowed is GetPreferredForModelExcluding limited to the

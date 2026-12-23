@@ -20,12 +20,7 @@ afterEach(() => {
 
 async function openExport(initialSelection?: string[]) {
   const view = renderWithProviders(
-    <ExportDialog
-      accounts={mockDb.accounts}
-      initialSelection={initialSelection}
-      onOpenChange={() => {}}
-      open
-    />,
+    <ExportDialog initialSelection={initialSelection} onOpenChange={() => {}} open />,
   );
   const dialog = await screen.findByRole("dialog");
   await within(dialog).findByText(`${initialSelection?.length ?? mockDb.accounts.length} selected`);
@@ -34,9 +29,8 @@ async function openExport(initialSelection?: string[]) {
 
 /** The dialog over the given accounts only, every one selected. */
 async function openExportOf(accounts: typeof mockDb.accounts) {
-  const view = renderWithProviders(
-    <ExportDialog accounts={accounts} onOpenChange={() => {}} open />,
-  );
+  mockDb.accounts = accounts;
+  const view = renderWithProviders(<ExportDialog onOpenChange={() => {}} open />);
   const dialog = await screen.findByRole("dialog");
   await within(dialog).findByText(`${accounts.length} selected`);
   return { ...view, dialog };

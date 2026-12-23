@@ -61,6 +61,9 @@ type Account struct {
 	//! Priority orders accounts in the priority routing mode: 0..999, higher first, ties in list order.
 	//! Configs saved when lower went first are turned around once (priority_order.go).
 	Priority int `json:"priority,omitempty"`
+	// CreditLimit is the admin's cap on the plan credits used in one quota period; 0 is no cap.
+	// An account past it leaves rotation until its credits reset or the cap changes.
+	CreditLimit float64 `json:"creditLimit,omitempty"`
 
 	OverageStatus     string  `json:"overageStatus,omitempty"`
 	OverageCapability string  `json:"overageCapability,omitempty"`

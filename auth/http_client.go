@@ -54,6 +54,7 @@ func buildAuthTransport(proxyURL string) *http.Transport {
 		t.Proxy = http.ProxyFromEnvironment
 	}
 	proxypool.KeepConnectAnswer(t)
+	proxypool.PingHTTP2(t)
 	return t
 }
 

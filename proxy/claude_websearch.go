@@ -39,9 +39,11 @@ const (
 )
 
 type claudeWebSearchRound struct {
-	text         string
-	thinking     string
-	toolUses     []KiroToolUse
+	text     string
+	thinking string
+	toolUses []KiroToolUse
+	// toolCut is set when the round's answer ended inside a tool call.
+	toolCut      bool
 	inputTokens  int
 	outputTokens int
 	credits      float64
@@ -460,7 +462,7 @@ func (h *Handler) runClaudeWebSearchLoop(w http.ResponseWriter, r *http.Request,
 			round.toolUses, logMessage = nil, round.refusal.logMessage()
 		}
 		searchUses, clientUses := splitWebSearchToolUses(round.toolUses)
-		if len(searchUses) > 0 && len(clientUses) == 0 && roundIdx <= maxUses {
+		if len(searchUses) > 0 && len(clientUses) == 0 && !round.toolCut && roundIdx <= maxUses {
 			outcomes := h.runWebSearches(ctx, req.Model, searchUses, &searches, maxUses)
 			if ctx.Err() != nil {
 				finish(false, clientClosedRequestStatus, clientDisconnectedMessage)
@@ -520,7 +522,12 @@ func (h *Handler) runClaudeWebSearchLoop(w http.ResponseWriter, r *http.Request,
 			return
 		}
 
-		stopReason := mapClaudeStopReason(round.stopReason, len(clientUses))
+		runnable := len(clientUses)
+		if round.toolCut {
+			//! The answer ended inside a call, so its stop reason counts, not the calls before.
+			runnable = 0
+		}
+		stopReason := mapClaudeStopReason(round.stopReason, runnable)
 		//! The client's prompt is the first round's, so its split is computed against Kiro's
 		//! count of that round, on its account, as the plain path computes it. Every account
 		//! that answered a round read the prompt, and records it. Without this, a Claude Code
@@ -531,6 +538,7 @@ func (h *Handler) runClaudeWebSearchLoop(w http.ResponseWriter, r *http.Request,
 			h.promptCache.Update(accountID, cacheProfile)
 		}
 		h.recordSuccessForApiKey(apiKeyReservation, usage.inTokens, usage.outTokens, usage.credits)
+		noteStopReason(ctx, round.stopReason)
 		finish(true, http.StatusOK, logMessage)
 
 		h.writeClaudeWebSearchResponse(w, req.Stream, req.Model, content, stopReason, round.refusal, usage.inTokens, usage.outTokens, searches, cacheUsage)
@@ -589,6 +597,7 @@ func (h *Handler) recordWebSearchLoop(ctx context.Context, apiKeyReservation *ap
 func (h *Handler) callClaudeRoundWithFailover(ctx context.Context, req *ClaudeRequest, thinking bool, estimatedInputTokens int) (*claudeWebSearchRound, *config.Account, error) {
 	payload := ClaudeToKiro(req, thinking)
 	h.applyReasoningEffort(payload, req.Model, claudeOutputEffort(req))
+	noteRequestEffort(ctx, claudeOutputEffort(req), payload)
 	applyClaudeThinkingBudget(payload, req.Thinking)
 	h.applyThinkingInstruction(payload)
 	excluded := make(map[string]bool)
@@ -641,6 +650,7 @@ func (h *Handler) callClaudeRound(ctx context.Context, account *config.Account, 
 	}
 	var text, reasoning string
 	var toolUses []KiroToolUse
+	var openTool openToolCall
 	var inputTokens, outputTokens, realInputTokens int
 	var credits float64
 	var stopReason string
@@ -654,6 +664,7 @@ func (h *Handler) callClaudeRound(ctx context.Context, account *config.Account, 
 			}
 		},
 		OnToolUse:  func(tu KiroToolUse) { toolUses = append(toolUses, tu) },
+		OnToolCut:  func(call KiroToolInput) { openTool.cutShort(call) },
 		OnComplete: func(inTok, outTok int) { inputTokens, outputTokens = inTok, outTok },
 		OnCredits:  func(c float64) { credits = c },
 		OnContextUsage: func(pct float64) {
@@ -673,11 +684,12 @@ func (h *Handler) callClaudeRound(ctx context.Context, account *config.Account, 
 		reasoning = ""
 	}
 	//! Rounds call Kiro without the output limiter, so no answer here is cut.
-	inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), outputCut{}, inputTokens, outputTokens, estimatedInputTokens, realInputTokens, estimateClaudeOutputTokens(text, reasoning, toolUses))
+	inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), outputCut{}, inputTokens, outputTokens, estimatedInputTokens, realInputTokens, estimateClaudeOutputTokens(text, reasoning, toolUses)+openTool.cutOutput)
 	return &claudeWebSearchRound{
 		text:         text,
 		thinking:     reasoning,
 		toolUses:     toolUses,
+		toolCut:      openTool.cut,
 		inputTokens:  inputTokens,
 		outputTokens: outputTokens,
 		credits:      credits,

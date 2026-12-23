@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { type JSX, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   ResponsiveSheet,
@@ -8,7 +7,6 @@ import {
   ResponsiveSheetTitle,
 } from "@/components/shared/responsive-sheet";
 import { TruncatedText } from "@/components/shared/truncated-text";
-import { accountsQuery } from "@/lib/api/accounts";
 import { serverDataText } from "@/lib/api/server-errors";
 import { useT } from "@/lib/i18n";
 import { useDisplayEmail } from "@/lib/privacy";
@@ -20,7 +18,7 @@ import {
   AccountFailureProvider,
   useAccountFailurePlace,
 } from "./account-failure";
-import { isApiKeyAccount, isHeld, supportsKiroProfiles } from "./account-model";
+import { creditLimitReason, isApiKeyAccount, isHeld, supportsKiroProfiles } from "./account-model";
 import { AccountSheetActions } from "./account-row-actions";
 import { AccountSection } from "./detail/account-section";
 import { ModelsSection } from "./detail/models-section";
@@ -29,6 +27,7 @@ import { ProfileSection } from "./detail/profile-section";
 import { StatisticsSection } from "./detail/usage-sections";
 import { ReloginProvider } from "./relogin-context";
 import { TestAccountDialog } from "./test-account-dialog";
+import { useAccount } from "./use-account";
 
 // Opened where no page place is (none says failures or takes focus), the sheet's own actions keep
 // focus in it while it is open.
@@ -48,7 +47,7 @@ const AddAccountDialog = lazy(() =>
  * sign-in line, then the row's actions (Test, Refresh usage, the Enabled switch, More). Then the
  * credits, the last 24 hours and the lifetime numbers; the account's facts and its editable
  * fields in one card; overage, the Kiro profile (only for the sign-ins that have profiles) and the
- * models. The account comes from the list cache, so saves and refetches update it in place; each
+ * models. Saves and refetches update the account in place (useAccount); each
  * editor keeps its own draft. Focus starts on the sheet itself (ResponsiveSheet), so no phone
  * keyboard opens over it.
  */
@@ -61,10 +60,9 @@ export function AccountDetailSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }): JSX.Element {
-  const { t } = useT("accounts");
+  const { t, lang } = useT("accounts");
   const displayEmail = useDisplayEmail();
-  const { data } = useQuery(accountsQuery());
-  const account = data?.find((item) => item.id === accountId);
+  const account = useAccount(accountId);
   const meta = account ? accountMeta(account, t) : "";
   // Each Test opens a fresh dialog (a new session key), over the sheet.
   const [test, setTest] = useState<{ open: boolean; session: number } | null>(null);
@@ -127,10 +125,14 @@ export function AccountDetailSheet({
                         </ResponsiveSheetDescription>
                       ) : null}
                     </div>
-                    {/* The ban reason in words, where the list puts it in the pill's tooltip. */}
+                    {/* The ban reason or the reached credit limit in words, where the list puts it in the pill's tooltip. */}
                     {account.banReason && isHeld(account) ? (
                       <p className="text-meta text-muted-foreground">
                         {serverDataText(account.banReason, t)}
+                      </p>
+                    ) : account.creditLimitHit ? (
+                      <p className="text-meta text-muted-foreground">
+                        {creditLimitReason(account, t, lang)}
                       </p>
                     ) : null}
                   </div>

@@ -323,7 +323,8 @@ func (h *Handler) apiReplayRequest(w http.ResponseWriter, r *http.Request, rawID
 	trace.replayOf = id
 	//! The replay may use only the chosen account: the same allowlist a bound API key sets.
 	innerCtx := context.WithValue(inner.Context(), apiKeyContextKey{}, apiKeyContextValue{allowed: map[string]bool{account.ID: true}})
-	inner = inner.WithContext(withRPMPicks(innerCtx, h.pool))
+	inner, endLease := withPoolLease(inner.WithContext(withRPMPicks(innerCtx, h.pool)), h.pool)
+	defer endLease()
 	captureRequestBody(inner)
 
 	logger.Infof("[Admin] Replaying request #%d on %s with %s", id, accountEmailForLog(account), model)

@@ -97,6 +97,12 @@ type requestRecord struct {
 	// Client is the coding tool that sent the request ("claude-code", "codex", ...); "" when
 	// its User-Agent named none the proxy knows.
 	Client string `json:"client,omitempty"`
+	// StopReason is why the reply ended ("end_turn", "tool_use", "refusal", ...); "" when Kiro
+	// gave none.
+	StopReason string `json:"stopReason,omitempty"`
+	// Effort is the reasoning effort the client asked for, and EffortSent the level Kiro got.
+	Effort     string `json:"effort,omitempty"`
+	EffortSent string `json:"effortSent,omitempty"`
 	// ConversationID groups the turns of one conversation; "" when the request never got that far.
 	ConversationID string `json:"conversationId,omitempty"`
 	// ReplayOf is the request an admin replayed to make this one.
@@ -382,7 +388,9 @@ func (s *observeStore) RecordTracedRequestWithCache(trace *requestTrace, account
 
 		ConversationID: trace.conversation(),
 		ReplayOf:       trace.replayOfID(),
+		StopReason:     trace.stopReasonValue(),
 	}
+	rec.Effort, rec.EffortSent = trace.efforts()
 	//! Written first, so the row id is known: the request detail opens conversations and replays by it.
 	keepBody := trace != nil && len(trace.body) > 0 && accountID != ""
 	rec.HasBody = keepBody
@@ -544,10 +552,11 @@ func (s *observeStore) Overview() OverviewSnapshot {
 
 // accountAvailability counts enabled accounts and the ones among them that can
 // take traffic: not banned, not suspended, not cooling down and not over their
-// usage limit (unless overage is on for the account or over-usage is allowed).
+// usage limit (unless overage is on for the account or over-usage is allowed) or
+// its admin-set credit limit.
 // It is the same rule as pool.AvailableCount, so /status and the overview agree.
-// coolingDown may be nil.
-func accountAvailability(accounts []config.Account, allowOverUsage bool, coolingDown func(id string) bool) (enabled, available int) {
+// held is the pool's word on a cooldown or a reached credit limit; it may be nil.
+func accountAvailability(accounts []config.Account, allowOverUsage bool, held func(config.Account) bool) (enabled, available int) {
 	for _, a := range accounts {
 		if !a.Enabled {
 			continue
@@ -556,7 +565,7 @@ func accountAvailability(accounts []config.Account, allowOverUsage bool, cooling
 		if a.Silent || (a.BanStatus != "" && a.BanStatus != "ACTIVE") {
 			continue
 		}
-		if coolingDown != nil && coolingDown(a.ID) {
+		if held != nil && held(a) {
 			continue
 		}
 		overLimit := a.UsageLimit > 0 && a.UsageCurrent >= a.UsageLimit
@@ -571,12 +580,14 @@ func accountAvailability(accounts []config.Account, allowOverUsage bool, cooling
 // accountAvailabilityNow is accountAvailability over the live config and the
 // pool's cooldowns.
 func (h *Handler) accountAvailabilityNow() (enabled, available int) {
-	var coolingDown func(string) bool
+	var held func(config.Account) bool
 	if h.pool != nil {
 		now := time.Now()
-		coolingDown = func(id string) bool { return h.pool.CooldownUntil(id).After(now) }
+		held = func(a config.Account) bool {
+			return h.pool.CooldownUntil(a.ID).After(now) || h.pool.CreditLimitReached(a)
+		}
 	}
-	return accountAvailability(config.GetAccounts(), config.GetAllowOverUsage(), coolingDown)
+	return accountAvailability(config.GetAccounts(), config.GetAllowOverUsage(), held)
 }
 
 type HeatmapCell struct {
@@ -826,7 +837,7 @@ func normalizeRequestQuery(q requestQuery) requestQuery {
 	}
 	q.Search = strings.TrimSpace(q.Search)
 	q.Status = strings.TrimSpace(strings.ToLower(q.Status))
-	if q.Status != "success" && q.Status != "failed" {
+	if q.Status != "success" && q.Status != "failed" && q.Status != "refused" {
 		q.Status = ""
 	}
 	q.Sort = strings.TrimSpace(strings.ToLower(q.Sort))
@@ -871,6 +882,9 @@ func (s *observeStore) memoryRequestPage(q requestQuery) requestPage {
 			continue
 		}
 		if q.Status == "failed" && rec.Success {
+			continue
+		}
+		if q.Status == "refused" && rec.StopReason != "refusal" {
 			continue
 		}
 		if q.ErrorType != "" && rec.ErrorType != q.ErrorType {

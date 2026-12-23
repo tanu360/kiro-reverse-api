@@ -147,6 +147,19 @@ func buildPreparedResponsesToolOutputItem(prepared *responsesPreparedRequest, tu
 	return item
 }
 
+// responsesToolInputField names the item field a call's arguments stream into and the event
+// that carries them. Both are empty for tool_search_call, which has no argument events: its
+// arguments arrive whole.
+func responsesToolInputField(item map[string]interface{}) (field, event string) {
+	switch item["type"] {
+	case "function_call":
+		return "arguments", "response.function_call_arguments"
+	case "custom_tool_call":
+		return "input", "response.custom_tool_call_input"
+	}
+	return "", ""
+}
+
 // customToolDescription carries a custom tool's grammar into its description.
 // Kiro only takes a JSON schema, so without this the model never sees the
 // exact input syntax (Codex's freeform apply_patch declares a Lark grammar).

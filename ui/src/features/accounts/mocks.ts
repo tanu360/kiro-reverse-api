@@ -4,6 +4,7 @@ import type { DuplicateGroup } from "@/lib/api/duplicates";
 import type {
   Account,
   AccountActionResult,
+  AccountCacheUsageResponse,
   AccountForecast,
   AccountForecastResponse,
   AccountFull,
@@ -25,6 +26,7 @@ import {
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
 import { MAX_NOTES, MAX_TAGS, normalizeTag, normalizeTags, tagKey } from "./account-metadata";
 import { isSuspended } from "./account-model";
+import { accountRefs, accountsPage } from "./mock-account-list";
 
 // Accounts endpoints over mockDb, with the Go server's semantics (research area-accounts §1).
 
@@ -131,6 +133,10 @@ function applyUpdate(account: Account, body: Record<string, unknown>): void {
   if (typeof patch.machineId === "string") account.machineId = patch.machineId;
   if (typeof patch.weight === "number") account.weight = Math.trunc(patch.weight);
   if (typeof patch.priority === "number") account.priority = patch.priority;
+  if (typeof patch.creditLimit === "number") {
+    account.creditLimit = patch.creditLimit;
+    account.creditLimitHit = patch.creditLimit > 0 && account.usageCurrent >= patch.creditLimit;
+  }
   if (typeof patch.proxyURL === "string") account.proxyURL = patch.proxyURL;
   // The server normalizes and clamps both (config/account_metadata.go).
   if (typeof patch.notes === "string") {
@@ -336,6 +342,26 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json(mockDb.accounts);
   }),
 
+  http.get(apiUrl("/accounts/page"), async ({ request }) => {
+    const denied = requireAuth(request);
+    if (denied) return denied;
+    await mockDelay();
+    const { searchParams } = new URL(request.url);
+    return HttpResponse.json(
+      accountsPage(mockDb.accounts, searchParams, mockNowUnix(), mockDb.settings.allowOverUsage),
+    );
+  }),
+
+  http.get(apiUrl("/accounts/refs"), async ({ request }) => {
+    const denied = requireAuth(request);
+    if (denied) return denied;
+    await mockDelay();
+    const { searchParams } = new URL(request.url);
+    return HttpResponse.json(
+      accountRefs(mockDb.accounts, searchParams, mockNowUnix(), mockDb.settings.allowOverUsage),
+    );
+  }),
+
   http.get(apiUrl("/accounts/forecast"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -347,6 +373,24 @@ export const handlers: HttpHandler[] = [
       forecasts: Object.fromEntries(mockDb.accounts.map((a) => [a.id, accountForecast(a, now)])),
     };
     return HttpResponse.json(body);
+  }),
+
+  // Go loadAccountCacheUsage, over the mock's request log.
+  http.get(apiUrl("/accounts/cache-usage"), async ({ request }) => {
+    const denied = requireAuth(request);
+    if (denied) return denied;
+    await mockDelay();
+    const accounts: AccountCacheUsageResponse["accounts"] = {};
+    for (const account of mockDb.accounts) {
+      const rows = mockDb.requests.filter((r) => r.success && r.accountId === account.id);
+      const inTokens = rows.reduce((sum, r) => sum + r.inTokens, 0);
+      const cacheReadTokens = rows.reduce((sum, r) => sum + (r.cacheReadTokens ?? 0), 0);
+      const written = rows.reduce((sum, r) => sum + (r.cacheWriteTokens ?? 0), 0);
+      if (inTokens > 0 && cacheReadTokens + written > 0) {
+        accounts[account.id] = { inTokens, cacheReadTokens };
+      }
+    }
+    return HttpResponse.json({ accounts } satisfies AccountCacheUsageResponse);
   }),
 
   http.get(apiUrl("/observe/account-activity"), async ({ request }) => {
@@ -681,6 +725,15 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json(fullAccount(account));
   }),
 
+  http.get(apiUrl("/accounts/:id"), async ({ request, params }) => {
+    const denied = requireAuth(request);
+    if (denied) return denied;
+    const account = findAccount(accountId(params));
+    if (!account) return jsonError(404, "Account not found", { code: "account_not_found" });
+    await mockDelay();
+    return HttpResponse.json(account);
+  }),
+
   http.put(apiUrl("/accounts/:id"), async ({ request, params }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -689,6 +742,12 @@ export const handlers: HttpHandler[] = [
     if (invalidPriority(body)) {
       return jsonError(400, `priority must be an integer between 0 and ${MAX_PRIORITY}`, {
         code: "priority_range",
+      });
+    }
+    // Go parseAccountCreditLimit: a present "creditLimit" must be a JSON number, 0 or more.
+    if ("creditLimit" in body && !(typeof body.creditLimit === "number" && body.creditLimit >= 0)) {
+      return jsonError(400, "creditLimit must be a number of credits, 0 or more", {
+        code: "credit_limit_range",
       });
     }
     const account = findAccount(accountId(params));

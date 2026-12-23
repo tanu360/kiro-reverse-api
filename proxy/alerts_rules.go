@@ -67,19 +67,20 @@ func highestCrossed(thresholds []int, pct float64) int {
 	return crossed
 }
 
-// usagePercent is the account's base credit use, the quota isOverUsageLimit
-// checks. Trial credits do not count.
+// usagePercent is the account's base credit use against what it may use: its
+// plan's credits, or a lower admin-set limit. Trial credits do not count.
 func usagePercent(acc config.Account) float64 {
-	if acc.UsageLimit <= 0 {
+	allowance := config.CreditAllowance(acc)
+	if allowance <= 0 {
 		return 0
 	}
-	return acc.UsageCurrent / acc.UsageLimit * 100
+	return acc.UsageCurrent / allowance * 100
 }
 
 // alertUsageEligible reports whether an account counts for the usage rules:
 // switched on, not silenced, not banned or disabled, and with a known limit.
 func alertUsageEligible(acc config.Account) bool {
-	return acc.Enabled && !acc.Silent && (acc.BanStatus == "" || acc.BanStatus == "ACTIVE") && acc.UsageLimit > 0
+	return acc.Enabled && !acc.Silent && (acc.BanStatus == "" || acc.BanStatus == "ACTIVE") && config.CreditAllowance(acc) > 0
 }
 
 // poolUsage sums used and limit credits over the accounts the usage rules count.
@@ -89,7 +90,7 @@ func poolUsage(accounts []config.Account) (used, limit float64, n int) {
 			continue
 		}
 		used += acc.UsageCurrent
-		limit += acc.UsageLimit
+		limit += config.CreditAllowance(acc)
 		n++
 	}
 	return used, limit, n
@@ -278,7 +279,7 @@ func accountUsageMessage(acc config.Account, threshold int, now int64) alertMess
 		severity = "critical"
 	}
 	label := accountLabel(acc)
-	text := fmt.Sprintf("%s has used %.1f%% of its credits (%s of %s).", label, pct, formatCredits(acc.UsageCurrent), formatCredits(acc.UsageLimit))
+	text := fmt.Sprintf("%s has used %.1f%% of its credits (%s of %s).", label, pct, formatCredits(acc.UsageCurrent), formatCredits(config.CreditAllowance(acc)))
 	if acc.NextResetDate != "" {
 		text += " Credits reset on " + acc.NextResetDate + "."
 	}
@@ -293,7 +294,7 @@ func accountUsageMessage(acc config.Account, threshold int, now int64) alertMess
 			"threshold":     threshold,
 			"percent":       roundPercent(pct),
 			"used":          acc.UsageCurrent,
-			"limit":         acc.UsageLimit,
+			"limit":         config.CreditAllowance(acc),
 			"nextResetDate": acc.NextResetDate,
 		},
 		TS: now,

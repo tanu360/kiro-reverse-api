@@ -27,6 +27,8 @@ async function getRecentRequests(
 export interface RequestCounts {
   success: number;
   failed: number;
+  /** Replies the model refused; a key holder's counts leave it out. */
+  refused?: number;
 }
 
 /**
@@ -37,11 +39,12 @@ export function requestCountsQuery() {
   return queryOptions({
     queryKey: queryKeys.requests.counts(),
     queryFn: async ({ signal }): Promise<RequestCounts> => {
-      const [success, failed] = await Promise.all([
+      const [success, failed, refused] = await Promise.all([
         getRecentRequests({ page: 1, pageSize: 1, status: "success" }, signal),
         getRecentRequests({ page: 1, pageSize: 1, status: "failed" }, signal),
+        getRecentRequests({ page: 1, pageSize: 1, status: "refused" }, signal),
       ]);
-      return { success: success.total, failed: failed.total };
+      return { success: success.total, failed: failed.total, refused: refused.total };
     },
   });
 }

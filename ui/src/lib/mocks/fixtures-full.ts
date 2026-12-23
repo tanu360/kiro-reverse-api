@@ -529,6 +529,8 @@ function randomAccount(
     ] as const),
     // From the index, not the rng, so every other generated value stays the same. Ties included.
     priority: index % 5,
+    creditLimit: 0,
+    creditLimitHit: false,
     overageStatus,
     overageCapability,
     overageCap,

@@ -186,7 +186,7 @@ func TestReplayedHistoryLeavesNoNote(t *testing.T) {
 
 	var responses OpenAIResponsesRequest
 	if err := json.Unmarshal([]byte(`{"model":"claude-sonnet-4.5","input":[{"role":"user","content":"hi"},
-		{"type":"reasoning","summary":[]},{"type":"web_search_call","id":"ws_1","status":"completed"},{"type":"image_generation_call","id":"ig_1"},{"type":"item_reference","id":"msg_1"},{"type":"compaction","encrypted_content":"x"},
+		{"type":"reasoning","summary":[]},{"type":"web_search_call","id":"ws_1","status":"completed"},{"type":"image_generation_call","id":"ig_1"},{"type":"item_reference","id":"msg_1"},
 		{"role":"assistant","content":[{"type":"output_text","text":"found"}]},{"role":"user","content":"go on"}]}`), &responses); err != nil {
 		t.Fatal(err)
 	}

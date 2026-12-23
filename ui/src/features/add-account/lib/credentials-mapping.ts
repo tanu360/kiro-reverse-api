@@ -74,7 +74,7 @@ function optionalText(value: unknown): string {
 
 /**
  * One Kiro Account Manager export entry: `credentials.x` wins over the entry's own `x`. The
- * nickname, notes and tags come along, with tag ids resolved through `names`.
+ * nickname, notes, tags and credit limit come along, with tag ids resolved through `names`.
  */
 function fromAccountManager(
   entry: unknown,
@@ -90,6 +90,7 @@ function fromAccountManager(
   if (nickname) metadata.nickname = nickname;
   if (notes) metadata.notes = notes;
   if (tags.length > 0) metadata.tags = tags;
+  if (typeof account.creditLimit === "number") metadata.creditLimit = account.creditLimit;
   return {
     ...metadata,
     refreshToken: pick("refreshToken"),
@@ -122,11 +123,14 @@ export function parseCredentialsJson(text: string): CredentialSource[] {
   return items.map((item) => (isRecord(item) ? item : {}));
 }
 
-/** The nickname, notes and tags an item carries, for any import request; empty ones are left out. */
-function metadataFields(
-  item: CredentialSource,
-): Pick<CredentialsImportRequest, "nickname" | "notes" | "tags"> {
-  const fields: Pick<CredentialsImportRequest, "nickname" | "notes" | "tags"> = {};
+type MetadataFields = Pick<CredentialsImportRequest, "nickname" | "notes" | "tags" | "creditLimit">;
+
+/**
+ * The nickname, notes, tags and credit limit an item carries, for any import request; empty ones
+ * are left out.
+ */
+function metadataFields(item: CredentialSource): MetadataFields {
+  const fields: MetadataFields = {};
   const nickname = optionalText(item.nickname).trim();
   const notes = optionalText(item.notes).trim();
   const tags = Array.isArray(item.tags)
@@ -135,12 +139,15 @@ function metadataFields(
   if (nickname) fields.nickname = nickname;
   if (notes) fields.notes = notes;
   if (tags.length > 0) fields.tags = tags;
+  if (typeof item.creditLimit === "number" && item.creditLimit > 0) {
+    fields.creditLimit = item.creditLimit;
+  }
   return fields;
 }
 
 /**
  * The request for one item, mapped exactly like the old admin panel did, plus the nickname,
- * notes and tags it carries.
+ * notes, tags and credit limit it carries.
  */
 export function mapCredential(item: CredentialSource): MappedCredential {
   const metadata = metadataFields(item);

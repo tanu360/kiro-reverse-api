@@ -280,7 +280,7 @@ func TestObserveAccountAvailability(t *testing.T) {
 		{ID: "over-overage", Enabled: true, UsageCurrent: 50, UsageLimit: 50, OverageStatus: "ENABLED"},
 		{ID: "cooling", Enabled: true},
 	}
-	cooling := func(id string) bool { return id == "cooling" }
+	cooling := func(a config.Account) bool { return a.ID == "cooling" }
 	if enabled, available := accountAvailability(accounts, false, cooling); enabled != 7 || available != 3 {
 		t.Fatalf("enabled %d available %d, want 7 and 3", enabled, available)
 	}

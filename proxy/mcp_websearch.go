@@ -506,6 +506,9 @@ func callKiroWithHostedSearch(ctx context.Context, account *config.Account, payl
 			splitter.Push(text, onAnswer, onInlineThinking)
 		}
 		cb.OnToolUse = func(tu KiroToolUse) { tools = append(tools, tu) }
+		cb.OnToolInput = nil
+		var cutCalls []KiroToolInput
+		cb.OnToolCut = func(call KiroToolInput) { cutCalls = append(cutCalls, call) }
 		cb.OnComplete = func(in, out int) { roundIn, roundOut = in, out }
 		cb.OnContextUsage = func(pct float64) { contextUsage = append(contextUsage, pct) }
 		cb.OnCredits = func(c float64) { totalCredits += c }
@@ -534,6 +537,11 @@ func callKiroWithHostedSearch(ctx context.Context, account *config.Account, payl
 					callback.OnToolUse(tu)
 				}
 			}
+			if callback.OnToolCut != nil {
+				for _, call := range cutCalls {
+					callback.OnToolCut(call)
+				}
+			}
 			if callback.OnContextUsage != nil {
 				for _, pct := range contextUsage {
 					callback.OnContextUsage(pct)
@@ -552,7 +560,8 @@ func callKiroWithHostedSearch(ctx context.Context, account *config.Account, payl
 				callback.OnStopReason(stop)
 			}
 		}
-		if len(searches) == 0 {
+		//! An answer that ended inside a call has ended: a search before it has no one to read it.
+		if len(searches) == 0 || len(cutCalls) > 0 {
 			finish()
 			return nil
 		}

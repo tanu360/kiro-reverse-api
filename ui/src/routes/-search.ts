@@ -19,6 +19,7 @@ export const ACCOUNT_STATUSES = [
   "suspended",
   "noToken",
   "outOfCredits",
+  "creditLimit",
   "expired",
   "disabled",
   "active",
@@ -27,7 +28,7 @@ export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
 
 /**
  * The `status` filter: one row status, or `attention` for every status that needs a look
- * (banned, suspended, no token, out of credits, token expired). The status tabs set active,
+ * (banned, suspended, no token, out of credits, at its credit limit, token expired). The status tabs set active,
  * attention or disabled; a single problem status (an old link, or the Issue select) still works.
  */
 const ACCOUNT_STATUS_FILTERS = [...ACCOUNT_STATUSES, "attention"] as const;
@@ -79,7 +80,8 @@ export interface RequestsSearch {
   page?: number;
   pageSize?: 10 | 25 | 50 | 100;
   search?: string;
-  status?: "success" | "failed";
+  /** `refused`: replies the model refused, whether logged as succeeded or not. */
+  status?: "success" | "failed" | "refused";
   /** Only the turns of one conversation (its id). */
   conversation?: string;
   sort?: RequestSort;
@@ -162,7 +164,7 @@ export function validateRequestsSearch(input: Record<string, unknown>): Requests
     page: pageNumber(input.page),
     pageSize: pageSize(input.pageSize),
     search: text(input.search),
-    status: oneOf(input.status, ["success", "failed"] as const),
+    status: oneOf(input.status, ["success", "failed", "refused"] as const),
     conversation: conversationId(input.conversation),
     sort: oneOf(input.sort, REQUEST_SORTS),
     order: oneOf(input.order, ["asc", "desc"] as const),

@@ -11,6 +11,7 @@ import {
   LegendMarker,
   LegendValue,
 } from "@/components/charts/legend";
+import { useSeriesToggle } from "@/components/charts/use-series-toggle";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { KeyValueGrid } from "@/components/shared/key-value-grid";
@@ -256,7 +257,13 @@ export function UsageChartCard({
     () => ({ bucket, bucketSeconds, tzOffset }),
     [bucket, bucketSeconds, tzOffset],
   );
-  const stack = series.secondary ? [series.primary, series.secondary] : [series.primary];
+  const labels = series.secondary
+    ? [series.primary.label, series.secondary.label]
+    : [series.primary.label];
+  const { isHidden, toggle } = useSeriesToggle(labels);
+  const stack = (series.secondary ? [series.primary, series.secondary] : [series.primary]).map(
+    (part) => ({ ...part, hidden: isHidden(part.label) }),
+  );
   const bars = useMemo(
     (): StackedBar[] =>
       data
@@ -270,23 +277,21 @@ export function UsageChartCard({
   //! Empty follows the chosen measure's bars, not the request count: a key whose requests all
   //! failed has no credits to chart, and all-zero bars drew a made-up 0 to 100 axis.
   const empty = !bars.some((bar) => bar.parts.some((value) => (value ?? 0) > 0));
+  // The legend may hide the only part with a value: the bare axis then, without the notice.
+  const nothingShown = !bars.some((bar) =>
+    bar.parts.some((value, index) => !stack[index]?.hidden && (value ?? 0) > 0),
+  );
   const formatValue = (value: number) =>
     metric === "credits" ? formatCredits(value, 2, lang) : formatNumber(value, lang);
 
   // Labels stay while a range loads (values follow the data), so switching moves nothing.
-  const [first, second] = data ? series.values(totals ?? EMPTY_TOTALS) : [undefined, undefined];
-  const legendItems: LegendItemData[] = [
-    { label: series.primary.label, color: series.primary.color, value: first },
-  ];
-  if (series.secondary) {
-    legendItems.push({
-      label: series.secondary.label,
-      color: series.secondary.color,
-      value: second,
-    });
-  }
+  const values = data ? series.values(totals ?? EMPTY_TOTALS) : [];
+  const legendItems: LegendItemData[] = stack.map((part, index) => ({
+    ...part,
+    value: values[index],
+  }));
   const legend = (
-    <Legend aria-label={t("usage.legend")} items={legendItems}>
+    <Legend aria-label={t("usage.legend")} items={legendItems} onToggle={toggle}>
       <LegendItem>
         <LegendMarker />
         <LegendLabel />
@@ -329,7 +334,7 @@ export function UsageChartCard({
                 <TrafficChart
                   bars={bars}
                   bucketMin={bucketSeconds / 60}
-                  empty={showEmpty}
+                  empty={nothingShown}
                   formatValue={formatValue}
                   lang={lang}
                   period={period}

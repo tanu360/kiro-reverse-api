@@ -38,6 +38,7 @@ const KEY_ROUTING_MODES: readonly string[] = [
   "weighted",
   "priority",
   "reset_first",
+  "least_busy",
 ] satisfies ApiKeyRoutingMode[];
 
 function isStringList(value: unknown): value is string[] {
@@ -80,7 +81,7 @@ function controlsError(body: KeyBody): Response | null {
   ) {
     return jsonError(
       400,
-      'routingMode must be "inherit", "weighted", "priority" or "reset_first"',
+      'routingMode must be "inherit", "weighted", "priority", "reset_first" or "least_busy"',
       {
         code: "api_key_routing_mode_invalid",
       },

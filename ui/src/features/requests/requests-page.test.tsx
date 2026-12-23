@@ -183,6 +183,28 @@ describe("RequestsPage", () => {
     expect(within(tabs).getByRole("tab", { name: /^Failed/ })).toHaveTextContent(String(failed));
   });
 
+  it("lists the refused replies in their own tab, and says so on the row and in the sheet", async () => {
+    const seen = recordRequests();
+    const { user, router } = await renderApp("/requests");
+    await waitForRows();
+    const refused = mockDb.requests.filter((record) => record.stopReason === "refusal");
+    const tabs = statusTabs();
+    const tab = within(tabs).getByRole("tab", { name: /^Refused/ });
+    await waitFor(() => expect(tab).toHaveTextContent(String(refused.length)));
+    await user.click(tab);
+    await waitFor(() => expect(last(seen).get("status")).toBe("refused"));
+    expect(router.state.location.search).toEqual({ status: "refused" });
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: /^Request details/ })).toHaveLength(
+        Math.min(refused.length, 25),
+      ),
+    );
+    const [row] = screen.getAllByRole("button", { name: /^Request details/ });
+    await user.click(row);
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText("Stop reason").parentElement).toHaveTextContent("Refused");
+  });
+
   it("filters by failed status", async () => {
     const seen = recordRequests();
     const { user, router } = await renderApp("/requests");
@@ -297,7 +319,9 @@ describe("RequestsPage", () => {
     // Every row says its status to screen readers, beside its time.
     for (const [index, row] of bodyRows().entries()) {
       const node = row.querySelector("[data-slot=request-status]");
-      expect(node).toHaveTextContent(mockDb.requests[index].success ? "Succeeded" : /^Failed/);
+      const { success, errorType } = mockDb.requests[index];
+      const answered = errorType === "refusal" ? "Refused by the model" : "Succeeded";
+      expect(node).toHaveTextContent(success ? answered : /^Failed/);
     }
     await user.click(screen.getByRole("button", { name: "Sort by: Time" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Status" }));

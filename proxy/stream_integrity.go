@@ -3,6 +3,8 @@ package proxy
 import (
 	"errors"
 	"strings"
+
+	"kiro-proxy/proxypool"
 )
 
 var (
@@ -107,7 +109,9 @@ func eventStopReason(event map[string]interface{}) string {
 
 func isStreamIntegrityError(err error) bool {
 	//! Integrity failures are upstream hiccups, not account faults: retry them, but never cool the account down.
-	return errors.Is(err, errEmptyKiroStream) ||
+	//! So is a connection that died: many accounts share one, and none of them is at fault.
+	return proxypool.IsLostHTTP2Connection(err) ||
+		errors.Is(err, errEmptyKiroStream) ||
 		errors.Is(err, errUpstreamTruncatedResponse) ||
 		errors.Is(err, errIncompleteKiroToolInput) ||
 		errors.Is(err, errInvalidKiroEventStream) ||

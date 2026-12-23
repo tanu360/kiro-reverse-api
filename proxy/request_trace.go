@@ -22,6 +22,12 @@ type requestTrace struct {
 	// client is the coding tool that sent the request (classifyRequestClient), "" when unknown.
 	client string
 
+	// stopReason is why the reply ended (loggedStopReason). effort is the reasoning effort the
+	// client asked for, and effortSent the level in the payload that went to Kiro.
+	stopReason string
+	effort     string
+	effortSent string
+
 	// conversationID is the session affinity key of the request's payload.
 	conversationID string
 	// body is the client's request body, kept for replay when it is small enough;
@@ -88,6 +94,72 @@ func (t *requestTrace) conversation() string {
 		return ""
 	}
 	return t.conversationID
+}
+
+func (t *requestTrace) stopReasonValue() string {
+	if t == nil {
+		return ""
+	}
+	return t.stopReason
+}
+
+func (t *requestTrace) efforts() (asked, sent string) {
+	if t == nil {
+		return "", ""
+	}
+	return t.effort, t.effortSent
+}
+
+// noteRequestEffort keeps what the client asked for and what payload really carries: a level
+// the model does not list is moved to one it does, and a model without levels gets none.
+func noteRequestEffort(ctx context.Context, asked string, payload *KiroPayload) {
+	trace := requestTraceFromContext(ctx)
+	if trace == nil {
+		return
+	}
+	trace.effort = loggedWord(asked)
+	trace.effortSent = ""
+	if payload == nil {
+		return
+	}
+	for _, field := range []string{"output_config", "reasoning"} {
+		if setting, ok := payload.AdditionalModelRequestFields[field].(map[string]interface{}); ok {
+			if level, ok := setting["effort"].(string); ok {
+				trace.effortSent = loggedWord(level)
+			}
+		}
+	}
+}
+
+func noteStopReason(ctx context.Context, reason string) {
+	if trace := requestTraceFromContext(ctx); trace != nil {
+		trace.stopReason = loggedStopReason(reason)
+	}
+}
+
+// loggedStopReason names an upstream stop reason the way Anthropic does, so one filter finds
+// every spelling of a refusal. A reason the proxy does not know is kept as it came, and none
+// stays empty rather than reading as a finished answer.
+func loggedStopReason(reason string) string {
+	word := loggedWord(reason)
+	switch known := mapClaudeStopReason(reason, 0); {
+	case isToolUseStopReason(reason):
+		return "tool_use"
+	case known != "end_turn":
+		return known
+	case word == "stop" || word == "endturn":
+		return known
+	}
+	return word
+}
+
+// loggedWord is a client's or Kiro's own word, short enough for a log column.
+func loggedWord(raw string) string {
+	word := strings.ToLower(strings.TrimSpace(raw))
+	if len(word) > 40 {
+		word = strings.ToValidUTF8(word[:40], "")
+	}
+	return word
 }
 
 func (t *requestTrace) replayOfID() int64 {

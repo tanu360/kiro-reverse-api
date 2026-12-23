@@ -33,14 +33,17 @@ export interface LegendItemData {
   color: string;
   /** Marker shape for this item. Default: `"dot"`. */
   marker?: LegendMarkerVariant;
-  /** React key. Default: `label`. */
+  /** React key, and what `onToggle` reports. Default: `label`. */
   key?: string;
+  /** The series is switched off in the chart (with the legend's `onToggle`). */
+  hidden?: boolean;
 }
 
 interface LegendContextValue {
   items: LegendItemData[];
   hoveredIndex: number | null;
   setHoveredIndex: (index: number | null) => void;
+  onToggle?: (key: string) => void;
 }
 
 interface LegendItemContextValue {
@@ -79,6 +82,11 @@ interface LegendProps {
   /** Controlled hovered index. Default: the surrounding `ChartLegendHoverProvider`, else internal. */
   hoveredIndex?: number | null;
   onHoverChange?: (index: number | null) => void;
+  /**
+   * Makes each item a button that shows or hides its series (useSeriesToggle). A single series
+   * has nothing to compare with, so it stays plain text.
+   */
+  onToggle?: (key: string) => void;
   /** `"horizontal"`: wrapping chips (card headers, under a chart). `"vertical"`: a stacked list. */
   orientation?: "horizontal" | "vertical";
   /** Layout classes only. */
@@ -104,6 +112,7 @@ export function Legend({
   items,
   hoveredIndex: controlledIndex,
   onHoverChange,
+  onToggle,
   orientation = "horizontal",
   className,
   "aria-label": ariaLabel,
@@ -134,7 +143,14 @@ export function Legend({
   const template = isValidElement(children) ? children : defaultTemplate;
 
   return (
-    <LegendContext.Provider value={{ items, hoveredIndex, setHoveredIndex }}>
+    <LegendContext.Provider
+      value={{
+        items,
+        hoveredIndex,
+        setHoveredIndex,
+        onToggle: items.length > 1 ? onToggle : undefined,
+      }}
+    >
       <ul
         aria-label={ariaLabel}
         className={cn(
@@ -178,25 +194,45 @@ interface LegendItemProps {
   children: ReactNode;
 }
 
-/** One legend entry; hovering it highlights its series and fades the rest. */
+/**
+ * One legend entry; hovering it highlights its series and fades the rest. In a legend with
+ * `onToggle` it is a toggle button, pressed while its series shows.
+ */
 export function LegendItem({ className, children }: LegendItemProps) {
-  const { setHoveredIndex } = useLegend();
-  const { index, isHovered, isFaded } = useLegendItem();
+  const { setHoveredIndex, onToggle } = useLegend();
+  const { item, index, isHovered, isFaded } = useLegendItem();
+  const { hidden = false } = item;
 
   return (
     <li
       className={cn(
         "flex min-w-0 items-center gap-1.5 transition-opacity duration-150 ease-out",
-        isFaded && "opacity-50",
+        isFaded && !hidden && "opacity-50",
         className,
       )}
       data-faded={isFaded ? "" : undefined}
       data-hovered={isHovered ? "" : undefined}
       data-slot="chart-legend-item"
-      onPointerEnter={() => setHoveredIndex(index)}
+      // A hidden series has nothing to highlight, so its item leaves the others as they are.
+      onPointerEnter={() => setHoveredIndex(hidden ? null : index)}
       onPointerLeave={() => setHoveredIndex(null)}
     >
-      {children}
+      {onToggle ? (
+        <button
+          aria-pressed={!hidden}
+          // The negative margin gives the hit area and focus ring room without moving the text.
+          className="focus-outline -mx-1.5 -my-1 flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 pointer-coarse:-my-2 pointer-coarse:py-2"
+          onClick={() => {
+            onToggle(item.key ?? item.label);
+            setHoveredIndex(null);
+          }}
+          type="button"
+        >
+          {children}
+        </button>
+      ) : (
+        children
+      )}
     </li>
   );
 }
@@ -213,14 +249,16 @@ interface LegendMarkerProps {
 export function LegendMarker({ variant, className }: LegendMarkerProps) {
   const { item } = useLegendItem();
   const shape = variant ?? item.marker ?? "dot";
+  const color = item.hidden ? "var(--muted-foreground)" : item.color;
 
   if (shape === "dot") {
     // The colour is series data, so it stays an inline style.
     return (
       <span
         aria-hidden
-        className={cn("size-2 shrink-0 rounded-full", className)}
-        style={{ backgroundColor: item.color }}
+        className={cn("size-2 shrink-0 rounded-full", item.hidden && "border", className)}
+        // Hollow while its series is hidden, so the state does not rest on colour alone.
+        style={item.hidden ? { borderColor: color } : { backgroundColor: color }}
       />
     );
   }
@@ -234,7 +272,7 @@ export function LegendMarker({ variant, className }: LegendMarkerProps) {
       viewBox="0 0 14 2"
     >
       <line
-        stroke={item.color}
+        stroke={color}
         strokeDasharray={dashed ? "3 2.5" : undefined}
         strokeLinecap={dashed ? "butt" : "round"}
         strokeWidth={2}
@@ -261,7 +299,8 @@ export function LegendLabel({ className }: LegendLabelProps) {
     <span
       className={cn(
         "min-w-0 truncate text-meta text-muted-foreground transition-colors duration-150",
-        isHovered && "text-foreground",
+        isHovered && !item.hidden && "text-foreground",
+        item.hidden && "line-through",
         className,
       )}
     >
@@ -299,6 +338,7 @@ export function LegendValue({
     <span
       className={cn(
         "inline-flex items-baseline gap-1.5 font-medium text-foreground text-meta tabular-nums",
+        item.hidden && "font-normal text-muted-foreground",
         className,
       )}
     >

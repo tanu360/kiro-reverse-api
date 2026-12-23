@@ -40,6 +40,7 @@ func cacheTokensFromOpenAIDetails(details *OpenAITokenDetails) cacheTokenCounts 
 // fine), but the log and the server log say so: it looked like an empty answer.
 func recordObservedSuccess(ctx context.Context, apiKeyReservation *apiKeyUsageReservation, account *config.Account, model string, inTokens, outTokens int, credits float64, cache cacheTokenCounts, stopReason string, refusal kiroRefusal) {
 	accountID, email := accountIdentity(account)
+	noteStopReason(ctx, stopReason)
 	message := ""
 	if isRefusalStop(stopReason) {
 		message = refusal.logMessage()

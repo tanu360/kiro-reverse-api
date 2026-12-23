@@ -27,7 +27,7 @@ const (
 var (
 	ErrApiKeyRPMLimitRange  = fmt.Errorf("rpm limit must be between 0 and %d", MaxApiKeyRPMLimit)
 	ErrApiKeyExpiryNegative = errors.New("expiry must be zero (never) or a unix time")
-	ErrApiKeyRoutingMode    = errors.New(`routingMode must be "inherit", "weighted", "priority" or "reset_first"`)
+	ErrApiKeyRoutingMode    = errors.New(`routingMode must be "inherit", "weighted", "priority", "reset_first" or "least_busy"`)
 	ErrApiKeyTooManyModels  = fmt.Errorf("an API key may allow at most %d models", MaxApiKeyModels)
 	ErrApiKeyModelTooLong   = fmt.Errorf("a model name may be at most %d characters", MaxApiKeyModelRunes)
 	ErrApiKeyTooManyTags    = fmt.Errorf("an API key may select at most %d account tags", MaxAccountTags)

@@ -3,7 +3,14 @@ import { useCallback, useRef, useState } from "react";
 import { useConfirm } from "@/components/shared/confirm-dialog";
 import { useSavedFlash } from "@/hooks/use-saved-flash";
 import { announce } from "@/lib/announce";
-import { deleteAccount, getAccountFull, refreshAccount, updateAccount } from "@/lib/api/accounts";
+import {
+  cachedAccount,
+  deleteAccount,
+  getAccountFull,
+  refreshAccount,
+  updateAccount,
+  updateCachedAccount,
+} from "@/lib/api/accounts";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { Account } from "@/lib/api/types";
 import { copyText } from "@/lib/clipboard";
@@ -67,19 +74,14 @@ export function useToggleEnabled(account: Account, target?: Target) {
   const queryClient = useQueryClient();
   const invalidate = useInvalidateAccounts();
   const failures = useFailures();
-  const listKey = queryKeys.accounts.list();
   const replaceRow = (next: (item: Account) => Account) =>
-    queryClient.setQueryData<Account[]>(listKey, (list) =>
-      list?.map((item) => (item.id === account.id ? next(item) : item)),
-    );
+    updateCachedAccount(queryClient, account.id, next);
   const mutation = useMutation({
     mutationFn: (enabled: boolean) => updateAccount(account.id, { enabled }),
     onMutate: async (enabled) => {
       failures.clear();
-      await queryClient.cancelQueries({ queryKey: listKey });
-      const before = queryClient
-        .getQueryData<Account[]>(listKey)
-        ?.find((item) => item.id === account.id);
+      await queryClient.cancelQueries({ queryKey: queryKeys.accounts.list() });
+      const before = cachedAccount(queryClient, account.id)?.account;
       replaceRow((item) => withEnabled(item, enabled));
       return { before };
     },

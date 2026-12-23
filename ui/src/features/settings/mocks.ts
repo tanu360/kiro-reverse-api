@@ -56,6 +56,7 @@ const ROUTING_MODES: readonly string[] = [
   "weighted",
   "priority",
   "reset_first",
+  "least_busy",
 ] satisfies RoutingMode[];
 const LOG_LEVELS: readonly string[] = ["debug", "info", "warn", "error"] satisfies LogLevel[];
 
@@ -446,9 +447,13 @@ export const handlers: HttpHandler[] = [
       });
     }
     if (patch.routingMode !== undefined && !ROUTING_MODES.includes(patch.routingMode)) {
-      return jsonError(400, 'routingMode must be "weighted", "priority" or "reset_first"', {
-        code: "routing_mode_invalid",
-      });
+      return jsonError(
+        400,
+        'routingMode must be "weighted", "priority", "reset_first" or "least_busy"',
+        {
+          code: "routing_mode_invalid",
+        },
+      );
     }
     const resizeError = imageResizeRangeError(patch);
     if (resizeError) return resizeError;
