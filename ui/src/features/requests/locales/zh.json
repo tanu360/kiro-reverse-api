@@ -66,6 +66,7 @@
   "stopReason.model_context_window_exceeded": "上下文窗口已满",
   "stopReason.pause_turn": "已暂停",
   "stopReason.refusal": "已拒绝",
+  "stopReason.repetition": "重复输出",
   "effort": "推理强度",
   "effort.sentAs": "{effort}，实际发送 {sent}",
   "effort.notSent": "{effort}，未发送：该模型没有强度级别",

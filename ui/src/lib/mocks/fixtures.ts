@@ -1492,6 +1492,7 @@ export function defaultSettings(): Settings {
     host: "127.0.0.1",
     allowOverUsage: false,
     lenientStreamIntegrity: false,
+    stopRepetition: false,
     sessionAffinity: true,
     routingMode: "weighted",
     accountRpmLimit: 0,

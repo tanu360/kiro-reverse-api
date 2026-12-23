@@ -66,6 +66,7 @@
   "stopReason.model_context_window_exceeded": "Đầy cửa sổ ngữ cảnh",
   "stopReason.pause_turn": "Tạm dừng",
   "stopReason.refusal": "Bị từ chối",
+  "stopReason.repetition": "Lặp lại nội dung",
   "effort": "Mức suy luận",
   "effort.sentAs": "{effort}, gửi là {sent}",
   "effort.notSent": "{effort}, không gửi: model không có mức",

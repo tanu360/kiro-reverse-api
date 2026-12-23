@@ -154,6 +154,8 @@ func loggedStopReason(reason string) string {
 	switch known := mapClaudeStopReason(reason, 0); {
 	case isToolUseStopReason(reason):
 		return "tool_use"
+	case word == stopRepetition:
+		return word
 	case known != "end_turn":
 		return known
 	case word == "stop" || word == "endturn":

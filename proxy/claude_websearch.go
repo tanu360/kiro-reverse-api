@@ -469,7 +469,7 @@ func (h *Handler) runClaudeWebSearchLoop(w http.ResponseWriter, r *http.Request,
 			round.toolUses, logMessage = nil, round.refusal.logMessage()
 		}
 		searchUses, clientUses := splitWebSearchToolUses(round.toolUses)
-		if len(searchUses) > 0 && len(clientUses) == 0 && !round.toolCut && roundIdx <= maxUses {
+		if len(searchUses) > 0 && len(clientUses) == 0 && !round.toolCut && round.stopReason != stopRepetition && roundIdx <= maxUses {
 			outcomes := h.runWebSearches(ctx, req.Model, searchUses, &searches, maxUses)
 			if ctx.Err() != nil {
 				finish(false, clientClosedRequestStatus, clientDisconnectedMessage)
@@ -688,7 +688,19 @@ func (h *Handler) callClaudeRound(ctx context.Context, account *config.Account, 
 		OnStopReason: func(reason string) { stopReason = reason },
 		OnRefusal:    func(r kiroRefusal) { refusal = r },
 	}
-	if err := CallKiroAPIContext(ctx, account, payload, callback); err != nil {
+	call := func(ctx context.Context, cb *KiroStreamCallback) error {
+		return CallKiroAPIContext(ctx, account, payload, cb)
+	}
+	var cut outputCut
+	callback.OnOutputCut = cut.record
+	var err error
+	//! Rounds run without the client's output limits; only a reply that repeats itself is cut.
+	if repeats := newRepeatBreaker(); repeats != nil {
+		err = (&outputLimiter{repeats: repeats, downstream: callback}).run(ctx, call)
+	} else {
+		err = call(ctx, callback)
+	}
+	if err != nil {
 		return nil, err
 	}
 	text, extracted := answerFromContent(text, stopReason)
@@ -698,8 +710,7 @@ func (h *Handler) callClaudeRound(ctx context.Context, account *config.Account, 
 	if !thinking {
 		reasoning = ""
 	}
-	//! Rounds call Kiro without the output limiter, so no answer here is cut.
-	inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), outputCut{}, inputTokens, outputTokens, estimatedInputTokens, realInputTokens, estimateClaudeOutputTokens(text, reasoning, toolUses)+openTool.cutOutput)
+	inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), cut, inputTokens, outputTokens, estimatedInputTokens, realInputTokens, estimateClaudeOutputTokens(text, reasoning, toolUses)+openTool.cutOutput)
 	return &claudeWebSearchRound{
 		text:         text,
 		thinking:     reasoning,

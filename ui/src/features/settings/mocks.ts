@@ -96,6 +96,7 @@ function readSettingsPatch(body: Json): SettingsPatch | null {
     "requireApiKey",
     "allowOverUsage",
     "lenientStreamIntegrity",
+    "stopRepetition",
     "sessionAffinity",
     "autoContinue",
     "structuredToolHistory",

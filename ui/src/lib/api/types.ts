@@ -1368,6 +1368,8 @@ export interface Settings {
   host: string;
   allowOverUsage: boolean;
   lenientStreamIntegrity: boolean;
+  /** A reply that only repeats itself is ended. */
+  stopRepetition: boolean;
   /** default true */
   sessionAffinity: boolean;
   /** default weighted */
@@ -1402,6 +1404,7 @@ export interface SettingsPatch {
   password?: string;
   allowOverUsage?: boolean;
   lenientStreamIntegrity?: boolean;
+  stopRepetition?: boolean;
   sessionAffinity?: boolean;
   routingMode?: RoutingMode;
   /** integer 0..1000; 0 turns the limit off */

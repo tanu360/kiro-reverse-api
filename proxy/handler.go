@@ -4023,6 +4023,7 @@ func (h *Handler) apiGetSettings(w http.ResponseWriter, _ *http.Request) {
 		"host":                   config.GetHost(),
 		"allowOverUsage":         config.GetAllowOverUsage(),
 		"lenientStreamIntegrity": config.GetLenientStreamIntegrity(),
+		"stopRepetition":         config.GetStopRepetition(),
 		"sessionAffinity":        config.GetSessionAffinity(),
 		"routingMode":            config.GetRoutingMode(),
 		"accountRpmLimit":        config.GetAccountRPMLimit(),
@@ -4124,6 +4125,7 @@ func (h *Handler) apiUpdateSettings(w http.ResponseWriter, r *http.Request) {
 		Password               string  `json:"password,omitempty"`
 		AllowOverUsage         *bool   `json:"allowOverUsage,omitempty"`
 		LenientStreamIntegrity *bool   `json:"lenientStreamIntegrity,omitempty"`
+		StopRepetition         *bool   `json:"stopRepetition,omitempty"`
 		SessionAffinity        *bool   `json:"sessionAffinity,omitempty"`
 		AccountRPMLimit        *int    `json:"accountRpmLimit,omitempty"`
 		AutoContinue           *bool   `json:"autoContinue,omitempty"`
@@ -4201,6 +4203,13 @@ func (h *Handler) apiUpdateSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		h.pool.Reload()
+	}
+
+	if req.StopRepetition != nil {
+		if err := config.UpdateStopRepetition(*req.StopRepetition); err != nil {
+			writeSaveError(w, err)
+			return
+		}
 	}
 
 	if req.LenientStreamIntegrity != nil {

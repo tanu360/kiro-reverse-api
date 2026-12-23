@@ -529,7 +529,9 @@ function SectionNav({
   // on, a custom header sent, a prompt filter or rule at work.
   const switchState: Partial<Record<SectionId, boolean | undefined>> = {
     "settings-usage": settings?.allowOverUsage,
-    "settings-stream-integrity": settings?.lenientStreamIntegrity,
+    "settings-stream-integrity": settings
+      ? settings.lenientStreamIntegrity || settings.stopRepetition
+      : undefined,
     "settings-auto-continue": settings?.autoContinue,
     "settings-tool-history": settings?.structuredToolHistory,
     "settings-refusal-fallback": settings ? settings.refusalFallbackModel !== "" : undefined,

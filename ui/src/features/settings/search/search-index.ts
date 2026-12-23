@@ -8,7 +8,7 @@ import type { SectionId } from "../sections/sections";
  */
 export const SECTION_SEARCH: Record<SectionId, readonly string[]> = {
   "settings-usage": ["allowOverUsage", "usageRefresh.title"],
-  "settings-stream-integrity": ["lenientStreamIntegrity"],
+  "settings-stream-integrity": ["lenientStreamIntegrity", "stopRepetition"],
   "settings-routing": ["routingMode.title", "sessionAffinity", "rpmLimit", "rpmLimitPerMinute"],
   "settings-auto-continue": ["autoContinueEnable", "autoContinueMax"],
   "settings-tool-history": ["structuredToolHistory"],

@@ -2068,6 +2068,7 @@ export function seedFullDataset(now: number): FullDataset {
       host: "::",
       allowOverUsage: true,
       lenientStreamIntegrity: true,
+      stopRepetition: true,
       sessionAffinity: false,
       routingMode: "priority",
       accountRpmLimit: 60,

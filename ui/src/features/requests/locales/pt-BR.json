@@ -66,6 +66,7 @@
   "stopReason.model_context_window_exceeded": "Janela de contexto cheia",
   "stopReason.pause_turn": "Pausada",
   "stopReason.refusal": "Recusada",
+  "stopReason.repetition": "Repetiu-se",
   "effort": "Esforço",
   "effort.sentAs": "{effort}, enviado como {sent}",
   "effort.notSent": "{effort}, não enviado: o modelo não tem níveis",
