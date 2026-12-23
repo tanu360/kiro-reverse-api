@@ -347,9 +347,9 @@ func bannedMessage(acc config.Account, now int64) alertMessage {
 
 func allUnavailableMessage(pooled int, since, now int64) alertMessage {
 	at := time.Unix(since, 0).UTC().Format("2006-01-02 15:04 UTC")
-	text := fmt.Sprintf("None of the %d accounts in the pool has been able to serve requests since %s. Each one is banned, suspended, cooling down or out of credits.", pooled, at)
+	text := fmt.Sprintf("None of the %d accounts in the pool has been able to serve requests since %s. Each one is banned, suspended, cooling down, out of credits or at its credit limit.", pooled, at)
 	if pooled == 1 {
-		text = "The only account in the pool has not been able to serve requests since " + at + ". It is banned, suspended, cooling down or out of credits."
+		text = "The only account in the pool has not been able to serve requests since " + at + ". It is banned, suspended, cooling down, out of credits or at its credit limit."
 	}
 	return alertMessage{
 		Event:    alertEventAllUnavailable,

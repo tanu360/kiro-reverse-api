@@ -33,7 +33,7 @@ func init() {
 	config.SetAccountsChangedHook(func(id string) {
 		publishEvent(eventAccountsChanged, id)
 	})
-	//! Cooldowns live only in the pool, yet they change what /status counts as available.
+	//! Cooldowns and a credit limit just reached live only in the pool, yet they change what /status counts as available.
 	pool.SetCooldownChangedHook(func(id string) {
 		publishEvent(eventAccountsChanged, id)
 	})

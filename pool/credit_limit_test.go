@@ -1,10 +1,13 @@
 package pool
 
 import (
+	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"kiro-proxy/config"
+	"kiro-proxy/db"
 )
 
 func TestCreditLimitHoldsAnAccountUntilTheResetOrAChange(t *testing.T) {
@@ -104,4 +107,41 @@ func TestResetFirstRanksByTheCreditsAnAccountMayUse(t *testing.T) {
 		config.Account{ID: "free", UsageCurrent: 400, UsageLimit: 500, NextResetDate: inDays(5)},
 	)
 	wantAll(t, picks(p, 2, "", nil), "free")
+}
+
+// A request can end after its account was switched off, and the account can be back before its
+// usage is read again: what it spent must still count.
+func TestCreditsSpentWhileSwitchedOffCount(t *testing.T) {
+	dir := t.TempDir()
+	if err := db.ResetForTest(dir); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := config.Init(filepath.Join(dir, "kiro.db")); err != nil {
+		t.Fatal(err)
+	}
+	acc := config.Account{ID: "a", AccessToken: "t", CreditLimit: 2, UsageLimit: 100, LastRefresh: 10}
+	if err := config.AddAccount(acc); err != nil {
+		t.Fatal(err)
+	}
+	p := newTestPool()
+	p.RecordOutcome("a", true, 10, 2)
+	if !p.CreditLimitReached(acc) {
+		t.Fatal("the credits of the running request were lost")
+	}
+}
+
+// Admin pages show the account as held at once, not at the next refresh; once is enough.
+func TestReachingTheCreditLimitIsAnnounced(t *testing.T) {
+	var changed []string
+	SetCooldownChangedHook(func(id string) { changed = append(changed, id) })
+	t.Cleanup(func() { SetCooldownChangedHook(nil) })
+	p := newTestPool(config.Account{ID: "a", CreditLimit: 10}, config.Account{ID: "free"})
+	for range 3 {
+		p.noteSpend("a", 6)
+		p.noteSpend("free", 6)
+	}
+	if !slices.Equal(changed, []string{"a"}) {
+		t.Fatalf("announced %v, want a once", changed)
+	}
 }

@@ -114,23 +114,41 @@ func (p *AccountPool) noteSpend(id string, credits float64) {
 	if credits <= 0 {
 		return
 	}
+	reachedLimit := false
+	//! After the unlock (deferred calls run last first): the hook may read the pool.
+	defer func() {
+		if reachedLimit {
+			notifyCooldownChanged(id)
+		}
+	}()
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	var acc *config.Account
 	for i := range p.accounts {
-		if p.accounts[i].ID != id {
-			continue
+		if p.accounts[i].ID == id {
+			acc = &p.accounts[i]
+			break
 		}
-		if p.spend == nil {
-			p.spend = make(map[string]localSpend)
-		}
-		cur := p.spend[id]
-		if cur.refreshedAt != p.accounts[i].LastRefresh {
-			cur = localSpend{refreshedAt: p.accounts[i].LastRefresh}
-		}
-		cur.credits += credits
-		p.spend[id] = cur
+	}
+	//! Switched off while the request ran: it may be back before its usage is read again.
+	if acc == nil {
+		acc = findConfigAccount(id)
+	}
+	if acc == nil {
 		return
 	}
+	if p.spend == nil {
+		p.spend = make(map[string]localSpend)
+	}
+	cur := p.spend[id]
+	if cur.refreshedAt != acc.LastRefresh {
+		cur = localSpend{refreshedAt: acc.LastRefresh}
+	}
+	now := time.Now()
+	wasOver := overCreditLimit(*acc, cur.credits, now)
+	cur.credits += credits
+	p.spend[id] = cur
+	reachedLimit = !wasOver && overCreditLimit(*acc, cur.credits, now)
 }
 
 // spentSinceRefreshLocked is what acc spent since its usage was last

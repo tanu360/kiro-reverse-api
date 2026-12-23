@@ -21,9 +21,9 @@ func TestAlertTextsReadAsSentences(t *testing.T) {
 		{"pool usage, three accounts", poolUsageMessage(240, 300, 3, 80, 0).Text,
 			"The pool has used 80.0% of its credits (240 of 300, across 3 accounts)."},
 		{"no account available, one account", allUnavailableMessage(1, since, 0).Text,
-			"The only account in the pool has not been able to serve requests since 2026-11-13 10:04 UTC. It is banned, suspended, cooling down or out of credits."},
+			"The only account in the pool has not been able to serve requests since 2026-11-13 10:04 UTC. It is banned, suspended, cooling down, out of credits or at its credit limit."},
 		{"no account available, three accounts", allUnavailableMessage(3, since, 0).Text,
-			"None of the 3 accounts in the pool has been able to serve requests since 2026-11-13 10:04 UTC. Each one is banned, suspended, cooling down or out of credits."},
+			"None of the 3 accounts in the pool has been able to serve requests since 2026-11-13 10:04 UTC. Each one is banned, suspended, cooling down, out of credits or at its credit limit."},
 	}
 	for _, c := range cases {
 		if c.got != c.want {
