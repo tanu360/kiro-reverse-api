@@ -20,7 +20,7 @@ import {
   AccountFailureProvider,
   useAccountFailurePlace,
 } from "./account-failure";
-import { isApiKeyAccount, isHeld, supportsKiroProfiles } from "./account-model";
+import { creditLimitReason, isApiKeyAccount, isHeld, supportsKiroProfiles } from "./account-model";
 import { AccountSheetActions } from "./account-row-actions";
 import { AccountSection } from "./detail/account-section";
 import { ModelsSection } from "./detail/models-section";
@@ -61,7 +61,7 @@ export function AccountDetailSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }): JSX.Element {
-  const { t } = useT("accounts");
+  const { t, lang } = useT("accounts");
   const displayEmail = useDisplayEmail();
   const { data } = useQuery(accountsQuery());
   const account = data?.find((item) => item.id === accountId);
@@ -127,10 +127,14 @@ export function AccountDetailSheet({
                         </ResponsiveSheetDescription>
                       ) : null}
                     </div>
-                    {/* The ban reason in words, where the list puts it in the pill's tooltip. */}
+                    {/* The ban reason or the reached credit limit in words, where the list puts it in the pill's tooltip. */}
                     {account.banReason && isHeld(account) ? (
                       <p className="text-meta text-muted-foreground">
                         {serverDataText(account.banReason, t)}
+                      </p>
+                    ) : account.creditLimitHit ? (
+                      <p className="text-meta text-muted-foreground">
+                        {creditLimitReason(account, t, lang)}
                       </p>
                     ) : null}
                   </div>

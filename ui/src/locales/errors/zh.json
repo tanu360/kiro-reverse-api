@@ -117,6 +117,7 @@
   "serverError.conversationNotFound": "日志中没有这个对话的请求。",
   "serverError.adminPasswordWrong": "密码不正确。",
   "serverError.weightRange": "权重必须是 0 到 100 之间的整数。",
+  "serverError.creditLimitRange": "Credit 上限必须是大于或等于 0 的数字。",
   "serverError.logRetentionRange": "保留天数必须是 0 到 365 之间的整数。",
   "serverError.logLevelInvalid": "请选择日志级别：debug、info、warn 或 error。",
   "serverError.selfHealIntervalRange": "两次恢复的最短间隔必须在 30 到 86400 秒之间。",

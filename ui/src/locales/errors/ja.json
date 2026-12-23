@@ -117,6 +117,7 @@
   "serverError.conversationNotFound": "この会話のリクエストはログにありません。",
   "serverError.adminPasswordWrong": "パスワードが正しくありません。",
   "serverError.weightRange": "重みは 0〜100 の整数で指定してください。",
+  "serverError.creditLimitRange": "クレジット上限は 0 以上の数値で指定してください。",
   "serverError.logRetentionRange": "保持日数は 0〜365 の整数で指定してください。",
   "serverError.logLevelInvalid": "ログレベルは debug、info、warn、error のいずれかを選択してください。",
   "serverError.selfHealIntervalRange": "修復の最小間隔は 30〜86400 秒の範囲で指定してください。",

@@ -94,6 +94,8 @@
   "attention.reason.noToken": "アクセストークンがありません。もう一度サインインしてください。",
   "attention.reason.outOfCredits": "プランの上限に達しました",
   "attention.reason.outOfCreditsReset": "プランの上限に達しました（{date} にリセット）",
+  "attention.reason.creditLimit": "クレジット上限の {limit} に達しました",
+  "attention.reason.creditLimitReset": "クレジット上限の {limit} に達しました（{date} にリセット）",
   "attention.reason.expired": "トークンの有効期限切れ（{time}）",
   "topAccounts.title": "アカウント",
   "topAccounts.description": "前回のリセット以降で最もアクティブ",

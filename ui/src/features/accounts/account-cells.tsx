@@ -33,6 +33,7 @@ import {
   accountStatus,
   authKey,
   authLabel,
+  creditLimitReason,
   creditTone,
   formatCreditAmount,
   formatTokenExpiry,
@@ -58,6 +59,7 @@ export const STATUS_PILL: Record<AccountStatus, { tone: BadgeTone; icon: IconSvg
   suspended: { tone: "warning", icon: PauseCircleIcon },
   noToken: { tone: "destructive", icon: CircleMinusIcon },
   outOfCredits: { tone: "destructive", icon: AlertCircleIcon },
+  creditLimit: { tone: "warning", icon: AlertCircleIcon },
   expired: { tone: "warning", icon: Clock01Icon },
   disabled: { tone: "neutral", icon: CircleSlashIcon },
   active: { tone: "success", icon: CircleCheckIcon },
@@ -68,7 +70,8 @@ function nowSec(): number {
 }
 
 /**
- * The row's status pill; a ban reason, when the server sent one, is its tooltip. `plain` drops
+ * The row's status pill; a ban reason, when the server sent one, or a reached credit limit is its
+ * tooltip. `plain` drops
  * the tooltip where the reason is already written next to the pill (the detail sheet).
  */
 export function StatusPill({
@@ -81,7 +84,7 @@ export function StatusPill({
   /** The Badge size; `sm` on the phone cards' meta line. */
   size?: BadgeProps["size"];
 }): JSX.Element {
-  const { t } = useT("accounts");
+  const { t, lang } = useT("accounts");
   // Re-renders once a minute: a token that expires turns the pill without a refetch.
   useMinuteClock();
   const allowOverUsage = useAllowOverUsage();
@@ -89,7 +92,9 @@ export function StatusPill({
   const pill = STATUS_PILL[status];
   // The pool also writes a reason when it switches an account off (banStatus DISABLED).
   const held = status === "banned" || status === "suspended" || status === "disabled";
-  const reason = !plain && held && isHeld(account) ? serverDataText(account.banReason, t) : "";
+  let reason = "";
+  if (!plain && held && isHeld(account)) reason = serverDataText(account.banReason, t);
+  if (!plain && status === "creditLimit") reason = creditLimitReason(account, t, lang);
   const label = t(`health.${status}`);
   if (!reason) {
     return (

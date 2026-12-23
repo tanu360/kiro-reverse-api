@@ -388,6 +388,9 @@ func (p *AccountPool) eligibleLocked(acc *config.Account, model string, excluded
 	if tokenUnavailableForSelection(acc, now.Unix()) {
 		return false
 	}
+	if p.overCreditLimitLocked(acc, now) {
+		return false
+	}
 	if isOverUsageLimit(*acc) && !isUpstreamOverageEnabled(*acc) && !allowOverUsage {
 		return false
 	}
@@ -661,6 +664,9 @@ func (p *AccountPool) AvailableCount() int {
 	count := 0
 	for _, acc := range p.accounts {
 		if cooldown, ok := p.cooldowns[acc.ID]; ok && now.Before(cooldown) {
+			continue
+		}
+		if p.overCreditLimitLocked(&acc, now) {
 			continue
 		}
 		count++

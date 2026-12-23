@@ -131,6 +131,10 @@ function applyUpdate(account: Account, body: Record<string, unknown>): void {
   if (typeof patch.machineId === "string") account.machineId = patch.machineId;
   if (typeof patch.weight === "number") account.weight = Math.trunc(patch.weight);
   if (typeof patch.priority === "number") account.priority = patch.priority;
+  if (typeof patch.creditLimit === "number") {
+    account.creditLimit = patch.creditLimit;
+    account.creditLimitHit = patch.creditLimit > 0 && account.usageCurrent >= patch.creditLimit;
+  }
   if (typeof patch.proxyURL === "string") account.proxyURL = patch.proxyURL;
   // The server normalizes and clamps both (config/account_metadata.go).
   if (typeof patch.notes === "string") {
@@ -689,6 +693,12 @@ export const handlers: HttpHandler[] = [
     if (invalidPriority(body)) {
       return jsonError(400, `priority must be an integer between 0 and ${MAX_PRIORITY}`, {
         code: "priority_range",
+      });
+    }
+    // Go parseAccountCreditLimit: a present "creditLimit" must be a JSON number, 0 or more.
+    if ("creditLimit" in body && !(typeof body.creditLimit === "number" && body.creditLimit >= 0)) {
+      return jsonError(400, "creditLimit must be a number of credits, 0 or more", {
+        code: "credit_limit_range",
       });
     }
     const account = findAccount(accountId(params));

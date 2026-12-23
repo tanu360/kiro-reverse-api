@@ -208,6 +208,8 @@ export function makeAccount(overrides: Partial<Account> = {}): Account {
     machineId: uuid(factoryRng),
     weight: 0,
     priority: 0,
+    creditLimit: 0,
+    creditLimitHit: false,
     overageStatus: "",
     overageCapability: "",
     overageCap: 0,
@@ -1053,7 +1055,7 @@ export function buildAvailability(
   for (const a of accounts) {
     if (!a.enabled) continue;
     enabledAccts += 1;
-    if (a.silent || isBanned(a)) continue;
+    if (a.silent || isBanned(a) || a.creditLimitHit) continue;
     if (isExhausted(a) && !allowOverUsage && a.overageStatus.toUpperCase() !== "ENABLED") continue;
     availableAccts += 1;
   }
@@ -1252,6 +1254,7 @@ export function buildStatus(db: MockDb): StatusResponse {
       a.enabled &&
       a.hasToken &&
       !isBanned(a) &&
+      !a.creditLimitHit &&
       (!isExhausted(a) ||
         a.overageStatus.toUpperCase() === "ENABLED" ||
         db.settings.allowOverUsage),
@@ -1410,6 +1413,7 @@ export function makeExport(accounts: Account[]): ExportData {
         email: account.email,
         ...(account.nickname ? { nickname: account.nickname } : {}),
         ...(account.notes ? { notes: account.notes } : {}),
+        ...(account.creditLimit ? { creditLimit: account.creditLimit } : {}),
         idp: account.provider || account.authMethod,
         ...(account.userId ? { userId: account.userId } : {}),
         ...(account.profileArn ? { profileArn: account.profileArn } : {}),

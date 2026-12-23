@@ -102,6 +102,8 @@
   "attention.reason.noToken": "Sem token de acesso. Entre novamente.",
   "attention.reason.outOfCredits": "Limite do plano atingido",
   "attention.reason.outOfCreditsReset": "Limite do plano atingido, renova em {date}",
+  "attention.reason.creditLimit": "Atingiu o limite de {limit} créditos",
+  "attention.reason.creditLimitReset": "Atingiu o limite de {limit} créditos, renova em {date}",
   "attention.reason.expired": "Token expirou em {time}",
   "topAccounts.title": "Contas",
   "topAccounts.description": "Mais ativas desde a última redefinição",

@@ -2889,6 +2889,8 @@ func (h *Handler) apiGetAccounts(w http.ResponseWriter, _ *http.Request) {
 			"machineId":         a.MachineId,
 			"weight":            a.Weight,
 			"priority":          a.Priority,
+			"creditLimit":       a.CreditLimit,
+			"creditLimitHit":    h.pool.CreditLimitReached(a),
 			"overageStatus":     a.OverageStatus,
 			"overageCapability": a.OverageCapability,
 			"overageCap":        a.OverageCap,
@@ -2954,6 +2956,10 @@ func (h *Handler) apiAddAccount(w http.ResponseWriter, r *http.Request) {
 		writeWeightRange(w)
 		return
 	}
+	if account.CreditLimit < 0 {
+		writeCreditLimitRange(w)
+		return
+	}
 
 	stored, updated, err := config.UpsertAccount(account)
 	if err != nil {
@@ -2992,6 +2998,11 @@ func (h *Handler) apiUpdateAccount(w http.ResponseWriter, r *http.Request, id st
 	weight, hasWeight, err := parseAccountWeight(updates)
 	if err != nil {
 		writeWeightRange(w)
+		return
+	}
+	creditLimit, hasCreditLimit, err := parseAccountCreditLimit(updates)
+	if err != nil {
+		writeCreditLimitRange(w)
 		return
 	}
 
@@ -3054,6 +3065,9 @@ func (h *Handler) apiUpdateAccount(w http.ResponseWriter, r *http.Request, id st
 	}
 	if hasPriority {
 		existing.Priority = priority
+	}
+	if hasCreditLimit {
+		existing.CreditLimit = creditLimit
 	}
 	if hasProxyURL {
 		existing.ProxyURL = proxyURL
@@ -3694,8 +3708,9 @@ func (h *Handler) apiImportCredentials(w http.ResponseWriter, r *http.Request) {
 		UserID       string `json:"userId"`
 		ProfileArn   string `json:"profileArn"`
 
-		Notes string   `json:"notes"`
-		Tags  []string `json:"tags"`
+		Notes       string   `json:"notes"`
+		Tags        []string `json:"tags"`
+		CreditLimit float64  `json:"creditLimit"`
 
 		TokenEndpoint string `json:"tokenEndpoint"`
 		IssuerURL     string `json:"issuerUrl"`
@@ -3722,16 +3737,17 @@ func (h *Handler) apiImportCredentials(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.KiroApiKey != "" {
 		h.importKiroAPIKeyAccountFor(w, r, req.ReloginAccountID, config.Account{
-			ID:         auth.GenerateAccountID(),
-			Email:      strings.TrimSpace(req.Email),
-			Nickname:   strings.TrimSpace(req.Nickname),
-			Notes:      req.Notes,
-			Tags:       req.Tags,
-			KiroApiKey: req.KiroApiKey,
-			AuthMethod: config.AuthMethodAPIKey,
-			Provider:   strings.TrimSpace(req.Provider),
-			Region:     strings.TrimSpace(req.Region),
-			Enabled:    true,
+			ID:          auth.GenerateAccountID(),
+			Email:       strings.TrimSpace(req.Email),
+			Nickname:    strings.TrimSpace(req.Nickname),
+			Notes:       req.Notes,
+			Tags:        req.Tags,
+			CreditLimit: req.CreditLimit,
+			KiroApiKey:  req.KiroApiKey,
+			AuthMethod:  config.AuthMethodAPIKey,
+			Provider:    strings.TrimSpace(req.Provider),
+			Region:      strings.TrimSpace(req.Region),
+			Enabled:     true,
 		})
 		return
 	}
@@ -3840,6 +3856,7 @@ func (h *Handler) apiImportCredentials(w http.ResponseWriter, r *http.Request) {
 		Nickname:      strings.TrimSpace(req.Nickname),
 		Notes:         req.Notes,
 		Tags:          req.Tags,
+		CreditLimit:   req.CreditLimit,
 		AccessToken:   accessToken,
 		RefreshToken:  req.RefreshToken,
 		ClientID:      req.ClientID,
@@ -4416,6 +4433,8 @@ func (h *Handler) apiGetAccountFull(w http.ResponseWriter, _ *http.Request, id s
 		"machineId":         account.MachineId,
 		"weight":            account.Weight,
 		"priority":          account.Priority,
+		"creditLimit":       account.CreditLimit,
+		"creditLimitHit":    h.pool.CreditLimitReached(*account),
 		"overageStatus":     account.OverageStatus,
 		"overageCapability": account.OverageCapability,
 		"overageCap":        account.OverageCap,
@@ -4752,6 +4771,7 @@ func (h *Handler) apiExportAccounts(w http.ResponseWriter, r *http.Request) {
 		Subscription ExportSubscription `json:"subscription"`
 		Usage        ExportUsage        `json:"usage"`
 		Tags         []string           `json:"tags"`
+		CreditLimit  float64            `json:"creditLimit,omitempty"`
 		Status       string             `json:"status"`
 		CreatedAt    int64              `json:"createdAt"`
 		LastUsedAt   int64              `json:"lastUsedAt"`
@@ -4818,10 +4838,11 @@ func (h *Handler) apiExportAccounts(w http.ResponseWriter, r *http.Request) {
 				PercentUsed: a.UsagePercent,
 				LastUpdated: time.Now().UnixMilli(),
 			},
-			Tags:       tagsOrEmpty(a.Tags),
-			Status:     "active",
-			CreatedAt:  time.Now().UnixMilli(),
-			LastUsedAt: time.Now().UnixMilli(),
+			Tags:        tagsOrEmpty(a.Tags),
+			CreditLimit: a.CreditLimit,
+			Status:      "active",
+			CreatedAt:   time.Now().UnixMilli(),
+			LastUsedAt:  time.Now().UnixMilli(),
 		})
 	}
 

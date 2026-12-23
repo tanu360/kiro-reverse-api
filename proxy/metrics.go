@@ -308,7 +308,8 @@ func (h *Handler) accountMetricState(a config.Account, allowOverUsage bool) stri
 		return "banned"
 	case h.pool != nil && time.Now().Before(h.pool.CooldownUntil(a.ID)):
 		return "cooldown"
-	case a.UsageLimit > 0 && a.UsageCurrent >= a.UsageLimit && !allowOverUsage && !strings.EqualFold(a.OverageStatus, "ENABLED"):
+	case a.UsageLimit > 0 && a.UsageCurrent >= a.UsageLimit && !allowOverUsage && !strings.EqualFold(a.OverageStatus, "ENABLED"),
+		h.pool != nil && h.pool.CreditLimitReached(a):
 		return "over_limit"
 	default:
 		return "active"

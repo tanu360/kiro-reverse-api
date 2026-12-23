@@ -171,6 +171,7 @@ export type ServerErrorCode =
   | "replay_account_invalid"
   | "conversation_not_found"
   | "weight_range"
+  | "credit_limit_range"
   | "tunnel_hostname"
   | "tunnel_rename_remote"
   | "tunnel_logout"
@@ -473,6 +474,8 @@ export interface CredentialsImportRequest {
   /** Normalized and clamped by the server, like PUT /accounts/{id}. */
   notes?: string;
   tags?: string[];
+  /** 0 or absent is no limit; a stored one wins. */
+  creditLimit?: number;
   userId?: string;
   profileArn?: string;
   tokenEndpoint?: string;
@@ -539,6 +542,10 @@ export interface Account {
   weight: number;
   /** 0..999, higher first (default 0); only used in the priority routing mode */
   priority: number;
+  /** The admin's cap on the plan credits used per quota period; 0 = none. */
+  creditLimit: number;
+  /** Held out of rotation by creditLimit; counts spend the last usage refresh does not show yet. */
+  creditLimitHit: boolean;
   overageStatus: OverageStatus;
   /** 'NOT_OVERAGE_CAPABLE' | 'OVERAGE_CAPABLE' | '' */
   overageCapability: string;
@@ -601,6 +608,8 @@ export interface UpdateAccountRequest {
   weight?: number;
   /** integer 0..999; anything else is 400 priority_range */
   priority?: number;
+  /** 0 or more credits, 0 = no limit; anything else is 400 credit_limit_range */
+  creditLimit?: number;
   proxyURL?: string;
   silent?: boolean;
   silentReason?: string;
@@ -806,6 +815,7 @@ export interface ExportAccount {
   /** lastUpdated in ms */
   usage: { current: number; limit: number; percentUsed: number; lastUpdated: number };
   /** Tag ids; this server's ids are the tag names (see ExportData.tags). */
+  creditLimit?: number;
   tags: string[];
   status: "active";
   /** ms */

@@ -102,6 +102,8 @@
   "attention.reason.noToken": "No access token. Sign in again.",
   "attention.reason.outOfCredits": "Plan limit reached",
   "attention.reason.outOfCreditsReset": "Plan limit reached, resets {date}",
+  "attention.reason.creditLimit": "Reached its credit limit of {limit}",
+  "attention.reason.creditLimitReset": "Reached its credit limit of {limit}, resets {date}",
   "attention.reason.expired": "Token expired {time}",
   "topAccounts.title": "Accounts",
   "topAccounts.description": "Most active since the last reset",

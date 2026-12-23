@@ -117,6 +117,7 @@
   "serverError.conversationNotFound": "No request of this conversation is in the log.",
   "serverError.adminPasswordWrong": "Incorrect password.",
   "serverError.weightRange": "Weight must be a whole number between 0 and 100.",
+  "serverError.creditLimitRange": "The credit limit must be a number, 0 or more.",
   "serverError.logRetentionRange": "Days to keep entries must be a whole number from 0 to 365.",
   "serverError.logLevelInvalid": "Choose a log level: debug, info, warn or error.",
   "serverError.selfHealIntervalRange": "The minimum time between heals must be from 30 to 86400 seconds.",

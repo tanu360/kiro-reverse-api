@@ -30,8 +30,8 @@ type resetRank struct {
 // does not hold yet.
 func resetRankOf(acc config.Account, spent float64, now time.Time) resetRank {
 	rank := resetRank{hasCredits: !isOverUsageLimit(acc), resetDay: math.MaxInt64, remaining: -1}
-	if acc.UsageLimit > 0 {
-		rank.remaining = max(acc.UsageLimit-acc.UsageCurrent-spent, 0)
+	if allowance := config.CreditAllowance(acc); allowance > 0 {
+		rank.remaining = max(allowance-acc.UsageCurrent-spent, 0)
 	}
 	if acc.NextResetDate != "" && acc.NextResetDate >= now.Format(resetDateLayout) {
 		if t, err := time.Parse(resetDateLayout, acc.NextResetDate); err == nil {

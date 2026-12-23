@@ -19,6 +19,7 @@ export const ACCOUNT_STATUSES = [
   "suspended",
   "noToken",
   "outOfCredits",
+  "creditLimit",
   "expired",
   "disabled",
   "active",
@@ -27,7 +28,7 @@ export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
 
 /**
  * The `status` filter: one row status, or `attention` for every status that needs a look
- * (banned, suspended, no token, out of credits, token expired). The status tabs set active,
+ * (banned, suspended, no token, out of credits, at its credit limit, token expired). The status tabs set active,
  * attention or disabled; a single problem status (an old link, or the Issue select) still works.
  */
 const ACCOUNT_STATUS_FILTERS = [...ACCOUNT_STATUSES, "attention"] as const;

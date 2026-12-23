@@ -44,6 +44,7 @@ import {
 import {
   accountStatus,
   BAN_REASON_AUTH_FAILED,
+  formatCreditAmount,
   formatResetDate,
   statusGroup,
 } from "@/features/accounts/account-model";
@@ -90,7 +91,8 @@ interface AttentionRow {
 }
 
 /**
- * The accounts that need a look (banned, suspended, no token, out of credits, token expired),
+ * The accounts that need a look (banned, suspended, no token, out of credits, at a credit limit,
+ * token expired),
  * worst status first and, within one status, the most recently used first.
  */
 export function attentionRows(
@@ -125,6 +127,15 @@ function useReason(): (row: AttentionRow) => string | null {
               date: formatResetDate(account.nextResetDate, lang),
             })
           : t("attention.reason.outOfCredits");
+      case "creditLimit": {
+        const limit = formatCreditAmount(account.creditLimit, lang);
+        return account.nextResetDate
+          ? t("attention.reason.creditLimitReset", {
+              limit,
+              date: formatResetDate(account.nextResetDate, lang),
+            })
+          : t("attention.reason.creditLimit", { limit });
+      }
       case "expired":
         return t("attention.reason.expired", { time: formatDateTime(account.expiresAt, lang) });
       default:

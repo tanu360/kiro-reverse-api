@@ -117,6 +117,7 @@
   "serverError.conversationNotFound": "Nenhuma requisição desta conversa está no log.",
   "serverError.adminPasswordWrong": "Senha incorreta.",
   "serverError.weightRange": "O peso deve ser um número inteiro entre 0 e 100.",
+  "serverError.creditLimitRange": "O limite de créditos deve ser um número maior ou igual a 0.",
   "serverError.logRetentionRange": "Os dias para manter as entradas devem ser um número inteiro de 0 a 365.",
   "serverError.logLevelInvalid": "Escolha um nível de log: debug, info, warn ou error.",
   "serverError.selfHealIntervalRange": "O tempo mínimo entre recuperações deve ficar entre 30 e 86400 segundos.",

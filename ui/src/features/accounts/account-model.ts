@@ -144,7 +144,8 @@ function isOutOfCredits(
 
 /**
  * The one status a row shows: the worst state of the account, in the order of ACCOUNT_STATUSES
- * (banned, suspended, no token, out of credits, expired token, disabled by the admin, active).
+ * (banned, suspended, no token, out of credits, at the admin's credit limit, expired token, disabled
+ * by the admin, active).
  * An unknown ban status that is not ACTIVE counts as banned; DISABLED is the admin's switch.
  */
 export function accountStatus(
@@ -155,12 +156,18 @@ export function accountStatus(
   if (isBanned(account)) return isSuspended(account) ? "suspended" : "banned";
   if (!account.hasToken) return "noToken";
   if (isOutOfCredits(account, allowOverUsage)) return "outOfCredits";
+  if (account.creditLimitHit) return "creditLimit";
   if (account.expiresAt && account.expiresAt < nowSec) return "expired";
   //! The pool leaves out a silenced account (config.GetEnabledAccounts) as it does a disabled one.
   if (!account.enabled || account.silent || account.banStatus === DISABLED_BAN_STATUS) {
     return "disabled";
   }
   return "active";
+}
+
+/** Why an account at its admin-set credit limit gets no requests. */
+export function creditLimitReason(account: Account, t: TFunction, lang: Lang): string {
+  return t("detail.creditLimitReached", { limit: formatCreditAmount(account.creditLimit, lang) });
 }
 
 /** 0 for the worst status, rising to `active`. */
@@ -172,7 +179,7 @@ function statusRank(status: AccountStatus): number {
 export type StatusGroup = "active" | "attention" | "disabled";
 export const STATUS_GROUPS: readonly StatusGroup[] = ["active", "attention", "disabled"];
 
-/** Banned, suspended, no token, out of credits and token expired all need a look. */
+/** Banned, suspended, no token, out of credits, at its credit limit and token expired need a look. */
 export function statusGroup(status: AccountStatus): StatusGroup {
   return status === "active" || status === "disabled" ? status : "attention";
 }

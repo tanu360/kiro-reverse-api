@@ -96,6 +96,15 @@ describe("accountStatus", () => {
     expect(accountStatus(makeAccount({ expiresAt: 0, ...spent }), NOW_SEC, true)).toBe("active");
   });
 
+  it("shows an account at its admin-set credit limit, whatever its overage", () => {
+    const capped = { creditLimit: 40, creditLimitHit: true, usageLimit: 50, usageCurrent: 40 };
+    expect(status(capped)).toBe("creditLimit");
+    expect(status({ ...capped, overageStatus: "ENABLED" })).toBe("creditLimit");
+    expect(status({ ...capped, usageCurrent: 50 })).toBe("outOfCredits");
+    expect(status({ ...capped, banStatus: "BANNED" })).toBe("banned");
+    expect(status({ creditLimit: 40, usageCurrent: 10 })).toBe("active");
+  });
+
   it("counts a silenced account as disabled: the pool leaves it out", () => {
     expect(status({ enabled: true, silent: true })).toBe("disabled");
   });

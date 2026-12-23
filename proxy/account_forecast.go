@@ -289,10 +289,11 @@ func forecastAccount(acc config.Account, spend accountSpend, spentSinceRefresh f
 	f.SpanDays = math.Max(float64(nowUnix-start)/float64(daySeconds), forecastMinSpanDays)
 	f.BurnPerDay = f.Spent / f.SpanDays
 	f.ResetAt = resetMoment(acc)
-	if acc.UsageLimit <= 0 {
+	allowance := config.CreditAllowance(acc)
+	if allowance <= 0 {
 		return f
 	}
-	f.Remaining = math.Max(acc.UsageLimit-acc.UsageCurrent-spentSinceRefresh, 0)
+	f.Remaining = math.Max(allowance-acc.UsageCurrent-spentSinceRefresh, 0)
 	switch {
 	case f.Remaining <= 0:
 		f.Status = forecastEmpty

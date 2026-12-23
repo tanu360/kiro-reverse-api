@@ -552,10 +552,11 @@ func (s *observeStore) Overview() OverviewSnapshot {
 
 // accountAvailability counts enabled accounts and the ones among them that can
 // take traffic: not banned, not suspended, not cooling down and not over their
-// usage limit (unless overage is on for the account or over-usage is allowed).
+// usage limit (unless overage is on for the account or over-usage is allowed) or
+// its admin-set credit limit.
 // It is the same rule as pool.AvailableCount, so /status and the overview agree.
-// coolingDown may be nil.
-func accountAvailability(accounts []config.Account, allowOverUsage bool, coolingDown func(id string) bool) (enabled, available int) {
+// held is the pool's word on a cooldown or a reached credit limit; it may be nil.
+func accountAvailability(accounts []config.Account, allowOverUsage bool, held func(config.Account) bool) (enabled, available int) {
 	for _, a := range accounts {
 		if !a.Enabled {
 			continue
@@ -564,7 +565,7 @@ func accountAvailability(accounts []config.Account, allowOverUsage bool, cooling
 		if a.Silent || (a.BanStatus != "" && a.BanStatus != "ACTIVE") {
 			continue
 		}
-		if coolingDown != nil && coolingDown(a.ID) {
+		if held != nil && held(a) {
 			continue
 		}
 		overLimit := a.UsageLimit > 0 && a.UsageCurrent >= a.UsageLimit
@@ -579,12 +580,14 @@ func accountAvailability(accounts []config.Account, allowOverUsage bool, cooling
 // accountAvailabilityNow is accountAvailability over the live config and the
 // pool's cooldowns.
 func (h *Handler) accountAvailabilityNow() (enabled, available int) {
-	var coolingDown func(string) bool
+	var held func(config.Account) bool
 	if h.pool != nil {
 		now := time.Now()
-		coolingDown = func(id string) bool { return h.pool.CooldownUntil(id).After(now) }
+		held = func(a config.Account) bool {
+			return h.pool.CooldownUntil(a.ID).After(now) || h.pool.CreditLimitReached(a)
+		}
 	}
-	return accountAvailability(config.GetAccounts(), config.GetAllowOverUsage(), coolingDown)
+	return accountAvailability(config.GetAccounts(), config.GetAllowOverUsage(), held)
 }
 
 type HeatmapCell struct {

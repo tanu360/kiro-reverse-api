@@ -94,6 +94,8 @@
   "attention.reason.noToken": "没有访问 Token，请重新登录。",
   "attention.reason.outOfCredits": "已达到套餐限额",
   "attention.reason.outOfCreditsReset": "已达到套餐限额，{date} 重置",
+  "attention.reason.creditLimit": "已达到 {limit} Credit 上限",
+  "attention.reason.creditLimitReset": "已达到 {limit} Credit 上限，{date} 重置",
   "attention.reason.expired": "Token 已于 {time} 过期",
   "topAccounts.title": "账号",
   "topAccounts.description": "自上次重置以来最活跃",

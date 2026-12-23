@@ -117,6 +117,7 @@
   "serverError.conversationNotFound": "Nhật ký không có yêu cầu nào của cuộc hội thoại này.",
   "serverError.adminPasswordWrong": "Mật khẩu không đúng.",
   "serverError.weightRange": "Trọng số phải là số nguyên từ 0 đến 100.",
+  "serverError.creditLimitRange": "Giới hạn credit phải là một số từ 0 trở lên.",
   "serverError.logRetentionRange": "Số ngày giữ các mục phải là số nguyên từ 0 đến 365.",
   "serverError.logLevelInvalid": "Chọn một mức nhật ký: debug, info, warn hoặc error.",
   "serverError.selfHealIntervalRange": "Khoảng cách tối thiểu giữa hai lần phục hồi phải từ 30 đến 86400 giây.",

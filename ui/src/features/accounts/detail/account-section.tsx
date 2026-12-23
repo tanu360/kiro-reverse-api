@@ -12,6 +12,7 @@ import type { Account } from "@/lib/api/types";
 import { EMPTY } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { formatCreditAmount, isApiKeyAccount, refreshesThroughOidc } from "../account-model";
+import { CreditLimitRow } from "./credit-limit-section";
 import { EditableFieldRow, useSaveAccountField } from "./detail-section";
 import { MachineIdRow } from "./machine-id-section";
 import { NotesRow, TagsRow } from "./metadata-section";
@@ -25,7 +26,7 @@ import { WeightRow } from "./weight-section";
  * grid, two across, so no value sits a card's width away from its label; the email, plan and
  * sign-in method are already the sheet's title and meta line, and the plan credits and reset
  * date its meter. Under them, the editable fields (nickname, notes, tags, machine ID, weight,
- * priority, proxy) are edited in place.
+ * priority, credit limit, proxy) are edited in place.
  */
 export function AccountSection({ account }: { account: Account }): JSX.Element {
   const { t, lang } = useT("accounts");
@@ -77,6 +78,7 @@ export function AccountSection({ account }: { account: Account }): JSX.Element {
         <MachineIdRow account={account} />
         <WeightRow account={account} />
         <PriorityRow account={account} />
+        <CreditLimitRow account={account} />
         <ProxyRow account={account} />
       </InlineEditList>
     </SectionCard>
