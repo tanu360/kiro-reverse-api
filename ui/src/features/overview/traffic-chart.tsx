@@ -25,6 +25,8 @@ const TIME_LABELS = { base: 3, sm: 4, md: 6 };
 export interface TrafficSeries {
   label: string;
   color: string;
+  /** Switched off in the legend: not drawn, not in the tooltip, and the axis fits the rest. */
+  hidden?: boolean;
 }
 
 /** A traffic bucket plus its retried attempts (the proxy counts those apart from requests). */
@@ -185,8 +187,9 @@ export default function TrafficChart({
   const id = useId().replace(/:/g, "");
   const hasPrevious = bars.some((bar) => bar.previous !== undefined);
   const format = formatValue ?? ((value: number) => formatNumber(value, lang));
-  // Only the count of series shapes the rows, so a new array of the same series keeps them.
-  const partCount = series.length;
+  // Only which series show shapes the rows, so a new array of the same series keeps them. A
+  // hidden one stays as zeros: the others keep their place for the legend's hover.
+  const shown = series.map((part) => (part.hidden ? "0" : "1")).join("");
   const data = useMemo(
     () =>
       bars.map((bar) => {
@@ -198,8 +201,8 @@ export default function TrafficChart({
           start,
         };
         let stacked = 0;
-        for (let index = 0; index < partCount; index++) {
-          const value = bar.parts[index] ?? 0;
+        for (let index = 0; index < shown.length; index++) {
+          const value = shown[index] === "1" ? (bar.parts[index] ?? 0) : 0;
           row[partKey(index)] = value;
           stacked += value;
         }
@@ -210,7 +213,7 @@ export default function TrafficChart({
         }
         return row;
       }),
-    [bars, partCount, lang, period],
+    [bars, shown, lang, period],
   );
   // All time: counts past 1,000 can spell long ("1 mil"), and so can dates ("29 de set."); the
   // minute views keep their fixed margin and labels.
@@ -220,13 +223,21 @@ export default function TrafficChart({
         ? {
             ...MARGIN,
             right: rightAxisMargin(
-              Math.max(0, ...bars.map((bar) => bar.parts.reduce((sum, value) => sum + value, 0))),
+              Math.max(
+                0,
+                ...bars.map((bar) =>
+                  bar.parts.reduce(
+                    (sum, value, index) => (shown[index] === "1" ? sum + value : sum),
+                    0,
+                  ),
+                ),
+              ),
               MARGIN.right,
               lang,
             ),
           }
         : MARGIN,
-    [bars, period, lang],
+    [bars, shown, period, lang],
   );
   const maxLabels = useMemo(
     () => (period ? dateLabelCount(data.map((datum) => datum.name)) : TIME_LABELS),
@@ -282,11 +293,15 @@ export default function TrafficChart({
         <ChartTooltip
           content={({ point }) => {
             const start = Number(point.start);
-            const rows: TooltipRow[] = series.map((part, index) => ({
-              color: part.color,
-              label: part.label,
-              value: format(Number(point[partKey(index)] ?? 0)),
-            }));
+            const rows: TooltipRow[] = [];
+            for (const [index, part] of series.entries()) {
+              if (part.hidden) continue;
+              rows.push({
+                color: part.color,
+                label: part.label,
+                value: format(Number(point[partKey(index)] ?? 0)),
+              });
+            }
             if (hasPrevious) {
               rows.push({
                 color: PREVIOUS_COLOR,

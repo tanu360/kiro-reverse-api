@@ -12,6 +12,7 @@ import {
   LegendValue,
   useLegendItem,
 } from "@/components/charts/legend";
+import { useSeriesToggle } from "@/components/charts/use-series-toggle";
 import { BarChartSkeleton } from "@/components/shared/chart-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
@@ -63,6 +64,8 @@ function isRange(value: unknown): value is OverviewRange {
 
 /** The legend key of the dashed previous-hour series, which only the 1 h view draws. */
 const PREVIOUS_KEY = "previous";
+const STACK_KEYS = ["succeeded", "retried", "failed"] as const;
+const HOUR_KEYS = [...STACK_KEYS, PREVIOUS_KEY] as const;
 
 /**
  * A legend entry (marker, label, value). With `reservePrevious` the previous-hour entry keeps its
@@ -89,7 +92,7 @@ function TrafficLegendItem({
  * 24 h as hatched stacked bars, with the previous hour dashed over the 1 h view. All time draws
  * the request log by day, week, month or year instead, and its legend totals match the lifetime
  * totals. The range pill sits in the header, top right at every width; the legend with its totals
- * opens the panel.
+ * opens the panel, and a click on one of its items hides or shows that series.
  */
 export function TrafficCard(): JSX.Element {
   const { t, lang } = useT("overview");
@@ -185,30 +188,40 @@ export function TrafficCard(): JSX.Element {
     bucket: t("traffic.bucket", { n: formatNumber(bucketMin, lang) }),
   };
   // The chart's stack, bottom first: each bar's parts follow this order.
+  const { isHidden, toggle } = useSeriesToggle(hourView ? HOUR_KEYS : STACK_KEYS);
   const series: TrafficSeries[] = [
-    { label: labels.succeeded, color: SUCCEEDED_COLOR },
-    { label: labels.retried, color: RETRIED_COLOR },
-    { label: labels.failed, color: FAILED_COLOR },
+    { label: labels.succeeded, color: SUCCEEDED_COLOR, hidden: isHidden("succeeded") },
+    { label: labels.retried, color: RETRIED_COLOR, hidden: isHidden("retried") },
+    { label: labels.failed, color: FAILED_COLOR, hidden: isHidden("failed") },
   ];
+  const previousHidden = isHidden(PREVIOUS_KEY);
   const stacked = useMemo(
     (): StackedBar[] =>
       bars.map((bar) => ({
         date: bar.date,
         parts: [bar.succeeded, bar.retried, bar.failed],
-        previous: bar.previous,
+        previous: previousHidden ? undefined : bar.previous,
       })),
-    [bars],
+    [bars, previousHidden],
   );
+  // Nothing left to draw once the legend hid the only series with traffic: the bare time axis,
+  // not a made-up scale. The legend above says what is off.
+  const nothingShown =
+    (isHidden("succeeded") || totals.succeeded === 0) &&
+    (isHidden("retried") || totals.retried === 0) &&
+    (isHidden("failed") || totals.failed === 0) &&
+    (previousHidden || totals.previous === 0);
   // Series order, so hovering an item dims the others in the chart. The previous hour keeps its
   // slot outside 1 h (hidden), and the labels stay up while a range loads (the values follow the
   // data), so switching the range does not move the card.
   const known = (n: number) => (data ? n : undefined);
   const legendItems: LegendItemData[] = [
-    { label: labels.succeeded, color: SUCCEEDED_COLOR, value: known(totals.succeeded) },
-    { label: labels.retried, color: RETRIED_COLOR, value: known(totals.retried) },
-    { label: labels.failed, color: FAILED_COLOR, value: known(totals.failed) },
+    { ...series[0], key: "succeeded", value: known(totals.succeeded) },
+    { ...series[1], key: "retried", value: known(totals.retried) },
+    { ...series[2], key: "failed", value: known(totals.failed) },
     {
       key: PREVIOUS_KEY,
+      hidden: previousHidden,
       label: labels.previous,
       color: PREVIOUS_COLOR,
       marker: "dashed",
@@ -216,7 +229,7 @@ export function TrafficCard(): JSX.Element {
     },
   ];
   const legend = (
-    <Legend aria-label={t("traffic.legend")} items={legendItems}>
+    <Legend aria-label={t("traffic.legend")} items={legendItems} onToggle={toggle}>
       <TrafficLegendItem reservePrevious={!hourView} />
     </Legend>
   );
@@ -270,7 +283,7 @@ export function TrafficCard(): JSX.Element {
                 bars={stacked}
                 bucketMin={bucketMin}
                 bucketSize={labels.bucket}
-                empty={empty}
+                empty={nothingShown}
                 lang={lang}
                 period={period}
                 previousLabel={labels.previous}
