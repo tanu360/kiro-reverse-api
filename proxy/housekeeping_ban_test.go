@@ -94,3 +94,65 @@ func TestAuthErrorIsReadFromTheStatusOfAnAnswer(t *testing.T) {
 		}
 	}
 }
+
+// A dead refresh token found by the usage sweep, a row refresh or a model refresh was only
+// logged, so the account went on showing as active until a client request failed on it.
+func TestDeadRefreshTokenIsRecordedByEveryRefresh(t *testing.T) {
+	expired := time.Now().Add(-time.Hour).Unix()
+	paths := map[string]func(h *Handler, ctx context.Context, account *config.Account){
+		"usage sweep":   func(h *Handler, _ context.Context, _ *config.Account) { h.refreshAllAccounts(30 * time.Minute) },
+		"row refresh":   func(h *Handler, ctx context.Context, a *config.Account) { _, _, _ = h.refreshAccountNow(ctx, a) },
+		"model refresh": func(h *Handler, _ context.Context, a *config.Account) { _ = h.fetchAndCacheAccountModels(a) },
+	}
+	for name, run := range paths {
+		for _, tc := range []struct {
+			name   string
+			status int
+			body   string
+			banned bool
+		}{
+			{"invalid_grant", 400, `{"error":"invalid_grant"}`, true},
+			{"unauthorized client", 400, `{"error":"invalid_client"}`, false},
+			{"server error", 503, "down", false},
+		} {
+			t.Run(name+"/"+tc.name, func(t *testing.T) {
+				h := &Handler{pool: setupHealTest(t, housekeepingAccount("acc", expired))}
+				stubRestTransport(t, func(*http.Request) (*http.Response, error) {
+					t.Error("asked Kiro with a token that could not be refreshed")
+					return jsonResponse(500, ""), nil
+				})
+				stubTokenRefresh(t, func(*http.Request) (*http.Response, error) { return jsonResponse(tc.status, tc.body), nil })
+				account := storedHealAccount(t, "acc")
+
+				run(h, context.Background(), &account)
+
+				got := storedHealAccount(t, "acc")
+				if banned := got.BanStatus == "BANNED" && got.BanReason == banReasonAuthFailed; banned != tc.banned || got.Enabled == tc.banned {
+					t.Fatalf("enabled=%v ban=%q reason=%q, want banned=%v", got.Enabled, got.BanStatus, got.BanReason, tc.banned)
+				}
+			})
+		}
+	}
+}
+
+// An admin who closes the page mid-refresh proves nothing about the account.
+func TestCancelledRowRefreshLeavesTheAccountAlone(t *testing.T) {
+	h := &Handler{pool: setupHealTest(t, housekeepingAccount("acc", time.Now().Add(-time.Hour).Unix()))}
+	ctx, cancel := context.WithCancel(context.Background())
+	stubTokenRefresh(t, func(r *http.Request) (*http.Response, error) {
+		cancel()
+		return nil, r.Context().Err()
+	})
+	account := storedHealAccount(t, "acc")
+
+	if _, _, err := h.refreshAccountNow(ctx, &account); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want the cancellation", err)
+	}
+
+	if got := storedHealAccount(t, "acc"); !got.Enabled || got.BanStatus != "" {
+		t.Fatalf("enabled=%v ban=%q after a cancelled refresh", got.Enabled, got.BanStatus)
+	}
+	if errs := h.poolStatsByID()["acc"].ErrorCount; errs != 0 {
+		t.Fatalf("a cancelled refresh counted %d errors against the account", errs)
+	}
+}

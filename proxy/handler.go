@@ -361,6 +361,9 @@ func (h *Handler) refreshAllAccounts(every time.Duration) {
 			//! A token another caller already rotated is still left alone.
 			if err := refreshStoredAccount(context.Background(), account, true); err != nil {
 				logger.Warnf("[BackgroundRefresh] Token refresh failed for %s: %v", account.Email, err)
+				//! Only a dead refresh token takes the account out; it showed as active until a
+				//! client request failed on it.
+				h.handleBackgroundAccountFailure(account, err)
 				return
 			}
 		}
@@ -820,6 +823,7 @@ func (h *Handler) refreshAccountModelsInBackground(account config.Account, what 
 
 func (h *Handler) fetchAndCacheAccountModels(account *config.Account) error {
 	if err := h.ensureValidToken(account); err != nil {
+		h.handleBackgroundAccountFailure(account, err)
 		return &tokenRefreshError{prefix: "token refresh failed", err: err}
 	}
 	//! Every add, import, re-login and re-enable lands here, so a suspended account is
@@ -4325,6 +4329,7 @@ func (h *Handler) refreshAccountNow(ctx context.Context, account *config.Account
 	}
 	if account.ExpiresAt > 0 && time.Now().Unix() > account.ExpiresAt-tokenRefreshSkewSeconds {
 		if err := refreshTokenIfNeeded(); err != nil {
+			h.handleBackgroundAccountFailure(account, err)
 			return nil, false, &tokenRefreshError{prefix: "token refresh failed", err: err}
 		}
 	}
