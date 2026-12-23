@@ -50,18 +50,13 @@ func TestUpdateSettingsPatchCanExplicitlyDisableAPIKeyRequirement(t *testing.T) 
 	}
 }
 
-func TestModelMappingsDefaultAndUpdate(t *testing.T) {
+func TestModelMappingsStartEmptyAndUpdate(t *testing.T) {
 	if err := Init(filepath.Join(t.TempDir(), "kiro.db")); err != nil {
 		t.Fatalf("init config: %v", err)
 	}
 
-	defaults := GetModelMappings()
-	if len(defaults) == 0 {
-		t.Fatalf("expected default model mappings")
-	}
-	defaults[0].Key = "mutated"
-	if got := GetModelMappings()[0].Key; got == "mutated" {
-		t.Fatalf("expected model mappings to be returned as a copy")
+	if got := GetModelMappings(); got == nil || len(got) != 0 {
+		t.Fatalf("a fresh install has mappings %#v, want an empty list", got)
 	}
 
 	custom := []ModelMappingRule{
@@ -73,6 +68,10 @@ func TestModelMappingsDefaultAndUpdate(t *testing.T) {
 	got := GetModelMappings()
 	if len(got) != 1 || got[0].Key != "my-alias" || got[0].Value != "claude-haiku-4.5" {
 		t.Fatalf("unexpected cleaned mappings: %#v", got)
+	}
+	got[0].Key = "mutated"
+	if key := GetModelMappings()[0].Key; key == "mutated" {
+		t.Fatalf("expected model mappings to be returned as a copy")
 	}
 
 	if err := UpdateModelMappings([]ModelMappingRule{}); err != nil {
@@ -172,8 +171,7 @@ func TestBackupRestoreIncludesCredentialsData(t *testing.T) {
 	}
 }
 
-// Mappings the user cleared stay cleared through a backup and its restore, instead of
-// coming back as the defaults.
+// A backup without mappings clears the ones added after it.
 func TestBackupKeepsClearedModelMappings(t *testing.T) {
 	if err := Init(filepath.Join(t.TempDir(), "kiro.db")); err != nil {
 		t.Fatalf("init config: %v", err)
@@ -185,8 +183,8 @@ func TestBackupKeepsClearedModelMappings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create backup: %v", err)
 	}
-	if err := UpdateModelMappings(DefaultModelMappings()); err != nil {
-		t.Fatalf("restore default mappings: %v", err)
+	if err := UpdateModelMappings([]ModelMappingRule{{Key: "alias", Value: "claude-haiku-4.5"}}); err != nil {
+		t.Fatalf("add a mapping: %v", err)
 	}
 	if err := RestoreBackup(entry.ID); err != nil {
 		t.Fatalf("restore backup: %v", err)

@@ -24,8 +24,8 @@ func seedNativeModels(t *testing.T, ids ...string) {
 	t.Cleanup(func() { publishNativeModels(nil) })
 }
 
-// initDefaultMappingsConfig starts a fresh config, so the default model mappings apply.
-func initDefaultMappingsConfig(t *testing.T) {
+// initFamilyMappingsConfig starts a fresh config with one substring rule per model family.
+func initFamilyMappingsConfig(t *testing.T) {
 	t.Helper()
 	dir := tempDataDir(t)
 	if err := db.ResetForTest(dir); err != nil {
@@ -34,7 +34,16 @@ func initDefaultMappingsConfig(t *testing.T) {
 	if err := config.Init(filepath.Join(dir, "kiro.db")); err != nil {
 		t.Fatalf("config init: %v", err)
 	}
-	t.Cleanup(func() { _ = config.UpdateModelMappings(config.DefaultModelMappings()) })
+	if err := config.UpdateModelMappings([]config.ModelMappingRule{
+		{Key: "claude-opus", Value: "claude-sonnet-4.5"},
+		{Key: "claude-fable", Value: "claude-sonnet-4.5"},
+		{Key: "claude-sonnet", Value: "claude-sonnet-4.5"},
+		{Key: "claude-haiku", Value: "claude-haiku-4.5"},
+		{Key: "gpt-5", Value: "claude-sonnet-4.5"},
+	}); err != nil {
+		t.Fatalf("set family mappings: %v", err)
+	}
+	t.Cleanup(func() { _ = config.UpdateModelMappings(nil) })
 }
 
 func TestNativeModelIDLookup(t *testing.T) {
@@ -74,7 +83,7 @@ func TestNativeModelIDLookup(t *testing.T) {
 }
 
 func TestParseModelAndThinkingKeepsNativeModelOverSubstringRule(t *testing.T) {
-	initDefaultMappingsConfig(t)
+	initFamilyMappingsConfig(t)
 	seedNativeModels(t, "gpt-5.6-sol", "gpt-5", "claude-opus-5", "claude-sonnet-4.5", "gpt-5.4-mini")
 
 	for _, tc := range []struct {
@@ -84,7 +93,7 @@ func TestParseModelAndThinkingKeepsNativeModelOverSubstringRule(t *testing.T) {
 		{"native passes through", "gpt-5.6-sol", "gpt-5.6-sol", false},
 		{"native with thinking suffix", "gpt-5.6-sol-thinking", "gpt-5.6-sol", true},
 		{"native returns the listed spelling", "GPT-5.6-SOL", "gpt-5.6-sol", false},
-		{"exact default rule beats a native model", "gpt-5", "claude-sonnet-4.5", false},
+		{"exact rule beats a native model", "gpt-5", "claude-sonnet-4.5", false},
 		{"native model under a substring rule passes through", "gpt-5.4-mini", "gpt-5.4-mini", false},
 		{"unlisted name still uses the substring rule", "gpt-5-unlisted", "claude-sonnet-4.5", false},
 		{"prefixed native name is not native", "vendor/gpt-5.6-sol", "claude-sonnet-4.5", false},
@@ -105,7 +114,7 @@ func TestParseModelAndThinkingKeepsNativeModelOverSubstringRule(t *testing.T) {
 }
 
 func TestParseModelAndThinkingWithoutNativeCacheKeepsSubstringMapping(t *testing.T) {
-	initDefaultMappingsConfig(t)
+	initFamilyMappingsConfig(t)
 	publishNativeModels(nil)
 	t.Cleanup(func() { publishNativeModels(nil) })
 
@@ -115,7 +124,7 @@ func TestParseModelAndThinkingWithoutNativeCacheKeepsSubstringMapping(t *testing
 }
 
 func TestExactMappingBeatsNativeModel(t *testing.T) {
-	initDefaultMappingsConfig(t)
+	initFamilyMappingsConfig(t)
 	seedNativeModels(t, "gpt-5.6-sol", "claude-opus-5")
 	if err := config.UpdateModelMappings([]config.ModelMappingRule{{Key: "GPT-5.6-sol", Value: "claude-opus-5"}}); err != nil {
 		t.Fatalf("UpdateModelMappings: %v", err)
@@ -130,7 +139,7 @@ func TestExactMappingBeatsNativeModel(t *testing.T) {
 }
 
 func TestResolveClaudeThinkingModeKeepsNativeModel(t *testing.T) {
-	initDefaultMappingsConfig(t)
+	initFamilyMappingsConfig(t)
 	seedNativeModels(t, "gpt-5.6-sol")
 
 	got, thinking := resolveClaudeThinkingMode("gpt-5.6-sol", &ClaudeThinkingConfig{Type: "adaptive"}, "-thinking")
@@ -144,7 +153,7 @@ func TestResolveClaudeThinkingModeKeepsNativeModel(t *testing.T) {
 }
 
 func TestTranslatorsKeepNativeModelID(t *testing.T) {
-	initDefaultMappingsConfig(t)
+	initFamilyMappingsConfig(t)
 	seedNativeModels(t, "gpt-5.6-sol")
 
 	claude := ClaudeToKiro(&ClaudeRequest{
@@ -178,7 +187,7 @@ func TestNativeModelReachesUpstreamOnEveryEndpoint(t *testing.T) {
 		mu.Unlock()
 		writeKiroTextResponse(t, w, "ok")
 	})
-	t.Cleanup(func() { _ = config.UpdateModelMappings(config.DefaultModelMappings()) })
+	t.Cleanup(func() { _ = config.UpdateModelMappings(nil) })
 	h.pool.SetModelList("responses-account", []string{"gpt-5.6-sol"})
 	t.Cleanup(func() { h.pool.SetModelList("responses-account", nil) })
 	seedNativeModels(t, "gpt-5.6-sol")
@@ -225,7 +234,7 @@ func TestModelsCacheWritesPublishNativeModels(t *testing.T) {
 		t.Errorf("inference endpoint called while listing models")
 		w.WriteHeader(http.StatusInternalServerError)
 	})
-	t.Cleanup(func() { _ = config.UpdateModelMappings(config.DefaultModelMappings()) })
+	t.Cleanup(func() { _ = config.UpdateModelMappings(nil) })
 	t.Cleanup(func() { publishNativeModels(nil) })
 	t.Cleanup(func() { h.pool.SetModelList("responses-account", nil) })
 	stubRestTransport(t, func(r *http.Request) (*http.Response, error) {
@@ -334,7 +343,7 @@ func TestNativeModelsRestoredFromLastSweep(t *testing.T) {
 	})
 	t.Cleanup(func() { publishNativeModels(nil) })
 	t.Cleanup(func() { h.pool.SetModelList("responses-account", nil) })
-	t.Cleanup(func() { _ = config.UpdateModelMappings(config.DefaultModelMappings()) })
+	t.Cleanup(func() { _ = config.UpdateModelMappings(nil) })
 	if err := config.UpdateModelMappings([]config.ModelMappingRule{{Key: "haiku", Value: "claude-opus-5"}}); err != nil {
 		t.Fatalf("set mappings: %v", err)
 	}
@@ -374,7 +383,7 @@ func TestNativeModelsRestoredFromLastSweep(t *testing.T) {
 }
 
 func TestRestoreNativeModelsKeepsAPublishedSet(t *testing.T) {
-	initDefaultMappingsConfig(t)
+	initFamilyMappingsConfig(t)
 	t.Cleanup(func() { publishNativeModels(nil) })
 	if err := config.SaveNativeModelIDs([]string{"stale-model"}); err != nil {
 		t.Fatalf("save: %v", err)
@@ -395,39 +404,5 @@ func TestRestoreNativeModelsKeepsAPublishedSet(t *testing.T) {
 	restoreNativeModels()
 	if nativeModelIDs.Load() != nil {
 		t.Fatal("blank saved ids must leave the set unset")
-	}
-}
-
-// The default mappings let Claude Code and Codex run unchanged on a free account, which lists
-// only claude-sonnet-4.5 and claude-haiku-4.5 of the Claude models, and leave a newer model
-// an account does list alone.
-func TestDefaultModelMappingsServeClaudeCodeAndCodex(t *testing.T) {
-	initDefaultMappingsConfig(t)
-	free := []string{"auto", "claude-sonnet-4.5", "claude-haiku-4.5", "deepseek-3.2", "minimax-m2.5", "minimax-m2.1", "glm-5", "qwen3-coder-next"}
-	for _, tc := range []struct {
-		name, in, wantModel string
-		wantThinking        bool
-		extra               []string
-	}{
-		{"claude code opus", "claude-opus-5-5", "claude-sonnet-4.5", false, nil},
-		{"claude code fable", "claude-fable-5-2", "claude-sonnet-4.5", false, nil},
-		{"claude code sonnet", "claude-sonnet-5-5", "claude-sonnet-4.5", false, nil},
-		{"claude code haiku", "claude-haiku-5-5", "claude-haiku-4.5", false, nil},
-		{"claude code thinking suffix", "claude-opus-5-5-thinking", "claude-sonnet-4.5", true, nil},
-		{"dated sonnet snapshot", "claude-sonnet-4-5-20250929", "claude-sonnet-4.5", false, nil},
-		{"dated haiku snapshot", "claude-haiku-4-5-20251001", "claude-haiku-4.5", false, nil},
-		{"codex default", "gpt-5.5-codex", "claude-sonnet-4.5", false, nil},
-		{"other listed model", "glm-5", "glm-5", false, nil},
-		{"auto", "auto", "auto", false, nil},
-		{"listed newer sonnet", "claude-sonnet-5-5", "claude-sonnet-5.5", false, []string{"claude-sonnet-5.5"}},
-		{"listed newer opus", "claude-opus-5-5", "claude-opus-5.5", false, []string{"claude-opus-5.5"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			seedNativeModels(t, append(append([]string(nil), free...), tc.extra...)...)
-			gotModel, gotThinking := ParseModelAndThinking(tc.in, "-thinking")
-			if gotModel != tc.wantModel || gotThinking != tc.wantThinking {
-				t.Fatalf("ParseModelAndThinking(%q) = (%q, %v), want (%q, %v)", tc.in, gotModel, gotThinking, tc.wantModel, tc.wantThinking)
-			}
-		})
 	}
 }

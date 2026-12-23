@@ -207,7 +207,7 @@ func TestProbeSuspensionIgnoresModelMappings(t *testing.T) {
 	if err := config.UpdateModelMappings([]config.ModelMappingRule{{Key: "probe", Value: "claude-sonnet-4.5"}}); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = config.UpdateModelMappings(config.DefaultModelMappings()) })
+	t.Cleanup(func() { _ = config.UpdateModelMappings(nil) })
 	if err := probeSuspension(context.Background(), testAccount(t)); err != nil {
 		t.Fatalf("probe = %v", err)
 	}

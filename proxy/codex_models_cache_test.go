@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"encoding/json"
+	"kiro-proxy/config"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,6 +17,10 @@ func TestCodexModelsListsTheAccountsModelsBeforeTheFirstSweep(t *testing.T) {
 		t.Errorf("inference endpoint called while listing models")
 		w.WriteHeader(http.StatusInternalServerError)
 	})
+	if err := config.UpdateModelMappings([]config.ModelMappingRule{{Key: "gpt-5", Value: "claude-sonnet-4.5"}}); err != nil {
+		t.Fatalf("set mappings: %v", err)
+	}
+	t.Cleanup(func() { _ = config.UpdateModelMappings(nil) })
 	t.Cleanup(func() { publishNativeModels(nil) })
 	t.Cleanup(func() { h.pool.SetModelList("responses-account", nil) })
 	stubRestTransport(t, func(r *http.Request) (*http.Response, error) {

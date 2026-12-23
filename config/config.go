@@ -300,17 +300,6 @@ var (
 	cfgLock sync.RWMutex
 )
 
-// defaultModelMappings send the models Claude Code and Codex ask for out of the box to the two
-// Claude models every free Kiro account serves. Each key is a model family and matches as a
-// substring, so later versions are covered too; a model an account lists is served as is.
-var defaultModelMappings = []ModelMappingRule{
-	{Key: "claude-opus", Value: "claude-sonnet-4.5"},
-	{Key: "claude-fable", Value: "claude-sonnet-4.5"},
-	{Key: "claude-sonnet", Value: "claude-sonnet-4.5"},
-	{Key: "claude-haiku", Value: "claude-haiku-4.5"},
-	{Key: "gpt-5", Value: "claude-sonnet-4.5"},
-}
-
 func Init(path string) error {
 	dir := filepath.Dir(path)
 	if err := db.Init(dir); err != nil {
@@ -1049,17 +1038,13 @@ func GetPromptFilterRules() []PromptFilterRule {
 	return rules
 }
 
-func DefaultModelMappings() []ModelMappingRule {
-	return copyModelMappings(defaultModelMappings)
-}
-
 func GetModelMappings() []ModelMappingRule {
 	cfgLock.RLock()
 	defer cfgLock.RUnlock()
-	if cfg == nil || cfg.ModelMappings == nil {
-		return DefaultModelMappings()
+	if cfg == nil {
+		return []ModelMappingRule{}
 	}
-	return copyModelMappings(cfg.ModelMappings)
+	return append([]ModelMappingRule{}, cfg.ModelMappings...)
 }
 
 func UpdateModelMappings(mappings []ModelMappingRule) error {

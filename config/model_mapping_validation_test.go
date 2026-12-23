@@ -50,12 +50,9 @@ func TestUpdateModelMappingsRejectsInvalidEntries(t *testing.T) {
 	}
 }
 
-func TestUpdateModelMappingsAcceptsLimitsAndDefaults(t *testing.T) {
+func TestUpdateModelMappingsAcceptsLimits(t *testing.T) {
 	if err := Init(filepath.Join(t.TempDir(), "kiro.db")); err != nil {
 		t.Fatalf("init config: %v", err)
-	}
-	if err := UpdateModelMappings(DefaultModelMappings()); err != nil {
-		t.Fatalf("defaults must stay valid: %v", err)
 	}
 	full := make([]ModelMappingRule, maxModelMappings)
 	for i := range full {

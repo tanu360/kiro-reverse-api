@@ -4107,7 +4107,6 @@ func (h *Handler) apiUpdatePromptFilter(w http.ResponseWriter, r *http.Request) 
 func (h *Handler) apiGetModelMappings(w http.ResponseWriter, _ *http.Request) {
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"mappings": config.GetModelMappings(),
-		"defaults": config.DefaultModelMappings(),
 	})
 }
 

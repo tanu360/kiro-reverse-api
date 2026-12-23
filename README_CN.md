@@ -268,7 +268,7 @@ curl http://localhost:8080/v1/responses \
   -d '{"model":"claude-sonnet-4.5","input":"Hello!"}'
 ```
 
-Claude Code 和 Codex 在免费账号上无需设置即可使用：默认模型映射会把 Claude Code 的 `claude-opus`、`claude-fable`、`claude-sonnet` 和 `claude-haiku` 模型以及 Codex 的 `gpt-5` 模型转到每个免费账号都提供的 `claude-sonnet-4.5` 和 `claude-haiku-4.5`。你的账号自身列出的模型会原样使用。你删除的映射在重启、更新和备份恢复后都不会再出现。
+免费账号的 Claude 模型只有 `claude-sonnet-4.5` 和 `claude-haiku-4.5`，因此 Claude Code 和 Codex 默认请求的模型会得到 404。请让客户端使用你的账号列出的模型（Claude Code 用 `ANTHROPIC_MODEL` 和 `ANTHROPIC_DEFAULT_*_MODEL`，Codex 用 `model`），或在「**设置 → 模型映射**」中添加规则，例如把 `claude-opus` 映射到 `claude-sonnet-4.5`。代理初始没有任何映射。
 
 使用 Codex 时，请把 `/v1/codex/models` 保存为文件，并在 `~/.codex/config.toml` 中把 `model_catalog_json` 设为该文件的路径；否则 Codex 没有 `apply_patch` 工具。
 

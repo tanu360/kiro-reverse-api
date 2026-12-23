@@ -512,7 +512,7 @@ func schemaContainsKey(value interface{}, key string) bool {
 }
 
 func TestParseModelAndThinkingNormalizesClaudeDashVersions(t *testing.T) {
-	initDefaultMappingsConfig(t)
+	initFamilyMappingsConfig(t)
 	if err := config.UpdateModelMappings([]config.ModelMappingRule{}); err != nil {
 		t.Fatalf("UpdateModelMappings: %v", err)
 	}
@@ -549,7 +549,7 @@ func TestParseModelAndThinkingUsesConfiguredMappings(t *testing.T) {
 		t.Fatalf("config.Init: %v", err)
 	}
 	t.Cleanup(func() {
-		_ = config.UpdateModelMappings(config.DefaultModelMappings())
+		_ = config.UpdateModelMappings(nil)
 	})
 	if err := config.UpdateModelMappings([]config.ModelMappingRule{
 		{Key: "custom-mini", Value: "claude-haiku-4.5"},

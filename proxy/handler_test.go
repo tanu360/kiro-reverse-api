@@ -327,7 +327,7 @@ func TestAdminModelMappingsSaveAndApply(t *testing.T) {
 		t.Fatalf("config.Init: %v", err)
 	}
 	config.SetPassword("admin-password")
-	t.Cleanup(func() { _ = config.UpdateModelMappings(config.DefaultModelMappings()) })
+	t.Cleanup(func() { _ = config.UpdateModelMappings(nil) })
 	h := newHandlerWithoutBackgroundForTest(t)
 
 	body := strings.NewReader(`{"mappings":[{"key":"my-real-life-model","value":"claude-haiku-4.5"}]}`)
@@ -1052,6 +1052,13 @@ func TestBuildAnthropicModelsResponseGeneratesThinkingVariants(t *testing.T) {
 }
 
 func TestBuildCodexModelsResponseUsesKiroModelMetadata(t *testing.T) {
+	if err := config.Init(tempDBPath(t)); err != nil {
+		t.Fatalf("config.Init: %v", err)
+	}
+	if err := config.UpdateModelMappings([]config.ModelMappingRule{{Key: "gpt-5", Value: "claude-sonnet-4.5"}}); err != nil {
+		t.Fatalf("set mappings: %v", err)
+	}
+	t.Cleanup(func() { _ = config.UpdateModelMappings(nil) })
 	tokenLimits := &struct {
 		MaxInputTokens  int `json:"maxInputTokens"`
 		MaxOutputTokens int `json:"maxOutputTokens"`

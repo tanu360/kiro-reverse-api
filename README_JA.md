@@ -268,7 +268,7 @@ curl http://localhost:8080/v1/responses \
   -d '{"model":"claude-sonnet-4.5","input":"Hello!"}'
 ```
 
-Claude Code と Codex は無料アカウントでも設定なしで動きます。デフォルトのモデルマッピングが、Claude Code の `claude-opus`・`claude-fable`・`claude-sonnet`・`claude-haiku` モデルと Codex の `gpt-5` モデルを、すべての無料アカウントで使える `claude-sonnet-4.5` と `claude-haiku-4.5` に送ります。アカウント自身が一覧に出すモデルはそのまま使われます。削除したマッピングは、再起動・アップデート・バックアップの復元のあとも戻りません。
+無料アカウントで使える Claude モデルは `claude-sonnet-4.5` と `claude-haiku-4.5` だけなので、Claude Code や Codex が既定で指定するモデルは 404 になります。クライアントにアカウントの一覧にあるモデルを指定するか（Claude Code は `ANTHROPIC_MODEL` と `ANTHROPIC_DEFAULT_*_MODEL`、Codex は `model`）、「**設定 → モデルマッピング**」でルールを追加してください（例：`claude-opus` を `claude-sonnet-4.5` へ）。初期状態ではマッピングはありません。
 
 Codex を使う場合は、`/v1/codex/models` の内容をファイルに保存し、`~/.codex/config.toml` の `model_catalog_json` にそのパスを設定してください。設定しないと、Codex で `apply_patch` ツールを使えません。
 

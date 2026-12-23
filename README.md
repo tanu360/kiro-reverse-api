@@ -268,7 +268,7 @@ curl http://localhost:8080/v1/responses \
   -d '{"model":"claude-sonnet-4.5","input":"Hello!"}'
 ```
 
-Claude Code and Codex work on a free account without setup: the default model mappings send Claude Code's `claude-opus`, `claude-fable`, `claude-sonnet` and `claude-haiku` models and Codex's `gpt-5` models to `claude-sonnet-4.5` and `claude-haiku-4.5`, which every free account serves. A model one of your accounts lists is used as is. Mappings you delete stay deleted through restarts, updates and backups.
+A free account serves only `claude-sonnet-4.5` and `claude-haiku-4.5` of the Claude models, so the models Claude Code and Codex ask for by default get a 404 on it. Point the client at a model your accounts list (`ANTHROPIC_MODEL` and `ANTHROPIC_DEFAULT_*_MODEL` in Claude Code, `model` in Codex), or add a rule in **Settings → Model mapping**, such as `claude-opus` to `claude-sonnet-4.5`. The proxy starts without mappings.
 
 For Codex, save `/v1/codex/models` to a file and set `model_catalog_json` to its path in `~/.codex/config.toml`; without it Codex has no `apply_patch` tool.
 

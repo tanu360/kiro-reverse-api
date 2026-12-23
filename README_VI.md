@@ -268,7 +268,7 @@ curl http://localhost:8080/v1/responses \
   -d '{"model":"claude-sonnet-4.5","input":"Hello!"}'
 ```
 
-Claude Code và Codex chạy được trên tài khoản miễn phí mà không cần cấu hình: các ánh xạ model mặc định chuyển các model `claude-opus`, `claude-fable`, `claude-sonnet` và `claude-haiku` của Claude Code cùng các model `gpt-5` của Codex sang `claude-sonnet-4.5` và `claude-haiku-4.5`, những model mà mọi tài khoản miễn phí đều có. Model mà một tài khoản của bạn tự liệt kê được dùng nguyên như vậy. Các ánh xạ bạn đã xóa vẫn bị xóa sau khi khởi động lại, cập nhật và khôi phục bản sao lưu.
+Trong các model Claude, tài khoản miễn phí chỉ có `claude-sonnet-4.5` và `claude-haiku-4.5`, nên các model mà Claude Code và Codex gọi mặc định sẽ nhận lỗi 404. Hãy trỏ client tới một model mà tài khoản của bạn liệt kê (`ANTHROPIC_MODEL` và `ANTHROPIC_DEFAULT_*_MODEL` trong Claude Code, `model` trong Codex), hoặc thêm quy tắc trong **Cài đặt → Ánh xạ model**, ví dụ `claude-opus` sang `claude-sonnet-4.5`. Proxy khởi đầu không có ánh xạ nào.
 
 Với Codex, hãy lưu `/v1/codex/models` thành một tệp và đặt `model_catalog_json` trong `~/.codex/config.toml` thành đường dẫn của tệp đó; nếu không, Codex sẽ không có công cụ `apply_patch`.
 

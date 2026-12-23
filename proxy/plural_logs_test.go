@@ -16,7 +16,7 @@ func TestUndecodableImageLogCountsInPlainEnglish(t *testing.T) {
 }
 
 func TestRestoredNativeModelsLogCountsInPlainEnglish(t *testing.T) {
-	initDefaultMappingsConfig(t)
+	initFamilyMappingsConfig(t)
 	t.Cleanup(func() { publishNativeModels(nil) })
 	publishNativeModels(nil)
 	if err := config.SaveNativeModelIDs([]string{"claude-haiku-4.5"}); err != nil {
