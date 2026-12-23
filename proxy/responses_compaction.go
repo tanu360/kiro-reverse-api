@@ -333,14 +333,14 @@ func (h *Handler) handleResponsesCompaction(ctx context.Context, w http.Response
 			noteStopReason(ctx, result.stopReason)
 			if err := result.failure(); err != nil {
 				//! The call worked and was billed; only its answer is no summary.
-				status := http.StatusBadGateway
+				status, errType := http.StatusBadGateway, "server_error"
 				if errors.Is(err, errCompactionOverflow) || errors.Is(err, errCompactionRefused) {
-					status = http.StatusBadRequest
+					status, errType = http.StatusBadRequest, "invalid_request_error"
 				}
 				code := openAICompactionErrorCode(err)
 				recordFinalRequestForApiKey(ctx, apiKeyReservation, account, model, inputTokens, outputTokens, result.credits, false, status, err.Error())
 				fail(code, err, func() {
-					h.writeOpenAIError(w, status, "invalid_request_error", err.Error(), code, nil)
+					h.writeOpenAIError(w, status, errType, err.Error(), code, nil)
 				})
 				return
 			}

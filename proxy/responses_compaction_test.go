@@ -259,6 +259,29 @@ func TestCompactionWithoutASummaryFails(t *testing.T) {
 		})
 	}
 
+	t.Run("error types without a stream", func(t *testing.T) {
+		for stopReason, want := range map[string]struct {
+			status  int
+			errType string
+		}{
+			"tool_use":         {http.StatusBadGateway, "server_error"},
+			"content_filtered": {http.StatusBadRequest, "invalid_request_error"},
+		} {
+			var bodies []string
+			h := newResponsesTestHandler(t, kiroRequestBodies(t, &bodies, func(_ int, w http.ResponseWriter) {
+				if stopReason == "tool_use" {
+					writeKiroEvents(t, w, stopReason, tool(t))
+					return
+				}
+				writeKiroEvents(t, w, stopReason, text(t))
+			}))
+			rec := postResponses(h, compactionBody(false, false, compactionHistory))
+			if rec.Code != want.status || !strings.Contains(rec.Body.String(), `"type":"`+want.errType+`"`) {
+				t.Errorf("%s: %d %s", stopReason, rec.Code, rec.Body.String())
+			}
+		}
+	})
+
 	t.Run("tool call then summary", func(t *testing.T) {
 		var bodies []string
 		h := newResponsesTestHandler(t, kiroRequestBodies(t, &bodies, func(call int, w http.ResponseWriter) {
