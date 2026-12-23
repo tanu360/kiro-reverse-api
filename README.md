@@ -69,7 +69,7 @@ If this project helps you, a Star would mean a lot.
 - Codex-ready model list at `/v1/codex/models`, next to the standard `/v1/models`.
 - SSE streaming for every endpoint, with mid-stream account failover on transient upstream errors and a keepalive every 15 seconds while the upstream is silent (long reasoning, held tool arguments).
 - Anthropic's `web_search` server tool and OpenAI's hosted `web_search` tool run through Kiro's own web search: `/v1/messages` returns search result blocks, `/v1/responses` returns `web_search_call` items, and both OpenAI APIs mark the results an answer cites as `url_citation` annotations. On `/v1/chat/completions`, `web_search_options` turns on the same search as `tools: [{"type": "web_search"}]`: `search_context_size` keeps 3 (`low`), 5 (`medium`, the default) or 10 (`high`) results per search, `user_location` is given to the model to put in its queries when the place matters, and anything else in it is ignored.
-- Reasoning effort: OpenAI `reasoning_effort` and Claude `output_config.effort` (`low` to `max`) turn on thinking and reach models that support effort levels; `minimal` turns it off.
+- Reasoning effort: OpenAI `reasoning_effort` and Claude `output_config.effort` (`low` to `max`) turn on thinking and reach models that support effort levels; `minimal` and `none` turn it off.
 - Structured output: OpenAI `response_format` (`json_object`, `json_schema`), Claude `output_config.format` and Responses `text.format` return bare JSON, checked against the schema (see [Structured Output](#-structured-output)).
 - Thinking signatures: on `/v1/messages`, a thinking block carries the `signature` Kiro sends (`signature_delta` when streaming), and `redacted_thinking` blocks pass through.
 - Tool-call rescue: tool calls that Kiro leaks into the answer as markup are turned back into real tool calls (switch off with `KIRO_TOOL_MARKUP_RESCUE=off`).
@@ -336,7 +336,7 @@ Claude-compatible requests that include a top-level `thinking` config also enabl
 { "type": "adaptive" }
 ```
 
-OpenAI `reasoning_effort` and Claude `output_config.effort` work too: `low`, `medium`, `high`, `xhigh`, or `max` turns thinking on and is passed to models that support effort levels, and `minimal` turns it off.
+OpenAI `reasoning_effort` and Claude `output_config.effort` work too: `low`, `medium`, `high`, `xhigh`, or `max` turns thinking on and is passed to models that support effort levels, and `minimal` or `none` turns it off.
 
 On `/v1/messages` with the default thinking-block output, a thinking block carries the `signature` Kiro sends (`signature_delta` when streaming), and `redacted_thinking` blocks pass through. Kiro does not always send either. With thinking on, thinking blocks a client sends back go to Kiro as reasoning, never as text, following Anthropic's rules on which turns keep them: Claude 5 models refuse to answer when earlier reasoning appears as text in the conversation. A thinking block goes back only with its signature; one without a signature is dropped. Kiro's newer chat API (CreateResponse) takes every signed and `redacted_thinking` block. The older one takes a message's reasoning only when the message has a single block. If Kiro rejects the reasoning, the request is sent once more without it.
 

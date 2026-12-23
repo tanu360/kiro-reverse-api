@@ -197,3 +197,39 @@ func TestApplyReasoningEffortLooksUpTheKiroModel(t *testing.T) {
 		t.Fatalf("additionalModelRequestFields = %#v, want output_config.effort=medium", payload.AdditionalModelRequestFields)
 	}
 }
+
+// A client that says none got the same as one that says nothing: a -thinking model still
+// thought, and a model with its own none level fell back to its default level.
+func TestReasoningEffortNoneTurnsThinkingOff(t *testing.T) {
+	for _, effort := range []string{"none", "off", "disabled", " NONE "} {
+		if resolveThinkingWithEffort(true, effort) || resolveThinkingWithEffort(false, effort) {
+			t.Errorf("effort %q left thinking on", effort)
+		}
+	}
+	for _, effort := range []string{"", "unheard-of"} {
+		if !resolveThinkingWithEffort(true, effort) || resolveThinkingWithEffort(false, effort) {
+			t.Errorf("effort %q changed the model's own thinking", effort)
+		}
+	}
+
+	for _, tc := range []struct {
+		levels []interface{}
+		effort string
+		want   interface{}
+	}{
+		{[]interface{}{"none", "low", "high"}, "none", "none"},
+		{[]interface{}{"None", "low", "high"}, "off", "None"},
+		{[]interface{}{"low", "high"}, "none", nil},
+		{[]interface{}{"none", "low", "high"}, "", nil},
+		{[]interface{}{"none", "low", "high"}, "minimal", nil},
+		{[]interface{}{"none", "medium", "high"}, "low", "medium"},
+	} {
+		h := &Handler{cachedModels: []ModelInfo{effortSchemaModel("gpt-5.5", tc.levels...)}}
+		payload := &KiroPayload{}
+		h.applyReasoningEffort(payload, "gpt-5.5", tc.effort)
+		setting, _ := payload.AdditionalModelRequestFields["output_config"].(map[string]interface{})
+		if setting["effort"] != tc.want {
+			t.Errorf("levels %v effort %q: sent %#v, want %#v", tc.levels, tc.effort, payload.AdditionalModelRequestFields, tc.want)
+		}
+	}
+}

@@ -7,6 +7,7 @@ import (
 
 const (
 	effortUnset   = ""
+	effortNone    = "none"
 	effortMinimal = "minimal"
 	effortLow     = "low"
 	effortMedium  = "medium"
@@ -25,8 +26,8 @@ var effortOrder = map[string]int{
 
 func normalizeReasoningEffort(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "", "none", "off", "disabled":
-		return effortUnset
+	case "none", "off", "disabled":
+		return effortNone
 	case "minimal", "min":
 		return effortMinimal
 	case "low":
@@ -48,7 +49,7 @@ func resolveThinkingWithEffort(current bool, rawEffort string) bool {
 	switch normalizeReasoningEffort(rawEffort) {
 	case effortUnset:
 		return current
-	case effortMinimal:
+	case effortNone, effortMinimal:
 		return false
 	default:
 		return true
@@ -124,7 +125,8 @@ func effortLevelsFromSchema(schema map[string]interface{}, field string) []strin
 	for _, raw := range rawEnum {
 		if s, ok := raw.(string); ok {
 			//! Keep the schema's spelling: upstream validates against its own enum, so a
-			//! model advertising "max" rejects the normalized "xhigh".
+			//! model advertising "max" rejects the normalized "xhigh". A listed "none" is kept
+			//! for a client that asks for it: without it the model uses its default level.
 			if normalized := normalizeReasoningEffort(s); normalized != effortUnset && normalized != effortMinimal {
 				levels = append(levels, strings.TrimSpace(s))
 			}
@@ -152,6 +154,13 @@ func resolveModelEffort(rawEffort string, supportedLevels []string) (string, boo
 	effort := normalizeReasoningEffort(rawEffort)
 	if effort == effortUnset || effort == effortMinimal || len(supportedLevels) == 0 {
 		return "", false
+	}
+	if effort == effortNone {
+		i := slices.IndexFunc(supportedLevels, func(level string) bool { return normalizeReasoningEffort(level) == effortNone })
+		if i < 0 {
+			return "", false
+		}
+		return supportedLevels[i], true
 	}
 	target := effortOrder[effort]
 	best := ""
