@@ -310,7 +310,7 @@ Kết quả gồm `credits`, `status`, `success`, `model`, `inTokens`, `outToken
 - `"state": "done"` với `"creditsPending": true`: proxy đã cắt phản hồi ở một giới hạn, và Kiro vẫn có thể tính phí trong vài giây. Hãy hỏi lại.
 - HTTP 404: không có yêu cầu nào mang ID này trong nhật ký. ID không tồn tại, thuộc về key khác, hoặc đã bị xóa theo thời hạn lưu giữ nhật ký.
 
-Mỗi key chỉ đọc được yêu cầu của chính nó, kể cả khi key đã tắt, hết hạn hoặc chạm giới hạn. `GET /admin/api/observe/requests/{id}` với đăng nhập quản trị đọc được mọi yêu cầu, kèm tài khoản và các lần thử.
+Mỗi key chỉ đọc được yêu cầu của chính nó, kể cả khi key đã tắt, hết hạn hoặc chạm giới hạn. `GET /admin/api/observe/requests/{id}` với đăng nhập quản trị đọc được mọi yêu cầu, kèm tài khoản và các lần thử. Khi tắt **Bắt buộc API key**, yêu cầu không thuộc về key nào, nên chỉ lệnh gọi quản trị tìm thấy chúng.
 
 ---
 

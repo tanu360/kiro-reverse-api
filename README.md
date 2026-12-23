@@ -310,7 +310,7 @@ The answer holds `credits`, `status`, `success`, `model`, `inTokens`, `outTokens
 - `"state": "done"` with `"creditsPending": true`: the proxy cut the reply at a limit, and Kiro may still bill it within a few seconds. Ask again.
 - HTTP 404: no request with this ID is in the log. It is unknown, belongs to another key, or was removed by log retention.
 
-A key reads only its own requests, also when it is turned off, expired or at a limit. `GET /admin/api/observe/requests/{id}` with admin sign-in reads any request, with its account and attempts.
+A key reads only its own requests, also when it is turned off, expired or at a limit. `GET /admin/api/observe/requests/{id}` with admin sign-in reads any request, with its account and attempts. With **Require an API key** off, requests belong to no key, so only the admin call finds them.
 
 ---
 

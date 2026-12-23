@@ -310,7 +310,7 @@ curl http://localhost:8080/v1/requests/req_0123456789abcdef01234567 -H "Authoriz
 - `"state": "done"` 且 `"creditsPending": true`：代理在达到上限时截断了回复，Kiro 可能在几秒内补发计费，请稍后再查。
 - HTTP 404：日志中没有此 ID 的请求。它可能不存在、属于其他 Key，或已被日志保留策略删除。
 
-每个 Key 只能读取自己的请求，即使该 Key 已停用、过期或达到上限也可以读取。管理员登录后可用 `GET /admin/api/observe/requests/{id}` 读取任意请求，并看到其账号与各次尝试。
+每个 Key 只能读取自己的请求，即使该 Key 已停用、过期或达到上限也可以读取。管理员登录后可用 `GET /admin/api/observe/requests/{id}` 读取任意请求，并看到其账号与各次尝试。若未开启 **要求 API Key**，请求不属于任何 Key，只有管理员接口能查到。
 
 ---
 

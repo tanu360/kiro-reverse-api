@@ -310,7 +310,7 @@ A resposta traz `credits`, `status`, `success`, `model`, `inTokens`, `outTokens`
 - `"state": "done"` com `"creditsPending": true`: o proxy cortou a resposta em um limite, e o Kiro ainda pode cobrá-la em alguns segundos. Consulte de novo.
 - HTTP 404: nenhuma requisição com esse ID está no log. Ela não existe, é de outra chave ou foi removida pela retenção de logs.
 
-Uma chave lê só as próprias requisições, mesmo desativada, expirada ou no limite. `GET /admin/api/observe/requests/{id}`, com login de administrador, lê qualquer requisição, com a conta e as tentativas.
+Uma chave lê só as próprias requisições, mesmo desativada, expirada ou no limite. `GET /admin/api/observe/requests/{id}`, com login de administrador, lê qualquer requisição, com a conta e as tentativas. Com **Exigir chave de API** desligado, as requisições não pertencem a nenhuma chave, então só a chamada de administrador as encontra.
 
 ---
 
