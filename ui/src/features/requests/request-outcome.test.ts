@@ -15,6 +15,6 @@ describe("request outcome", () => {
     expect(effortText({}, t)).toBeNull();
     expect(effortText({ effort: "high", effortSent: "high" }, t)).toBe("high");
     expect(effortText({ effort: "max", effortSent: "xhigh" }, t)).toBe("max, sent as xhigh");
-    expect(effortText({ effort: "low" }, t)).toBe("low, not sent: the model has no levels");
+    expect(effortText({ effort: "low" }, t)).toBe("low, not sent to Kiro");
   });
 });

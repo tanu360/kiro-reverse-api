@@ -859,6 +859,43 @@ describe("AccountsPage over many accounts", () => {
     expect(ids.every((id) => id.startsWith("many-"))).toBe(true);
   });
 
+  it("offers no select-all while the rows of the previous filter are still shown", async () => {
+    manyAccounts();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mockServer.use(
+      http.get(apiUrl("/accounts/page"), async ({ request }) => {
+        if (new URL(request.url).searchParams.get("status") === "disabled") await held;
+        return undefined;
+      }),
+    );
+    const { table, user, router } = await renderAccounts("/accounts?pageSize=10");
+    await user.click(within(table).getByRole("checkbox", { name: "Select all" }));
+    expect(screen.getByRole("button", { name: /^Select all \d+ accounts$/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /^Disabled/ }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ status: "disabled" }));
+    expect(screen.queryByText(/on this page are selected/)).not.toBeInTheDocument();
+    release();
+  });
+
+  it("offers the rest of a filter whatever is selected outside it", async () => {
+    manyAccounts();
+    const { user } = await renderApp("/accounts?q=example.com&pageSize=10&status=active");
+    const table = await screen.findByRole("table", { name: "Accounts" });
+    await waitFor(() => expect(bodyRows(table)).toHaveLength(10));
+    const selectPage = within(table).getByRole("checkbox", { name: "Select all" });
+    await user.click(selectPage);
+    await waitFor(() => expect(selectPage).toBeChecked());
+    await user.click(screen.getByRole("tab", { name: /^Disabled/ }));
+    await waitFor(() => expect(selectPage).not.toBeChecked());
+    await user.click(selectPage);
+    await user.click(await screen.findByRole("button", { name: "Select all 20 that match" }));
+    expect(await screen.findByText("30 selected")).toBeInTheDocument();
+    expect(screen.queryByText(/on this page are selected/)).not.toBeInTheDocument();
+  });
+
   it("drops a selected account of another page once it is gone, and only that one", async () => {
     manyAccounts();
     const { table, user, queryClient } = await renderAccounts("/accounts?pageSize=10");

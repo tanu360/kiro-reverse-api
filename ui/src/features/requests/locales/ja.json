@@ -68,7 +68,7 @@
   "stopReason.refusal": "拒否",
   "effort": "推論レベル",
   "effort.sentAs": "{effort}（{sent} として送信）",
-  "effort.notSent": "{effort}（未送信：このモデルにはレベルがありません）",
+  "effort.notSent": "{effort}（Kiro には未送信）",
   "empty.title": "リクエストはまだありません",
   "empty.body": "クライアントがプロキシを呼び出すと、ここにリクエストが表示されます。",
   "outOfRange.title": "このページにリクエストはありません",

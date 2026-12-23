@@ -68,7 +68,7 @@
   "stopReason.refusal": "Bị từ chối",
   "effort": "Mức suy luận",
   "effort.sentAs": "{effort}, gửi là {sent}",
-  "effort.notSent": "{effort}, không gửi: model không có mức",
+  "effort.notSent": "{effort}, không gửi tới Kiro",
   "empty.title": "Chưa có yêu cầu",
   "empty.body": "Yêu cầu sẽ hiện ở đây khi có client gọi proxy.",
   "outOfRange.title": "Không có yêu cầu ở trang này",

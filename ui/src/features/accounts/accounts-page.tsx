@@ -370,11 +370,16 @@ export function AccountsPage(): JSX.Element {
 
   // The header checkbox selects the page's rows; with them all selected, the line over the table
   // offers the rest of what the filters match.
-  const offerAll =
+  // Rows of the previous filters, still shown while the new ones load, offer nothing: the click
+  // would select what the new filters match.
+  const pageSelected =
+    !query.isPlaceholderData &&
+    q === settledQ &&
     total > rows.length &&
-    selected.size < total &&
     rows.length > 0 &&
     rows.every((account) => selected.has(account.id));
+  const matchingRefs = useQuery({ ...accountRefsQuery(view), enabled: pageSelected });
+  const offerAll = pageSelected && !matchingRefs.data?.every((account) => selected.has(account.id));
   const [selectingAll, setSelectingAll] = useState(false);
   const selectAllMatching = async () => {
     setFailure(null);

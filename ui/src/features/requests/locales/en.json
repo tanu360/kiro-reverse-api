@@ -68,7 +68,7 @@
   "stopReason.refusal": "Refused",
   "effort": "Effort",
   "effort.sentAs": "{effort}, sent as {sent}",
-  "effort.notSent": "{effort}, not sent: the model has no levels",
+  "effort.notSent": "{effort}, not sent to Kiro",
   "empty.title": "No requests yet",
   "empty.body": "Requests appear here once a client calls the proxy.",
   "outOfRange.title": "No requests on this page",
