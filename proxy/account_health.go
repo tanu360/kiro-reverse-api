@@ -51,12 +51,12 @@ func (h *Handler) trySelfHeal() bool {
 // Kiro suspensions, manual disables, silent accounts, quota cooldowns and
 // accounts that could not serve anyway (a dead token, over their usage limit)
 // stay as they are. ok is false while some account can still serve.
-func planSelfHeal(accounts []config.Account, view pool.HealView, now time.Time) (banned, cooled []string, ok bool) {
+func planSelfHeal(p *pool.AccountPool, accounts []config.Account, view pool.HealView, now time.Time) (banned, cooled []string, ok bool) {
 	for _, acc := range accounts {
 		if acc.Silent || acc.BanStatus != "BANNED" || acc.BanReason != banReasonAuthFailed {
 			continue
 		}
-		if view.Held[acc.ID] || !pool.HealCandidate(acc, now) {
+		if view.Held[acc.ID] || !p.HealCandidate(acc, now) {
 			continue
 		}
 		banned = append(banned, acc.ID)
@@ -125,7 +125,7 @@ func (s *selfHealer) try(p *pool.AccountPool) bool {
 
 	//! Cooldowns and token expiry run on the wall clock; s.now only spaces heals out.
 	poolNow := time.Now()
-	banned, cooled, ok := planSelfHeal(config.GetAccounts(), p.HealView(poolNow), poolNow)
+	banned, cooled, ok := planSelfHeal(p, config.GetAccounts(), p.HealView(poolNow), poolNow)
 	if !ok {
 		return false
 	}

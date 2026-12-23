@@ -92,16 +92,16 @@ func TestPlanSelfHealSkipsSuspendedManualSilentAndQuota(t *testing.T) {
 		func() config.Account { a := authBanned("over-limit"); a.UsageCurrent, a.UsageLimit = 10, 10; return a }(),
 	}
 	view := accountpool.HealView{Cooled: []string{"throttled"}, Held: map[string]bool{"quota-held": true}}
-	banned, cooled, ok := planSelfHeal(accounts, view, now)
+	banned, cooled, ok := planSelfHeal(&accountpool.AccountPool{}, accounts, view, now)
 	if !ok || len(banned) != 1 || banned[0] != "auth" || len(cooled) != 1 || cooled[0] != "throttled" {
 		t.Fatalf("plan = banned %v cooled %v ok %v, want only auth and throttled", banned, cooled, ok)
 	}
 
 	view.Servable = true
-	if _, _, ok := planSelfHeal(accounts, view, now); ok {
+	if _, _, ok := planSelfHeal(&accountpool.AccountPool{}, accounts, view, now); ok {
 		t.Fatal("must not heal while some account can still serve")
 	}
-	if _, _, ok := planSelfHeal(accounts[1:4], accountpool.HealView{}, now); ok {
+	if _, _, ok := planSelfHeal(&accountpool.AccountPool{}, accounts[1:4], accountpool.HealView{}, now); ok {
 		t.Fatal("suspended, manual and silent accounts alone are nothing to heal")
 	}
 }
@@ -503,7 +503,7 @@ func TestAdminDisableKeepsAuthBannedAccountOff(t *testing.T) {
 		t.Fatalf("an admin disable rewrote a Kiro suspension: %+v", got)
 	}
 	now := time.Now()
-	banned, _, ok := planSelfHeal(config.GetAccounts(), p.HealView(now), now)
+	banned, _, ok := planSelfHeal(p, config.GetAccounts(), p.HealView(now), now)
 	if !ok || len(banned) != 1 || banned[0] != "still-banned" {
 		t.Fatalf("plan = %v ok %v, want only still-banned", banned, ok)
 	}
@@ -575,7 +575,7 @@ func TestAuthFailureOnAdminDisabledAccountStaysAdminDisabled(t *testing.T) {
 	}
 
 	now := time.Now()
-	banned, _, ok := planSelfHeal(config.GetAccounts(), p.HealView(now), now)
+	banned, _, ok := planSelfHeal(p, config.GetAccounts(), p.HealView(now), now)
 	if !ok || len(banned) != 2 || banned[0] == "admin-off" || banned[1] == "admin-off" {
 		t.Fatalf("plan = %v ok %v, want in-use and proxy-banned only", banned, ok)
 	}

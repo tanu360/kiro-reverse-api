@@ -79,8 +79,15 @@ func TestCreditLimitIgnoresOverageSettings(t *testing.T) {
 func TestSelfHealLeavesACreditLimitedAccount(t *testing.T) {
 	now := time.Now()
 	acc := config.Account{ID: "a", AccessToken: "t", CreditLimit: 100, UsageCurrent: 100, UsageLimit: 500}
-	if HealCandidate(acc, now) {
+	if newTestPool().HealCandidate(acc, now) {
 		t.Fatal("healing cannot free an account held by its credit limit")
+	}
+	//! The credits it spent since its last usage refresh count too, as they do for the picker.
+	local := config.Account{ID: "b", AccessToken: "t", CreditLimit: 100, UsageCurrent: 95, UsageLimit: 500}
+	spent := newTestPool(local)
+	spent.spend = map[string]localSpend{"b": {credits: 5}}
+	if spent.HealCandidate(local, now) {
+		t.Fatal("healing cannot free an account whose unrefreshed credits reach its limit")
 	}
 	p := newTestPool(acc)
 	p.cooldowns = map[string]time.Time{"a": now.Add(time.Hour)}

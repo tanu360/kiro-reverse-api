@@ -213,13 +213,13 @@ func TestHealViewReportsServableAndCooled(t *testing.T) {
 
 func TestHealCandidateNeedsAUsableToken(t *testing.T) {
 	now := time.Now()
-	if !HealCandidate(config.Account{ID: "ok", AccessToken: "t"}, now) {
+	if !newTestPool().HealCandidate(config.Account{ID: "ok", AccessToken: "t"}, now) {
 		t.Fatal("an account with a token is a candidate")
 	}
-	if HealCandidate(config.Account{ID: "dead", ExpiresAt: now.Add(-time.Hour).Unix()}, now) {
+	if newTestPool().HealCandidate(config.Account{ID: "dead", ExpiresAt: now.Add(-time.Hour).Unix()}, now) {
 		t.Fatal("an expired token with no refresh token cannot serve")
 	}
-	if !HealCandidate(config.Account{ID: "refreshable", ExpiresAt: now.Add(-time.Hour).Unix(), RefreshToken: "r"}, now) {
+	if !newTestPool().HealCandidate(config.Account{ID: "refreshable", ExpiresAt: now.Add(-time.Hour).Unix(), RefreshToken: "r"}, now) {
 		t.Fatal("an expired token that can refresh is a candidate")
 	}
 }

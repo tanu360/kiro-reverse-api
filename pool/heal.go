@@ -126,8 +126,10 @@ func (p *AccountPool) HealView(now time.Time) HealView {
 // HealCandidate reports whether acc, once enabled and off cooldown, could be
 // picked: its token is usable and neither its usage limit nor its admin-set
 // credit limit holds it back.
-func HealCandidate(acc config.Account, now time.Time) bool {
-	return rotatable(&acc, now, config.GetAllowOverUsage()) && !overCreditLimit(acc, 0, now)
+func (p *AccountPool) HealCandidate(acc config.Account, now time.Time) bool {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return rotatable(&acc, now, config.GetAllowOverUsage()) && !p.overCreditLimitLocked(&acc, now)
 }
 
 func rotatable(acc *config.Account, now time.Time, allowOverUsage bool) bool {
