@@ -815,3 +815,31 @@ func TestHostedSearchAutoContinueKeepsSourcesAndDropsRepeat(t *testing.T) {
 		})
 	}
 }
+
+// TestAutoContinueClosesACallItsBrokenContinuationOpened: the turn ends as a cut answer, so a call
+// the client already sees must end too.
+func TestAutoContinueClosesACallItsBrokenContinuationOpened(t *testing.T) {
+	rec := &continueRecorder{}
+	cb := rec.callback()
+	var log []string
+	cb.OnToolInput = func(in KiroToolInput) { log = append(log, "input "+in.ToolUseID) }
+	cb.OnToolCut = func(in KiroToolInput) { log = append(log, "cut "+in.ToolUseID) }
+	hop := 0
+	err := runAutoContinue(context.Background(), nil, testKiroPayload(), cb, func(_ context.Context, _ *config.Account, _ *KiroPayload, cb *KiroStreamCallback) error {
+		hop++
+		if hop == 1 {
+			cb.OnText("part one", false)
+			cb.OnStopReason("max_tokens")
+			cb.OnComplete(10, 8192)
+			return nil
+		}
+		cb.OnToolInput(KiroToolInput{ToolUseID: "t1", Name: "write", Fragment: `{"a":`})
+		return errUpstreamTruncatedResponse
+	}, 3)
+	if err != nil || rec.stop != "max_tokens" {
+		t.Fatalf("err %v, stop %q", err, rec.stop)
+	}
+	if got := strings.Join(log, ", "); got != "input t1, cut t1" {
+		t.Fatalf("tool events: %s", got)
+	}
+}

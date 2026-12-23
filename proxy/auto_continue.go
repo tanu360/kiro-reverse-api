@@ -80,6 +80,9 @@ func runAutoContinue(ctx context.Context, account *config.Account, payload *Kiro
 		if err != nil {
 			//! The client already holds the earlier hops; end the message there, still marked as cut off.
 			logger.Warnf("[AutoContinue] Continuation %d failed, ending with the partial answer: %v", hop, err)
+			if state.openTool != nil && callback.OnToolCut != nil {
+				callback.OnToolCut(*state.openTool)
+			}
 			break
 		}
 		stopReason = state.stopReason
@@ -132,7 +135,9 @@ type continuationHop struct {
 	released bool
 	followup *KiroPayload
 	// toolCount is above zero once the hop made a tool call, finished or not.
-	toolCount    int
+	toolCount int
+	// openTool is the call whose arguments the client got a part of, until it ends.
+	openTool     *KiroToolInput
 	stopReason   string
 	inputTokens  int
 	outputTokens int
@@ -159,6 +164,7 @@ func (h *continuationHop) callback() *KiroStreamCallback {
 	}
 	cb.OnToolUse = func(toolUse KiroToolUse) {
 		h.toolCount++
+		h.openTool = nil
 		if h.continuation {
 			//! Text held for a possible tag must reach the client before the tool block.
 			h.flush()
@@ -170,6 +176,7 @@ func (h *continuationHop) callback() *KiroStreamCallback {
 	if onToolInput := h.downstream.OnToolInput; onToolInput != nil {
 		cb.OnToolInput = func(input KiroToolInput) {
 			h.toolCount++
+			h.openTool = &input
 			if h.continuation {
 				h.flush()
 			}
@@ -178,6 +185,7 @@ func (h *continuationHop) callback() *KiroStreamCallback {
 	}
 	cb.OnToolCut = func(call KiroToolInput) {
 		h.toolCount++
+		h.openTool = nil
 		if h.downstream.OnToolCut != nil {
 			h.downstream.OnToolCut(call)
 		}
