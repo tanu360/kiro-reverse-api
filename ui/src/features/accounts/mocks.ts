@@ -4,6 +4,7 @@ import type { DuplicateGroup } from "@/lib/api/duplicates";
 import type {
   Account,
   AccountActionResult,
+  AccountCacheUsageResponse,
   AccountForecast,
   AccountForecastResponse,
   AccountFull,
@@ -351,6 +352,24 @@ export const handlers: HttpHandler[] = [
       forecasts: Object.fromEntries(mockDb.accounts.map((a) => [a.id, accountForecast(a, now)])),
     };
     return HttpResponse.json(body);
+  }),
+
+  // Go loadAccountCacheUsage, over the mock's request log.
+  http.get(apiUrl("/accounts/cache-usage"), async ({ request }) => {
+    const denied = requireAuth(request);
+    if (denied) return denied;
+    await mockDelay();
+    const accounts: AccountCacheUsageResponse["accounts"] = {};
+    for (const account of mockDb.accounts) {
+      const rows = mockDb.requests.filter((r) => r.success && r.accountId === account.id);
+      const inTokens = rows.reduce((sum, r) => sum + r.inTokens, 0);
+      const cacheReadTokens = rows.reduce((sum, r) => sum + (r.cacheReadTokens ?? 0), 0);
+      const written = rows.reduce((sum, r) => sum + (r.cacheWriteTokens ?? 0), 0);
+      if (inTokens > 0 && cacheReadTokens + written > 0) {
+        accounts[account.id] = { inTokens, cacheReadTokens };
+      }
+    }
+    return HttpResponse.json({ accounts } satisfies AccountCacheUsageResponse);
   }),
 
   http.get(apiUrl("/observe/account-activity"), async ({ request }) => {

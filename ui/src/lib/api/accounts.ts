@@ -3,6 +3,7 @@ import { apiRequest } from "./client";
 import { queryKeys } from "./query-keys";
 import type {
   Account,
+  AccountCacheUsageResponse,
   AccountForecastResponse,
   AccountFull,
   AccountModelsCachedResponse,
@@ -43,6 +44,15 @@ export function accountForecastQuery() {
   return queryOptions({
     queryKey: queryKeys.accounts.forecast(),
     queryFn: () => apiRequest<AccountForecastResponse>("/accounts/forecast"),
+    staleTime: 60_000,
+  });
+}
+
+/** Every account's cache reads over its lifetime input. The rate moves slowly, so it is kept a minute. */
+export function accountCacheUsageQuery() {
+  return queryOptions({
+    queryKey: queryKeys.accounts.cacheUsage(),
+    queryFn: () => apiRequest<AccountCacheUsageResponse>("/accounts/cache-usage"),
     staleTime: 60_000,
   });
 }

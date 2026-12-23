@@ -426,6 +426,35 @@ describe("AccountDetailSheet", () => {
     expect(document.activeElement?.tagName).not.toBe("INPUT");
   });
 
+  it("shows the weighted cache hit rate, and no data where no request had cache counts", async () => {
+    const [first, second, third] = mockDb.accounts;
+    mockServer.use(
+      http.get(apiUrl("/accounts/cache-usage"), () =>
+        HttpResponse.json({
+          accounts: {
+            [first.id]: { inTokens: 1_000_000, cacheReadTokens: 634_000 },
+            [third.id]: { inTokens: 1_000_000, cacheReadTokens: 10 },
+          },
+        }),
+      ),
+    );
+    for (const [account, text] of [
+      [first, "63.4%"],
+      [second, "No data"],
+      [third, "<0.1%"],
+    ] as const) {
+      const view = renderWithProviders(
+        <AccountDetailSheet accountId={account.id} onOpenChange={() => {}} open />,
+      );
+      const sheet = await screen.findByRole("dialog");
+      // The loading bar is measured from its text, so wait for the loaded one.
+      const row = within(sheet).getByRole("button", { name: "Cache hit" }).closest("div");
+      await waitFor(() => expect(row?.querySelector('[aria-busy="true"]')).toBeNull());
+      expect(row).toHaveTextContent(text);
+      view.unmount();
+    }
+  });
+
   it("puts the credits meter first, with the reset date in the UI locale under it", async () => {
     const account = dana();
     const { sheet } = await openSheet(account);

@@ -2651,6 +2651,8 @@ func (h *Handler) handleAdminAPI(w http.ResponseWriter, r *http.Request) {
 		h.apiListDuplicateAccounts(w, r)
 	case path == "/accounts/forecast" && r.Method == "GET":
 		h.apiAccountForecast(w, r)
+	case path == "/accounts/cache-usage" && r.Method == "GET":
+		h.apiAccountCacheUsage(w, r)
 	case path == "/models" && r.Method == "GET":
 		h.apiListModels(w, r)
 	case path == "/accounts/duplicates/merge" && r.Method == "POST":

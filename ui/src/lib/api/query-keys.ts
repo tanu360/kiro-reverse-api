@@ -12,6 +12,7 @@ export const queryKeys = {
     list: () => ["accounts", "list"] as const,
     duplicates: () => ["accounts", "duplicates"] as const,
     forecast: () => ["accounts", "forecast"] as const,
+    cacheUsage: () => ["accounts", "cache-usage"] as const,
     profiles: (id: string) => ["accounts", "detail", id, "profiles"] as const,
     models: (id: string) => ["accounts", "detail", id, "models"] as const,
     modelsCached: (id: string) => ["accounts", "detail", id, "models-cached"] as const,

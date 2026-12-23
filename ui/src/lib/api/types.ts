@@ -1219,6 +1219,12 @@ export interface AccountForecastResponse {
   forecasts: Record<string, AccountForecast>;
 }
 
+/** GET /accounts/cache-usage: each account's lifetime input and how much of it the cache served. */
+export interface AccountCacheUsageResponse {
+  /** An account missing here has no cache counts at all: no data, not 0 %. */
+  accounts: Record<string, { inTokens: number; cacheReadTokens: number }>;
+}
+
 /** A key's routing mode: its own, or the global one. */
 export type ApiKeyRoutingMode = "inherit" | RoutingMode;
 export interface ApiKeyListResponse {

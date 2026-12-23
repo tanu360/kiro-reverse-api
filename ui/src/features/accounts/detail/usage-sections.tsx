@@ -3,12 +3,20 @@ import { type JSX, lazy, Suspense, useId, useMemo, useState } from "react";
 import { Skeleton as SkulletSkeleton } from "skullet/react";
 import { ChartSkeleton } from "@/components/shared/chart-skeleton";
 import { CreditAmount } from "@/components/shared/credit-amount";
+import { InfoHint } from "@/components/shared/info-hint";
 import { StatStrip, type StatStripItem } from "@/components/shared/stat-strip";
 import { Card } from "@/components/ui/card";
+import { accountCacheUsageQuery } from "@/lib/api/accounts";
 import { heatmapQuery } from "@/lib/api/observe";
 import type { Account, HeatmapCell } from "@/lib/api/types";
-import { formatCompact, formatNumber, formatPercent, formatRelativeTime } from "@/lib/format";
-import { useT } from "@/lib/i18n";
+import {
+  formatCompact,
+  formatFraction,
+  formatNumber,
+  formatPercent,
+  formatRelativeTime,
+} from "@/lib/format";
+import { type Lang, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { LiveActivityStrip } from "../account-activity";
 import { UsageMeter } from "../account-cells";
@@ -25,7 +33,7 @@ const ActivityChart = lazy(() => import("./activity-chart"));
 /**
  * The sheet's opening card: the credits meter (plan, or trial for a trial-only account) with the
  * reset date, the last 24 hours of requests, today's and the last minute's requests, then the
- * four lifetime numbers. Four across from a 28rem card, two by two below it (a phone sheet). The
+ * four lifetime numbers and the lifetime cache hit rate. Four across from a 28rem card, two by two below it (a phone sheet). The
  * section keeps the "Statistics" name for screen readers; the numbers carry their own labels.
  */
 export function StatisticsSection({ account }: { account: Account }): JSX.Element {
@@ -78,8 +86,52 @@ export function StatisticsSection({ account }: { account: Account }): JSX.Elemen
       />
       <LiveActivityStrip accountId={account.id} className="border-border-subtle border-t" />
       <StatStrip className="border-border-subtle border-t" items={stats} />
+      <CacheHitLine accountId={account.id} />
     </Card>
   );
+}
+
+/**
+ * The share of the account's lifetime input the prompt cache served, weighted by tokens. "No data"
+ * when no request ever had a cache count: that is not the same as a rate of 0 %. Left out when it
+ * cannot load.
+ */
+function CacheHitLine({ accountId }: { accountId: string }): JSX.Element | null {
+  const { t, lang } = useT("accounts");
+  const query = useQuery(accountCacheUsageQuery());
+  if (query.isError && !query.data) return null;
+  const usage = query.data?.accounts[accountId];
+  return (
+    <div className="flex items-baseline justify-between gap-3 border-border-subtle border-t px-4 py-3 text-meta text-muted-foreground">
+      <InfoHint className="shrink-0" hint={t("detail.cacheHitHint")}>
+        {t("detail.cacheHit")}
+      </InfoHint>
+      <SkulletSkeleton label={t("detail.cacheHit")} loading={query.isPending}>
+        <span className="min-w-0 text-end tabular-nums">
+          {usage ? (
+            <>
+              {t("detail.cacheHitTokens", {
+                read: formatCompact(usage.cacheReadTokens, lang),
+                input: formatCompact(usage.inTokens, lang),
+              })}
+              <span className="ms-2 font-semibold text-foreground">
+                {formatHitRate(usage.cacheReadTokens / usage.inTokens, lang)}
+              </span>
+            </>
+          ) : (
+            t("detail.cacheHitNone")
+          )}
+        </span>
+      </SkulletSkeleton>
+    </div>
+  );
+}
+
+/** One decimal; a small hit reads "<0.1%" and an almost full one ">99.9%", never 0 or 100 %. */
+function formatHitRate(rate: number, lang: Lang): string {
+  if (rate > 0 && rate < 0.0005) return `<${formatFraction(0.001, 1, lang)}`;
+  if (rate < 1 && rate >= 0.9995) return `>${formatFraction(0.999, 1, lang)}`;
+  return formatFraction(rate, 1, lang);
 }
 
 /**
