@@ -626,6 +626,10 @@ func parsePromptCacheTTLValue(value interface{}) (time.Duration, bool) {
 		if seconds, err := strconv.Atoi(trimmed); err == nil {
 			return time.Duration(seconds) * time.Second, true
 		}
+	case json.Number:
+		if seconds, err := v.Float64(); err == nil && seconds > 0 {
+			return time.Duration(seconds) * time.Second, true
+		}
 	case float64:
 		if v > 0 {
 			return time.Duration(v) * time.Second, true

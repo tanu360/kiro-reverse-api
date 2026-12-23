@@ -642,7 +642,7 @@ func coerceMarkupParam(raw, schemaType string) interface{} {
 		return raw
 	}
 	var value interface{}
-	if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &value); err == nil {
+	if err := unmarshalExact([]byte(strings.TrimSpace(raw)), &value); err == nil {
 		if _, isString := value.(string); !isString {
 			return value
 		}

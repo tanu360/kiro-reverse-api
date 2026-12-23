@@ -995,7 +995,7 @@ func (h *Handler) handleCountTokens(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req ClaudeRequest
-	if err := json.Unmarshal(body, &req); err != nil {
+	if err := unmarshalExact(body, &req); err != nil {
 		h.sendClaudeError(w, 400, "invalid_request_error", clientJSONError(err, body))
 		return
 	}
@@ -1061,7 +1061,7 @@ func (h *Handler) handleClaudeMessagesInternal(w http.ResponseWriter, r *http.Re
 	body = inlineRemoteImages(r.Context(), body)
 
 	var req ClaudeRequest
-	if err := json.Unmarshal(body, &req); err != nil {
+	if err := unmarshalExact(body, &req); err != nil {
 		recordFinalRequestWithAPIKey(r.Context(), apiKeyID, apiKeyValue, nil, "", 0, 0, 0, false, http.StatusBadRequest, clientJSONError(err, body))
 		h.sendClaudeError(w, 400, "invalid_request_error", clientJSONError(err, body))
 		return
