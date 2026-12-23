@@ -8,12 +8,6 @@ import type { UpdateAccountRequest } from "@/lib/api/types";
 import { useT } from "@/lib/i18n";
 import { useInvalidateAccounts } from "../use-account-actions";
 
-/**
- * PUT one field of an account and refetch the list. Each editor owns its own draft, so the
- * refetch never wipes unsaved input elsewhere in the sheet. The edit closes on the
- * saved value (a screen reader hears "saved"), and a failure stays under the field
- * (EditableFieldRow), where Save is the retry.
- */
 export function useSaveAccountField(accountId: string) {
   const { t } = useT("accounts");
   const invalidate = useInvalidateAccounts();
@@ -26,20 +20,12 @@ export function useSaveAccountField(accountId: string) {
   });
 }
 
-/** What EditableFieldRow reads of the field's save (useSaveAccountField). */
 interface FieldSave {
   isPending: boolean;
   error: Error | null;
   reset: () => void;
 }
 
-/**
- * One editable field of the sheet, edited in place (InlineEditRow): the label and saved value,
- * the whole row a button that swaps the value for the field's controls with Save and Cancel at
- * their end. The field's hint and error sit under its control; a failed save spans the whole row
- * under it all. The caller owns the draft (reset it in `onEdit`) and closes the edit once the save
- * lands.
- */
 export function EditableFieldRow({
   title,
   value,
@@ -54,26 +40,17 @@ export function EditableFieldRow({
   children,
 }: {
   title: string;
-  /** The saved value (text, or a node such as the proxy's inherited value); empty shows a dash. */
   value: ReactNode;
-  /** Free text: the read view keeps line breaks (InlineEditRow `multiline`). */
   multiline?: boolean;
-  /** The edit view gives its controls the whole row (InlineEditRow `wide`). */
   wide?: boolean;
-  /** The edit view is showing. */
   open: boolean;
   onEdit: () => void;
   onOpenChange: (open: boolean) => void;
-  /** Called on Save (or Enter in a field) while no save is running. */
   onSubmit: () => void;
-  /** The field's save: Save spins while it runs, and its failure shows under the row. */
   save: FieldSave;
-  /** Another failed request of the edit's own (the machine ID's dice), shown the same way. */
   extraError?: unknown;
-  /** The edit view's form controls. */
   children: ReactNode;
 }): JSX.Element {
-  // A failure belongs to the edit it came from: a new edit or Cancel starts without it.
   const failure = save.error ?? extraError ?? null;
   return (
     <InlineEditRow

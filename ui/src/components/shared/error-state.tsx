@@ -14,12 +14,6 @@ import { errorMessage } from "@/lib/api/server-errors";
 import { useT } from "@/lib/i18n";
 import { EMPTY_SIZING } from "./empty-state";
 
-/**
- * A failed load, drawn as the empty state's sibling: the same layout and sizes with a red icon
- * tile, the reason under the title and an optional Retry (with a spinner while `retrying`).
- * `notLoaded` is the quiet form for a card under a page-level error banner: a muted
- * "Not loaded" line, no icon and no Retry (the banner has it).
- */
 export function ErrorState({
   title,
   error,
@@ -31,7 +25,6 @@ export function ErrorState({
   title?: string;
   error?: unknown;
   onRetry?: () => void;
-  /** The retry is running: Retry shows a spinner and ignores clicks. */
   retrying?: boolean;
   compact?: boolean;
   notLoaded?: boolean;

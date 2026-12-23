@@ -12,14 +12,11 @@ import {
 import { announce } from "@/lib/announce";
 import { useT } from "@/lib/i18n";
 
-export type SegmentedPickerItem<T extends string> = { value: T; label: string };
+export interface SegmentedPickerItem<T extends string> {
+  value: T;
+  label: string;
+}
 
-/**
- * A card header's choice between a few options (a range, a measure): a segmented radio group (one
- * tab stop, the arrow keys move it). Where the header is too narrow for it beside the title
- * (CompactActionsContext), one button shows the current option and a tap moves to the next,
- * round to the first; the new choice is announced.
- */
 export function SegmentedPicker<T extends string>({
   label,
   items,
@@ -27,7 +24,6 @@ export function SegmentedPicker<T extends string>({
   onValueChange,
   size = "sm",
 }: {
-  /** The group's name ("Range"). */
   label: string;
   items: readonly SegmentedPickerItem<T>[];
   value: T;
@@ -45,7 +41,6 @@ export function SegmentedPicker<T extends string>({
     const current = items[index];
     const next = items[(index + 1) % items.length];
     return (
-      // The label is the point of this button: it keeps it however narrow the header is.
       <KeepLabels>
         <Button
           aria-label={t("text.labelValue", { label, value: current.label })}

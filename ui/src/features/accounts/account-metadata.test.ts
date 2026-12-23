@@ -13,7 +13,6 @@ describe("normalizeTag / normalizeTags", () => {
   it("cleans, collapses and cuts a tag as the server does", () => {
     expect(normalizeTag("  team \n  a\u0000 ")).toBe("team a");
     expect(normalizeTag("é".repeat(MAX_TAG_LENGTH + 3))).toBe("é".repeat(MAX_TAG_LENGTH));
-    // Code points, not UTF-16 units: an emoji never splits.
     expect([...normalizeTag("🙂".repeat(MAX_TAG_LENGTH + 1))]).toHaveLength(MAX_TAG_LENGTH);
   });
 
@@ -68,7 +67,6 @@ describe("editMaskedText", () => {
   it("gives the new text when the whole masked text is replaced", () => {
     const all = { start: 0, end: masked.length };
     expect(editMaskedText(real, masked, "z", all)).toBe("z");
-    // A replacement that starts like the masked text is still a replacement.
     expect(editMaskedText(real, masked, "o", all)).toBe("o");
     expect(editMaskedText(real, masked, "", all)).toBe("");
     expect(editMaskedText(real, masked, "ci-team", all)).toBe("ci-team");

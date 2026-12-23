@@ -1,16 +1,6 @@
 import { parse } from "@babel/parser";
 import { type AstNode, fields, isAstNode, isNode, type NodeOf } from "./babel-ast";
 
-/**
- * Static scan for user-visible text that bypasses the locale files. It parses a source file and
- * reports JSX text, user-visible string props, string children, announce/confirm arguments,
- * document.title assignments and user-visible object properties that hold literal text.
- *
- * A literal is allowed when nothing but product tokens (ALLOWED_TOKENS), digits and punctuation
- * is left, or when it looks like a translation key. Anything else must come from `t()` or be
- * listed in hardcoded-text-allowlist.json with a reason.
- */
-
 export interface Finding {
   file: string;
   line: number;
@@ -18,7 +8,6 @@ export interface Finding {
   text: string;
 }
 
-/** Brand, product and protocol names that stay as written in every language. */
 const ALLOWED_TOKENS: readonly string[] = [
   "Kiro Proxy",
   "AWS Builder ID",
@@ -36,7 +25,6 @@ const ALLOWED_TOKENS: readonly string[] = [
   "PUT",
   "PATCH",
   "DELETE",
-  // Keyboard key names.
   "Ctrl",
   "Shift",
   "Alt",
@@ -45,7 +33,6 @@ const ALLOWED_TOKENS: readonly string[] = [
   "Tab",
 ];
 
-// Props whose string value is read or shown to the user.
 const VISIBLE_ATTRS = new Set([
   "aria-label",
   "aria-description",
@@ -68,10 +55,8 @@ const VISIBLE_ATTRS = new Set([
 const VISIBLE_SUFFIX =
   /(Label|Text|Title|Message|Description|Placeholder|Hint|Tooltip|Caption|Heading)$/;
 
-// Elements whose text content is code, keys or data rather than prose.
 const CODE_ELEMENTS = new Set(["code", "pre", "kbd", "samp", "Code", "Kbd", "KbdGroup"]);
 
-// Calls whose first argument reaches the user: read out by announce(), shown by the native dialogs.
 const TEXT_CALLS = new Set([
   "announce",
   "alert",
@@ -81,16 +66,12 @@ const TEXT_CALLS = new Set([
   "window.confirm",
 ]);
 
-// "ns:key", "group.key" or a camelCase key name such as "microsoftChoiceHint".
 const KEY_LIKE = /^(?:[A-Za-z][\w-]*(?::[\w.-]+|(?:\.[\w-]+)+)|[a-z]+[A-Z][A-Za-z0-9]*)$/;
 
-// CSS values and colours, not prose.
 const NOT_PROSE = /^(?:var\(|url\(|#[\da-f]{3,8}$)/i;
 
-// Names that end like a visible prop but hold data (raw server text matched against a table).
 const DATA_NAMES = new Set(["serverMessage"]);
 
-// Tailwind utilities that are a bare word, with no dash, colon or bracket.
 const BARE_UTILITIES = new Set([
   "flex",
   "grid",
@@ -129,18 +110,11 @@ const BARE_UTILITIES = new Set([
 const UTILITY_WORD = /^!?-?[a-z@*&[(.][\w@*&[\]():/.%#=>,'"!-]*$/;
 const UTILITY_MARK = /[-:[\]/]/;
 
-/**
- * A class list such as "flex h-5 items-center": every word is a utility (it has a dash, colon,
- * bracket or slash, or is a bare utility such as `flex`) and at least one is marked. A map of
- * variant classes keyed `label` or `title` is styling, not text.
- */
 function isClassList(text: string): boolean {
   const words = text.trim().split(/\s+/);
   if (text.includes("://")) return false;
   if (!words.every((word) => UTILITY_WORD.test(word))) return false;
   if (!words.some((word) => UTILITY_MARK.test(word))) return false;
-  // One hyphenated word ("sign-in", "us-east-1") may be prose or data; a lone utility needs a
-  // variant colon or an arbitrary-value bracket.
   if (words.length === 1 && !/[:[]/.test(words[0])) return false;
   return words.every((word) => UTILITY_MARK.test(word) || BARE_UTILITIES.has(word));
 }
@@ -153,7 +127,6 @@ const tokenPattern = new RegExp(
   "gu",
 );
 
-/** True when the text has letters left after the allowed tokens are removed. */
 function hasProse(text: string): boolean {
   return /\p{L}/u.test(text.replace(tokenPattern, ""));
 }
@@ -167,13 +140,11 @@ function isVisibleName(name: string): boolean {
   return VISIBLE_ATTRS.has(name) || VISIBLE_SUFFIX.test(name);
 }
 
-/** A string an expression can evaluate to, with the position to report it at. */
 interface LiteralText {
   value: string;
   loc?: AstNode["loc"];
 }
 
-/** The expression inside a type assertion or parentheses (`x as T`, `x!`, `(x)`), or null. */
 function unwrapped(node: AstNode | null | undefined): AstNode | null {
   if (
     isNode(node, "TSAsExpression") ||
@@ -186,7 +157,6 @@ function unwrapped(node: AstNode | null | undefined): AstNode | null {
   return null;
 }
 
-/** String literals an expression can evaluate to directly (not through calls). */
 function literalTexts(node: AstNode | null | undefined): LiteralText[] {
   if (isNode(node, "StringLiteral")) return [node];
   if (isNode(node, "TemplateLiteral")) {
@@ -208,7 +178,6 @@ function literalTexts(node: AstNode | null | undefined): LiteralText[] {
   return inner ? literalTexts(inner) : [];
 }
 
-/** Template literals an expression can evaluate to directly. */
 function templates(node: AstNode | null | undefined): NodeOf<"TemplateLiteral">[] {
   if (isNode(node, "TemplateLiteral")) return [node];
   if (isNode(node, "ConditionalExpression")) {
@@ -219,21 +188,14 @@ function templates(node: AstNode | null | undefined): NodeOf<"TemplateLiteral">[
   return inner ? templates(inner) : [];
 }
 
-// Sentence punctuation between interpolations: a sentence built from parts.
 const COMPOSED_GLUE = /[:.,;!?。，：；！？]/;
 
-// Punctuation-only JSX text next to an interpolation ("{label}: <Code>…</Code>", "{a}. {b}"):
-// Chinese writes "：", "。" and full-width parentheses, so the punctuation belongs in the key.
 const JSX_GLUE = /[:.;!?()。：；！？（）]/;
 
-// A `.join()` separator that ends a sentence or clause ("; ", ". "): a list of messages glued in
-// English punctuation. Commas and middle dots stay allowed (CSS lists, "a · b" meta lines).
 const JOIN_GLUE = /[.;:!?]\s|[。；：！？]/;
 
-// The translation functions: t, tc, tShared, tAuth… and the tRef.current of a stable callback.
 const TRANSLATE_CALLEE = /^(?:t(?:[a-z]|[A-Z]\w*)?|tRef\.current)$/;
 
-// Type positions: a string there is a type, not text.
 const TYPE_NODES = new Set([
   "TSTypeAnnotation",
   "TSTypeAliasDeclaration",
@@ -264,12 +226,10 @@ function calleeName(node: AstNode | null | undefined): string {
   return "";
 }
 
-/** True for `t("key")`, `tc("key")`, `tRef.current("key")`: a translated string. */
 function isTranslateCall(node: AstNode | null | undefined): boolean {
   return isNode(node, "CallExpression") && TRANSLATE_CALLEE.test(calleeName(node.callee));
 }
 
-/** The text of a JSX child that is only punctuation glue (no letters), else null. */
 function glueText(node: AstNode): string | null {
   let text: string | null = null;
   if (isNode(node, "JSXText")) text = node.value;
@@ -280,7 +240,6 @@ function glueText(node: AstNode): string | null {
   return text.replace(/\s+/g, " ").trim();
 }
 
-/** A JSX child that renders a value: an element, or an expression that is not a plain string. */
 function isInterpolation(node: AstNode): boolean {
   if (isNode(node, "JSXElement") || isNode(node, "JSXFragment")) return true;
   return (
@@ -314,7 +273,6 @@ export function scanSource(code: string, file: string): Finding[] {
     });
   };
 
-  // Templates already judged as a visible value, so the anywhere-rule below skips them.
   const checked = new Set<AstNode>();
 
   const reportExpression = (
@@ -323,8 +281,6 @@ export function scanSource(code: string, file: string): Finding[] {
     strict: boolean,
   ) => {
     for (const literal of literalTexts(expression)) report(kind, literal, literal.value, strict);
-    // `${t("a")}: ${value}.` glues translated parts with punctuation that differs by language
-    // ("：" and "。" in Chinese). The whole sentence must be one key with placeholders.
     for (const template of templates(expression)) {
       checked.add(template);
       const glue = template.quasis.map((quasi) => quasi.value.cooked ?? "").join("{…}");
@@ -334,7 +290,6 @@ export function scanSource(code: string, file: string): Finding[] {
     }
   };
 
-  // `{label}: <Code>…</Code>` or `{a}. {b}`: punctuation glued between rendered parts.
   const reportJsxGlue = (children: readonly AstNode[]) => {
     for (const [index, child] of children.entries()) {
       const glue = glueText(child);
@@ -367,23 +322,19 @@ export function scanSource(code: string, file: string): Finding[] {
         }
       }
     } else if (isNode(node, "JSXExpressionContainer")) {
-      // A string child: {"text"} or {cond ? "a" : "b"}.
       if (!code && !types && parent !== "JSXAttribute") {
         reportExpression("jsx-child", node.expression, true);
       }
     } else if (isNode(node, "ObjectProperty")) {
       const name = propName(node);
-      // A destructured prop's default counts too: ({ label = "Total" }) => …
       const value = isNode(node.value, "AssignmentPattern") ? node.value.right : node.value;
       if (!types && name && isVisibleName(name)) reportExpression(`property ${name}`, value, false);
     } else if (isNode(node, "AssignmentPattern")) {
-      // A parameter default: (title = "Untitled") => …; destructured ones are handled above.
       if (!types && parent !== "ObjectProperty" && isNode(node.left, "Identifier")) {
         if (isVisibleName(node.left.name))
           reportExpression(`default ${node.left.name}`, node.right, false);
       }
     } else if (isNode(node, "VariableDeclarator")) {
-      // const emptyMessage = "No data": a visible-named variable that holds literal text.
       if (!types && isNode(node.id, "Identifier") && isVisibleName(node.id.name)) {
         reportExpression(`variable ${node.id.name}`, node.init, false);
       }
@@ -391,8 +342,6 @@ export function scanSource(code: string, file: string): Finding[] {
       const target = calleeName(node.left);
       if (target === "document.title") reportExpression("document.title", node.right, true);
     } else if (isNode(node, "TemplateLiteral")) {
-      // Anywhere else, a template that glues translated text to words or sentence punctuation
-      // (`${t("count")} items`, `${t("a")}: ${b}`) is a sentence built from parts.
       if (!types && !checked.has(node) && node.expressions.some(isTranslateCall)) {
         const glue = node.quasis.map((quasi) => quasi.value.cooked ?? "").join("{…}");
         const rest = glue.replace(/\{…\}/g, "");
@@ -403,7 +352,6 @@ export function scanSource(code: string, file: string): Finding[] {
     } else if (isNode(node, "CallExpression")) {
       const callee = calleeName(node.callee);
       if (TEXT_CALLS.has(callee)) reportExpression(callee, node.arguments[0], true);
-      // messages.join("; "): a list of sentences in English punctuation.
       const [separator] = node.arguments;
       if (callee.endsWith(".join") && isNode(separator, "StringLiteral")) {
         if (JOIN_GLUE.test(separator.value)) {

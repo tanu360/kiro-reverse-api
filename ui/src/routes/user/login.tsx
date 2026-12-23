@@ -6,7 +6,6 @@ import { useDocumentTitle } from "@/hooks/use-document-title";
 import { isUserSignedIn } from "@/lib/auth/user-session";
 import { useT } from "@/lib/i18n";
 
-// Outside the admin guard (_app): an API key holder signs in here without the admin password.
 export const Route = createFileRoute("/user/login")({
   validateSearch: validateUserLoginSearch,
   beforeLoad: ({ search }) => {

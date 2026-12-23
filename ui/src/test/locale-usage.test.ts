@@ -3,16 +3,12 @@ import { describe, expect, it } from "vitest";
 import { type AstNode, fields, isAstNode, isNode, type NodeOf } from "./babel-ast";
 import { baseKey, catalog, namespaces } from "./locale-catalog";
 
-// Every `t("key")` in the source must name a key that exists, and every English key must be used
-// somewhere. A renamed key fails here even though `pnpm typecheck` cannot see it.
-
 const sources = import.meta.glob<string>("/src/**/*.{ts,tsx}", {
   eager: true,
   query: "?raw",
   import: "default",
 });
 
-// Not shipped UI code: tests and their helpers, MSW fixtures and the generated route tree.
 const SKIPPED = [
   /\.test\.tsx?$/,
   /^src\/test\//,
@@ -28,15 +24,12 @@ const UI_NAMESPACE = "ui";
 interface KeyUse {
   file: string;
   line: number;
-  /** A literal key, or a pattern built from a template literal (each `${…}` matches a segment). */
   key: string | RegExp;
 }
 
 interface FileScan {
-  /** Namespaces from `useT("ns")` calls; `useT()` is common. */
   namespaces: Set<string>;
   uses: KeyUse[];
-  /** Every string literal, for keys that are stored in tables before they reach t(). */
   literals: Set<string>;
 }
 
@@ -68,7 +61,6 @@ function scanFile(code: string, file: string): FileScan {
     if (callee === "useT") {
       scan.namespaces.add(isNode(arg, "StringLiteral") ? arg.value : DEFAULT_NAMESPACE);
     } else if (callee === "useUiT") {
-      // components/ui/messages.ts: useT bound to the primitives' own namespace.
       scan.namespaces.add(UI_NAMESPACE);
     } else if (callee === "t" && arg) {
       const line = node.loc?.start.line ?? 0;
@@ -89,7 +81,6 @@ const scans = Object.entries(sources).flatMap(([path, code]) => {
 const enKeys = new Map(
   namespaces.map((ns) => [ns, new Set(Object.keys(catalog[ns].en ?? {}).map(baseKey))]),
 );
-// Full keys with their plural suffix, for code that picks a plural form itself.
 const enFullKeys = new Map(namespaces.map((ns) => [ns, Object.keys(catalog[ns].en ?? {})]));
 
 function matches(ns: string, key: string | RegExp): boolean {
@@ -116,7 +107,6 @@ describe("locale key usage", () => {
           continue;
         }
         if (use.key instanceof RegExp && use.key.source.startsWith("^[\\w.-]+")) continue;
-        // A file without useT() gets `t` from its caller, so any namespace may own the key.
         const candidates = scan.namespaces.size > 0 ? [...scan.namespaces] : namespaces;
         if (!candidates.some((ns) => matches(ns, use.key))) {
           missing.push(`${use.file}:${use.line} ${raw}`);

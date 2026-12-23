@@ -1,19 +1,11 @@
 /// <reference lib="dom" />
 import { expect, type Page, test } from "@playwright/test";
 
-/**
- * Empty states centre in their card's body (mock mode, the empty dataset). Cards in a row
- * stretch to the tallest one, so a card with nothing to show is often taller than its notice:
- * the notice sits midway between the header and the bottom edge, not under the header.
- */
-
 const PASSWORD = "12345678";
-/** How far, in px, the space above a notice may differ from the space below it. */
 const TOLERANCE = 8;
 
 async function signIn(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  // The remote version check is the app's only external call; keep it off the network.
   await page.route("https://raw.githubusercontent.com/**", (route) => route.abort());
   await page.goto("/?mock=empty");
   await page.waitForURL(/\/(setup|login)/);
@@ -23,7 +15,6 @@ async function signIn(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** The space above and below the empty notice inside the body of the card titled `title`. */
 async function noticeGaps(page: Page, title: string): Promise<{ above: number; below: number }> {
   const card = page
     .getByRole("heading", { name: title, exact: true })
@@ -57,11 +48,9 @@ function expectCentred(gaps: { above: number; below: number }): void {
 
 test("Overview notices centre in cards a taller neighbour stretches", async ({ page }) => {
   await signIn(page);
-  // Needs attention stretches to the traffic chart's height.
   expectCentred(await noticeGaps(page, "Needs attention"));
   expectCentred(await noticeGaps(page, "Traffic"));
 
-  // Model mix with data is taller than Traffic by account with none: the row stretches it.
   await page.locator("#overview-model-mix").evaluate((card) => {
     (card as HTMLElement).style.minHeight = "560px";
   });

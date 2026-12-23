@@ -22,10 +22,8 @@ import { reloginRegion } from "../lib/relogin-method";
 import { useReloginFlow } from "../relogin";
 import { batchResultText } from "../result-text";
 
-/** The AWS access portal, where the SSO cookie is set (a host name, the same in every language). */
 const SSO_START = "view.awsapps.com/start";
 
-/** Bulk import of x-amz-sso_authn tokens. The server imports them in one long request. */
 export function SsoTokenFlow(): JSX.Element {
   const { t } = useT("add-account");
   const { sessions, finishAdd } = useFlow();
@@ -91,7 +89,6 @@ export function SsoTokenFlow(): JSX.Element {
         finishAdd(res.accounts);
         return;
       }
-      // The tokens that went in are listed at once; the dialog stays open on the ones that failed.
       if (res.accounts.length > 0) finishAdd(res.accounts, { keepOpen: true });
       setFailure({ error: failures, message: text });
       focusAfter(tokensRef);

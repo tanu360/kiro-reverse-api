@@ -1,7 +1,3 @@
-/*
- * The CSS fallback for icons the hugeicons-animated registry lacks (animated-icon.tsx): the whole
- * glyph moves while the control holding it is hovered. Same trigger list as use-icon-animation.ts.
- */
 @media (prefers-reduced-motion: no-preference) {
   .animated-icon {
     transform-origin: center;

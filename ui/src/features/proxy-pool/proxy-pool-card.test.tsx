@@ -14,7 +14,7 @@ interface Recorded {
   body: unknown;
 }
 
-let recorded: Array<Promise<Recorded>> = [];
+let recorded: Promise<Recorded>[] = [];
 
 function onRequestStart({ request }: { request: Request }): void {
   const path = new URL(request.url).pathname.replace(/^\/admin\/api/, "");
@@ -26,7 +26,6 @@ function onRequestStart({ request }: { request: Request }): void {
   );
 }
 
-/** Every pool write the card sent, in order. */
 async function writes(): Promise<Recorded[]> {
   const all = await Promise.all(recorded);
   return all.filter((r) => r.method !== "GET");
@@ -43,7 +42,6 @@ const frankfurt = {
 };
 
 beforeEach(() => {
-  // No global proxy, so no detected entry unless a test adds one.
   mockDb.proxy.proxyURL = "";
   resetProxyPoolMock();
   recorded = [];
@@ -54,13 +52,11 @@ afterEach(() => {
   mockServer.events.removeListener("request:start", onRequestStart);
 });
 
-/** Read out by the app's live region. */
 async function expectAnnounced(text: string): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
 }
 
-/** The card's one-line failure notice. */
 async function actionError(): Promise<HTMLElement> {
   const notice = await screen.findByRole("alert");
   expect(notice).toHaveAttribute("data-slot", "action-error");
@@ -106,7 +102,6 @@ describe("ProxyPoolCard", () => {
     await user.type(within(dialog).getByLabelText("Password"), "pw");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
-    // Save reads Saved for a moment over the new row, then the dialog closes.
     expect(await within(dialog).findByRole("button", { name: "Saved" })).toBeInTheDocument();
     expect(await screen.findByText("Home")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -176,7 +171,6 @@ describe("ProxyPoolCard", () => {
     await user.click(await screen.findByRole("button", { name: "Check all" }));
 
     await expectAnnounced("Every proxy that is on was checked.");
-    // One failed check is a strike, not a verdict: the proxy stays in rotation, marked unhealthy.
     expect(await screen.findByText("Unhealthy")).toBeInTheDocument();
     expect(
       screen.getByText("Failed 1 time in a row. After 3, its accounts move.", { exact: false }),
@@ -206,16 +200,13 @@ describe("ProxyPoolCard", () => {
     const { user } = await renderCard();
     await user.click(await screen.findByRole("button", { name: "Test" }));
 
-    // The row shows the result; a screen reader hears it.
     expect(await screen.findByText(/Last error: The proxy refused the connection\./)).toBeVisible();
     await expectAnnounced("Dead is not reachable. The proxy refused the connection.");
-    // Details opens on a click or tap as well as on hover, and keyboard focus reaches it.
     const details = screen.getByRole("button", { name: "Details" });
     await user.click(details);
     const raw = await screen.findByText(/proxyconnect tcp: connect: connection refused/);
     expect(raw).toBeVisible();
     expect(details.tabIndex).toBe(0);
-    // The note opens under Details, so the "Last error" sentence above stays readable.
     expect(raw.closest("[data-slot=popover-popup]")).toHaveAttribute("data-side", "bottom");
   });
 
@@ -261,7 +252,6 @@ describe("ProxyPoolCard", () => {
 
     expect(await screen.findByText(/No proxies yet/)).toBeInTheDocument();
     await expectAnnounced("The proxy was removed.");
-    // The row and its Remove are gone: focus is on Add proxy, not the page.
     await waitFor(() => expect(document.activeElement).toHaveAccessibleName("Add proxy"));
   });
 
@@ -318,7 +308,6 @@ describe("ProxyPoolCard", () => {
     await user.click(toggle);
 
     const notice = await actionError();
-    // The switch goes back to the saved state.
     await waitFor(() => expect(toggle).toBeChecked());
     await user.click(within(notice).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -379,7 +368,6 @@ describe("ProxyPoolCard", () => {
     await user.type(within(dialog).getByLabelText("Host"), "proxy.local");
     await user.type(within(dialog).getByLabelText("Port"), "1080");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    // Closed while it saves, then opened again: a new, empty form.
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Add proxy" }));
@@ -389,7 +377,6 @@ describe("ProxyPoolCard", () => {
     release();
     await expectAnnounced("The proxy was added and is being checked.");
     expect(await screen.findByText("proxy.local:1080", { exact: false })).toBeInTheDocument();
-    // Past the old form's "Saved" moment: the new one is still open.
     await new Promise((resolve) => setTimeout(resolve, 900));
     expect(screen.getByRole("dialog")).toBe(dialog);
   });
@@ -468,7 +455,6 @@ describe("ProxyPoolCard", () => {
   it("takes a failed remove as done when the proxy is gone anyway", async () => {
     mockServer.use(
       http.delete(apiUrl("/proxy-pool/proxies/:id"), () => {
-        // It went meanwhile: another tab, or a remove that went through but timed out.
         seedProxyPoolMock({ proxies: [] });
         return HttpResponse.json({ error: "boom" }, { status: 500 });
       }),
@@ -482,7 +468,6 @@ describe("ProxyPoolCard", () => {
 
     expect(await screen.findByText(/No proxies yet/)).toBeInTheDocument();
     await expectAnnounced("The proxy was removed.");
-    // No notice for a proxy that is gone, and focus is not left on the page.
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await waitFor(() => expect(document.activeElement).toHaveAccessibleName("Add proxy"));
     expect((await writes()).filter((w) => w.method === "DELETE")).toHaveLength(1);
@@ -502,7 +487,6 @@ describe("ProxyPoolCard", () => {
     const notice = await actionError();
     within(notice).getByRole("button", { name: "Try again" }).focus();
 
-    // Removed in another tab; this one reads the pool again.
     seedProxyPoolMock({ proxies: [tokyo] });
     await queryClient.invalidateQueries();
     await waitFor(() => expect(screen.queryByText("Frankfurt")).not.toBeInTheDocument());
@@ -519,7 +503,6 @@ describe("ProxyPoolCard", () => {
     expect(row).toHaveAttribute("data-slot", "settings-row");
     expect(row).toHaveTextContent("Dead");
     expect(within(row as HTMLElement).getByRole("button", { name: "Test" })).toBeInTheDocument();
-    // The healthy row has no note.
     const healthy = screen.getByText("Frankfurt").closest('[data-slot="settings-row"]');
     expect(healthy?.nextElementSibling).toBeNull();
   });
@@ -614,7 +597,6 @@ describe("ProxyPoolCard", () => {
     expect(screen.getByText("Own proxy of 1 account")).toBeInTheDocument();
     expect(screen.getByText("Has a sign-in, so it is never shared")).toBeInTheDocument();
     expect(screen.queryByText(/p@ss|p%40ss/)).not.toBeInTheDocument();
-    // Only the open proxy offers Add to pool.
     const adopt = screen.getAllByRole("button", { name: "Add to pool" });
     expect(adopt).toHaveLength(1);
     await user.click(adopt[0]);
@@ -623,7 +605,6 @@ describe("ProxyPoolCard", () => {
 
     expect(await screen.findByText("Also in the pool")).toBeInTheDocument();
     await expectAnnounced("http://open.example:8080 was added to the pool and is being checked.");
-    // Add to pool went with the result: focus is on the row's Test, not the page.
     await waitFor(() =>
       expect(document.activeElement).toHaveAttribute(
         "aria-description",

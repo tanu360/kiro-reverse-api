@@ -5,11 +5,6 @@ import { mockServer } from "@/lib/mocks/node";
 import { renderWithProviders } from "@/test/render";
 import { RequestDetailSheet } from "./request-detail-sheet";
 
-/**
- * An admin row with everything a key holder must never see: the account, key, upstream message,
- * the attempts chain with its accounts, the conversation and a kept body. The holder's view must
- * drop all of it even when the row carries it.
- */
 const FAILED: RequestRecord = {
   ts: 1_762_000_000,
   accountId: "acc-secret",
@@ -77,7 +72,6 @@ const SUCCEEDED: RequestRecord = {
   tries: 1,
 };
 
-/** Every /admin/api request: a key holder's sheet must send none. */
 let adminCalls: string[] = [];
 
 beforeEach(() => {
@@ -114,7 +108,6 @@ function labels(dialog: HTMLElement, label: string): HTMLElement[] {
   );
 }
 
-/** The value under a fact's label in the sheet's grids (a legend dot may lead the label). */
 function fact(dialog: HTMLElement, label: string): HTMLElement {
   const [term, ...more] = labels(dialog, label);
   const value = term?.nextElementSibling;
@@ -141,7 +134,6 @@ describe("RequestDetailSheet for a key holder", () => {
     expect(within(dialog).queryByRole("region", { name: "Attempts" })).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Copy message" })).not.toBeInTheDocument();
     expect(dialog.querySelector("[data-testid=request-message]")).toBeNull();
-    // Only the number of tries the chain took.
     expect(fact(dialog, "Attempts")).toHaveTextContent(/^2$/);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(adminCalls).toEqual([]);
@@ -154,20 +146,16 @@ describe("RequestDetailSheet for a key holder", () => {
       within(dialog).getByRole("heading", { level: 2, name: "claude-sonnet-4.5" }),
     ).toBeInTheDocument();
     expect(within(dialog).getByText("Failed 429")).toBeInTheDocument();
-    // The table's pill, without the code: the status code has its own fact.
     expect(fact(dialog, "Error")).toHaveTextContent(/^Rate limited$/);
     expect(fact(dialog, "Status code")).toHaveTextContent("429");
-    // The path: the Client fact already names the API.
     expect(fact(dialog, "Endpoint")).toHaveTextContent("/v1/messages");
     expect(fact(dialog, "Client")).toHaveTextContent("Claude Code");
     expect(fact(dialog, "Request ID")).toHaveTextContent("req_0123456789abcdef01234567");
     expect(within(dialog).getByRole("button", { name: "Copy Request ID" })).toBeInTheDocument();
     expect(within(dialog).queryByText("Trace ID")).not.toBeInTheDocument();
-    // Nothing billed, the input still counted with its cache share.
     expect(fact(dialog, "Credits")).toHaveTextContent("—");
     expect(fact(dialog, "Duration")).toHaveTextContent("2.35s2,350 ms");
     expect(within(dialog).getByText("25% of input")).toBeInTheDocument();
-    // No output: no speed.
     expect(dialog.querySelector("[data-output-speed]")).toBeNull();
   });
 
@@ -181,12 +169,10 @@ describe("RequestDetailSheet for a key holder", () => {
     expect(fact(dialog, "Duration")).toHaveTextContent("4.00s4,000 ms");
     expect(fact(dialog, "Tokens")).toHaveTextContent("1,600");
     expect(fact(dialog, "Input")).toHaveTextContent("1,000");
-    // 600 output tokens in 4 s, beside the output count.
     expect(fact(dialog, "Output")).toHaveTextContent("600150 tok/s");
     expect(fact(dialog, "Cache read")).toHaveTextContent("25025% of input");
     expect(fact(dialog, "Cache write")).toHaveTextContent("40");
     expect(fact(dialog, "Client")).toHaveTextContent("OpenAI API");
-    // The path: the Client fact already names the API.
     expect(fact(dialog, "Endpoint")).toHaveTextContent("/v1/chat/completions");
     expect(fact(dialog, "Attempts")).toHaveTextContent(/^1$/);
   });
@@ -210,7 +196,6 @@ describe("RequestDetailSheet for a key holder", () => {
     expect(fact(dialog, "Trace ID")).toHaveTextContent("req_0123456789abcdef01234567");
     expect(fact(dialog, "Account ID")).toHaveTextContent("acc-secret");
     expect(fact(dialog, "Duration")).toHaveTextContent(/^2\.35s$/);
-    // A failure's badge carries the code; no status code fact, no caller, no tries count.
     for (const label of ["Status code", "Client", "Error", "Request ID"]) {
       expect(labels(dialog, label)).toEqual([]);
     }

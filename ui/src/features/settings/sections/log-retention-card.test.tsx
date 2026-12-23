@@ -12,7 +12,7 @@ interface Recorded {
   body: unknown;
 }
 
-let recorded: Array<Promise<Recorded>> = [];
+let recorded: Promise<Recorded>[] = [];
 
 function onRequestStart({ request }: { request: Request }): void {
   const path = new URL(request.url).pathname.replace(/^\/admin\/api/, "");
@@ -24,7 +24,6 @@ function onRequestStart({ request }: { request: Request }): void {
   );
 }
 
-/** Every write the card sent, in order. */
 async function writes(): Promise<Recorded[]> {
   const all = await Promise.all(recorded);
   return all.filter((r) => r.method !== "GET");
@@ -48,7 +47,6 @@ async function renderCard() {
   return { ...result, card, days, save };
 }
 
-/** A line read out by the app's live region (announce()), not a visible notice. */
 async function expectAnnounced(text: string): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();

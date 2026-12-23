@@ -60,17 +60,14 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ACCOUNT_STATUSES, type AccountStatus } from "@/routes/-search";
 
-/** Rows the card lists; the header link opens the whole group on the Accounts page. */
 const LIMIT = 5;
 
-/** A dialog that can open again on the same account: each open is a new session. */
 interface DialogTarget {
   id: string;
   open: boolean;
   session: number;
 }
 
-/** One dialog's target and its open and close, as the Accounts page keeps them. */
 export function useDialogTarget(): [DialogTarget | null, (id: string) => void, () => void] {
   const [target, setTarget] = useState<DialogTarget | null>(null);
   const open = useCallback(
@@ -90,11 +87,6 @@ interface AttentionRow {
   status: AccountStatus;
 }
 
-/**
- * The accounts that need a look (banned, suspended, no token, out of credits, at a credit limit,
- * token expired),
- * worst status first and, within one status, the most recently used first.
- */
 export function attentionRows(
   accounts: readonly Account[],
   nowSec: number,
@@ -110,7 +102,6 @@ export function attentionRows(
     );
 }
 
-/** Why the account is in the list, in one muted line. */
 function useReason(): (row: AttentionRow) => string | null {
   const { t, lang } = useT("overview");
   const { t: ta } = useT("accounts");
@@ -144,7 +135,6 @@ function useReason(): (row: AttentionRow) => string | null {
   };
 }
 
-/** The sign-in mark in a round chip; a person for a method without a mark. */
 function AuthChip({ account }: { account: Account }): JSX.Element {
   return (
     <span className="grid size-8 shrink-0 place-items-center rounded-full border border-border-subtle bg-surface-2 text-muted-foreground">
@@ -159,13 +149,6 @@ function AuthChip({ account }: { account: Account }): JSX.Element {
 
 type AttentionFix = "refreshToken" | "checkAgain" | "relogin" | "details";
 
-/**
- * The obvious fix. Both refresh fixes call the usage refresh (refreshAccountNow), named for what
- * it does to the row: it renews an expired token before it reads the usage, and it asks Kiro
- * about a suspended account again. A sign-in for a missing token (nothing to refresh) and for an
- * auth ban, which the sign-in lifts. Otherwise the details, where the reason and the account's
- * settings are.
- */
 export function attentionFix({ account, status }: AttentionRow): AttentionFix {
   switch (status) {
     case "expired":
@@ -202,14 +185,11 @@ function FixAction({
 }: {
   row: AttentionRow;
   onDetails: (account: Account) => void;
-  /** The account whose focused refresh may drop focus when it leaves the list; null on failure. */
   onRefreshFocus: (id: string | null) => void;
 }): JSX.Element {
   const { t } = useT("accounts");
   const buttonRef = useRef<HTMLButtonElement | null>(null);
-  // A failed refresh is said above the list; its close and Try again come back to this button.
   const refresh = useRefreshAccount(row.account.id, () => buttonRef.current);
-  // The card's ReloginHost opens the dialog.
   const openRelogin = useOpenRelogin();
   const fix = attentionFix(row);
   const label = t(FIX_LABELS[fix]);
@@ -260,11 +240,9 @@ function AttentionItem({
 }): JSX.Element {
   const name = useAccountName()(row.account);
   return (
-    // 14 px, as every list and table row; without it the row took the page's 16 px.
     <li className="flex items-center gap-3 px-4 py-3 text-sm" data-status={row.status}>
       <AuthChip account={row.account} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        {/* One line: the name gives way (truncates) before the status pill would wrap. */}
         <div className="flex min-w-0 items-center gap-2">
           <TruncatedText className={cn("font-medium", name.mono && "font-mono text-meta")}>
             {name.text}
@@ -284,13 +262,9 @@ function ViewAllLink({ focusRef }: { focusRef: RefObject<HTMLElement | null> }):
   const { t } = useT("overview");
   const { t: tc } = useT();
   return (
-    // A link: it keeps its label in a compact header (a lone arrow says nothing).
     <KeepLabels>
       <Button
-        // The visible "View all" stays the name (label in name); the longer line is read after it.
         aria-description={t("attention.viewAll")}
-        // The arrow, not the invisible box, lines up with the card's content edge: the sm button's
-        // end inset less the arrow's 3 px pull, plus the empty margin inside the arrow's box.
         className="-me-2 sm:-me-2.5"
         ref={(element) => {
           focusRef.current = element;
@@ -306,17 +280,11 @@ function ViewAllLink({ focusRef }: { focusRef: RefObject<HTMLElement | null> }):
   );
 }
 
-/**
- * Needs attention: the accounts that are banned, suspended, without a token, out of credits or
- * on an expired token, worst first (at most five), each with its reason and one fix. The header
- * link opens the whole group on the Accounts page.
- */
 export function NeedsAttention(): JSX.Element {
   const { t } = useT("overview");
   const query = useQuery(accountsQuery());
   const reasonOf = useReason();
   const [detail, openDetail, closeDetail] = useDialogTarget();
-  // One clock per fetch, so a re-render does not move an account between statuses.
   const nowSec = Math.floor((query.dataUpdatedAt || Date.now()) / 1000);
   const allowOverUsage = useAllowOverUsage();
   const rows = useMemo(
@@ -325,8 +293,6 @@ export function NeedsAttention(): JSX.Element {
   );
   const onDetails = useCallback((account: Account) => openDetail(account.id), [openDetail]);
 
-  // A refreshed account leaves the list, and its focused button with it: focus the next row's
-  // fix (the previous one at the end of the list), else View all once the list is empty.
   const listRef = useRef<HTMLUListElement>(null);
   const viewAllRef = useRef<HTMLElement>(null);
   const focusAfterRefresh = useRef<{ id: string; index: number } | null>(null);
@@ -337,10 +303,8 @@ export function NeedsAttention(): JSX.Element {
     },
     [rows],
   );
-  // A failed refresh, said above the list (one line, Try again and close).
   const [failure, setFailure] = useState<AccountFailure | null>(null);
   const focusViewAll = useCallback(() => viewAllRef.current, []);
-  // It goes with its account once that leaves the list (healthy again, or deleted).
   useEffect(() => {
     const id = failure?.accountId;
     if (id && query.data && !rows.some((row) => row.account.id === id)) setFailure(null);
@@ -349,7 +313,6 @@ export function NeedsAttention(): JSX.Element {
     const pending = focusAfterRefresh.current;
     if (!pending || rows.some((row) => row.account.id === pending.id)) return;
     focusAfterRefresh.current = null;
-    // Only when focus was lost with the button (on <body>), not after the user moved it on.
     const active = document.activeElement;
     if (active && active !== document.body && active.isConnected) return;
     const fixes = Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-fix]") ?? []);
@@ -399,13 +362,10 @@ export function NeedsAttention(): JSX.Element {
     body = (
       <>
         {failure ? (
-          // Not flex-1: the card stretches beside Traffic, and the list stays right under it.
           <CardPanel className="flex-none">
             <AccountFailureNotice
               failure={{
                 ...failure,
-                // Try again may take the row out of the list, as a click's refresh does: focus
-                // (back on its button) stays in the list.
                 retry: retry
                   ? () => {
                       if (failedId) onRefreshFocus(failedId);

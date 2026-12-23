@@ -7,7 +7,6 @@ import { mockServer } from "@/lib/mocks/node";
 import { renderWithProviders } from "@/test/render";
 import { MetricsCard, maskMetricsToken, scrapeConfig } from "./metrics-card";
 
-/** A line read out by the app's live region (announce()), not a visible notice. */
 async function expectAnnounced(text: string): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
@@ -22,7 +21,6 @@ describe("MetricsCard", () => {
     await user.click(toggle);
     await waitFor(() => expect(mockDb.metrics.token).toMatch(/^kpm_[0-9a-f]{48}$/));
     expect(await screen.findByText("Bearer token")).toBeInTheDocument();
-    // On one line, masked; the whole token is only what Copy copies.
     const token = mockDb.metrics.token;
     expect(maskMetricsToken(token)).toBe(`${token.slice(0, 8)}****${token.slice(-4)}`);
     expect(screen.getAllByText(maskMetricsToken(token), { exact: false }).length).toBeGreaterThan(
@@ -30,8 +28,7 @@ describe("MetricsCard", () => {
     );
     expect(screen.queryByText(token, { exact: false })).not.toBeInTheDocument();
     expect(screen.getByText("prometheus.yml")).toBeInTheDocument();
-    // Copy copies the whole token, alone and in the scrape job.
-    await user.click(screen.getAllByRole("button", { name: "Copy" })[1] as HTMLElement);
+    await user.click(screen.getAllByRole("button", { name: "Copy" })[1]);
     expect(await navigator.clipboard.readText()).toBe(token);
     await user.click(screen.getByRole("button", { name: "Copy scrape config" }));
     expect(await navigator.clipboard.readText()).toContain(`credentials: ${token}`);

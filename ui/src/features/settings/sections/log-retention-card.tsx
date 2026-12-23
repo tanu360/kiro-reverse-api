@@ -41,12 +41,11 @@ export function LogRetentionCard(): JSX.Element {
   );
 }
 
-type AriaProps = { "aria-labelledby"?: string; "aria-describedby"?: string };
+interface AriaProps {
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+}
 
-/**
- * The days field, 0 to the server's maximum, 0 keeping every entry. The row's label and
- * description go to the input, not the field's wrapper.
- */
 function DaysField({
   id,
   max,
@@ -78,7 +77,6 @@ function DaysField({
   );
 }
 
-/** The days as the server has them; 0 keeps every entry forever. */
 function serverDraft(retention: LogRetention): { days: number | null } {
   return { days: retention.days };
 }
@@ -97,7 +95,6 @@ function LogRetentionForm({ retention }: { retention: LogRetention }): JSX.Eleme
         queryClient.setQueryData<LogRetention>(queryKeys.settings.logRetention(), (old) =>
           old ? { ...old, days } : old,
         );
-        // The save starts a prune; the status lines follow on its settings_changed.
         void queryClient.invalidateQueries({ queryKey: queryKeys.settings.logRetention() });
       },
     },
@@ -129,8 +126,6 @@ function LogRetentionForm({ retention }: { retention: LogRetention }): JSX.Eleme
       onSubmit={onSubmit}
       title={t("logRetention")}
     >
-      {/* One Field round the row: it marks the input invalid and adds the error, which sits
-          under the description, to the input's description. */}
       <Field className="items-stretch" invalid={daysInvalid}>
         <SettingsRow
           control={
@@ -175,14 +170,10 @@ function LogRetentionForm({ retention }: { retention: LogRetention }): JSX.Eleme
   );
 }
 
-/**
- * The pruning job's state: the last cleanup and what it removed (or none yet), the oldest entry
- * left and how many removed requests the totals still count. The times keep to one line.
- */
 function LogStatus({ retention }: { retention: LogRetention }): JSX.Element {
   const { t, lang } = useT("settings");
   const removed = retention.lastPrunedRequests + retention.lastPrunedErrors;
-  const parts: Array<{ key: string; node: ReactNode }> = [];
+  const parts: { key: string; node: ReactNode }[] = [];
   if (retention.lastRunAt) {
     parts.push({
       key: "last-run",

@@ -8,10 +8,6 @@ import { MODEL_MAKERS, type ModelMaker } from "./model-logos";
 
 const BOX = "inline-flex size-4 shrink-0 items-center justify-center";
 
-/**
- * A model maker's mark beside text that already names it: decorative, so it is hidden from
- * screen readers and has no tooltip of its own.
- */
 export function MakerLogo({
   maker,
   className,
@@ -27,10 +23,6 @@ export function MakerLogo({
   );
 }
 
-/**
- * The mark of the company behind a model name, next to the name: decorative (the name says it).
- * A name that gives no company away gets a plain cube in the muted icon colour.
- */
 export function ModelLogo({
   model,
   className,

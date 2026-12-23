@@ -35,7 +35,6 @@ import {
   usagePercent,
 } from "./account-model";
 
-// Returns the key, so tests check which message is chosen and not its wording.
 const t = (key: string) => key;
 
 const NOW_SEC = 1_800_000_000;
@@ -44,7 +43,6 @@ const DAY = 86_400;
 describe("subscriptionTier / subscriptionLabel", () => {
   it("checks POWER before PRO_PLUS before PRO_MAX before PRO", () => {
     expect(subscriptionTier("Q_DEVELOPER_STANDALONE_POWER")).toBe("power");
-    // A type naming both POWER and PRO is Power: POWER is checked first.
     expect(subscriptionTier("PRO_POWER")).toBe("power");
     expect(subscriptionTier("q_developer_standalone_pro_plus")).toBe("proPlus");
     expect(subscriptionTier("KIRO_PROPLUS")).toBe("proPlus");
@@ -79,7 +77,6 @@ describe("formatAuthMethod", () => {
 
   it("returns an unknown method raw and an empty one as a dash", () => {
     expect(formatAuthMethod("SomethingNew", t)).toBe("SomethingNew");
-    // The server's provider name for IAM Identity Center accounts is translated.
     expect(formatAuthMethod("Enterprise", t)).toBe("auth.enterprise");
     expect(formatAuthMethod("", t)).toBe("—");
   });
@@ -138,10 +135,8 @@ describe("accountStatus", () => {
   });
 
   it("reads the server's DISABLED ban status as Disabled, not as a ban", () => {
-    // config.SetAccountEnabled writes it when an account is switched off.
     expect(status({ banStatus: "DISABLED", enabled: false })).toBe("disabled");
     expect(status({ banStatus: "DISABLED", enabled: true })).toBe("disabled");
-    // It keeps its place in the order: a missing token still wins.
     expect(status({ banStatus: "DISABLED", enabled: false, hasToken: false })).toBe("noToken");
   });
 });
@@ -197,7 +192,6 @@ describe("filter values and search", () => {
       "on: filter.enabledOn (1)",
       "off: filter.enabledOff (4)",
     ]);
-    // A plan the UI has no name for shows the title Kiro gave it.
     expect(
       labels("plan", option("proPlus", "KIRO PRO+"), option("KIRO_TEAM", "Kiro Team")),
     ).toEqual(["KIRO_TEAM: Kiro Team (1)", "proPlus: subscription.proPlus (1)"]);
@@ -254,7 +248,6 @@ describe("trialExpiry", () => {
   it("labels expired, today, days left and far-off expiries", () => {
     expect(trialExpiry(0, nowMs)).toBeNull();
     expect(trialExpiry(NOW_SEC - DAY, nowMs)).toEqual({ kind: "expired" });
-    // Under a day past the expiry is expired too; under a day ahead is today.
     expect(trialExpiry(NOW_SEC - 3600, nowMs)).toEqual({ kind: "expired" });
     expect(trialExpiry(NOW_SEC + 5 * 3600, nowMs)).toEqual({ kind: "today" });
     expect(trialExpiry(NOW_SEC, nowMs)).toEqual({ kind: "today" });
@@ -625,7 +618,6 @@ describe("statusGroup / statusFilterGroup", () => {
 });
 
 describe("describeFailures", () => {
-  // The real English text, so the list separator and the "name: reason" form are checked too.
   const tp = (key: string, params?: TParams) => translate("en", "accounts", key, params);
   const nameOf = (id: string) => `name-${id}`;
 

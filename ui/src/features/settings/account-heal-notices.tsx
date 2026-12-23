@@ -12,14 +12,6 @@ import { SECTION_ID, sectionPagePath } from "./sections/sections";
 
 const SELF_HEAL_PATH = sectionPagePath(SECTION_ID.selfHeal);
 
-/**
- * The server's account_heal events, on every page (it sits at the top of the app shell's
- * content). Every event refetches the self-heal card, the account list and the status counts. A
- * heal that brought accounts back is read out to screen readers (the lists update themselves).
- * When self-heal stops, a one-line warning stays at the top of the page, with a way to the
- * self-heal settings, until it is closed, the pool recovers, an admin resumes or turns self-heal
- * off. It hides on the settings page with the self-heal card, which says the same with its Resume.
- */
 export function AccountHealNotices(): JSX.Element | null {
   const { t } = useT("settings");
   const { t: tc } = useT();
@@ -52,8 +44,6 @@ export function AccountHealNotices(): JSX.Element | null {
     }
   });
 
-  // Only while the line is up: turning self-heal off refetches it (settings.all), and a heal that
-  // is off neither runs nor halts (proxy/account_health.go).
   const health = useQuery({ ...accountHealthQuery(), enabled: halted });
   if (!halted || onSelfHealPage || health.data?.enabled === false) return null;
   return (
@@ -70,7 +60,6 @@ export function AccountHealNotices(): JSX.Element | null {
             label={tc("actions.close")}
             onClick={() => {
               setHalted(false);
-              // The close button goes with the notice: focus stays on the page, not the body.
               document.getElementById("main")?.focus();
             }}
           />

@@ -65,11 +65,9 @@ import {
   useSectionSave,
 } from "./settings-section";
 
-/** HTTP syntax, the same in every language. */
 const EXAMPLE_NAME = "X-Request-Id";
 const EXAMPLE_VALUE = "{request_id}";
 
-/** The header being added (`index` null) or edited; `session` remounts the form per open. */
 interface EditorState {
   open: boolean;
   index: number | null;
@@ -77,7 +75,6 @@ interface EditorState {
   session: number;
 }
 
-/** A row the server refused on Save, with its translated reason. */
 interface RowError {
   index: number;
   message: string;
@@ -95,10 +92,6 @@ export function ResponseHeadersCard(): JSX.Element {
   );
 }
 
-/**
- * A server 400 for one of this card's codes, with the reason in the reader's language, so the
- * row (or the card's save error) shows it translated; the row index stays on the error.
- */
 function localizedSaveError(error: unknown, t: TFunction): unknown {
   if (!isApiError(error) || typeof error.body !== "object" || error.body === null) return error;
   const { code, ...params } = error.body as Record<string, unknown>;
@@ -123,7 +116,6 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
   const rows = draft.value;
   const [rowError, setRowError] = useState<RowError | null>(null);
 
-  // Each row's menu button, for focus after a delete and on a save error; null means Add header.
   const menuButtons = useRef(new Map<number, HTMLElement>());
   const addButton = useRef<HTMLButtonElement>(null);
   const [pendingFocus, setPendingFocus] = useState<{ index: number | null }>();
@@ -160,7 +152,6 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
         if (error.index === null || error.index < 0 || error.index >= rows.length) return;
         setRowError({ index: error.index, message: error.serverMessage });
         setPendingFocus({ index: error.index });
-        // The row shows the reason; the footer shows nothing more.
         return true;
       },
     },
@@ -168,8 +159,6 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
 
   const setRow = (index: number, patch: Partial<ResponseHeaderRule>) =>
     draft.set((prev) => prev.map((rule, i) => (i === index ? { ...rule, ...patch } : rule)));
-  // Focus goes to the next row's menu, the previous row's when the last row goes, and Add header
-  // when the list is empty, so it never drops to the page.
   const removeRow = (index: number) => {
     setRowError(null);
     draft.set((prev) => prev.filter((_, i) => i !== index));
@@ -177,8 +166,6 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
     setPendingFocus({ index: next >= 0 ? next : null });
   };
 
-  // Headers are added and edited in a dialog; Apply writes the draft, and Save sends it. New
-  // headers go at the end, the order they are sent in.
   const [editor, setEditor] = useState<EditorState>({
     open: false,
     index: null,
@@ -211,7 +198,6 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
   return (
     <SettingsSection
       actions={
-        // Dimmed but focusable at the limit; the footer says why.
         <Button
           aria-disabled={full || undefined}
           onClick={() => {
@@ -269,7 +255,6 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
             <HeaderRow
               error={rowError?.index === index ? rowError.message : null}
               index={index}
-              // Names are unique once saved; the index keeps a draft's repeat apart.
               // biome-ignore lint/suspicious/noArrayIndexKey: rows have no id of their own
               key={index}
               onDelete={() => removeRow(index)}
@@ -300,7 +285,6 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
   );
 }
 
-/** One header as a row: its name and value template in mono, its menu and its switch. */
 function HeaderRow({
   rule,
   index,
@@ -312,7 +296,6 @@ function HeaderRow({
 }: {
   rule: ResponseHeaderRule;
   index: number;
-  /** The server's reason when this row stopped the save; null otherwise. */
   error: string | null;
   onToggle: (enabled: boolean) => void;
   onEdit: () => void;
@@ -332,10 +315,6 @@ function HeaderRow({
       data-error={error !== null || undefined}
     >
       <div className="flex items-center gap-x-4 sm:gap-x-8">
-        {/*
-          A header that is off greys its name; the value keeps its contrast, and the menu and
-          switch stay at full strength.
-        */}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <code
             className={cn(
@@ -392,11 +371,6 @@ function HeaderRow({
   );
 }
 
-/**
- * The header editor: its name and its value, with a chip per variable that puts `{name}` at the
- * caret. Apply stays off while either field would be refused; a field shows its problem once it
- * has text, so a new header does not open on errors.
- */
 function HeaderEditor({
   rule: initial,
   others,
@@ -414,7 +388,6 @@ function HeaderEditor({
   const valueInput = useRef<HTMLInputElement>(null);
   const [caret, setCaret] = useState<number | null>(null);
 
-  // A chip moves focus back to the value and the caret past what it put in.
   useLayoutEffect(() => {
     if (caret === null) return;
     const input = valueInput.current;
@@ -451,8 +424,7 @@ function HeaderEditor({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          // The dialog is portalled but still inside the card's form in React: keep this submit
-          // from saving the card.
+          // Portalled but still inside the card's form in React: keep this submit from saving it.
           event.stopPropagation();
           if (ready) {
             onApply({

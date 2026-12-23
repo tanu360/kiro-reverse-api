@@ -22,7 +22,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** A phone-sized touch screen (`matches`) or not. */
 function phone(matches: boolean): void {
   vi.spyOn(window, "matchMedia").mockImplementation(
     (query: string) =>
@@ -39,7 +38,6 @@ describe("CopyButton", () => {
     expect(copyTextMock).toHaveBeenCalledTimes(1);
     expect(await copyTextMock.mock.calls[0]?.[0]).toBe("sk-123");
     await waitFor(() => expect(button).toHaveAttribute("data-copied"));
-    // The tick and its tooltip show it, and a screen reader hears it.
     expect(announce).toHaveBeenCalledWith("Copied to the clipboard.");
   });
 
@@ -90,7 +88,6 @@ describe("CopyButton", () => {
   it("is an icon button sized by the Button, with no touch-size override", () => {
     renderWithProviders(<CopyButton label="Copy key" value="sk-123" />);
     const button = screen.getByRole("button", { name: "Copy key" });
-    // The Button's icon size: 32 px on a phone, 36 px from sm up.
     expect(button).not.toHaveClass("size-10");
     expect(button).not.toHaveClass("md:size-8");
     expect(button).toHaveClass("size-8");
@@ -99,7 +96,6 @@ describe("CopyButton", () => {
 
   it("passes a smaller icon size through", () => {
     renderWithProviders(<CopyButton label="Copy key" size="icon-sm" value="sk-123" />);
-    // icon-sm: 28 px on a phone, 32 px from sm up.
     expect(screen.getByRole("button", { name: "Copy key" })).toHaveClass("size-7", "sm:size-8");
   });
 
@@ -110,7 +106,6 @@ describe("CopyButton", () => {
     );
     const button = screen.getByRole("button", { name: "Copy link" });
     expect(button).not.toHaveAttribute("aria-label");
-    // The Button's sm: 28 px on a phone, 32 px from sm up.
     expect(button).toHaveClass("h-7", "sm:h-8");
     await user.click(button);
     await waitFor(() => expect(button).toHaveAttribute("data-copied"));

@@ -27,7 +27,7 @@ import {
   userKeyQuery,
 } from "./user-panel";
 
-const unsubscribers: Array<() => void> = [];
+const unsubscribers: (() => void)[] = [];
 
 function recordReasons(): UserSessionChangeReason[] {
   const reasons: UserSessionChangeReason[] = [];
@@ -49,7 +49,6 @@ async function rejection(promise: Promise<unknown>): Promise<ApiError> {
   throw new Error("expected the request to fail");
 }
 
-/** Records the requests to /user/api`path` and answers with `respond`. */
 function capture(
   method: "get" | "post" | "delete",
   path: string,
@@ -190,7 +189,6 @@ describe("normalisers", () => {
       credits: 0,
     });
     expect(breakdown.models[1].id).toBe("");
-    // An older server sends no clients.
     expect(breakdown.clients).toEqual([]);
   });
 
@@ -210,14 +208,12 @@ describe("normalisers", () => {
         item("claude-code", 9, 1.5),
         item("openai", 4),
         item("other", 2),
-        // A tool or API this build cannot name, and junk: Other, so it shows once.
         item("some-new-tool", 3, 0.25),
         item(42, 1),
         "junk",
         item("responses", 4, 2),
       ],
     });
-    // Busiest first; a tie goes to more credits.
     expect(breakdown.clients.map(({ id, requests }) => `${id}=${requests}`)).toEqual([
       "claude-code=9",
       "other=6",
@@ -261,7 +257,6 @@ describe("normalisers", () => {
     expect(row).not.toHaveProperty("email");
     expect(row).not.toHaveProperty("message");
     expect(normalizeUserRequest({ success: true, errorType: "timeout" }).errorType).toBe("");
-    // A refused request is a success that the log still names.
     expect(normalizeUserRequest({ success: true, errorType: "refusal" }).errorType).toBe("refusal");
   });
 
@@ -272,7 +267,6 @@ describe("normalisers", () => {
     });
     expect(row.tries).toBe(3);
     expect(row).not.toHaveProperty("attempts");
-    // An older server sends none; a damaged count reads as none.
     expect(normalizeUserRequest({}).tries).toBe(0);
     expect(normalizeUserRequest({ tries: -2 }).tries).toBe(0);
     expect(normalizeUserRequest({ tries: "3" }).tries).toBe(0);

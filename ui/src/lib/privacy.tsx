@@ -26,7 +26,6 @@ const PrivacyContext = createContext<PrivacyContextValue>({
   toggle() {},
 });
 
-/** Privacy mode is on unless the viewer turned it off. */
 function storedPrivacy(): boolean {
   return readStorage(PRIVACY_STORAGE_KEY) !== "false";
 }
@@ -65,7 +64,6 @@ function maskLabel(label: string): string {
   return label.length <= 2 ? label : `${label.slice(0, 2)}***`;
 }
 
-/** Keeps the first 2 characters of the local part and of every domain label except the TLD. */
 export function maskEmail(email: string): string {
   if (!email?.includes("@")) return email;
   const at = email.lastIndexOf("@");
@@ -77,16 +75,11 @@ export function maskEmail(email: string): string {
   return `${maskLabel(local)}@${[...labels.slice(0, -1).map(maskLabel), tld].join(".")}`;
 }
 
-/** Masks every email address inside free text (error messages, for example). */
 export function maskEmailsInText(text: string): string {
   if (!text) return text;
   return text.replace(EMAIL_PATTERN, (email) => maskEmail(email));
 }
 
-/**
- * The email, masked when privacy is on. Without an email, the first 12 characters of the id
- * plus an ellipsis, or an em dash; that fallback is never masked.
- */
 export function displayEmail(
   email: string | undefined,
   id: string | undefined,

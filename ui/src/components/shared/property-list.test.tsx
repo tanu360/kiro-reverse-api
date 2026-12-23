@@ -29,7 +29,6 @@ describe("InlineEditRow", () => {
   });
 
   it("shows a cut-off value whole in a tooltip over the row's edit button", async () => {
-    // jsdom has no layout: the value reads as cut.
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (
       this: HTMLElement,
     ) {
@@ -37,7 +36,6 @@ describe("InlineEditRow", () => {
     });
     const { user } = renderRow();
     await user.hover(screen.getByRole("button", { name: "Edit Proxy" }));
-    // The value itself, plus the tooltip's copy of it.
     await vi.waitFor(() => expect(screen.getAllByText(LONG)).toHaveLength(2));
   });
 

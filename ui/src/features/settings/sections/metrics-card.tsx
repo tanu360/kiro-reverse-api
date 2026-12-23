@@ -15,7 +15,6 @@ import { useT } from "@/lib/i18n";
 import { SECTION_ID } from "./sections";
 import { Hint, RowActionError, SectionQuery, SettingsGroup } from "./settings-section";
 
-/** Settings card for the Prometheus /metrics endpoint: its switch, address and bearer token. */
 export function MetricsCard(): JSX.Element {
   const { t } = useT("settings");
   const query = useQuery(metricsQuery());
@@ -26,15 +25,10 @@ export function MetricsCard(): JSX.Element {
   );
 }
 
-/**
- * The token as the card shows it: its first eight and last four characters around "****", so it
- * fits one line ("kpm_6f1d****8c7b"). Copy still copies the whole token.
- */
 export function maskMetricsToken(token: string): string {
   return token.length > 16 ? `${token.slice(0, 8)}****${token.slice(-4)}` : token;
 }
 
-/** A scrape job for prometheus.yml with this server's address and token. */
 export function scrapeConfig(origin: string, path: string, token: string): string {
   const url = new URL(origin);
   return [
@@ -58,8 +52,6 @@ function MetricsPanel({ settings }: { settings: MetricsSettings }): JSX.Element 
   const tokenLabel = useId();
   const [pending, setPending] = useState<boolean | null>(null);
   const regenerateRef = useRef<HTMLButtonElement>(null);
-  // The switch or the token changes on screen and a screen reader hears it; a failure shows
-  // under the row it came from.
   const save = useMutation({
     mutationFn: updateMetricsSettings,
     onSuccess: (next, body) => {
@@ -120,8 +112,6 @@ function MetricsPanel({ settings }: { settings: MetricsSettings }): JSX.Element 
           />
           <SettingsRow
             control={
-              // New token sits in the field beside Copy, as an icon button with its name as a
-              // tooltip, so the row stays one field high.
               <CopyField
                 actions={
                   <Tooltip>
@@ -151,7 +141,6 @@ function MetricsPanel({ settings }: { settings: MetricsSettings }): JSX.Element 
             }
             description={t("metrics.tokenHint")}
             notice={
-              // Try again makes the token at once: the new token was already confirmed.
               failed?.regenerate
                 ? failure(() => save.mutate({ regenerate: true }), regenerateRef)
                 : null
@@ -159,7 +148,6 @@ function MetricsPanel({ settings }: { settings: MetricsSettings }): JSX.Element 
             title={<span id={tokenLabel}>{t("metrics.token")}</span>}
           />
           <div className="p-4">
-            {/* The token masked on screen, as above; Copy copies the job with the whole token. */}
             <CodeBlock
               code={scrapeConfig(origin, settings.path, maskMetricsToken(settings.token))}
               copyLabel={t("metrics.copyScrape")}

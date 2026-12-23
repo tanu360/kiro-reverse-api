@@ -3,15 +3,6 @@ import { DataTableInsetContext } from "@/components/shared/data-table";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-/**
- * The card a list page's table lives in: an optional toolbar (search, tabs, filters) over a
- * hairline, the table edge to edge (its first and last cells take the card's side padding, so
- * they line up with the toolbar), and a footer under a hairline for the pagination.
- *
- *   <DataTableCard toolbar={<Toolbar />} footer={<DataTablePagination … />}>
- *     <DataTable … />
- *   </DataTableCard>
- */
 export function DataTableCard({
   toolbar,
   footer,
@@ -19,11 +10,8 @@ export function DataTableCard({
   className,
 }: {
   toolbar?: ReactNode;
-  /** Usually DataTablePagination; leave it out when there is nothing to page through. */
   footer?: ReactNode;
-  /** The DataTable (or an ErrorState in its place). */
   children: ReactNode;
-  /** Layout classes only; `@container/<name>` for column queries. */
   className?: string;
 }): JSX.Element {
   return (

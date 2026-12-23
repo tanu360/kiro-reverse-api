@@ -20,30 +20,12 @@ import { formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/*
- * The prev/next chevrons: round, in the topbar search pill's surface (command-menu.tsx: the
- * --field tint and the --input hairline), so they read on the page in both themes. Disabled fades
- * the whole button to 64 %, as every control. The hover fill is hover-guarded (Tailwind's
- * `hover:` only applies on a hover-capable pointer), so a tapped chevron does not keep it on
- * touch; pressed shows it on every pointer.
- */
 const PAGER_CHEVRON_CLASS =
   "rounded-full border-input bg-(--field) text-foreground before:rounded-full hover:bg-(--field-hover) data-pressed:bg-(--field-hover)";
-/*
- * The page numbers and the ellipsis share one box, the icon button's (36 / coarse 40), so the
- * numbers keep an even beat; a wide number ("1,024") grows its box into a pill instead of
- * spilling out of the circle. The numbers are quiet buttons with no fill, all in the buttons'
- * medium weight; the current page is the one in the text colour. Proportional digits: Geist's
- * tabular 1 has a foot that reads as another typeface.
- */
 const PAGE_BOX = "min-w-8 sm:min-w-9 sm:pointer-coarse:min-w-10";
 const PAGE = cn(PAGE_BOX, "rounded-full px-1.5 before:rounded-full");
 const PAGE_ACTIVE = "text-foreground";
 
-/**
- * The pager's previous/next button, for any prev/next pair that should match the table
- * pager (a detail sheet stepping through rows). `label` is its accessible name.
- */
 export function PagerChevronButton({
   direction,
   label,
@@ -56,9 +38,7 @@ export function PagerChevronButton({
   label: string;
   onClick: () => void;
   disabled?: boolean;
-  /** Layout only. */
   className?: string;
-  /** aria-keyshortcuts, when a shortcut also presses it ("ArrowRight J"). */
   keyShortcuts?: string;
 }): JSX.Element {
   return (
@@ -91,7 +71,6 @@ export function DataTablePagination({
   pageSize: number;
   total: number;
   onPageChange: (page: number) => void;
-  /** With `onPageSizeChange`, a "Rows" select for the page size (the app's only one). */
   pageSizeOptions?: number[];
   onPageSizeChange?: (size: number) => void;
 }): JSX.Element {
@@ -107,8 +86,7 @@ export function DataTablePagination({
     .sort((a, b) => a - b);
 
   return (
-    // w-full: in a card footer (a flex row) the pager is the only child, so without it the root
-    // shrinks to its content and the count and the pager sit together at the start.
+    // w-full: the footer is a flex row, so the root would otherwise shrink to its content.
     <div className="flex w-full flex-wrap items-center justify-between gap-3 text-sm">
       <p aria-live="polite" className="text-muted-foreground tabular-nums">
         {t("table.pageInfo", {
@@ -117,11 +95,6 @@ export function DataTablePagination({
           total: formatNumber(total, lang),
         })}
       </p>
-      {/*
-        ms-auto keeps the pager on the right when it wraps under the count on a narrow screen.
-        Rows and the pager stay on one line: below sm the page numbers collapse to "3 / 13"
-        between the chevrons, so the footer is at most two rows on a phone.
-      */}
       <div className="ms-auto flex items-center justify-end gap-2">
         {showSizes ? (
           <div className="flex items-center gap-2">
@@ -138,11 +111,7 @@ export function DataTablePagination({
               }}
               value={String(pageSize)}
             >
-              {/*
-                The default step (36 / coarse 40) matches the icon buttons beside it. The
-                trigger is wider than index.css popup-width's icon cut-off (3rem), so the list
-                fits its numbers instead of taking an icon menu's 11rem over the pager.
-              */}
+              {/* Trigger wider than popup-width's 3rem icon cut-off, or the list takes the 11rem icon menu. */}
               <SelectTrigger aria-labelledby={sizeLabelId} fit="content" size="default">
                 <SelectValue className="tabular-nums" />
               </SelectTrigger>

@@ -17,16 +17,10 @@ import { dateTimeFormat, formatDateTime, unixToDate } from "@/lib/format";
 import { type Lang, useT } from "@/lib/i18n";
 import { type UserKeyStatus, userKeyStatus } from "./key-status";
 
-/** A date alone (no time), short enough for a badge: "Nov 30, 2026". */
 export function formatDay(unixSec: number, lang: Lang): string {
   return dateTimeFormat(lang, { dateStyle: "medium" }).format(unixToDate(unixSec));
 }
 
-/**
- * The key's state in the API keys table's tones: Active (green), Turned off (grey), Expired
- * (amber) or Limit reached (amber) for a token, credit or call limit; an active key with an
- * expiry also carries "Expires {date}".
- */
 function KeyStatusBadges({ apiKey }: { apiKey: UserKey }): JSX.Element {
   const { t, lang } = useT("user-panel");
   const status = userKeyStatus(apiKey);
@@ -58,11 +52,6 @@ function KeyStatusBadges({ apiKey }: { apiKey: UserKey }): JSX.Element {
   );
 }
 
-/**
- * The page heading: the key's name (or "API key"), its masked value and status beside it, the
- * page's one line under it and Refresh at the end. While the key loads the name is a bar; when
- * it failed to load (the card below says why) the heading is the plain "API key".
- */
 export function KeyHeading({
   apiKey,
   failed = false,
@@ -81,9 +70,6 @@ export function KeyHeading({
   }
   if (!apiKey) {
     return (
-      // PageHeader's frame (a 36 px title row over the description), with bars for the name,
-      // the masked key and the status that wrap as they do: the status takes a second line on
-      // a phone, so the cards below stay put when the key arrives.
       <PageHeaderLayout
         actions={refresh}
         busy
@@ -115,7 +101,6 @@ export function KeyHeading({
   );
 }
 
-/** Why the proxy refuses the key's requests, and what the admin must do about it. */
 const REFUSED_ALERT = {
   off: "alert.off",
   tokenLimit: "alert.tokenLimit",
@@ -123,11 +108,6 @@ const REFUSED_ALERT = {
   callLimit: "alert.callLimit",
 } as const satisfies Record<Exclude<UserKeyStatus, "active" | "expired">, string>;
 
-/**
- * What the page says first: a key that is off, expired or at a limit has every request refused;
- * a server that does not require API keys counts calls to its own address for no key, so they
- * are missing here.
- */
 export function KeyNotice({ apiKey }: { apiKey: UserKey }): JSX.Element | null {
   const { t, lang } = useT("user-panel");
   const status = userKeyStatus(apiKey);

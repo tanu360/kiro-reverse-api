@@ -67,8 +67,6 @@ describe("AccountActivityLine", () => {
     const view = renderWithProviders(<AccountActivityLine accountId="new" />);
     expect(view.container).toHaveTextContent(EMPTY);
     await waitFor(() => expect(view.container).not.toHaveTextContent(EMPTY));
-    // The line stays at its height (a no-break space) so the row does not jump, hidden from
-    // screen readers since it says nothing.
     const line = view.container.querySelector('[data-slot="account-activity"]');
     expect(line).toHaveAttribute("aria-hidden", "true");
     expect(line?.textContent).toBe("\u00a0");
@@ -113,7 +111,6 @@ describe("LiveActivityStrip", () => {
     expect(screen.getByText("Requests today")).toBeInTheDocument();
     expect(screen.getByText("42")).toBeInTheDocument();
     expect(screen.getByText("Requests per minute")).toBeInTheDocument();
-    // The pill is a button: its hint opens on tap and from the keyboard, not only on hover.
     expect(screen.getByRole("button", { name: /^At limit/ })).toBeInTheDocument();
   });
 
@@ -139,7 +136,6 @@ describe("LiveActivityStrip", () => {
         <LiveActivityStrip accountId="a" />
       </Card>,
     );
-    // The infinity sign, as an unlimited API key reads; the word is there for screen readers.
     const value = await screen.findByText(/^2 \/$/);
     expect(value).toHaveTextContent("2 / Unlimited");
     expect(value.querySelector('[data-slot="unlimited"]')).not.toBeNull();

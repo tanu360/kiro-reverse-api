@@ -61,10 +61,8 @@ describe("searchTerms and matchRanges", () => {
   });
 
   it("joins a mark typed apart to its letter", () => {
-    // Half-width katakana and a decomposed kana find the composed word.
     expect(matchRanges("サーバー", searchTerms("ｻｰﾊﾞｰ"))).toEqual([[0, 4]]);
     expect(matchRanges("ガ", searchTerms("ガ"))).toEqual([[0, 1]]);
-    // A decomposed accent is marked with its letter.
     expect(matchRanges("café", ["cafe"])).toEqual([[0, 5]]);
   });
 });
@@ -75,7 +73,6 @@ describe("searchSettings", () => {
   it("needs every word in the title, never in the description", () => {
     const allow = index.find((result) => result.title === "Allow overage") as SettingsResult;
     expect(matchesResult(allow, searchTerms("allow overage"))).toBe(true);
-    // "…after their credits run out." is the row's description.
     expect(matchesResult(allow, searchTerms("credits run"))).toBe(false);
     expect(matchesResult(allow, searchTerms("allow proxy"))).toBe(false);
     expect(matchesResult(allow, [])).toBe(false);

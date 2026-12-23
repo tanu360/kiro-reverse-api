@@ -29,7 +29,7 @@ vi.mock("@/lib/api/session", async (importOriginal) => {
 
 class FakeEventSource implements EventSourceLike {
   static instances: FakeEventSource[] = [];
-  readonly listeners = new Map<string, Array<(event: MessageEvent) => void>>();
+  readonly listeners = new Map<string, ((event: MessageEvent) => void)[]>();
   onerror: ((event: Event) => void) | null = null;
   onopen: ((event: Event) => void) | null = null;
   closed = false;
@@ -58,7 +58,6 @@ class FakeEventSource implements EventSourceLike {
 const createFake = (url: string) => new FakeEventSource(url);
 const latest = () => FakeEventSource.instances[FakeEventSource.instances.length - 1];
 
-/** Lets pending promises (the ticket request) settle without moving the clock. */
 async function flush(): Promise<void> {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
@@ -75,7 +74,6 @@ function Status() {
   return <output data-testid="status">{useAdminEventsStatus()}</output>;
 }
 
-/** One live observe query and one window marked liveRefresh: false. */
 function Observers(props: { live: () => Promise<string>; slow: () => Promise<string> }) {
   useQuery({ queryKey: queryKeys.observe.overview(), queryFn: props.live });
   useQuery({
@@ -304,7 +302,6 @@ describe("change events", () => {
 
   it("refetches the account list, duplicates, status and overview once for a burst of accounts_changed", async () => {
     const keys = await invalidatedAfterBurst("accounts_changed", 5);
-    // The overview's enabled / available counts follow the accounts, even with no traffic.
     expect(keys).toEqual([
       queryKeys.accounts.list(),
       queryKeys.accounts.duplicates(),
@@ -314,7 +311,6 @@ describe("change events", () => {
   });
 
   it("refetches API keys and the public link's status on api_keys_changed", async () => {
-    // The link's status says whether a key is enabled, for the Public link card's warning.
     expect(await invalidatedAfterBurst("api_keys_changed")).toEqual([
       queryKeys.apiKeys.all,
       queryKeys.settings.tunnel(),
@@ -322,7 +318,6 @@ describe("change events", () => {
   });
 
   it("refetches settings, the account list and the overview on settings_changed", async () => {
-    // allowOverUsage changes the accounts' statuses and the overview's available count.
     expect(await invalidatedAfterBurst("settings_changed")).toEqual([
       queryKeys.settings.all,
       queryKeys.accounts.list(),
@@ -336,7 +331,6 @@ describe("change events", () => {
       queryKeys.observe.all,
       queryKeys.requests.all,
       queryKeys.settings.logRetention(),
-      // The usage by key sits under the API keys' key.
       queryKeys.apiKeys.all,
       queryKeys.accounts.forecast(),
       queryKeys.accounts.cacheUsage(),

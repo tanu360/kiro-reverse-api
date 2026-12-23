@@ -1,16 +1,7 @@
 import { type JSX, type SVGProps, useId } from "react";
 
-/*
- * Programming-language marks for the Client setup language picker, inlined so the app never
- * hotlinks. Nominative use only: each names the language a snippet is written in. Each mark keeps
- * its own brand colours (curl excepted, see below); size them with `className` (they fill their
- * box, aspect kept).
- */
-
 type LogoProps = Omit<SVGProps<SVGSVGElement>, "children" | "viewBox">;
 
-/** curl. Source: Simple Icons `curl`, via Iconify `simple-icons:curl`; CC0. One colour: it fills with
- * `currentColor`, so it follows the text in both themes (the brand navy is lost on dark). */
 export function CurlLogo(props: LogoProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -22,9 +13,8 @@ export function CurlLogo(props: LogoProps): JSX.Element {
   );
 }
 
-/** Python. Source: SVG Logos `python`, via Iconify `logos:python`; CC0. */
 export function PythonLogo(props: LogoProps): JSX.Element {
-  // Gradient ids must be unique on the page; `useId` keeps two copies from sharing one.
+  // SVG gradient ids must be unique on the page.
   const id = `lang-${useId().replace(/:/g, "")}`;
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 256 255" {...props}>
@@ -50,7 +40,6 @@ export function PythonLogo(props: LogoProps): JSX.Element {
   );
 }
 
-/** Node.js. Source: SVG Logos `nodejs-icon`, via Iconify `logos:nodejs-icon`; CC0. */
 export function NodeLogo(props: LogoProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 256 289" {...props}>
@@ -62,8 +51,6 @@ export function NodeLogo(props: LogoProps): JSX.Element {
   );
 }
 
-/** Go (the gopher). Source: vscode-icons `file_type_go_gopher`, via Iconify
- * `vscode-icons:file-type-go-gopher`; MIT. The Go wordmark is too wide to read at 16 px. */
 export function GoLogo(props: LogoProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 32 32" {...props}>
@@ -156,7 +143,6 @@ export function GoLogo(props: LogoProps): JSX.Element {
   );
 }
 
-/** Java. Source: SVG Logos `java`, via Iconify `logos:java`; CC0. */
 export function JavaLogo(props: LogoProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 256 346" {...props}>
@@ -184,9 +170,8 @@ export function JavaLogo(props: LogoProps): JSX.Element {
   );
 }
 
-/** PHP. Source: SVG Logos `php`, via Iconify `logos:php`; CC0. */
 export function PhpLogo(props: LogoProps): JSX.Element {
-  // Gradient ids must be unique on the page; `useId` keeps two copies from sharing one.
+  // SVG gradient ids must be unique on the page.
   const id = `lang-${useId().replace(/:/g, "")}`;
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 256 135" {...props}>
@@ -218,7 +203,6 @@ export function PhpLogo(props: LogoProps): JSX.Element {
   );
 }
 
-/** C#. Source: Devicon `csharp` (original), via Iconify `devicon:csharp`; MIT. */
 export function CSharpLogo(props: LogoProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 128 128" {...props}>

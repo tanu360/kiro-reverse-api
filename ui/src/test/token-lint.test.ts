@@ -3,17 +3,6 @@ import { describe, expect, it } from "vitest";
 import { fields, isAstNode, isNode } from "./babel-ast";
 import allowlist from "./token-lint-allowlist.json";
 
-/*
- * Token lint: feature code and the shared layout/shared kits pass props and layout classes only.
- * Colour, radius, type size, tracking and stacking come from theme tokens and shared components
- * (ui/src/index.css, components/ui). This scans every string in those files (class lists live in
- * strings; comments are skipped) and fails on raw colours, arbitrary visual values, palette
- * classes, per-call touch sizing, ad hoc `sticky` and native `title` tooltips.
- *
- * Offenders that predate the lint are listed in token-lint-allowlist.json with a reason. An
- * entry that no longer matches anything fails too, so the list only shrinks.
- */
-
 const sources = import.meta.glob<string>(
   [
     "/src/features/**/*.{ts,tsx}",
@@ -23,7 +12,6 @@ const sources = import.meta.glob<string>(
   { eager: true, query: "?raw", import: "default" },
 );
 
-// Tests and dev-only fixtures, plus content art whose colours are the artwork itself.
 const SKIPPED = [
   /\.test\.tsx?$/,
   /^src\/features\/[^/]+\/mocks\.ts$/,
@@ -34,9 +22,6 @@ const SKIPPED = [
   /\/language-logos\.tsx$/,
 ];
 
-// Places that own a sticky layer by design: DataTable's pinned columns, the site header, the
-// app shell's scroll-edge fades (and the key holder's shell, which repeats both), the Settings
-// section nav and the Accounts batch toolbar.
 const STICKY_OWNERS = [
   /^src\/components\/shared\/data-table\.tsx$/,
   /^src\/components\/layout\/site-header\.tsx$/,
@@ -46,7 +31,6 @@ const STICKY_OWNERS = [
   /^src\/features\/accounts\/batch-bar\.tsx$/,
 ];
 
-// DataTable stacks its pinned cells and their edge shadow with z-[1] / z-[2].
 const Z_OWNERS = [/^src\/components\/shared\/data-table\.tsx$/];
 
 const PALETTE =
@@ -82,7 +66,6 @@ const RULES: readonly Rule[] = [
   },
 ];
 
-// SVG elements keep `title`-free markup by other means; their names are lowercase too.
 const SVG_ELEMENTS = new Set([
   "svg",
   "g",
@@ -115,7 +98,6 @@ interface Offence {
   match: string;
 }
 
-/** Every string in the file (literals and template parts), and native `title` attributes. */
 function lintSource(code: string, file: string): Offence[] {
   const ast = parse(code, { sourceType: "module", plugins: ["typescript", "jsx"] });
   const offences: Offence[] = [];

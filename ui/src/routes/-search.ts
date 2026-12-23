@@ -1,19 +1,10 @@
-// Search-param schemas for the file routes. The "-" prefix keeps this file out of the route
-// tree. Features import the types from here; this module must not import route files.
-
 import { defaultParseSearch } from "@tanstack/react-router";
 
-/** The Overview traffic range; `all` is every logged request, by day, week, month or year. */
 export type OverviewRange = "1h" | "6h" | "24h" | "all";
-/** range undefined = '1h' */
 interface OverviewSearch {
   range?: OverviewRange;
 }
 
-/**
- * The one status an account row shows, worst first (account-model.ts accountStatus). The list
- * filters on the same value, so a filter always matches the pill a row shows.
- */
 export const ACCOUNT_STATUSES = [
   "banned",
   "suspended",
@@ -26,15 +17,9 @@ export const ACCOUNT_STATUSES = [
 ] as const;
 export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
 
-/**
- * The `status` filter: one row status, or `attention` for every status that needs a look
- * (banned, suspended, no token, out of credits, at its credit limit, token expired). The status tabs set active,
- * attention or disabled; a single problem status (an old link, or the Issue select) still works.
- */
 const ACCOUNT_STATUS_FILTERS = [...ACCOUNT_STATUSES, "attention"] as const;
 export type AccountStatusFilter = (typeof ACCOUNT_STATUS_FILTERS)[number];
 
-/** Sortable Accounts columns; the ids match the table's column ids. */
 export const ACCOUNT_SORTS = [
   "account",
   "status",
@@ -49,13 +34,10 @@ export interface AccountsSearch {
   add?: true;
   q?: string;
   status?: AccountStatusFilter;
-  /** A plan tier (power, proMax, proPlus, pro, free) or an unknown raw subscription type. */
   plan?: string;
-  /** A canonical auth method (account-model.ts authKey). */
   auth?: string;
   region?: string;
   enabled?: "on" | "off";
-  /** A tag, matched ignoring case (account-metadata.ts hasTag). */
   tag?: string;
   sort?: AccountSort;
   order?: "asc" | "desc";
@@ -63,7 +45,6 @@ export interface AccountsSearch {
   pageSize?: 10 | 25 | 50 | 100;
 }
 
-/** Matches research RequestSort and the Requests table column ids. */
 export const REQUEST_SORTS = [
   "time",
   "status",
@@ -80,9 +61,7 @@ export interface RequestsSearch {
   page?: number;
   pageSize?: 10 | 25 | 50 | 100;
   search?: string;
-  /** `refused`: replies the model refused, whether logged as succeeded or not. */
   status?: "success" | "failed" | "refused";
-  /** Only the turns of one conversation (its id). */
   conversation?: string;
   sort?: RequestSort;
   order?: "asc" | "desc";
@@ -101,7 +80,7 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | und
     : undefined;
 }
 
-/** Non-empty text; numbers are accepted because the default search parser JSON-decodes them. */
+// Accept numbers: the default search parser JSON-decodes them.
 function text(value: unknown): string | undefined {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   return typeof value === "string" && value !== "" ? value : undefined;
@@ -112,10 +91,7 @@ function integer(value: unknown): number | undefined {
   return Number.isInteger(n) ? n : undefined;
 }
 
-// Every validator returns each key it owns, set to undefined when the raw value is invalid.
-// TanStack Router merges a route's validated search over its parent's search, and the root's
-// parent is the raw URL search. A key left out keeps its raw value (?range=7d), and the page
-// then reads a value that was never validated.
+// Return every key, even as undefined, or the raw invalid URL value leaks through the merge.
 
 export function validateOverviewSearch(input: Record<string, unknown>): OverviewSearch {
   return { range: oneOf(input.range, OVERVIEW_RANGES) };
@@ -135,7 +111,6 @@ function pageSize(value: unknown): RequestsSearch["pageSize"] {
 
 export function validateAccountsSearch(input: Record<string, unknown>): AccountsSearch {
   const add = input.add === true || input.add === 1 || input.add === "1" || input.add === "true";
-  // `status=enabled` was the old status segment; it is the Enabled filter now.
   const legacyEnabled = input.status === "enabled" ? "on" : undefined;
   return {
     add: add ? true : undefined,
@@ -153,7 +128,6 @@ export function validateAccountsSearch(input: Record<string, unknown>): Accounts
   };
 }
 
-/** A conversation id: a UUID-like run of letters, digits and dashes, at most 64 long. */
 function conversationId(value: unknown): string | undefined {
   const id = text(value);
   return id && /^[\w-]{1,64}$/.test(id) ? id : undefined;
@@ -171,7 +145,7 @@ export function validateRequestsSearch(input: Record<string, unknown>): Requests
   };
 }
 
-/** Same-origin app paths only: "/x" but never "//host" or "/\host" (open-redirect guard). */
+// Open-redirect guard: allow "/x" but never "//host" or "/\host".
 function isSafeRedirect(value: unknown): value is string {
   return (
     typeof value === "string" &&
@@ -185,11 +159,6 @@ export function validateLoginSearch(input: Record<string, unknown>): LoginSearch
   return { redirect: isSafeRedirect(input.redirect) ? input.redirect : undefined };
 }
 
-/**
- * Splits a `redirect` value such as "/requests?page=2" into a router target, because
- * navigate({ to }) and redirect({ to }) do not accept a query string. Undefined or unsafe
- * values go to Overview.
- */
 export function redirectTarget(redirect: string | undefined): {
   to: string;
   search: Record<string, string>;
@@ -200,9 +169,7 @@ export function redirectTarget(redirect: string | undefined): {
   const to = queryStart === -1 ? withoutHash : withoutHash.slice(0, queryStart);
   const search: Record<string, string> = {};
   if (queryStart !== -1) {
-    // The query is the router's own, which JSON-encodes a text that reads as a number
-    // (`?search=%22500%22`): its parser reads that back as "500", where URLSearchParams would
-    // keep the quotes. Every value goes on as text, which the routes' validators all accept.
+    // Use the router's parser: URLSearchParams would keep the quotes around numeric text.
     const parsed = defaultParseSearch(withoutHash.slice(queryStart));
     for (const [key, value] of Object.entries(parsed)) {
       search[key] = typeof value === "string" ? value : JSON.stringify(value);

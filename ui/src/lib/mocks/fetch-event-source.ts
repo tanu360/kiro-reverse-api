@@ -1,11 +1,4 @@
-/**
- * An EventSource over fetch, for the mock on a plain-http LAN or public IP (a phone opening the
- * dev server). That is not a secure context, so there is no service worker: MSW intercepts fetch
- * and XHR in the page instead, but not EventSource, and the events stream would reach the dev
- * server (503) and the app would show Offline. Only browser.ts installs it, in that case only.
- * It covers what the app uses (admin-events.tsx): open, error, named events, close. No
- * automatic reconnect: the app closes the source on error and opens a new one with a new ticket.
- */
+// Plain HTTP on an IP has no service worker, and MSW cannot intercept native EventSource.
 const BLANK_LINE = /\r?\n\r?\n/;
 
 export class FetchEventSource extends EventTarget {
@@ -48,7 +41,6 @@ export class FetchEventSource extends EventTarget {
         const { value, done } = await reader.read();
         if (done) break;
         buffer += value;
-        // Events end at a blank line.
         for (let gap = BLANK_LINE.exec(buffer); gap; gap = BLANK_LINE.exec(buffer)) {
           this.dispatchBlock(buffer.slice(0, gap.index));
           buffer = buffer.slice(gap.index + gap[0].length);

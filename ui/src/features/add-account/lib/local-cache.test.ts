@@ -35,7 +35,6 @@ function jwt(claims: Record<string, unknown>): string {
 
 describe("jwtClaims", () => {
   it("decodes a base64url payload that needs padding", () => {
-    // 'ab?' encodes to base64 with '/' and needs one '=' of padding.
     expect(jwtClaims(jwt({ aud: CLIENT_ID, n: "ab?" }))).toEqual({ aud: CLIENT_ID, n: "ab?" });
   });
 

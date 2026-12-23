@@ -8,10 +8,6 @@ import { mockServer } from "@/lib/mocks/node";
 import { queryClient } from "@/lib/query-client";
 import { renderApp } from "@/test/render";
 
-// The panel against answers at the edges: huge and tiny numbers, long and odd text, empty and
-// partial data, each endpoint failing alone, and the session ending in another tab. Every
-// /user/api answer is a fixture here, so the mock's own keys never matter.
-
 const TOKEN = "t".repeat(64);
 const NOW = Math.floor(Date.now() / 1000);
 
@@ -56,7 +52,6 @@ function totals(patch: Body = {}): Body {
   };
 }
 
-/** A 24-hour range; `entry` null sends `keys: []` (a range without this key's traffic). */
 function usageBody(entry: Body | null = totals(), sum: Body = entry ?? totals()): Body {
   const buckets = Array.from({ length: 24 }, (_, index) => NOW - (23 - index) * 3600);
   return {
@@ -107,7 +102,6 @@ function reply(answer: Answer): Resolver {
   return typeof answer === "function" ? answer : () => HttpResponse.json(answer);
 }
 
-/** Answers every panel route; each one a body or a resolver. Records the tokens it was sent. */
 function serve(
   answers: { key?: Answer; usage?: Answer; breakdown?: Answer; requests?: Answer } = {},
 ): string[] {
@@ -139,7 +133,6 @@ function region(name: string): HTMLElement {
   return screen.getByRole("region", { name });
 }
 
-/** The table's body rows once the requests have loaded. */
 async function tableRows(): Promise<HTMLElement[]> {
   const table = await screen.findByRole("table", { name: "Recent requests" });
   await waitFor(() => expect(within(table).getAllByRole("row").length).toBeGreaterThan(1));
@@ -158,7 +151,6 @@ describe("data at the edges", () => {
     await renderPanel(name);
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading).toHaveTextContent(name);
-    // A name with no break in it wraps anywhere instead of pushing the page sideways.
     expect(heading).toHaveClass("wrap-anywhere");
   });
 
@@ -204,7 +196,6 @@ describe("data at the edges", () => {
     expect(within(usage).getByText("Limit reached · 100%")).toBeInTheDocument();
     expect(within(usage).getByText("15 of 10")).toBeInTheDocument();
     expect(within(usage).getByText("Limit reached · 150%")).toBeInTheDocument();
-    // The overrun meter (calls, under Requests) stops at full instead of drawing past its track.
     const meters = within(usage).getAllByRole("meter");
     expect(meters).toHaveLength(2);
     expect(meters[0]).toHaveAttribute("aria-valuenow", "10");
@@ -230,7 +221,6 @@ describe("data at the edges", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual(models);
-    // A long ID is cut to the strip, with the whole of it as a tooltip.
     expect(within(list).getByText(long)).toHaveClass("truncate");
     const code = region("Client setup").querySelector("pre")?.textContent ?? "";
     expect(code).toContain(`"model": "${long}"`);
@@ -287,23 +277,17 @@ describe("data at the edges", () => {
     serve({ requests: () => HttpResponse.json({ ...requestsBody(rows), pageSize: 25 }) });
     await renderPanel();
     const body = await tableRows();
-    const cells = (index: number) => within(body[index] as HTMLElement);
-    // As on Requests, the duration sits in its own column and, for a narrower card, under the
-    // credits: two copies. The caller (here the endpoint's API) rides under the model.
+    const cells = (index: number) => within(body[index]);
     expect(cells(0).getAllByText("0ms")).toHaveLength(2);
     expect(cells(1).getAllByText("999ms")).toHaveLength(2);
     expect(cells(1).getByText("OpenAI API")).toBeInTheDocument();
     expect(cells(2).getAllByText("59.9s")).toHaveLength(2);
     expect(cells(2).getByText("OpenAI Responses")).toBeInTheDocument();
     expect(cells(3).getAllByText("2h")).toHaveLength(2);
-    // An endpoint this UI does not know shows nothing rather than a raw value.
     expect(cells(3).queryByText("grpc")).not.toBeInTheDocument();
-    // No model and no endpoint (a row logged before either was): dashes, no "0ms".
     expect(cells(4).getAllByText("—").length).toBeGreaterThanOrEqual(2);
     errorTypes.forEach(([, label], index) => {
       expect(cells(5 + index).getByText(`Failed ${400 + index}`)).toHaveClass("sr-only");
-      // Under the time for a narrower card, and in the Error column's pill with the status, as
-      // on the admin's table: there is no HTTP column.
       expect(cells(5 + index).getByText(label)).toBeInTheDocument();
       expect(cells(5 + index).getByText(`${label} · ${400 + index}`)).toBeInTheDocument();
       expect(body[5 + index].querySelector("[data-slot=http-status]")).toBeNull();
@@ -396,7 +380,6 @@ describe("empty and partial data", () => {
     await renderPanel();
     const card = await screen.findByRole("region", { name: "Usage by model" });
     const table = await within(card).findByRole("table", { name: "Models" });
-    // Ranked by requests, not credits: m-a used the most credits but sent only two requests.
     const names = within(table)
       .getAllByRole("row")
       .slice(1)
@@ -435,7 +418,6 @@ describe("empty and partial data", () => {
 
   it("offers the first page when a page past the end comes back empty", async () => {
     const all = Array.from({ length: 23 }, (_, index) => row({ requestId: `req_${index}` }));
-    // The log is pruned after page 1 loads: page 2 is past the end by the time it is asked for.
     serve({
       requests: (request) => {
         const url = new URL(request.url);
@@ -455,8 +437,6 @@ describe("empty and partial data", () => {
   });
 
   it("pages only as deep as the server reads, and says so", async () => {
-    // The server reads at most 10,000 of the key's rows (proxy/user_api.go maxUserRequestsRows)
-    // and answers a deeper page with the last one within them; its total is uncapped.
     const rows = Array.from({ length: 10 }, (_, index) => row({ requestId: `req_${index}` }));
     serve({ requests: requestsBody(rows, 25_000) });
     await renderPanel();
@@ -494,8 +474,6 @@ describe("empty and partial data", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/^This key expired on /);
   });
 
-  // The proxy turns a key off at its token or credit limit (config/apikeys.go) and answers 429
-  // at its call limit with the key still on (proxy/auth.go).
   it.each([
     [
       "token",
@@ -538,13 +516,11 @@ describe("empty and partial data", () => {
     });
     const { user } = await renderPanel();
     const refresh = screen.getByRole("button", { name: "Refresh" });
-    // The first load shows its skeletons; Refresh does not spin over them as well.
     const kpis = document.querySelector("[data-slot=usage-kpis]") as HTMLElement;
     expect(kpis).toHaveAttribute("aria-busy", "true");
     expect(refresh).not.toHaveAttribute("aria-busy");
     await waitFor(() => expect(kpis).not.toHaveAttribute("aria-busy"));
     expect(refresh).not.toHaveAttribute("aria-disabled");
-    // The key answers first; the page must still hear when the usage settles after it.
     await user.click(refresh);
     await waitFor(() => expect(refresh).toHaveAttribute("aria-busy", "true"));
     await waitFor(() => expect(refresh).not.toHaveAttribute("aria-busy"));
@@ -585,15 +561,12 @@ describe("one request failing", () => {
       const alert = (await screen.findByText(title)).closest("[role=alert]") as HTMLElement;
       expect(alert).not.toBeNull();
       if (route === "key") {
-        // No bars left loading over the failure: the heading is the plain title.
         expect(screen.getByRole("heading", { level: 1, name: "API key" })).toBeInTheDocument();
         expect(document.querySelector("[aria-busy=true]")).toBeNull();
       } else {
-        // The rest of the page still loads.
         expect(await screen.findByRole("heading", { level: 1, name: "edge" })).toBeInTheDocument();
       }
       if (route === "usage") {
-        // The four cards say they did not load instead of staying loading bars.
         expect(within(region("Usage")).getAllByText("Not loaded")).toHaveLength(4);
       }
       fail = false;
@@ -602,7 +575,6 @@ describe("one request failing", () => {
     },
   );
 
-  // Only the usage queries have a per-key budget (proxy/user_api.go).
   const busyCases = [
     ["usage", "Could not load key usage"],
     ["breakdown", "Could not load the breakdown"],
@@ -642,7 +614,6 @@ describe("one request failing", () => {
     await renderApp("/user", { authed: false });
     const busyHeader = document.querySelector("[aria-busy=true]");
     expect(busyHeader).not.toBeNull();
-    // The usage cards and the key facts keep their places, as bars.
     expect(within(region("Usage")).getAllByText(/^(Requests|Failed|Credits|Tokens)$/)).toHaveLength(
       4,
     );
@@ -685,7 +656,6 @@ describe("the session in another tab", () => {
     setUserToken(TOKEN, true);
     const { router } = await renderApp("/user", { authed: false });
     await screen.findByRole("heading", { level: 1, name: "edge" });
-    // The other tab removes the shared token; this tab only hears the storage event.
     localStorage.removeItem(USER_TOKEN_KEY);
     act(() => storageEvent(TOKEN, null));
     await waitFor(() => expect(router.state.location.pathname).toBe("/user/login"));
@@ -696,7 +666,6 @@ describe("the session in another tab", () => {
   it("loads the other key when another tab signs in with it", async () => {
     const tokens = serve();
     setUserToken(TOKEN, true);
-    // The app's own client: a session change drops the panel's queries from it (user-panel.ts).
     await renderApp("/user", { authed: false, queryClient });
     await screen.findByRole("heading", { level: 1, name: "edge" });
     const other = "o".repeat(64);
@@ -719,7 +688,6 @@ describe("the session in another tab", () => {
   });
 });
 
-/** A focused control's name: its aria-label, else its text. */
 function accessibleName(element: Element | null): string {
   return element?.getAttribute("aria-label") || element?.textContent?.trim() || "";
 }
@@ -741,7 +709,6 @@ describe("keyboard and screen readers", () => {
     expect(screen.getByRole("link", { name: "Skip to content" })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("link", { name: "Kiro Proxy" })).toHaveFocus();
-    // The language and theme menus, then Sign out, then the page's Refresh.
     const order: string[] = [];
     for (let step = 0; step < 4; step += 1) {
       await user.tab();

@@ -2,7 +2,6 @@ import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderApp } from "@/test/render";
 
-/** A page's row in the sidebar: the link that owns its tree of views or sub-pages. */
 function treeRow(name: string): HTMLElement {
   const row = screen
     .getAllByRole("link", { name })

@@ -28,38 +28,26 @@ import { LazySparkline, TrendPlaceholder } from "./lazy-sparkline";
 const requests: CellValue = (cell) => cell.reqs;
 const failures: CellValue = (cell) => cell.failures;
 
-/** The requests sparkline: 2-minute buckets over the last hour (30 points). */
 const SPARK_BUCKET_MIN = 2;
-/** The failed pills: 4-minute buckets over the last hour (15 pills). */
 const PILL_BUCKET_MIN = 4;
 const SPARK_HEIGHT = 52;
 
-/** The row of KPI cards: one column, two from 48rem of main, four from 64rem. */
 export const KPI_GRID_CLASS =
   "grid min-w-0 grid-cols-1 gap-4 @3xl/main:grid-cols-2 @5xl/main:grid-cols-4";
-
-// ---------------------------------------------------------------------------
-// Building blocks
-// ---------------------------------------------------------------------------
 
 export interface Part {
   key: string;
   label: string;
-  /** Formatted value shown in the legend. */
   shown: string;
-  /** Share of the bar. */
   value: number;
-  /** Background class for the bar segment and the legend dot (a theme token). */
   tone: string;
 }
 
-/** A row of rounded segments, each as wide as its share; an empty pool is one grey track. */
 export function SegmentBar({
   parts,
   className,
 }: {
   parts: readonly Part[];
-  /** Layout only; the bar sits 14 px under the figures by default. */
   className?: string;
 }): JSX.Element {
   const visible = parts.filter((part) => part.value > 0);
@@ -76,7 +64,6 @@ export function SegmentBar({
           <span
             className={cn("min-w-1.5 rounded-full", part.tone)}
             key={part.key}
-            // A share is data, so it stays an inline style.
             style={{ flexGrow: part.value, flexBasis: 0 }}
           />
         ))
@@ -85,12 +72,10 @@ export function SegmentBar({
   );
 }
 
-/** The bar's key: a dot, the label and the value, two to a row. */
 function PartLegend({ parts }: { parts: readonly Part[] }): JSX.Element {
   return (
     <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-meta" data-slot="kpi-legend">
       {parts.map((part) => (
-        // 6 px between dot, label and value, so a label like "Outside" fits a 238 px card.
         <div className="flex min-w-0 items-center gap-1.5" key={part.key}>
           <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", part.tone)} />
           <dt className="min-w-0 truncate text-muted-foreground">{part.label}</dt>
@@ -101,11 +86,6 @@ function PartLegend({ parts }: { parts: readonly Part[] }): JSX.Element {
   );
 }
 
-/**
- * "+107.1%" in green or red (by which way is good) inside a muted comparison. `template` holds
- * the comparison with a {delta} placeholder, so each language puts the change where it reads
- * naturally ("+107.1% vs last hour", "较上一小时 +107.1%").
- */
 export function Delta({
   value,
   goodWhen,
@@ -139,19 +119,13 @@ export function Delta({
   );
 }
 
-/**
- * Pills over the last hour, tallest for the bucket with the most failures; the newest is solid.
- * Nothing failed draws the empty grey track the other cards' trends draw, `emptyLabel` over it.
- */
 export function FailurePills({
   values,
   className,
   emptyLabel,
 }: {
   values: readonly number[];
-  /** Layout only. */
   className?: string;
-  /** Over the empty track when nothing failed (the key holder's "No traffic"). */
   emptyLabel?: ReactNode;
 }): JSX.Element {
   if (values.every((value) => value === 0)) return <KpiTrendFloor label={emptyLabel} />;
@@ -168,7 +142,6 @@ export function FailurePills({
         return (
           <span
             className="relative flex-1 overflow-hidden rounded-full bg-error-surface"
-            // Buckets have no id; their position in the hour is their identity.
             // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length, position-keyed buckets
             key={index}
           >
@@ -186,10 +159,6 @@ export function FailurePills({
   );
 }
 
-/**
- * A trend that stayed at zero: the empty grey track of the cards' bars (SegmentBar) on the floor
- * of the trend's slot, `label` over it.
- */
 function KpiTrendFloor({ label }: { label?: ReactNode }): JSX.Element {
   return (
     <div
@@ -208,21 +177,13 @@ function KpiTrendFloor({ label }: { label?: ReactNode }): JSX.Element {
   );
 }
 
-/**
- * A KPI card's trend: the stat tiles' area sparkline, from zero, under the figures. A measure
- * that stayed at zero draws the empty grey track instead, so no series colour reads as traffic;
- * `emptyLabel` is written over it.
- */
 export function KpiSparkline({
   data,
   color,
   emptyLabel,
 }: {
-  /** Oldest first. */
   data: readonly { value: number }[];
-  /** The area's colour (default the series purple). */
   color?: string;
-  /** Over the empty track when every point is zero (the key holder's "No traffic"). */
   emptyLabel?: ReactNode;
 }): JSX.Element {
   const animate = !usePrefersReducedMotion();
@@ -234,14 +195,8 @@ export function KpiSparkline({
   );
 }
 
-/** A KPI card's footer: a link to the page behind the number, or any content of its own. */
 type KpiFooter = { link: LinkProps; linkLabel: string; footer?: never } | { footer: ReactNode };
 
-/**
- * One KPI card: icon and label with its period on the right, the figure, a muted line (often a
- * delta), a visual, and a footer: a link to the page behind the number, or `footer` (a
- * CardFooter) in its place.
- */
 export function KpiCard({
   icon,
   label,
@@ -298,7 +253,6 @@ export function KpiCard({
             className="flex min-w-0 flex-1 items-center justify-between gap-2 p-4 outline-none transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:underline"
           >
             <span className="min-w-0 truncate">{footer.linkLabel}</span>
-            {/* Pulled 2 px to the end: the arrow sits well inside its box. */}
             <HugeiconsIcon
               aria-hidden="true"
               className="-me-0.5 size-4 shrink-0"
@@ -313,13 +267,8 @@ export function KpiCard({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Data
-// ---------------------------------------------------------------------------
-
 type HealthKey = "available" | "attention" | "banned" | "disabled";
 
-/** Accounts per health group: banned and suspended apart from the other problems. */
 function healthCounts(
   accounts: readonly Account[],
   nowSec: number,
@@ -336,7 +285,6 @@ function healthCounts(
   return counts;
 }
 
-/** The current hour's cells (offsets 0-59) as oldest-first buckets. */
 function hourBuckets(
   cells: readonly HeatmapCell[],
   nowUnix: number,
@@ -351,19 +299,9 @@ function bannedToday(count: number, t: TFunction): ReactNode {
   return <span className="text-destructive-foreground">{t("kpi.bannedToday", { count })}</span>;
 }
 
-// ---------------------------------------------------------------------------
-// The row
-// ---------------------------------------------------------------------------
-
-/**
- * The Overview's four KPI cards: account health now, plan credits this month, and requests and
- * failures over the last hour against the hour before. Each card links to the page behind its
- * number. A /status failure shows dashes; the page banner carries the error and its Retry.
- */
 export function KpiCards(): JSX.Element {
   const { t, lang } = useT("overview");
   const status = useQuery(statusQuery());
-  // The two-hour global heatmap the traffic card's 1 h view reads too (same key).
   const heatmap = useQuery(heatmapQuery(HOUR_PAIR_WINDOW, { scope: "global" }));
   const live = useQuery(observeOverviewQuery());
   const accounts = useQuery(accountsQuery());
@@ -389,13 +327,11 @@ export function KpiCards(): JSX.Element {
     };
   }, [cells, nowUnix]);
 
-  // Left as a template: Delta fills its {delta} with the coloured change.
   const vsLastHour = t("stats.vsLastHour");
   const statusLoading = !s && !status.isError;
   const hourLoading = !hour && !heatmap.isError;
 
-  // 1. Accounts: the list's health groups. Not /status `available`: the pool's count leaves out
-  // cooling accounts and keeps expired tokens, so it would disagree with the bar under it.
+  // Not /status `available`: it skips cooling accounts and keeps expired tokens.
   const total = accounts.data?.length;
   const available = health?.available;
   const healthParts: Part[] = health
@@ -431,7 +367,6 @@ export function KpiCards(): JSX.Element {
       ]
     : [];
 
-  // 2. Plan credits: proxy and outside-proxy use against the summed plan limits.
   const used = s?.accountCreditsUsed ?? 0;
   const limit = s?.accountCreditsLimit ?? 0;
   const proxy = s?.accountCreditsProxy ?? 0;
@@ -468,7 +403,6 @@ export function KpiCards(): JSX.Element {
     tone: "bg-success",
   };
 
-  // 3 and 4. The last hour against the one before.
   const current = hour?.requests.current ?? 0;
   const failed = hour?.failures.current ?? 0;
 
@@ -507,7 +441,6 @@ export function KpiCards(): JSX.Element {
         linkLabel={t("kpi.viewAccounts")}
         loading={statusLoading}
         period={t("kpi.thisMonth")}
-        // The Accounts meters' amounts: one decimal at most, so a whole limit has no ".0".
         sub={
           s && limit > 0
             ? `${formatCreditAmount(used, lang)} / ${formatCreditAmount(limit, lang)}`

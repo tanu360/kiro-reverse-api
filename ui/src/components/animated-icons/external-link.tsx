@@ -11,7 +11,6 @@ interface ExternalLinkIconHandle {
 
 type ExternalLinkIconProps = AnimatedIconProps;
 
-// the arrow loads inside the frame, breaks free, and pulls the window after it
 const arrowVariants: Variants = {
   normal: { transform: "translate(0px, 0px)" },
   animate: {

@@ -16,44 +16,22 @@ import {
 import { usePieHover, usePieStable } from "./pie-context";
 
 interface PieCenterProps {
-  /** Label shown below the value when not hovering. Default: "Total" in the UI language */
   defaultLabel?: string;
-  /** Format options for NumberFlow. Default: standard notation */
   formatOptions?: ChartStatFlowFormat;
-  /**
-   * Custom render function for complete control over center content.
-   * Called both at rest and while a slice is hovered: at rest `value` is the
-   * total, `label` is `defaultLabel`, `isHovered` is false and `data` has no
-   * `color`/`fill`. Branch on `isHovered` to style the two states.
-   */
   children?: (props: {
     value: number;
     label: string;
     isHovered: boolean;
     data: { label: string; value: number; color?: string; fill?: string };
   }) => ReactNode;
-  /** Additional class name for the container */
   className?: string;
-  /** Class name for the value text. Scales with center size via container queries. */
   valueClassName?: string;
-  /** Class name for the label text. Scales with center size via container queries. */
   labelClassName?: string;
-  /** Prefix to show before the number (e.g., "$") */
   prefix?: string;
-  /** Suffix to show after the number (e.g., "%") */
   suffix?: string;
 }
 
-/**
- * PieCenter displays content in the center of a donut/pie chart.
- *
- * This component renders as pure HTML (not inside SVG foreignObject) to avoid
- * Safari's WebKit bug #23113 where HTML content with CSS transforms/opacity
- * inside foreignObject renders at incorrect positions.
- *
- * The parent PieChart uses CSS Grid stacking to overlay this HTML content
- * on top of the SVG slices.
- */
+// HTML, not foreignObject: WebKit bug 23113 misplaces transformed content inside it.
 export function PieCenter({
   defaultLabel: labelProp,
   formatOptions = defaultChartStatFlowFormat,
@@ -74,16 +52,12 @@ export function PieCenter({
   const displayValue = hoveredData ? hoveredData.value : totalValue;
   const displayLabel = hoveredData ? hoveredData.label : defaultLabel;
 
-  // Calculate center area size based on inner radius
-  // Leave some padding so text doesn't touch the inner edge
   const centerSize = innerRadius * 2 - 16;
 
-  // Don't render if there's no inner radius (solid pie, not donut)
   if (innerRadius <= 0) {
     return null;
   }
 
-  // If custom render function is provided, use it
   if (children) {
     return (
       <div
@@ -100,8 +74,6 @@ export function PieCenter({
     );
   }
 
-  // Default center content with NumberFlow animations
-  // Now renders as pure HTML, avoiding Safari's foreignObject bugs
   return (
     <div
       className={cn(

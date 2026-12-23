@@ -29,11 +29,6 @@ import { useReloginFlow } from "../relogin";
 
 type Stage = "idle" | "kiro" | "microsoft" | "profile";
 
-/**
- * Microsoft Entra ID sign-in: the Kiro portal leg, the Microsoft leg, then a Kiro profile
- * choice when the account has several. The server keeps the login; the dialog cancels it on
- * every exit, and a response that lands after an exit is dropped and its session canceled.
- */
 export function MicrosoftFlow(): JSX.Element {
   const { t } = useT("add-account");
   const { sessions } = useFlow();
@@ -47,13 +42,12 @@ export function MicrosoftFlow(): JSX.Element {
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [failure, setFailure] = useState<FlowFailure | null>(null);
   const [busy, setBusy] = useState(false);
-  // The state update lands a render later; the ref blocks a second submit right away.
+  // The state update lands a render later; the ref blocks a double submit.
   const busyRef = useRef(false);
   useReportBusy(busy);
   const focusAfter = useFocusAfter(busy);
   const callbackRef = useRef<HTMLInputElement>(null);
   const profilesRef = useRef<HTMLDivElement>(null);
-  // The checked profile, or the first one; Base UI radios are focusable role="radio" elements.
   const focusProfile = () =>
     profilesRef.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ??
     profilesRef.current?.querySelector<HTMLElement>('[role="radio"]');
@@ -83,9 +77,7 @@ export function MicrosoftFlow(): JSX.Element {
     } catch (error) {
       if (!sessions.isCurrent(generation)) return;
       if (await relogin.resolveMismatch(error, setFailure)) {
-        // Closed or finished meanwhile: the sessions may already be a new login's.
         if (!sessions.isCurrent(generation)) return;
-        // The server finished this login; a new attempt starts from the first step.
         sessions.cancelMicrosoft();
         setStage("idle");
         setAuthorizeUrl("");
@@ -101,11 +93,8 @@ export function MicrosoftFlow(): JSX.Element {
   };
 
   const done = (res: MicrosoftSelectProfileResponse) => {
-    // The server closed the login when it saved the account; there is nothing to cancel.
     sessions.microsoftSessionId = "";
     sessions.microsoftSelectionId = "";
-    // A Kiro profile not found yet (with the upstream reason) can mean the account does not
-    // work, so the dialog stays open on it.
     const detail = { detail: res.warningDetail };
     const warning = res.warning
       ? (serverCodeMessage(res.warningCode, detail, t) ?? res.warning)
@@ -189,11 +178,9 @@ export function MicrosoftFlow(): JSX.Element {
         ? t("microsoft.selectProfile")
         : t("completeSignIn");
 
-  // The paste step of the leg in progress: its sign-in link, what to expect, then the field.
   const pasteStep = (
     <>
       <UrlBox label={t("iam.loginUrl")} url={authorizeUrl} />
-      {/* A step note, not the field hint: it stays in view while the field shows an error. */}
       <FlowNote>
         {fillNodes(t("microsoft.callbackInstructions"), {
           url: <Code>http://localhost:3128</Code>,
@@ -227,7 +214,6 @@ export function MicrosoftFlow(): JSX.Element {
         ref={profilesRef}
         value={selectedArn}
       >
-        {/* Each card is a FieldItem, so its radio keeps the card's own id inside the Field. */}
         {profiles.map((profile) => (
           <FieldItem key={profile.arn}>
             <ChoiceCard
@@ -245,8 +231,6 @@ export function MicrosoftFlow(): JSX.Element {
       <FieldError match={Boolean(fieldError)}>{fieldError}</FieldError>
     </Field>
   );
-  // Two browser sign-ins, each followed by a paste, then a profile choice when there are several.
-  // Before the first request every step is still to come, and the first says what each paste is.
   const order = ["kiro", "microsoft", "profile"] as const;
   const at = stage === "idle" ? -1 : order.indexOf(stage);
   const stateOf = (index: number): FlowStepItem["state"] =>
@@ -278,7 +262,6 @@ export function MicrosoftFlow(): JSX.Element {
   ];
 
   return (
-    // tabIndex -1: a step change focuses the form itself on touch screens (see stepFocus).
     <form
       className="flex flex-col gap-4 outline-none"
       id={formId}

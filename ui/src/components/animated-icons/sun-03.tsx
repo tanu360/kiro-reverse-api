@@ -11,8 +11,6 @@ interface Sun03IconHandle {
 
 type Sun03IconProps = AnimatedIconProps;
 
-// a bright solar breath: the core gathers energy, the rays burst outward,
-// and both settle into a gentle living shimmer instead of a slow wobble
 const coreVariants: Variants = {
   normal: { transform: "scale(1)", transition: { duration: 0.2, ease: "easeOut" } },
   animate: {

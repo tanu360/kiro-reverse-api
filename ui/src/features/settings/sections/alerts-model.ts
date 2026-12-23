@@ -5,24 +5,17 @@ import type {
   AlertsConfig,
 } from "@/lib/api/alerts";
 
-/** The server's rules for a threshold list (config.ValidateAlertThresholds). */
 const MAX_THRESHOLDS = 10;
 export const COOLDOWN_MIN = 1;
 export const COOLDOWN_MAX = 1440;
 export const MAX_CHANNELS = 20;
 export const NAME_MAX = 64;
-/** The server's caps on a channel's fields (proxy/alerts_api.go), in UTF-8 bytes. */
 export const URL_MAX = 2048;
 export const SECRET_MAX = 256;
 export const CHAT_ID_MAX = 64;
 
 type ThresholdParse = { ok: true; values: number[] } | { ok: false };
 
-/**
- * "80, 90 100" → [80, 90, 100]: 1 to 10 whole percentages from 1 to 100, strictly ascending,
- * separated by commas or spaces. Not sorted for the user: an out-of-order list is rejected, as
- * the server rejects it.
- */
 export function parseThresholds(text: string): ThresholdParse {
   const parts = text
     .trim()
@@ -46,15 +39,10 @@ export function formatThresholds(values: readonly number[]): string {
   return values.join(", ");
 }
 
-/**
- * What a thresholds field keeps as it is typed or pasted: digits and the separators and "%" that
- * parseThresholds reads. A letter never reaches the field.
- */
 export function keepThresholdChars(text: string): string {
   return text.replace(/[^\d\s,，、;%]/g, "");
 }
 
-/** The rule fields the card edits; the thresholds as typed. */
 export interface RulesForm {
   accountUsage: boolean;
   poolUsage: boolean;
@@ -64,20 +52,11 @@ export interface RulesForm {
   poolThresholds: string;
   poolCooldownMinutes: number | null;
   dailySummary: boolean;
-  /** Minutes after midnight UTC, as the server stores it. */
   dailySummaryMinute: number;
 }
 
-/** The server's default send time: 09:00 UTC. */
 const DEFAULT_SUMMARY_MINUTE = 9 * 60;
 
-/**
- * The send times the summary offers: each whole hour of the viewer's day, as minutes after
- * midnight UTC (a zone at a half hour off UTC gets 03:30 and so on). The stored time stays in
- * the list even when it is not one of them (set through the API, or from another time zone).
- * Sorted by local time. `day` is the day the offsets are taken on (today), so daylight saving
- * applies as it does now.
- */
 export function summaryTimeOptions(stored: number, day: Date = new Date()): number[] {
   const minutes = new Set<number>();
   for (let hour = 0; hour < 24; hour++) {
@@ -92,14 +71,12 @@ export function summaryTimeOptions(stored: number, day: Date = new Date()): numb
   return [...minutes].sort((a, b) => localMinute(a) - localMinute(b));
 }
 
-/** A UTC minute of the day as a Date on `day`, for formatting in the viewer's zone. */
 export function summaryTimeDate(utcMinute: number, day: Date = new Date()): Date {
   return new Date(
     Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 0, utcMinute, 0),
   );
 }
 
-/** "07:00" for a UTC minute of the day. */
 export function formatUtcMinute(utcMinute: number): string {
   const h = Math.floor(utcMinute / 60);
   const m = utcMinute % 60;
@@ -128,10 +105,6 @@ function validCooldown(value: number | null): value is number {
   );
 }
 
-/**
- * Whether a field's rules are on (proxy/alerts.go evaluate): the thresholds serve their own
- * rule, and the cooldown spaces both pool alerts, pool usage and no account available.
- */
 export function rulesFieldInUse(form: RulesForm, field: RulesField): boolean {
   switch (field) {
     case "accountThresholds":
@@ -150,17 +123,12 @@ function validRulesField(form: RulesForm, field: RulesField): boolean {
 
 const RULES_FIELDS: RulesField[] = ["accountThresholds", "poolThresholds", "poolCooldownMinutes"];
 
-/**
- * The fields that fail the server's rules, in form order. A field whose rules are off is not
- * checked: nothing reads it, and its field is off too, so it cannot be fixed.
- */
 export function invalidRulesFields(form: RulesForm): RulesField[] {
   return RULES_FIELDS.filter(
     (field) => rulesFieldInUse(form, field) && !validRulesField(form, field),
   );
 }
 
-/** The form with the saved value of each field its rules ignore and that holds an invalid value. */
 export function withSavedUnusedFields(form: RulesForm, saved: RulesForm): RulesForm {
   const out = { ...form };
   for (const field of RULES_FIELDS) {
@@ -171,10 +139,6 @@ export function withSavedUnusedFields(form: RulesForm, saved: RulesForm): RulesF
   return out;
 }
 
-/**
- * A channel being added or edited. Secrets start blank: the server never sends them.
- * `clearSecret` removes the saved signing secret, which a blank `secret` would keep.
- */
 export interface ChannelDraft {
   id?: string;
   type: AlertChannelType;
@@ -229,15 +193,13 @@ export type ChannelErrors = Partial<Record<ChannelField, ChannelProblem>>;
 const TELEGRAM_TOKEN = /^\d+:[A-Za-z0-9_-]+$/;
 const WHITESPACE = /[ \t\r\n]/;
 
-/** The server counts these caps in UTF-8 bytes, not characters. */
+// The server counts these caps in UTF-8 bytes, not characters.
 function byteLength(value: string): number {
   return new TextEncoder().encode(value).length;
 }
 
-/** The path every Feishu and Lark custom bot webhook starts with (proxy/alerts_api.go). */
 const LARK_HOOK_PATH = "/open-apis/bot/v2/hook/";
 
-/** https and a token after LARK_HOOK_PATH; any host, as Feishu, Lark and private deployments differ. */
 function isLarkUrl(value: string): boolean {
   try {
     const url = new URL(value);
@@ -249,7 +211,6 @@ function isLarkUrl(value: string): boolean {
   }
 }
 
-/** Whether a type has a signing secret field: optional for a webhook, required for Lark. */
 export function hasSigningSecret(type: AlertChannelType): boolean {
   return type === "webhook" || type === "lark";
 }
@@ -263,10 +224,6 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-/**
- * What stops a draft from saving. `saved` is the channel being edited: a blank secret is fine
- * while the saved channel has one of the same type, since the server keeps it.
- */
 export function validateChannelDraft(draft: ChannelDraft, saved?: AlertChannel): ChannelErrors {
   const errors: ChannelErrors = {};
   const sameType = saved !== undefined && saved.type === draft.type;
@@ -298,7 +255,6 @@ export function validateChannelDraft(draft: ChannelDraft, saved?: AlertChannel):
   return errors;
 }
 
-/** What each field's own rule is called, for a server error the checks above did not catch. */
 const FIELD_PROBLEM: Record<ChannelField, ChannelProblem> = {
   name: "nameTooLong",
   url: "urlInvalid",
@@ -307,16 +263,10 @@ const FIELD_PROBLEM: Record<ChannelField, ChannelProblem> = {
   secret: "secretTooLong",
 };
 
-/**
- * The problem to show for a field the server rejected: "required" when the field is blank (the
- * saved value it relied on is gone), else that field's own rule, never "required" under a field
- * that is filled in.
- */
 export function serverChannelProblem(field: ChannelField, draft: ChannelDraft): ChannelProblem {
   return validateChannelDraft(draft)[field] ?? FIELD_PROBLEM[field];
 }
 
-/** The saved channels as a POST sends them back: secrets blank, so the server keeps them. */
 export function toChannelInputs(channels: readonly AlertChannel[]): AlertChannelInput[] {
   return channels.map((channel) => ({
     id: channel.id,
@@ -327,7 +277,6 @@ export function toChannelInputs(channels: readonly AlertChannel[]): AlertChannel
   }));
 }
 
-/** A draft as a POST sends it: only its type's fields, trimmed; a blank secret is left out. */
 function draftInput(draft: ChannelDraft): AlertChannelInput {
   const input: AlertChannelInput = {
     ...(draft.id ? { id: draft.id } : {}),
@@ -346,7 +295,6 @@ function draftInput(draft: ChannelDraft): AlertChannelInput {
   return input;
 }
 
-/** The channel list with the draft put in place of its saved channel, or added at the end. */
 export function withDraft(
   channels: readonly AlertChannel[],
   draft: ChannelDraft,

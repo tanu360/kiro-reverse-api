@@ -16,7 +16,6 @@ import {
 import { useReloginFlow } from "../relogin";
 import { batchResultText } from "../result-text";
 
-/** Credentials JSON: one request per item, in order. Failures keep their reasons. */
 export function CredentialsFlow(): JSX.Element {
   const { t } = useT("add-account");
   const { sessions, finishAdd } = useFlow();
@@ -118,9 +117,6 @@ export function CredentialsFlow(): JSX.Element {
         finishAdd(added);
         return;
       }
-      // The items that went in are listed at once; the dialog stays open on the ones that failed.
-      // Sending the same JSON again updates the logins that went in instead of adding copies (an
-      // API key that went in is turned down as already added).
       if (added.length > 0) finishAdd(added, { keepOpen: true });
       setFailure({ error: failures, message: text });
       focusAfter(jsonRef);

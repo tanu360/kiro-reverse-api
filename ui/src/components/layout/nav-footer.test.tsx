@@ -32,7 +32,6 @@ vi.mock("@/lib/api/system", () => ({
 }));
 const fetchRemote = vi.mocked(fetchRemoteVersion);
 
-/** A manual check, as the ⌘K palette runs it (it stays there once a release is known). */
 function CheckNow(): JSX.Element {
   const { checkNow } = useUpdateCheck();
   return (
@@ -53,7 +52,6 @@ function renderFooter() {
   );
 }
 
-/** What the app's live region (lib/announce) holds now. */
 function announced(): string {
   return document.querySelector('[data-slot="live-announcer"]')?.textContent ?? "";
 }
@@ -103,9 +101,7 @@ describe("NavFooter update card", () => {
 
     expect(await screen.findByText("Kiro Proxy 2.2.0")).toBeInTheDocument();
     expect(screen.getByText("a brand-new admin panel")).toBeInTheDocument();
-    // A server that updates by hand gets no download button on the card.
     expect(screen.queryByRole("button", { name: "Download update" })).toBeNull();
-    // The icon rail's bell, hidden by CSS while expanded, opens the same dialog.
     expect(screen.getByRole("button", { name: "Update available: 2.2.0" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "See what's new" }));
@@ -138,25 +134,20 @@ describe("NavFooter update card", () => {
       .find((element) => element.dataset.slot === "update-status-button");
     expect(button).toBeDefined();
     await user.click(button as HTMLElement);
-    // The eyebrow says how far it got (the rail's button says the same, hidden while expanded).
     expect((await screen.findAllByText(/^Downloading/)).length).toBeGreaterThan(0);
-    // Read out once from the self-update, not from a live region in the card as well.
     await vi.waitFor(() => expect(announced()).toContain("Downloading…"));
     expect(updateCard().querySelector("[aria-live]")).toBeNull();
 
-    // The mock's download takes six seconds; the next poll finds it in place.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(7000);
     });
     expect(
       (await screen.findAllByText("Ready to install", {}, { timeout: 4000 })).length,
     ).toBeGreaterThan(0);
-    // The card's own button offers the restart.
     const restart = screen
       .getAllByRole("button", { name: "Restart to update" })
       .find((element) => element.dataset.slot === "update-status-button");
     expect(restart).toBeDefined();
-    // Read out too: the card is out of sight in the icon rail and on a phone.
     await vi.waitFor(() => expect(announced()).toContain("Kiro Proxy 2.2.0 is ready to install."));
   });
 
@@ -183,7 +174,6 @@ describe("NavFooter update card", () => {
     expect(await within(updateCard()).findByText(/disk is full/)).toBeInTheDocument();
     expect(card.closest('[data-slot="sidebar-update-card"]')).toHaveTextContent("Update failed");
     expect(screen.queryByText("New keys")).toBeNull();
-    // Read out at once too, wherever the card is.
     await vi.waitFor(() => expect(announced()).toContain("disk is full"));
 
     fail = false;
@@ -211,7 +201,6 @@ describe("NavFooter update card", () => {
     await user.click(statusButton());
     expect(await within(updateCard()).findByText(/disk is full/)).toBeInTheDocument();
 
-    // The check opens the update dialog over the card; the card is what is looked at here.
     fetchRemote.mockResolvedValue({ version: "v2.3.0", changelog: "🧭 Newer still" });
     await user.click(screen.getByRole("button", { name: "Check now" }));
     await vi.waitFor(() => expect(updateCard()).toHaveTextContent("Kiro Proxy 2.3.0"));
@@ -242,7 +231,6 @@ describe("NavFooter update card", () => {
         { timeout: 4000 },
       ),
     ).toBeInTheDocument();
-    // The server's own failure is read out too: the card is out of sight in the rail and on a phone.
     await vi.waitFor(() =>
       expect(announced()).toContain("The download does not match the release checksum."),
     );

@@ -1,6 +1,5 @@
 import type { HighlighterCore, LanguageInput, ThemedToken, ThemeRegistration } from "shiki/core";
 
-/** The languages a CodeBlock can highlight (the API page's client snippets, prometheus.yml). */
 export type CodeLanguage =
   | "bash"
   | "toml"
@@ -13,7 +12,6 @@ export type CodeLanguage =
   | "csharp"
   | "yaml";
 
-/* Each grammar is its own chunk, fetched the first time a block needs it (PHP's pulls in HTML). */
 const GRAMMARS: Record<CodeLanguage, LanguageInput> = {
   bash: () => import("shiki/langs/bash.mjs"),
   toml: () => import("shiki/langs/toml.mjs"),
@@ -31,11 +29,6 @@ const THEME = "kiro";
 
 const color = (token: string) => `var(--code-token-${token})`;
 
-/*
- * The app's code theme: TextMate scopes mapped onto the --code-token-* colours in index.css, so
- * the code follows light and dark like the rest of the UI and every colour stays a theme token.
- * Later rules win over earlier ones for the same scope depth, so the specific ones come last.
- */
 const KIRO_THEME: ThemeRegistration = {
   name: THEME,
   type: "dark",
@@ -71,7 +64,6 @@ const KIRO_THEME: ThemeRegistration = {
       scope: ["constant.numeric", "constant.language", "support.constant"],
       settings: { foreground: color("constant") },
     },
-    // Shell variables ($KIRO_API_KEY, an exported name), even inside a quoted string.
     {
       scope: [
         "variable.other.normal",
@@ -81,7 +73,6 @@ const KIRO_THEME: ThemeRegistration = {
       ],
       settings: { foreground: color("constant") },
     },
-    // Commands and functions: curl, claude, print, OpenAI(…), create(…).
     {
       scope: [
         "entity.name.command",
@@ -93,9 +84,7 @@ const KIRO_THEME: ThemeRegistration = {
       ],
       settings: { foreground: color("function") },
     },
-    // Command-line flags (-H, -d).
     { scope: ["constant.other.option"], settings: { foreground: color("parameter") } },
-    // Keys: TOML and YAML keys, object keys, keyword arguments.
     {
       scope: [
         "entity.name.tag.yaml",
@@ -111,10 +100,6 @@ const KIRO_THEME: ThemeRegistration = {
 
 let highlighterPromise: Promise<HighlighterCore> | null = null;
 
-/**
- * One Shiki highlighter for the app, built on first use and loaded in its own chunk: the core and
- * the JavaScript regex engine (no WebAssembly). Grammars are added as blocks ask for them.
- */
 function getHighlighter(): Promise<HighlighterCore> {
   highlighterPromise ??= (async () => {
     const [{ createHighlighterCore }, { createJavaScriptRegexEngine }] = await Promise.all([
@@ -127,7 +112,6 @@ function getHighlighter(): Promise<HighlighterCore> {
       engine: createJavaScriptRegexEngine(),
     });
   })();
-  // A failed load (offline, a stale chunk after an update) is retried on the next block.
   highlighterPromise.catch(() => {
     highlighterPromise = null;
   });
@@ -136,7 +120,6 @@ function getHighlighter(): Promise<HighlighterCore> {
 
 const grammarLoads = new Map<CodeLanguage, Promise<void>>();
 
-/** Loads a grammar into the highlighter once; a failed load is retried on the next block. */
 function loadGrammar(highlighter: HighlighterCore, grammar: CodeLanguage): Promise<void> {
   let load = grammarLoads.get(grammar);
   if (!load) {
@@ -149,11 +132,6 @@ function loadGrammar(highlighter: HighlighterCore, grammar: CodeLanguage): Promi
 
 type Highlight = (code: string, lang: CodeLanguage) => ThemedToken[][];
 
-/**
- * A JSON body in a shell command (curl's `-d '{…}'`) is one single-quoted string to the bash
- * grammar, so it would come out as a block of string colour. Each such body that parses as JSON
- * is highlighted as JSON and spliced back over the string's tokens; the quotes stay as they were.
- */
 function embedJson(code: string, lines: ThemedToken[][], highlight: Highlight): ThemedToken[][] {
   const ranges: { start: number; end: number; tokens: ThemedToken[][] }[] = [];
   for (const match of code.matchAll(/'(\{[\s\S]*?\})'/g)) {
@@ -168,7 +146,6 @@ function embedJson(code: string, lines: ThemedToken[][], highlight: Highlight): 
   }
   if (ranges.length === 0) return lines;
 
-  // Every token as an absolute span; shell tokens inside a body are cut away.
   const flat: ThemedToken[] = [];
   const inBody = (offset: number) =>
     ranges.some(({ start, end }) => offset >= start && offset < end);
@@ -196,7 +173,6 @@ function embedJson(code: string, lines: ThemedToken[][], highlight: Highlight): 
   }
   flat.sort((a, b) => a.offset - b.offset);
 
-  // Back into lines: a token's line is the number of line breaks before it.
   const out: ThemedToken[][] = code.split("\n").map(() => []);
   let line = 0;
   let lineEnd = code.indexOf("\n");
@@ -210,10 +186,8 @@ function embedJson(code: string, lines: ThemedToken[][], highlight: Highlight): 
   return out;
 }
 
-/** The code as lines of coloured tokens; each token's `color` is a CSS variable reference. */
 export async function highlightCode(code: string, lang: CodeLanguage): Promise<ThemedToken[][]> {
   const highlighter = await getHighlighter();
-  // bash embeds JSON bodies, so it needs the JSON grammar too.
   const grammars: CodeLanguage[] = lang === "bash" ? ["bash", "json"] : [lang];
   await Promise.all(grammars.map((grammar) => loadGrammar(highlighter, grammar)));
   const highlight: Highlight = (text, language) =>

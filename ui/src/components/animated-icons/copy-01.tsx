@@ -4,7 +4,6 @@ import { forwardRef, useId } from "react";
 import { type AnimatedIconProps, useIconAnimation } from "@/lib/use-icon-animation";
 import { cn } from "@/lib/utils";
 
-/** Imperative controls for the Copy icon animation. */
 interface Copy01IconHandle {
   startAnimation: () => void;
   stopAnimation: () => void;
@@ -27,7 +26,6 @@ const COPY_EASING: Easing[] = [
   [0.23, 1, 0.32, 1],
 ];
 
-// The front sheet grows to cover the rear panel, pauses, then returns.
 const frontVariants: Variants = {
   normal: {
     transform: "translate(0px, 0px) scale(1)",
@@ -55,7 +53,6 @@ const frontVariants: Variants = {
   },
 };
 
-// The invisible mask grows during the overlap so the rear panel is fully hidden.
 const occlusionVariants: Variants = {
   normal: { transform: "translate(0px, 0px) scale(1)" },
   animate: {
@@ -77,8 +74,7 @@ const occlusionVariants: Variants = {
   },
 };
 
-// The occlusion mask is only active while the sheets overlap; at rest it would
-// trim the ends of the rear panel.
+// Mask only while sheets overlap: at rest it would trim the ends of the rear panel.
 const generatedGeometryVariants: Variants = {
   normal: { visibility: "hidden", transition: { duration: 0.08 } },
   animate: {
@@ -87,7 +83,6 @@ const generatedGeometryVariants: Variants = {
   },
 };
 
-/** Animated Copy icon with imperative hover controls. */
 const Copy01Icon = forwardRef<Copy01IconHandle, Copy01IconProps>(
   ({ className, size = 28, playOnMount = false, ...props }, ref) => {
     const occlusionMaskId = useId();

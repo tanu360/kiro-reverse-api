@@ -10,7 +10,6 @@ function item(id: string, requests: number, credits = 0): ApiKeyUsageBreakdownIt
 
 const MODELS = [item("claude-sonnet-5", 9, 1.2), item("claude-haiku-4.5", 3, 0.2)];
 
-/** The name cell of each body row, top to bottom. */
 function names(table: HTMLElement): string[] {
   return within(table)
     .getAllByRole("row")
@@ -23,7 +22,6 @@ describe("UsageBreakdownCard by client", () => {
     const { user } = renderWithProviders(
       <UsageBreakdownCard
         clients={[
-          // "other" leads by requests, yet ranks after the callers it can name.
           item("other", 12),
           item("claude-code", 7, 0.8),
           item("claude", 4, 0.5),
@@ -52,8 +50,6 @@ describe("UsageBreakdownCard by client", () => {
     const table = screen.getByRole("table", { name: "Usage by client" });
     expect(within(table).getByRole("columnheader", { name: "Client" })).toBeInTheDocument();
     expect(screen.getByRole("figure", { name: "Requests by client" })).toBeInTheDocument();
-    // The Requests table's names and marks: the tool, else the API by company; "Other" last,
-    // without a mark.
     expect(names(table)).toEqual(["Claude Code", "Anthropic API", "OpenAI Responses", "Other"]);
     const rows = within(table).getAllByRole("row").slice(1);
     for (const row of rows.slice(0, 3)) {

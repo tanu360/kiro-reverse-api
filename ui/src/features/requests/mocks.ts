@@ -27,14 +27,12 @@ interface NormalizedQuery {
   order: "asc" | "desc";
 }
 
-/** Go's strconv.Atoi plus "> 0": anything else counts as missing. */
 function positiveInt(value: string | null): number | undefined {
   if (value === null || !/^[+-]?\d+$/.test(value.trim())) return undefined;
   const n = Number(value.trim());
   return n > 0 ? n : undefined;
 }
 
-/** apiObserveRecentRequests + normalizeRequestQuery (proxy/observe.go). */
 function normalizeQuery(url: URL): NormalizedQuery {
   const q = url.searchParams;
   const page = positiveInt(q.get("page")) ?? 1;
@@ -57,15 +55,12 @@ function normalizeQuery(url: URL): NormalizedQuery {
   };
 }
 
-// id -> raw key, rebuilt once per request: a linear lookup per row and comparison is too slow for
-// the full dataset's ~12k rows.
 let keyIndex = new Map<string, string>();
 
 function indexKeys(): void {
   keyIndex = new Map(mockDb.apiKeys.map((key) => [key.id, key.key]));
 }
 
-/** The raw key behind a row: the server searches and sorts by it but never sends it. */
 function rawKey(record: RequestRecord): string {
   if (!record.apiKeyId) return "";
   return keyIndex.get(record.apiKeyId) ?? "";
@@ -100,7 +95,6 @@ function textCompare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** The persisted ORDER BY mapping (proxy/observe_persist.go). */
 function primaryCompare(a: RequestRecord, b: RequestRecord, sort: RequestSort): number {
   switch (sort) {
     case "status":
@@ -128,7 +122,6 @@ function primaryCompare(a: RequestRecord, b: RequestRecord, sort: RequestSort): 
   }
 }
 
-/** Whether every record keeps its place under `compare` (none sorts before the one above it). */
 function inOrder(
   records: readonly RequestRecord[],
   compare: (a: RequestRecord, b: RequestRecord) => number,
@@ -139,7 +132,6 @@ function inOrder(
   return true;
 }
 
-/** The query's page of the records that match it, in its order, with how many matched. */
 function page(
   records: readonly RequestRecord[],
   query: NormalizedQuery,
@@ -153,9 +145,7 @@ function page(
   let requests: RequestRecord[] = [];
   let total = 0;
   if (inOrder(records, compare)) {
-    // The log is kept newest first, so the default order (time, newest first) is usually there
-    // already, and a stable sort would leave it as it is: one pass then counts the matches and
-    // keeps the page, with no copy of a log that can hold 200k rows.
+    // Skip sorting when already ordered: the log can hold 200k rows.
     for (const record of records) {
       if (!matches(record, query)) continue;
       if (total >= start && requests.length < query.pageSize) requests.push(record);
@@ -180,10 +170,6 @@ function page(
 
 const RECENT_REQUESTS = apiUrl("/observe/recent-requests");
 
-/**
- * The in-memory fallback (persistent: false): the newest 200 rows without ids, ties broken by
- * time. Tests install it with mockServer.use(inMemoryRequestsHandler()).
- */
 export function inMemoryRequestsHandler(): HttpHandler {
   return http.get(RECENT_REQUESTS, async ({ request }) => {
     const denied = requireAuth(request);
@@ -246,7 +232,6 @@ export const handlers: HttpHandler[] = [
     });
   }),
 
-  // proxy/request_replay.go: the kept body runs again without streaming and is logged anew.
   http.post(apiUrl("/observe/requests/:id/replay"), async ({ request, params }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -263,7 +248,7 @@ export const handlers: HttpHandler[] = [
       return jsonError(400, "choose an account that exists", { code: "replay_account_invalid" });
     }
     const chosenModel = typeof model === "string" && model.trim() ? model.trim() : original.model;
-    // A loop, not Math.max(...ids): spreading a 200k-row log overflows the call stack.
+    // Not Math.max(...ids): spreading a 200k-row log overflows the call stack.
     const nextId = mockDb.requests.reduce((max, item) => Math.max(max, item.id ?? 0), 0) + 1;
     const replay: RequestRecord = {
       id: nextId,
@@ -309,7 +294,6 @@ export const handlers: HttpHandler[] = [
   }),
 ];
 
-/** proxy/request_replay.go summarizeConversation. */
 function summarize(turns: RequestRecord[]): ConversationTotals {
   const totals: ConversationTotals = {
     requests: 0,
@@ -351,7 +335,6 @@ function summarize(turns: RequestRecord[]): ConversationTotals {
   return totals;
 }
 
-/** A plausible client body for a logged request, in its API's shape. */
 function mockBody(record: RequestRecord): Record<string, unknown> {
   const messages = [
     {
@@ -368,7 +351,6 @@ function mockBody(record: RequestRecord): Record<string, unknown> {
   return { model: record.model, max_tokens: 4096, stream: true, messages };
 }
 
-/** What a non-streamed answer of the record's API looks like. */
 function mockAnswer(record: RequestRecord): Record<string, unknown> {
   const text = "The loop now tries each endpoint once and moves on after the first failure.";
   if (record.endpoint === "openai") {

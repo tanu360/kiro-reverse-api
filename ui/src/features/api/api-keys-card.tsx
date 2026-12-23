@@ -77,44 +77,28 @@ import { CreatedKeyPanel } from "./created-key-panel";
 import { keyEntryRef } from "./key-usage-model";
 import { ApiKeyUsageSheet } from "./key-usage-sheet";
 
-/**
- * Narrower tables drop the columns the usage sheet also shows, as the accounts table drops Last
- * used first: Last used shows from a 1190 px table (74.375rem), Successful requests from 1100 px
- * (68.75rem). Container queries, not a measured width, so the first paint already has the right
- * columns. The name keeps about 180 px either way.
- */
 const LAST_USED_CELL = "hidden @[74.375rem]/data-table:table-cell";
 const REQUESTS_CELL = "hidden @[68.75rem]/data-table:table-cell";
-/**
- * Ten keys a page, as cards (below DataTable's `cardsBelow="4xl"`, a 56rem container: the table,
- * its narrow columns gone, needs about 900 px) or as the table, so the card stays about a screen
- * tall either way.
- */
 const PAGE_SIZE = 10;
 
 interface DialogState {
   open: boolean;
   target: ApiKeyDialogTarget;
-  /** Bumped on every opening so the dialog remounts with fresh values. */
   session: number;
 }
 
-/** A row action that can fail; its failure shows above the table until retried or closed. */
 type KeyAction = "toggle" | "reset" | "regenerate" | "remove";
 
 interface KeyFailure {
   action: KeyAction;
-  /** The key as it was when the action started (toggle's direction comes from it). */
   apiKey: ApiKey;
   error: unknown;
 }
 
-/** The key's name, with any e-mail in it masked in privacy mode, as Usage by key shows it. */
 function keyName(apiKey: ApiKey, t: TFunction, mask: (text?: string) => string): string {
   return apiKey.name ? mask(apiKey.name) : t("keys.unnamed");
 }
 
-/** Whether Reset usage would change anything: it zeroes these four (config ResetApiKeyUsage). */
 function hasUsage(apiKey: ApiKey): boolean {
   return (
     apiKey.tokensUsed > 0 ||
@@ -124,12 +108,10 @@ function hasUsage(apiKey: ApiKey): boolean {
   );
 }
 
-/** The full secret is fetched on demand for each copy and never cached. */
 function fetchSecret(id: string): Promise<string> {
   return getApiKey(id).then((detail) => detail.key);
 }
 
-/** Shown, not inside the layout CSS hides (the table and the cards are both rendered). */
 function isShown(element: HTMLElement): boolean {
   return typeof element.checkVisibility === "function" ? element.checkVisibility() : true;
 }
@@ -147,20 +129,15 @@ export function ApiKeysCard(): JSX.Element {
     target: { mode: "create" },
     session: 0,
   });
-  // The full secret from the last create or regenerate, shown once.
   const [createdKey, setCreatedKey] = useState<string | null>(null);
-  // The key whose usage chart is open; kept while the sheet closes, a new session per opening.
   const [usageFor, setUsageFor] = useState<{
     apiKey: ApiKey;
     open: boolean;
     session: number;
   } | null>(null);
   const [page, setPage] = useState(1);
-  // The last row action that failed, shown at the top of the card.
   const [failure, setFailure] = useState<KeyFailure | null>(null);
   const createRef = useRef<HTMLButtonElement>(null);
-  // Row menu triggers by key id (one in the table, one in the cards), so focus can land on a
-  // neighbour when a row goes away.
   const triggers = useRef(new Map<string, Set<HTMLButtonElement>>());
   const focusAfterDelete = useRef<{ id: string; order: string[] } | null>(null);
   const triggerRef = useCallback(
@@ -184,11 +161,9 @@ export function ApiKeysCard(): JSX.Element {
   const currentPage = Math.min(page, pageCount);
   const pageRows = list.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const disabledCount = list.filter((apiKey) => !apiKey.enabled).length;
-  // A failure about a key deleted since (in another tab) has nothing left to retry: it goes.
   const shownFailure =
     failure && list.some((apiKey) => apiKey.id === failure.apiKey.id) ? failure : null;
 
-  // The key being edited was deleted elsewhere: nothing is left to save.
   useEffect(() => {
     if (editingId && keys.data && !keys.data.some((k) => k.id === editingId)) {
       setDialog((prev) => ({ ...prev, open: false }));
@@ -197,13 +172,10 @@ export function ApiKeysCard(): JSX.Element {
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: queryKeys.apiKeys.all });
 
-  // After a delete the row and its focused menu trigger are gone: focus the next row's trigger,
-  // else the previous one, else Create API key.
   useEffect(() => {
     const pending = focusAfterDelete.current;
     if (!pending || !keys.data || keys.data.some((k) => k.id === pending.id)) return;
     focusAfterDelete.current = null;
-    // Focus is lost (on <body>), or still in the closing confirm, which would drop it next.
     const active = document.activeElement;
     const lost = !active || active === document.body || active.closest('[role="alertdialog"]');
     if (!lost) return;
@@ -222,11 +194,6 @@ export function ApiKeysCard(): JSX.Element {
     createRef.current?.focus();
   }, [keys.data]);
 
-  /*
-   * The row shows the result itself (the status pill, the usage, the row going away, the new-key
-   * panel), a screen reader hears it, and a failure shows in the card (KeyFailure).
-   * Each stays pending until the list is refetched, so the pill never flips back for a moment.
-   */
   const toggle = useMutation({
     mutationFn: (apiKey: ApiKey) => updateApiKey(apiKey.id, { enabled: !apiKey.enabled }),
     onMutate: () => setFailure(null),
@@ -257,7 +224,6 @@ export function ApiKeysCard(): JSX.Element {
   const regenerate = useMutation({
     mutationFn: (apiKey: ApiKey) => regenerateApiKey(apiKey.id),
     onMutate: () => setFailure(null),
-    // The new-key panel is an alert: it is read out as it appears.
     onSuccess: (result) => setCreatedKey(result.key),
     onError: (error, apiKey) => setFailure({ action: "regenerate", apiKey, error }),
     onSettled: invalidate,
@@ -274,14 +240,11 @@ export function ApiKeysCard(): JSX.Element {
     onSettled: invalidate,
   });
 
-  /** Focus the key's row menu (the table's or the card's, whichever shows), else Create. */
   const focusRow = (id: string) => {
     const shown = [...(triggers.current.get(id) ?? [])].find(isShown);
     (shown ?? createRef.current)?.focus();
   };
 
-  // Try again runs the same action on the same key, without asking again: it was confirmed. The
-  // notice goes, so focus moves to the key's row first.
   const retry = ({ action, apiKey }: KeyFailure) => {
     focusRow(apiKey.id);
     if (action === "toggle") toggle.mutate(apiKey);
@@ -300,7 +263,6 @@ export function ApiKeysCard(): JSX.Element {
     focusRow(current.apiKey.id);
   };
 
-  // While a toggle or reset runs, its row says so where the result will show.
   const toggling = toggle.isPending ? toggle.variables : undefined;
   const resettingId = reset.isPending ? reset.variables?.id : undefined;
   const togglingText = (apiKey: ApiKey): string | null =>
@@ -324,13 +286,11 @@ export function ApiKeysCard(): JSX.Element {
     }));
   };
 
-  // Enable and disable never ask. The last enabled key while keys are required cannot be
-  // disabled or deleted (409 api_key_lockout): its menu does not offer either.
+  // Server answers 409 api_key_lockout for the last enabled key while keys are required.
   const onToggle = (apiKey: ApiKey) => {
     toggle.mutate(apiKey);
   };
 
-  // The old value stops working at once, so it always asks.
   const onRegenerate = async (apiKey: ApiKey) => {
     const ok = await confirm({
       title: t("keys.confirmRegenerateTitle", { name: keyName(apiKey, t, mask) }),
@@ -384,10 +344,7 @@ export function ApiKeysCard(): JSX.Element {
     {
       id: "name",
       header: t("keys.name"),
-      // Takes the width the other columns leave and cuts a long name, so the table never
-      // scrolls sideways (w-full with max-w-0 lets the cell shrink below its text).
       className: "w-full max-w-0",
-      // The name over its access settings (one muted line), like an account over its plan.
       cell: (apiKey) => (
         <span className="flex min-w-0 flex-col items-start gap-1">
           <TruncatedText
@@ -402,7 +359,6 @@ export function ApiKeysCard(): JSX.Element {
     {
       id: "key",
       header: t("keys.key"),
-      // Fills the cell, so every copy button lines up at the column's end.
       cell: (apiKey) => <MaskedKey apiKey={apiKey} fill />,
     },
     {
@@ -413,8 +369,6 @@ export function ApiKeysCard(): JSX.Element {
         return pending ? <PendingBadge text={pending} /> : <KeyStatePill apiKey={apiKey} />;
       },
     },
-    // One column per limit, each one plain line: used / limit and the share. While its usage is
-    // reset, Tokens says so and the other two fade.
     {
       id: "tokens",
       header: t("keys.tokens"),
@@ -469,7 +423,6 @@ export function ApiKeysCard(): JSX.Element {
       header: t("keys.lastUsed"),
       className: LAST_USED_CELL,
       headerClassName: LAST_USED_CELL,
-      // Muted and short ("5m ago"), as in the accounts table; the full date is a tooltip.
       cell: (apiKey) => (
         <span className="text-muted-foreground">
           <RelativeTime style="narrow" value={apiKey.lastUsedAt} />
@@ -481,7 +434,6 @@ export function ApiKeysCard(): JSX.Element {
       header: <span className="sr-only">{t("common:table.actions")}</span>,
       align: "end",
       width: "1%",
-      // Pinned, so the row menu stays in reach while a narrow table scrolls sideways.
       sticky: "end",
       cell: actions,
     },
@@ -503,7 +455,6 @@ export function ApiKeysCard(): JSX.Element {
               })}
             </span>
             <span>
-              {/* A live relative time, with the full date and time as its tooltip. */}
               {apiKey.lastUsedAt
                 ? fillNodes(t("keys.lastUsedLabel"), {
                     time: <RelativeTime value={apiKey.lastUsedAt} />,
@@ -513,15 +464,12 @@ export function ApiKeysCard(): JSX.Element {
           </span>
         }
         title={
-          // The same cut as the Name column: a clipped name keeps its full text in a tooltip.
           <TruncatedText className={cn(!apiKey.name && "text-muted-foreground")}>
             {keyName(apiKey, t, mask)}
           </TruncatedText>
         }
       >
-        {/* The limit badge sits in the body, so the title keeps the header width beside one badge. */}
         <div className="flex flex-col items-start gap-2">
-          {/* On a phone the badges share lines, wrapping as the card narrows, not one a line. */}
           <div className="flex flex-col items-start gap-2 empty:hidden max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:gap-1.5">
             <AccessBadges apiKey={apiKey} />
           </div>
@@ -538,12 +486,10 @@ export function ApiKeysCard(): JSX.Element {
   const headerActions = (
     <>
       <RefreshButton
-        // The first load shows the table's skeleton, so it spins only over rows on screen.
         fetching={keys.isFetching && !keys.isPending}
         onRefresh={() => void keys.refetch()}
         variant="icon"
       />
-      {/* The primary action at the page's button size, as Add account. */}
       <Button onClick={openCreate} ref={createRef}>
         <HugeiconsIcon icon={PlusIcon} aria-hidden="true" />
         {t("keys.create")}
@@ -551,7 +497,6 @@ export function ApiKeysCard(): JSX.Element {
     </>
   );
 
-  // The header keeps the one primary Create; the empty state offers the same as an outline.
   const emptyState = (
     <EmptyState
       action={
@@ -581,10 +526,8 @@ export function ApiKeysCard(): JSX.Element {
   return (
     <SectionCard
       actions={headerActions}
-      // Clips the last row's hover tint to the card's rounded corners.
       className="overflow-hidden"
       description={
-        // A key sent straight to the proxy, not through the link, is ignored then (proxy/auth.go).
         settings.data?.requireApiKey === false
           ? t("common:text.joinSentences", {
               first: t("keys.description"),
@@ -623,7 +566,6 @@ export function ApiKeysCard(): JSX.Element {
             apiKey={createdKey}
             onDismiss={() => {
               setCreatedKey(null);
-              // Dismiss goes with the panel; keep focus on the card instead of the page.
               createRef.current?.focus();
             }}
           />
@@ -648,7 +590,6 @@ export function ApiKeysCard(): JSX.Element {
             getRowId={(apiKey) => apiKey.id}
             inset
             loading={keys.isPending}
-            // A row opens the key's usage sheet, as an account row opens its details.
             onRowClick={(apiKey) =>
               setUsageFor((current) => ({
                 apiKey,
@@ -685,7 +626,6 @@ export function ApiKeysCard(): JSX.Element {
   );
 }
 
-/** `fill` spreads it across a table cell (copy button at the end); inline in a card footer. */
 function MaskedKey({ apiKey, fill = false }: { apiKey: ApiKey; fill?: boolean }): JSX.Element {
   const { t } = useT("api");
   const mask = useMaskText();
@@ -707,7 +647,6 @@ function MaskedKey({ apiKey, fill = false }: { apiKey: ApiKey; fill?: boolean })
   );
 }
 
-/** The key's state and access badges, shared with the usage sheet. */
 export function KeyStatus({ apiKey }: { apiKey: ApiKey }): JSX.Element {
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
@@ -717,21 +656,15 @@ export function KeyStatus({ apiKey }: { apiKey: ApiKey }): JSX.Element {
   );
 }
 
-/** An expiry this close shows as a badge, so nobody is surprised by the 401. */
 const EXPIRY_SOON_SEC = 7 * 86_400;
 
 interface AccessItem {
   id: string;
   icon?: typeof Clock01Icon;
   text: string;
-  /** The tags item, the one that may cut: the others keep their few words. */
   cuts?: boolean;
 }
 
-/**
- * The key's access settings: an expiry within a week, the account binding (ids and tags), the
- * model list, the RPM limit and an own routing mode; none for a plain key.
- */
 function useAccessItems(apiKey: ApiKey): AccessItem[] {
   const { t, lang } = useT("api");
   const mask = useMaskText();
@@ -759,7 +692,6 @@ function useAccessItems(apiKey: ApiKey): AccessItem[] {
     });
   }
   if (tags.length > 0) {
-    // The tags themselves: they say more than a count, and there are at most 10.
     items.push({
       id: "tags",
       icon: Tag01Icon,
@@ -787,7 +719,6 @@ function useAccessItems(apiKey: ApiKey): AccessItem[] {
   return items;
 }
 
-/** A reached limit, then the access settings as badges (the usage sheet); nothing for a plain key. */
 function AccessBadges({ apiKey }: { apiKey: ApiKey }): JSX.Element | null {
   const reason = limitReachedReason(apiKey);
   const items = useAccessItems(apiKey);
@@ -804,10 +735,6 @@ function AccessBadges({ apiKey }: { apiKey: ApiKey }): JSX.Element | null {
   );
 }
 
-/**
- * The access settings as one muted 12 px line under the key's name in the table, each with its
- * badge icon; the tags cut first. Nothing for a plain key.
- */
 function KeyAccessLine({ apiKey }: { apiKey: ApiKey }): JSX.Element | null {
   const items = useAccessItems(apiKey);
   if (items.length === 0) return null;
@@ -828,13 +755,7 @@ function KeyAccessLine({ apiKey }: { apiKey: ApiKey }): JSX.Element | null {
   );
 }
 
-/**
- * The table's one status pill, naming what blocks the key in the order the proxy checks it:
- * disabled, expired, then a limit. A disabled key reads Limit reached only when a token or credit
- * limit turned it off (an admin's switch or a used-up call limit keep Disabled); an expired key
- * reads Expired whatever its limits; an enabled key at a limit reads Limit reached (the proxy
- * answers 429), else Enabled.
- */
+// Status order mirrors the proxy: disabled, expired, then a limit.
 function KeyStatePill({ apiKey }: { apiKey: ApiKey }): JSX.Element {
   const reason = limitReachedReason(apiKey);
   if (!apiKey.enabled) {
@@ -844,7 +765,6 @@ function KeyStatePill({ apiKey }: { apiKey: ApiKey }): JSX.Element {
   return reason ? <LimitBadge reason={reason} /> : <StatusBadge apiKey={apiKey} />;
 }
 
-/** Enabled, Disabled, or Expired for an enabled key past its expiry (clients get 401). */
 function StatusBadge({ apiKey }: { apiKey: ApiKey }): JSX.Element {
   const { t } = useT("api");
   if (!apiKey.enabled) {
@@ -871,13 +791,11 @@ function StatusBadge({ apiKey }: { apiKey: ApiKey }): JSX.Element {
 function LimitBadge({ reason }: { reason: "disabled" | "calls" }): JSX.Element {
   const { t } = useT("api");
   return (
-    // A popover, not a tooltip: a tap opens it too, so touch users can read the hint.
     <Popover>
       <PopoverTrigger
         closeDelay={100}
         delay={200}
         openOnHover
-        // Red, as a used-up limit's figures are in every table and card.
         render={<button className={badgeVariants({ tone: "destructive" })} type="button" />}
       >
         <BadgeIcon icon={AlertCircleIcon} />
@@ -929,10 +847,6 @@ function UsageLine({
   );
 }
 
-/**
- * The key's limits as meters, or the infinity sign when it has none. `labelled` names that sign
- * "Limits" in the UsageLine style, for a card, where no Usage column header says what it is.
- */
 function KeyUsage({
   apiKey,
   labelled = false,
@@ -946,13 +860,11 @@ function KeyUsage({
   const callLimit = apiKey.callLimit ?? 0;
   const successfulCalls = apiKey.successfulCalls ?? 0;
   if (!tokenLimit && !creditLimit && !callLimit) {
-    // The UsageLine size, so the column (and a card's body) never jumps from 12 to 14 px.
     return (
       <span
         className="flex items-baseline gap-1.5 text-muted-foreground text-xs"
         data-slot="key-usage-unlimited"
       >
-        {/* The space keeps "Limits Unlimited" two words for a screen reader; flex hides it. */}
         {labelled ? <span>{t("usage.limits")}</span> : null}
         {labelled ? " " : null}
         <UnlimitedMark className={labelled ? "text-foreground" : undefined} />
@@ -997,7 +909,6 @@ function KeyUsage({
   );
 }
 
-/** A status pill while the key is turned on or off: a spinning ring and "Disabling…". */
 function PendingBadge({ text }: { text: string }): JSX.Element {
   return (
     <Badge data-status="pending" tone="neutral">
@@ -1007,7 +918,6 @@ function PendingBadge({ text }: { text: string }): JSX.Element {
   );
 }
 
-/** The usage's place while it is reset: a spinning ring and "Resetting…", muted 12 px. */
 function PendingText({ text }: { text: string }): JSX.Element {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-meta text-muted-foreground">
@@ -1017,7 +927,6 @@ function PendingText({ text }: { text: string }): JSX.Element {
   );
 }
 
-/** The spinning ring, hidden from a screen reader: the text beside it says what runs. */
 function PendingIcon({ className }: { className?: string }): JSX.Element {
   return (
     <HugeiconsIcon
@@ -1029,12 +938,6 @@ function PendingIcon({ className }: { className?: string }): JSX.Element {
   );
 }
 
-/**
- * One limit in its own table column, plain text on one line: the used amount in semibold over a
- * muted limit, then the share in purple; from 75 % the amounts and share turn amber, and red once
- * used up (limitTone, as in Usage by key). Without a limit, the used amount over the infinity sign.
- * `fading` dims it while the key's usage is reset.
- */
 function KeyMeasure({
   measure,
   used,
@@ -1095,7 +998,6 @@ function KeyActions({
   apiKey: ApiKey;
   busy: boolean;
   editing: boolean;
-  /** The last enabled key while keys are required: the server refuses to disable or delete it. */
   lastEnabledKey: boolean;
   onEdit: () => void;
   onToggle: () => void;
@@ -1107,8 +1009,7 @@ function KeyActions({
 }): JSX.Element {
   const { t } = useT("api");
   const mask = useMaskText();
-  // The trigger stays enabled while the row is busy: disabling it would drop keyboard focus
-  // to <body> right after a menu action. The actions themselves wait instead.
+  // Trigger stays enabled while busy: disabling it drops keyboard focus to <body>.
   return (
     <Menu>
       <MenuTrigger
@@ -1122,7 +1023,6 @@ function KeyActions({
           />
         }
       >
-        {/* While one of its actions runs (a delete, a new value), the row's menu spins. */}
         <HugeiconsIcon
           aria-hidden="true"
           className={cn(busy && "animate-spin")}
@@ -1170,7 +1070,6 @@ function KeyActions({
   );
 }
 
-/** A menu item's label, with the reason under it when the item is off. */
 function MenuItemLabel({
   children,
   reason,

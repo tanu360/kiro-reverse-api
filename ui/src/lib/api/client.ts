@@ -7,16 +7,11 @@ type QueryValue = string | number | boolean | null | undefined;
 
 interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
-  /** FormData is sent as-is; anything else is JSON.stringify'd */
   body?: unknown;
-  /** undefined/null/'' entries are skipped */
   query?: Record<string, QueryValue>;
   signal?: AbortSignal;
-  /** default true; false = no X-Admin-Token and no 401 handling */
   auth?: boolean;
-  /** Prefix of `path`; default API_BASE. The user panel sends its requests to /user/api. */
   base?: string;
-  /** Extra headers, such as the user panel's X-User-Token. */
   headers?: Record<string, string>;
 }
 
@@ -55,8 +50,6 @@ async function toApiError(response: Response): Promise<ApiError> {
   const text = await response.text().catch(() => "");
   const parsed = parseJson(text);
   const body = parsed.ok ? parsed.value : null;
-  // A JSON body speaks through its `error` field; a plain-text body (the 413 from the body-size
-  // limit, for example) is the message itself.
   const fromBody =
     isRecord(body) && typeof body.error === "string" ? body.error : parsed.ok ? "" : text.trim();
   return new ApiError({
@@ -72,17 +65,11 @@ function isAbort(error: unknown, signal?: AbortSignal): boolean {
   return signal?.aborted === true || (error instanceof DOMException && error.name === "AbortError");
 }
 
-/**
- * Sends the request and returns the response once it is known to be 2xx. `resent`: this is the
- * one second try after a 401 for a token that has since been replaced.
- */
 async function send(path: string, options: RequestOptions, resent = false): Promise<Response> {
   const { method = "GET", body, query, signal, auth = true, base } = options;
   const headers = new Headers(options.headers);
-  // The admin password is never sent from here: only POST /session carries it, in the body.
   const token = auth ? getToken() : null;
-  // Without a session the server can only answer 401, so nothing is sent. This also keeps a
-  // page that is still mounted during the redirect to /login from firing requests.
+  // No token means a certain 401; also stops a page still mounted during redirect from firing.
   if (auth && !token) {
     throw new ApiError({
       status: 401,
@@ -95,7 +82,6 @@ async function send(path: string, options: RequestOptions, resent = false): Prom
   let payload: BodyInit | undefined;
   if (body !== undefined) {
     if (body instanceof FormData) {
-      // The browser sets the multipart Content-Type with its boundary.
       payload = body;
     } else {
       headers.set("Content-Type", "application/json");
@@ -112,14 +98,10 @@ async function send(path: string, options: RequestOptions, resent = false): Prom
   }
 
   if (response.status === 401 && token) {
-    // A password change revokes every session, this one's token included, and signs in again
-    // at once (session.ts reauthenticate). A request that met the old token in between waits
-    // for the new one and is sent once more with it, instead of failing or ending the session.
+    // A password change revokes this token: wait for the new one and resend once.
     await sessionRenewal();
     const current = getToken();
-    // Only the token this request sent can expire here. A late 401 for an older token (after a
-    // password change or a re-login) must not end the session that replaced it, and once the
-    // first 401 clears the token, parallel 401s for it see a different token and stop.
+    // Expire only the token this request sent; a late 401 must not end a newer session.
     if (current === token) clearSession("expired");
     else if (current && !resent) return send(path, options, true);
   }

@@ -54,11 +54,6 @@ import "./animated-icon.css";
 
 type MotionIcon = ForwardRefExoticComponent<AnimatedIconProps & RefAttributes<AnimatedIconHandle>>;
 
-/**
- * Hand-animated versions from the hugeicons-animated registry (src/components/animated-icons).
- * Some keys are Hugeicons' lucide-named glyphs and the registry draws the original Hugeicon
- * (LogIn → Login 01, Check → Tick 02): the same shape with the same meaning, so they stand in.
- */
 const MOTION_ICONS = new Map<IconSvgElement, MotionIcon>([
   [ChevronDownIcon, ChevronDownMotion],
   [CircleXIcon, CircleXMotion],
@@ -79,7 +74,6 @@ const MOTION_ICONS = new Map<IconSvgElement, MotionIcon>([
   [UserRoundIcon, UserMotion],
 ]);
 
-/** Icons the registry lacks move as a whole, in CSS (animated-icon.css); `lift` by default. */
 type CssMotion = "lift" | "turn" | "tilt";
 const CSS_MOTIONS = new Map<IconSvgElement, CssMotion>([
   [ArchiveIcon, "lift"],
@@ -91,16 +85,10 @@ const CSS_MOTIONS = new Map<IconSvgElement, CssMotion>([
 ]);
 
 type Props = ComponentProps<typeof HugeiconsIcon> & {
-  /** Play the gesture once on mount (a new alert). */
   playOnMount?: boolean;
-  /** When `icon` changes, the new one plays its gesture (eye ↔ eye-off). Default true. */
   playOnSwap?: boolean;
 };
 
-/**
- * A Hugeicon that moves when the control holding it (link, button, menu item) is hovered.
- * Keeps HugeiconsIcon's props, so it drops in where a static icon was.
- */
 export function AnimatedIcon({
   icon,
   className,
@@ -108,7 +96,6 @@ export function AnimatedIcon({
   playOnSwap = true,
   ...props
 }: Props) {
-  // Set after the first mount: a motion icon that mounts later has swapped in for another.
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -125,8 +112,6 @@ export function AnimatedIcon({
       />
     );
   }
-  // The registry icons draw at Hugeicons' default stroke and take their colour from the text;
-  // their ref is the play handle, not the <svg>.
   const {
     size = 24,
     altIcon: _altIcon,

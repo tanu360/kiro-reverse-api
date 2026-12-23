@@ -34,17 +34,12 @@ export function PopoverPopup({
   ...props
 }: PopoverPrimitive.Popup.Props & {
   portalProps?: PopoverPrimitive.Portal.Props;
-  /** The space kept from the viewport edge: the 16 px phone gutter, as menus (menu.tsx). */
   collisionPadding?: PopoverPrimitive.Positioner.Props["collisionPadding"];
   side?: PopoverPrimitive.Positioner.Props["side"];
   align?: PopoverPrimitive.Positioner.Props["align"];
   sideOffset?: PopoverPrimitive.Positioner.Props["sideOffset"];
   alignOffset?: PopoverPrimitive.Positioner.Props["alignOffset"];
   tooltipStyle?: boolean;
-  /**
-   * No inner padding and no scroll of its own: the content lays out its rows and edges, and keeps
-   * within --available-height with its own scroller (the tester's model picker).
-   */
   flush?: boolean;
   anchor?: PopoverPrimitive.Positioner.Props["anchor"];
 }): React.ReactElement {
@@ -55,8 +50,6 @@ export function PopoverPopup({
           align={align}
           alignOffset={alignOffset}
           anchor={anchor}
-          // At most 90 % of the viewport wide and, on phones, its viewport (below) 90 % tall. z-70:
-          // above dialogs and sheets (z-50), as every anchored popup.
           className="z-70 h-(--positioner-height) w-(--positioner-width) max-w-[min(var(--available-width),90vw)] transition-[top,left,right,bottom,transform] data-instant:transition-none"
           collisionPadding={collisionPadding}
           data-slot="popover-positioner"
@@ -66,8 +59,6 @@ export function PopoverPopup({
           <PopoverPrimitive.Popup
             className={cn(
               "relative flex h-(--popup-height,auto) w-(--popup-width,auto) origin-(--transform-origin) text-popover-foreground outline-none transition-[width,height,scale,opacity] duration-100 has-data-[slot=calendar]:rounded-xl data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0",
-              // A tooltip-style popover is drawn as the tooltip (tooltip.tsx); any other is the one
-              // popup sheet (index.css popup-surface), as menus and selects.
               tooltipStyle ? "popup-surface w-fit text-pretty text-xs" : "popup-surface text-sm",
               className,
             )}

@@ -11,8 +11,6 @@ interface RefreshIconHandle {
 
 type RefreshIconProps = AnimatedIconProps;
 
-// rewinds slightly, then whips a full revolution; 360 ≡ 0 so the reset is
-// invisible. Exit eases briefly instead of snapping mid-spin.
 const svgVariants: Variants = {
   normal: { rotate: 0, transition: { duration: 0.15, ease: "easeOut" } },
   animate: {

@@ -13,10 +13,7 @@ import { RecentRequestsCard } from "./recent-requests-card";
 import { UsageSection } from "./usage-section";
 import { UserShell } from "./user-shell";
 
-/**
- * Sign out: revoke the session (errors ignored). The cleared session takes the page to the key
- * sign-in page through useUserSessionRedirects, once; navigating here too pushed /user/login twice.
- */
+// Do not navigate here: useUserSessionRedirects already does, and /user/login got pushed twice.
 function useUserSignOut(): { signOut: () => Promise<void>; signingOut: boolean } {
   const [signingOut, setSigningOut] = useState(false);
   return {
@@ -28,17 +25,9 @@ function useUserSignOut(): { signOut: () => Promise<void>; signingOut: boolean }
   };
 }
 
-/**
- * The page heading with its Refresh, which spins while any panel query refetches what is on
- * screen. Its own component, so the start and end of every poll render the heading again, not
- * every card.
- */
 function PanelHeading(): JSX.Element {
   const queryClient = useQueryClient();
   const key = useQuery(userKeyQuery());
-  // Subscribed, so Refresh stops spinning when the last panel query settles, not at the next
-  // render something else happens to cause. Only queries that already have data: a first load
-  // (or a range not fetched yet) shows its skeletons, not a spinning Refresh too.
   const refreshing =
     useIsFetching({
       queryKey: queryKeys.userPanel.all,
@@ -49,8 +38,7 @@ function PanelHeading(): JSX.Element {
       apiKey={key.data}
       failed={key.isError}
       fetching={refreshing}
-      // Only the queries on screen: a cached range or page would spend the key's usage budget
-      // (20 builds a minute) too, and it loads again when shown once stale.
+      // Active queries only: each usage build spends the key's budget of 20 a minute.
       onRefresh={() =>
         void queryClient.refetchQueries({ queryKey: queryKeys.userPanel.all, type: "active" })
       }
@@ -58,18 +46,11 @@ function PanelHeading(): JSX.Element {
   );
 }
 
-/**
- * /user: everything about the signed-in API key and nothing else. Its status and why requests
- * fail when it is off or expired, its usage against its limits, its settings, usage over time
- * and by model, its own recent requests, and how to connect. Built from the admin pages' cards; it calls only
- * /user/api.
- */
 export function UserPanelPage(): JSX.Element {
   const { t } = useT("user-panel");
   const key = useQuery(userKeyQuery());
   const { signOut, signingOut } = useUserSignOut();
   const apiKey = key.data;
-  // The badge, notice and key facts read the clock: they turn to Expired when the expiry passes.
   useRerenderAtExpiry(apiKey?.expiresAt ?? 0);
 
   return (
@@ -89,12 +70,9 @@ export function UserPanelPage(): JSX.Element {
           {apiKey ? <KeyNotice apiKey={apiKey} /> : null}
           <UsageSection apiKey={apiKey} />
           <RecentRequestsCard />
-          {/* The admin API page's two cards, fed from the key: they never read /admin/api.
-              Until the key loads they assume keys are required, as the key's own default. */}
           <div className="grid min-w-0 grid-cols-1 gap-4 md:gap-6 xl:grid-cols-2">
             <EndpointsCard requireApiKey={apiKey?.keysRequired ?? true} />
             <ClientSnippetsCard
-              // A key limited to models asks for the first of them, so the examples work as pasted.
               model={apiKey?.allowedModels[0]}
               requireApiKey={apiKey?.keysRequired ?? true}
             />

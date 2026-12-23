@@ -10,9 +10,6 @@ import {
   subscriptionTier,
 } from "./account-model";
 
-// The Go server's accounts list (proxy/account_list.go) over mockDb.
-
-/** The values the list filters on. */
 function rowValues(account: Account, nowSec: number, allowOverUsage: boolean) {
   return {
     status: accountStatus(account, nowSec, allowOverUsage),
@@ -113,7 +110,6 @@ const positive = (value: string | null, fallback: number) => {
   return Number.isInteger(n) && n > 0 ? n : fallback;
 };
 
-/** GET /accounts/page */
 export function accountsPage(
   accounts: readonly Account[],
   params: URLSearchParams,
@@ -135,7 +131,6 @@ export function accountsPage(
   };
 }
 
-/** GET /accounts/refs */
 export function accountRefs(
   accounts: readonly Account[],
   params: URLSearchParams,

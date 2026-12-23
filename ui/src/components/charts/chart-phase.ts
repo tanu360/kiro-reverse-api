@@ -1,9 +1,5 @@
 export type ChartStatus = "loading" | "ready";
 
-/**
- * Internal visual lifecycle phase. Forward and reverse transitions add
- * intermediate phases in later stack branches.
- */
 export type ChartPhase =
   | "loading"
   | "exiting"
@@ -14,10 +10,8 @@ export type ChartPhase =
   | "gridTweenLoading"
   | "revealingLoading";
 
-/** Default Y-domain tween when transitioning loading ↔ ready (ms). */
 export const DEFAULT_Y_DOMAIN_TWEEN_MS = 500;
 
-/** Resting phase for a given status before transition orchestration runs. */
 export function resolveRestingChartPhase(status: ChartStatus): ChartPhase {
   return status === "loading" ? "loading" : "ready";
 }
@@ -28,11 +22,8 @@ export const DEFAULT_CHART_LIFECYCLE = {
   loadingLabel: undefined,
   yDomainTweenDuration: DEFAULT_Y_DOMAIN_TWEEN_MS,
   yDomainSkeletonByAxis: { left: [0, 100] as [number, number] },
-  // No target: charts without a y-domain tween (bar, candlestick, scatter,
-  // live line) have no settled domain distinct from the live scale, so
-  // `useSettledYScale` must fall back to it. A placeholder here made `YAxis`
-  // tick 0–100 on top of the real data scale.
-  yDomainTargetByAxis: {} as Record<string, [number, number]>,
+  // Must stay empty: a placeholder made YAxis tick 0-100 over the real scale without a tween.
+  yDomainTargetByAxis: {},
 } as const satisfies {
   chartPhase: ChartPhase;
   chartStatus: ChartStatus;

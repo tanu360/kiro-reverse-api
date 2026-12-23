@@ -29,7 +29,6 @@ function DraftPage(): JSX.Element {
 }
 
 function Shell(): JSX.Element {
-  // The provider's children come as createElement's third argument, not in its props.
   const i18n = { initialLang: "en" } as ComponentProps<typeof I18nProvider>;
   return createElement(
     I18nProvider,

@@ -33,14 +33,6 @@ import { describeFailures } from "./account-model";
 import { failedIdsIn, useAccountNames, useAccountRefs } from "./batch-bar";
 import { useInvalidateAccounts } from "./use-account-actions";
 
-/**
- * Adds one tag to the selected accounts, or removes it from them. The field takes one tag (the
- * tags already in use are quick picks under it); Add is the form's submit, so Enter adds. The
- * pressed button spins; a clean run closes the dialog (a screen reader hears how many
- * accounts changed). A partial run stays open on the failed accounts, counting the changed ones
- * and naming the failed ones (such as an account that already has the most tags), where Try
- * again runs on those; a failed request says why, also with Try again.
- */
 export function BatchTagDialog({
   open,
   onOpenChange,
@@ -51,22 +43,14 @@ export function BatchTagDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The selected account ids. */
   ids: string[];
-  /** Every tag the accounts have, as quick picks. */
   tagsInUse: readonly string[];
-  /**
-   * After a request lands. Nothing failed: the page closes the dialog and clears the selection.
-   * Else the failed ids still in the list: the page keeps the dialog on them and selects them.
-   */
   onDone: (failedIds: string[]) => void;
-  /** Where focus goes on close; the opener is gone once `onDone` clears the selection. */
   finalFocus?: ComponentProps<typeof ResponsiveDialog>["finalFocus"];
 }): JSX.Element {
   const { t } = useT("accounts");
   const formId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
-  // The field's selection just before an edit: it tells a replaced masked pick from an edit of it.
   const selectionBeforeEdit = useRef<FieldSelection | null>(null);
   const fieldRef = useCallback((node: HTMLInputElement | null) => {
     inputRef.current = node;
@@ -89,11 +73,9 @@ export function BatchTagDialog({
   const namesIn = useAccountNames();
   const mask = useMaskText();
   const [draft, setDraft] = useState("");
-  // The quick pick in the field: shown masked under privacy (as the chips are) while untouched.
   const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState<BatchTagAction | null>(null);
-  // The last run that failed (wholly or for some accounts), said in the dialog.
   const [failure, setFailure] = useState<{
     action: BatchTagAction;
     error: unknown;
@@ -101,7 +83,6 @@ export function BatchTagDialog({
   } | null>(null);
   const addRef = useRef<HTMLButtonElement | null>(null);
   const removeRef = useRef<HTMLButtonElement | null>(null);
-  // Every opening starts with an empty field: a draft or error left by Escape does not come back.
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -114,7 +95,6 @@ export function BatchTagDialog({
   }
   const shown = picked !== null && draft === picked ? mask(picked) : draft;
 
-  /** The one tag typed, or null after showing why it cannot be sent. */
   const readTag = (): string | null => {
     const parsed = parseTagInput(draft);
     let message: string | null = null;
@@ -146,7 +126,6 @@ export function BatchTagDialog({
         action,
         tag,
       })) as BatchEnableDisableResponse;
-      // A full account fails without a server code; its reason is said here.
       const results: AccountActionResult[] = (result.results ?? []).map((row) =>
         row.status === "tag_limit"
           ? { ...row, error: t("metadata.tagLimit", { max: MAX_TAGS }) }
@@ -158,8 +137,6 @@ export function BatchTagDialog({
       );
       const details = describeFailures(results, namesIn(accounts), t);
       const message = details ? tc("text.joinSentences", { first: title, second: details }) : title;
-      // Failed accounts still in the list stay in the dialog, with the draft, so Try again sends
-      // the same tag to them. Accounts gone from the list leave nothing to try again.
       const again = (result.failed ?? 0) > 0 ? failedIdsIn(result.results, accounts) : [];
       if (again.length > 0) {
         setFailure({ action, error: null, message });
@@ -223,7 +200,6 @@ export function BatchTagDialog({
             autoComplete="off"
             onChange={(event) => {
               const next = event.target.value;
-              // An edit of a masked pick lands on the tag itself: the masked text is never a tag.
               setDraft(
                 shown === draft
                   ? next
@@ -232,7 +208,6 @@ export function BatchTagDialog({
               selectionBeforeEdit.current = null;
               setPicked(null);
               if (error) setError(null);
-              // The notice names the tag it ran with; Try again would send the new one.
               setFailure(null);
             }}
             ref={fieldRef}

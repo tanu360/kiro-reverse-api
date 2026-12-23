@@ -4,12 +4,6 @@ import { AnimatedIcon } from "@/components/shared/animated-icon";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
 
-/**
- * Opens an address in a new tab: CopyButton's twin, so an open and a copy icon side by side
- * share one size, hover and icon motion. Icon-only, with `label` as its accessible name and
- * tooltip; the touch sizes come from the Button's icon sizes. It is a real link (`<a>`), so
- * a middle click or the context menu work as on any link.
- */
 export function OpenLinkButton({
   href,
   label,

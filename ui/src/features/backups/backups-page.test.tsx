@@ -17,7 +17,6 @@ import { mockServer } from "@/lib/mocks/node";
 import { renderApp, renderWithProviders } from "@/test/render";
 import { BackupsPage } from "./backups-page";
 
-/** The admin sign-in page's notice, as it reads the reason the restore marked. */
 function AdminSignInNotice() {
   const { reason } = useSignInReason("admin");
   return <SignInReasonNotice reason={reason} />;
@@ -28,11 +27,6 @@ vi.mock("@/lib/download", () => ({ saveBlob: vi.fn(), saveJson: vi.fn() }));
 const sessionEvents: SessionChangeReason[] = [];
 let unsubscribe: () => void = () => {};
 
-/*
- * The list renders its table and its cards, and a container query shows one (jsdom has no
- * layout). This sheet stands in for it: it hides the other layout, so role queries and focus
- * see what a browser would.
- */
 const layoutSheet = document.createElement("style");
 function showLayout(layout: "table" | "cards"): void {
   const hidden = layout === "table" ? "data-table-cards" : "data-table-view";
@@ -56,13 +50,11 @@ function newestFirst(): BackupEntry[] {
   return [...mockDb.backups].sort((a, b) => b.createdAt - a.createdAt);
 }
 
-/** Data rows of the backups table, header excluded. */
 function dataRows(): HTMLElement[] {
   const table = screen.getByRole("table", { name: "Backups, newest first" });
   return within(table).getAllByRole("row").slice(1);
 }
 
-/** Presses one of a table row's icon buttons (named by aria-label). */
 async function rowAction(
   user: UserEvent,
   row: HTMLElement,
@@ -71,7 +63,6 @@ async function rowAction(
   await user.click(within(row).getByRole("button", { name }));
 }
 
-/** Renders the page, waits for the rows, then records session changes from here on. */
 async function renderPage() {
   const view = renderWithProviders(<BackupsPage />);
   await screen.findAllByRole("button", { name: "Download" });
@@ -79,13 +70,11 @@ async function renderPage() {
   return view;
 }
 
-/** Said to a screen reader through the app's live region. */
 async function expectAnnounced(text: string): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
 }
 
-/** Records what is announced from here on; call it after renderPage. */
 function recordAnnouncements(): string[] {
   const texts: string[] = [];
   const stopSession = unsubscribe;
@@ -97,7 +86,6 @@ function recordAnnouncements(): string[] {
   return texts;
 }
 
-/** The notice for a failed action (one plain line with the server's reason). */
 async function actionError(): Promise<HTMLElement> {
   return waitFor(() => {
     const notice = document.querySelector<HTMLElement>('[data-slot="action-error"]');
@@ -125,7 +113,6 @@ function dialog(): HTMLElement {
   return screen.getByRole("alertdialog");
 }
 
-/** Adds `count` older manual backups, so the list takes more than one page. */
 function addOlderBackups(count: number): void {
   const oldest = Math.min(...mockDb.backups.map((row) => row.createdAt));
   for (let i = 1; i <= count; i += 1) {
@@ -133,7 +120,6 @@ function addOlderBackups(count: number): void {
   }
 }
 
-/** Holds a request until `release()`, then lets the default handler answer it. */
 function gate(): { wait: () => Promise<undefined>; release: () => void } {
   let release: () => void = () => {};
   const open = new Promise<void>((resolve) => {
@@ -173,7 +159,6 @@ describe("BackupsPage", () => {
     renderWithProviders(<BackupsPage />);
     expect(await screen.findByText("No backups yet")).toBeInTheDocument();
     expect(screen.getByText("Create a backup before you change accounts.")).toBeInTheDocument();
-    // The card header's Create backup is the only one: the empty state does not repeat it.
     expect(screen.getAllByRole("button", { name: "Create backup" })).toHaveLength(1);
   });
 
@@ -246,15 +231,12 @@ describe("BackupsPage", () => {
     expect(keep).toHaveAccessibleDescription(
       "Keep 1–200. Older scheduled backups are deleted. Enter a whole number from 1 to 200.",
     );
-    // In the row's full-width notice slot under the text and the field, not in its text column.
     const row = keep.closest<HTMLElement>('[data-slot="settings-row"]');
     expect(row).not.toBeNull();
     expect(error.parentElement?.parentElement).toBe(row);
     expect(error.parentElement).not.toContainElement(keep);
-    // Focus stays on Save, so a screen reader hears it this way.
     expect(announced).toEqual(["Enter a whole number from 1 to 200."]);
     noActionError();
-    // Editing the value clears the mark.
     await user.type(keep, "1");
     expect(error).not.toBeInTheDocument();
   });
@@ -308,13 +290,11 @@ describe("BackupsPage", () => {
     await user.click(within(dialog()).getByRole("button", { name: "Restore" }));
     await waitFor(() => expect(order).toContain("session:restored"));
     expect(restored).toEqual([first.id]);
-    // The sign-in page says the backup was restored (routes/-guards.test.tsx), nothing here.
     expect(order).toEqual(["session:restored"]);
     expect(getSession()).toBeNull();
   });
 
   it("warns, before a restore through the public link, that the page may disconnect", async () => {
-    // proxy/backups_api.go: the restored link settings apply once the answer is out.
     mockServer.use(
       http.get(apiUrl("/tunnel"), () =>
         HttpResponse.json({ state: "running", enabled: true, viaLink: true }),
@@ -373,7 +353,6 @@ describe("BackupsPage", () => {
     expect(notice).toHaveTextContent(`backup not found: ${first.id}`);
     expect(listCard()).toContainElement(notice);
     expect(sessionEvents).toEqual([]);
-    // Try again restores without asking again, and the restore signs out.
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
@@ -394,7 +373,6 @@ describe("BackupsPage", () => {
     expect(notice).toHaveTextContent(
       "It is not a Kiro Proxy backup. Choose a file you downloaded from Backups. Details: backup content is not valid JSON",
     );
-    // The same file fails the same way: only Close.
     expect(within(notice).queryByRole("button", { name: "Try again" })).toBeNull();
     await user.click(within(notice).getByRole("button", { name: "Close" }));
     noActionError();
@@ -470,7 +448,6 @@ describe("BackupsPage", () => {
     Object.defineProperty(file, "size", { value: 40.5 * 1024 * 1024 });
     await user.upload(input, file);
     const notice = await actionError();
-    // Testing Library reads the size's no-break space as a plain space.
     expect(notice).toHaveTextContent(
       "The file is 40.5 MB, over the 32 MB limit. Choose a smaller backup file.",
     );
@@ -530,7 +507,6 @@ describe("BackupsPage", () => {
     const notice = await actionError();
     expect(notice).toHaveTextContent("read backup: busy");
     act(() => within(notice).getByRole("button", { name: "Close" }).focus());
-    // Deleted elsewhere: the list refetches without it, and Try again has nothing to fetch.
     mockDb.backups.splice(
       mockDb.backups.findIndex((row) => row.id === first.id),
       1,
@@ -589,7 +565,6 @@ describe("BackupsPage layout", () => {
     const row = dataRows()[0];
     for (const name of ["Download", "Restore", "Delete"]) {
       const button = within(row).getByRole("button", { name });
-      // The name is the aria-label; the button shows only its icon.
       expect(button.textContent?.trim()).toBe("");
     }
     expect(screen.queryByRole("list", { name: "Backups, newest first" })).not.toBeInTheDocument();
@@ -639,7 +614,6 @@ describe("BackupsPage focus", () => {
     const { user } = await renderPage();
     const pending = screen.getByRole("button", { name: "Create backup" });
     await user.click(pending);
-    // The label stays while it works; only the spinner and aria-busy say so.
     await waitFor(() => expect(pending).toHaveAttribute("aria-busy", "true"));
     expect(pending).toHaveAccessibleName("Create backup");
     expect(pending).not.toBeDisabled();
@@ -671,7 +645,6 @@ describe("BackupsPage focus", () => {
     await user.click(screen.getByRole("button", { name: "Page 2" }));
     create.release();
     await expectAnnounced("The backup was created.");
-    // The refetch adds it to the top of page 1, so page 2 gains a row.
     await waitFor(() => expect(dataRows()).toHaveLength(6));
     expect(currentPage()).toBe("Page 2");
   });
@@ -727,7 +700,6 @@ describe("BackupsPage focus", () => {
     expect(listCard()).toContainElement(notice);
     expect(saveBlob).toHaveBeenCalledTimes(1);
     expect(download).toHaveFocus();
-    // Close goes with the line; focus stays on the row.
     await user.click(within(notice).getByRole("button", { name: "Close" }));
     expect(screen.queryByTestId("backup-downloaded")).toBeNull();
     expect(download).toHaveFocus();
@@ -799,7 +771,6 @@ describe("ScheduleCard", () => {
     await user.click(toggle);
     expect(frequency).toHaveAttribute("data-disabled");
     expect(keep).toBeDisabled();
-    // Each says why, in its row's description.
     const why = "Turn on Scheduled backup to change this.";
     expect(frequency).toHaveAccessibleDescription(why);
     expect(keep).toHaveAccessibleDescription(why);
@@ -820,7 +791,6 @@ describe("ScheduleCard", () => {
     await user.click(screen.getByRole("combobox", { name: "Frequency" }));
     await user.click(await screen.findByRole("option", { name: "Weekly" }));
     await user.click(screen.getByRole("switch", { name: "Scheduled backup" }));
-    // A field that is off shows what is saved.
     expect(keep).toHaveValue("14");
     expect(screen.getByRole("combobox", { name: "Frequency" })).toHaveTextContent("Daily");
 
@@ -850,7 +820,6 @@ describe("ScheduleCard", () => {
     const save = screen.getByRole("button", { name: "Save" });
     await user.click(save);
     await expectAnnounced("The schedule was saved.");
-    // Save reads "Saved" with a tick for a moment.
     await waitFor(() => expect(save).toHaveAccessibleName("Saved"));
     expect(save).toHaveAttribute("aria-disabled", "true");
     expect(save).toBeInTheDocument();
@@ -864,7 +833,6 @@ describe("ScheduleCard", () => {
       http.post(apiUrl("/backups/schedule"), async ({ request }) => {
         posts += 1;
         const body = (await request.json()) as typeof mockDb.schedule;
-        // Saved: the refetch after the save reads it back.
         mockDb.schedule = { ...mockDb.schedule, ...body };
         return HttpResponse.json({ schedule: body, pruneError: "remove backup: disk full" });
       }),
@@ -884,9 +852,7 @@ describe("ScheduleCard", () => {
     expect(scheduleCard()).toContainElement(notice);
     await waitFor(() => expect(save).toHaveAccessibleName("Saved"));
     expect(keep).toHaveValue("5");
-    // The warning is read out as it appears, in place of "saved".
     expect(announced).toEqual([]);
-    // Try again saves once more, which retries the delete; focus goes to Save.
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(posts).toBe(2));
     expect(save).toHaveFocus();
@@ -909,7 +875,6 @@ describe("ScheduleCard", () => {
     await user.type(keep, "5");
     await user.click(screen.getByRole("button", { name: "Save" }));
     const notice = await screen.findByTestId("schedule-prune-failed");
-    // A lower keep typed since would delete more backups: Try again must not save it.
     await user.clear(keep);
     await user.type(keep, "2");
     await user.click(within(notice).getByRole("button", { name: "Try again" }));

@@ -80,7 +80,6 @@ import { SheetMark } from "./sheet-mark";
 
 export type ApiKeyDialogTarget = { mode: "create" } | { mode: "edit"; apiKey: ApiKey };
 
-/** How long the edit sheet's Save reads "Saved" before the sheet closes. */
 const SAVED_CLOSE_MS = 700;
 
 const CREDIT_FORMAT: Intl.NumberFormatOptions = {
@@ -101,7 +100,6 @@ interface KeyForm {
   editing: boolean;
   values: ApiKeyFormValues;
   set: <K extends keyof ApiKeyFormValues>(field: K, value: ApiKeyFormValues[K]) => void;
-  /** The one field that failed validation: only it turns red. */
   invalid: ApiKeyFormField | null;
   modelsError: ModelsError;
   refs: {
@@ -109,20 +107,13 @@ interface KeyForm {
   } & Record<ApiKeyFormField, RefObject<HTMLInputElement | null>>;
   formId: string;
   pending: boolean;
-  /** Edit only: saved, and the sheet closes in a moment (Save reads "Saved"). */
   saved: boolean;
   error: unknown;
-  /** Marks the failed field and focuses it once it is on screen. */
   reject: (failure: ApiKeyFormFailure) => void;
-  /** Sends the checked values. */
   submit: (data: ApiKeyFormData) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
 
-/**
- * The form's state, request and validation, shared by the create dialog and the edit sheet. A
- * failed check marks its one field and focuses it.
- */
 function useKeyForm(
   target: ApiKeyDialogTarget,
   onOpenChange: (open: boolean) => void,
@@ -134,10 +125,8 @@ function useKeyForm(
   const [values, setValues] = useState<ApiKeyFormValues>(() =>
     target.mode === "edit" ? formValuesFromKey(target.apiKey) : EMPTY_API_KEY_FORM,
   );
-  // Base UI wires the failed field's FieldError into that input's aria-describedby.
   const [invalid, setInvalid] = useState<ApiKeyFormField | null>(null);
   const [modelsError, setModelsError] = useState<ModelsError>("noModels");
-  // Bumped on each failed submit, so the effect focuses the field once it is rendered invalid.
   const [focusTick, setFocusTick] = useState(0);
   const refs = {
     name: useRef<HTMLInputElement>(null),
@@ -173,19 +162,12 @@ function useKeyForm(
       const created = await createApiKey(buildCreateRequest(data));
       return created.key;
     },
-    // The list refreshes even when this form is gone (closed while it saved, another opened).
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.apiKeys.all });
     },
   });
 
-  /*
-   * What follows a save belongs to this form, so it goes with the mutate() call: TanStack runs a
-   * call's own callbacks only while the form is mounted. A save that lands after its form was
-   * closed and another one opened (a new session remounts it) then never closes the new one.
-   * Create closes at once on the new-key panel (an alert, read out as it shows); edit reads
-   * "Saved" on its Save for a moment, then closes on the updated row.
-   */
+  // Per-mutate callbacks skip once unmounted, so a late save never closes a newer form.
   const send = (data: ApiKeyFormData) =>
     mutation.mutate(data, {
       onSuccess: (createdKey) => {
@@ -211,9 +193,8 @@ function useKeyForm(
   };
 
   const reject = (failure: ApiKeyFormFailure) => {
-    if (failure.field === "allowedModels") setModelsError(failure.error as ModelsError);
+    if (failure.field === "allowedModels") setModelsError(failure.error);
     setInvalid(failure.field);
-    // Straight to the bad field, so nobody has to hunt for the red one.
     setFocusTick((n) => n + 1);
   };
 
@@ -242,20 +223,17 @@ function useKeyForm(
   };
 }
 
-type AriaProps = { "aria-labelledby"?: string; "aria-describedby"?: string };
+interface AriaProps {
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+}
 
-/**
- * Where a row sits: straight in the create dialog, whose padding is its own (no inline padding
- * of the row's), or in one of the edit sheet's cards, which leave the row its 16 px.
- */
 type RowPlace = "dialog" | "card";
 
 const rowClass = (place: RowPlace): string | undefined => (place === "dialog" ? "px-0" : undefined);
 
-/** A list opened under its row: the row's inline padding, 12 px below it. */
 const picksClass = (place: RowPlace): string => cn("pb-3", place === "card" && SETTINGS_ROW_X);
 
-/** The key's name. */
 function NameRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.Element {
   const { t } = useT("api");
   const id = useId();
@@ -280,7 +258,6 @@ function NameRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.Eleme
   );
 }
 
-/** When the key stops working; a stored day that has passed (edit) says so instead of the hint. */
 function ExpiresRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.Element {
   const { t } = useT("api");
   const { expiresAt } = form.values;
@@ -298,7 +275,6 @@ function ExpiresRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.El
   );
 }
 
-/** A key of the user's own; empty generates one (create) or keeps the current one (edit). */
 function CustomKeyRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.Element {
   const { t } = useT("api");
   const id = useId();
@@ -341,7 +317,6 @@ const LIMIT_FIELDS: readonly ApiKeyLimitField[] = [
   "rpmLimit",
 ];
 
-/** One limit's number field; the row's title and description go on its input. */
 function LimitNumber({
   form,
   field,
@@ -350,7 +325,6 @@ function LimitNumber({
 }: AriaProps & { form: KeyForm; field: ApiKeyLimitField; id: string }): JSX.Element {
   return (
     <NumberField
-      // Two decimals for credits, as formatCredits shows them in the table and the cards.
       format={field === "creditLimit" ? CREDIT_FORMAT : undefined}
       id={id}
       max={field === "rpmLimit" ? MAX_KEY_RPM : undefined}
@@ -368,7 +342,6 @@ function LimitNumber({
   );
 }
 
-/** One limit, its error under the title when it is the failed one. */
 function LimitRow({
   form,
   field,
@@ -381,7 +354,6 @@ function LimitRow({
   const { t } = useT("api");
   const id = useId();
   return (
-    // One Field round the row: it marks the input invalid and ties the error to it.
     <Field className="items-stretch" invalid={form.invalid === field}>
       <SettingsRow
         className={rowClass(place)}
@@ -401,7 +373,6 @@ function LimitRow({
   );
 }
 
-/** The routing mode select; the row's title and description go on its trigger. */
 function RoutingSelect({ form, ...aria }: AriaProps & { form: KeyForm }): JSX.Element {
   const { t } = useT("api");
   const globalMode = useRoutingMode();
@@ -423,11 +394,6 @@ function RoutingSelect({ form, ...aria }: AriaProps & { form: KeyForm }): JSX.El
   );
 }
 
-/**
- * How the key's requests pick an account; the select under the text, at the row's width. A key
- * limited to one account has nothing to pick from: the mode stays editable, with a note, for
- * when more accounts are added.
- */
 function RoutingRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.Element {
   const { t } = useT("api");
   const { accountScope, accountIds, accountTags } = form.values;
@@ -438,7 +404,6 @@ function RoutingRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.El
       className={rowClass(place)}
       compact
       control={<RoutingSelect form={form} />}
-      // Under the text: "Same as Settings (Reset first)" is too long to sit beside it.
       controlWidth="block"
       description={
         oneAccount
@@ -453,7 +418,6 @@ function RoutingRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.El
   );
 }
 
-/** All or Only selected, as a segmented switch filling a settings row's control slot. */
 function ScopeSwitch<T extends string>({
   value,
   onChange,
@@ -462,12 +426,12 @@ function ScopeSwitch<T extends string>({
 }: AriaProps & {
   value: T;
   onChange: (value: T) => void;
-  options: ReadonlyArray<{ value: T; label: string }>;
+  options: readonly { value: T; label: string }[];
 }): JSX.Element {
   return (
     <SegmentedControl
       className="w-full"
-      render={<RadioGroupPrimitive onValueChange={(next) => onChange(next as T)} value={value} />}
+      render={<RadioGroupPrimitive onValueChange={(next) => onChange(next)} value={value} />}
       {...aria}
     >
       {options.map((option) => (
@@ -483,7 +447,6 @@ function ScopeSwitch<T extends string>({
   );
 }
 
-/** Why the models were refused, when they are the failed field. */
 function useModelsError(form: KeyForm): string | undefined {
   const { t } = useT("api");
   if (form.invalid !== "allowedModels") return undefined;
@@ -492,10 +455,6 @@ function useModelsError(form: KeyForm): string | undefined {
   return t("form.modelTooLong", { max: MAX_KEY_MODEL_LENGTH });
 }
 
-/**
- * The models the key may call: every model, or the ticked ones, listed under the row. The row
- * and its list are one item, so no hairline parts them.
- */
 function ModelsRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.Element {
   const { t } = useT("api");
   const invalid = useModelsError(form);
@@ -531,7 +490,6 @@ function ModelsRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.Ele
   );
 }
 
-/** The accounts the key's requests use: all, or the picked ones and tags, listed under the row. */
 function AccountsRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.Element {
   const { t } = useT("api");
   return (
@@ -568,28 +526,17 @@ function AccountsRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.E
   );
 }
 
-/** Loads the model and account lists while All is chosen, so Only selected opens on them. */
 function usePickLists(): void {
   useQuery(keyModelsQuery());
   useQuery(accountsQuery());
 }
 
-/**
- * A server error (duplicate key, collision, limits), inside the form, as the page's other
- * failures show: one line, brought into view (it sits at the end of a long scrolling form, and
- * on a phone Save would just stop spinning with it out of sight). Save is the retry.
- */
 function ServerError({ form }: { form: KeyForm }): ReactNode {
   return form.error ? <ActionError error={form.error} /> : null;
 }
 
-/*
- * The create rows sit straight in the dialog, which is their card: no box round them, and the
- * cards' hairline (border-subtle) between them.
- */
 const ROW_LIST = "flex min-w-0 flex-col divide-y divide-border-subtle";
 
-/** Create, step 1: name, expiry and custom key as rows, then the four limits under a legend. */
 function BasicsRows({ form }: { form: KeyForm }): JSX.Element {
   const { t } = useT("api");
   return (
@@ -614,7 +561,6 @@ function BasicsRows({ form }: { form: KeyForm }): JSX.Element {
   );
 }
 
-/** Create, step 2: the routing mode, the models and the accounts as rows. */
 function AccessRows({ form }: { form: KeyForm }): JSX.Element {
   usePickLists();
   return (
@@ -634,7 +580,6 @@ function FormActions({ form, onCancel }: { form: KeyForm; onCancel: () => void }
         {t("common:actions.cancel")}
       </Button>
       <Button
-        // Saved: the sheet closes in a moment; Save keeps focus and full strength meanwhile.
         aria-disabled={form.saved || undefined}
         className={cn(form.saved && "aria-disabled:not-aria-busy:opacity-100")}
         form={form.formId}
@@ -657,11 +602,9 @@ function FormActions({ form, onCancel }: { form: KeyForm; onCancel: () => void }
   );
 }
 
-/** The create wizard's steps, in order. */
 const CREATE_STEPS = ["form.stepBasics", "form.stepAccess"] as const;
 const LAST_STEP = CREATE_STEPS.length - 1;
 
-/** The step each checked field sits on, so a failed check goes back to it. */
 const FIELD_STEP: Readonly<Record<ApiKeyFormField, number>> = {
   tokenLimit: 0,
   creditLimit: 0,
@@ -671,13 +614,6 @@ const FIELD_STEP: Readonly<Record<ApiKeyFormField, number>> = {
   allowedModels: 1,
 };
 
-/**
- * Create: the app's dialog at its default width, in two steps of settings rows (the Settings
- * page's own, straight in the dialog): Basics (name, expiry, custom key and the limits), then
- * Access (routing mode, models, accounts). Next checks the fields up to the
- * current step; the last step creates the key. Both steps share one body height, so the dialog
- * keeps its size between them, and a longer step scrolls inside it.
- */
 function ApiKeyCreateDialog({
   open,
   onOpenChange,
@@ -693,8 +629,6 @@ function ApiKeyCreateDialog({
   const stepRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
-  // Where focus goes once a step change removed the focused element: the new step's first field
-  // after Enter in a field, Next after Back leaves the first step (where Back is gone).
   const refocus = useRef<"field" | "next" | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per step change.
@@ -764,9 +698,6 @@ function ApiKeyCreateDialog({
             {last ? t("form.submitCreate") : t("common:actions.next")}
           </Button>
           <Button
-            // Last in the markup, first on screen. On a phone after step 1 it gives way (the X
-            // still closes), so Back and Create share the footer's one row; the footer's
-            // odd-last-child span then falls on this hidden button.
             className={cn("order-first sm:me-auto", step > 0 && "max-sm:hidden")}
             key="cancel"
             onClick={() => onOpenChange(false)}
@@ -782,7 +713,6 @@ function ApiKeyCreateDialog({
       panel={false}
       title={t("form.createTitle")}
     >
-      {/* One bar per step, done and current ones filled; the description names the step. */}
       <div aria-hidden="true" className="flex gap-2 px-4 pb-3">
         {CREATE_STEPS.map((name, index) => (
           <span
@@ -794,7 +724,6 @@ function ApiKeyCreateDialog({
           />
         ))}
       </div>
-      {/* One height from sm up for both steps, so Next and Back never resize the dialog. */}
       <div className="flex min-h-0 flex-1 flex-col sm:h-134 sm:flex-initial">
         <DialogPanel>
           <form
@@ -815,11 +744,6 @@ function ApiKeyCreateDialog({
   );
 }
 
-/**
- * Edit: the detail sheet the account and usage sheets use: the key's mark on the avatar tile, the
- * title and the masked key, then one card per part (General, Limits, Access) holding the create
- * dialog's rows, with Cancel and Save in the sheet's foot.
- */
 function ApiKeyEditSheet({
   open,
   apiKey,
@@ -887,10 +811,6 @@ function ApiKeyEditSheet({
   );
 }
 
-/**
- * Create opens the dialog, edit the sheet. The parent remounts it for every opening, so each one
- * starts from fresh values. Server errors (duplicate key, collision, limits) show inside it.
- */
 export function ApiKeyFormDialog({
   open,
   target,
@@ -900,7 +820,6 @@ export function ApiKeyFormDialog({
   open: boolean;
   target: ApiKeyDialogTarget;
   onOpenChange: (open: boolean) => void;
-  /** The full secret from the create response, for the created-key panel. */
   onCreated: (key: string) => void;
 }): JSX.Element {
   return target.mode === "edit" ? (

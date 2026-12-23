@@ -41,9 +41,7 @@ export function RequestsPage(): JSX.Element {
   const requestSummary = useRequestSummary();
   const urlSearch = useSearch({ from: "/_app/requests" });
   const navigate = useNavigate({ from: "/requests" });
-  // The search text lives in the page, never in the URL: a client key typed or pasted into the
-  // box (it also matches the full key) must not reach the address bar or the browser history,
-  // at any length or with any prefix. The status, sort and paging stay in the URL.
+  // Search stays out of the URL: it can be a full client key, which must not reach history.
   const [searchText, setSearchText] = useState(() => urlSearch.search?.trim() ?? "");
   const search = useMemo<RequestsSearch>(
     () => ({ ...urlSearch, search: searchText || undefined }),
@@ -53,7 +51,6 @@ export function RequestsPage(): JSX.Element {
   const query = useQuery(recentRequestsQuery(params));
   const countsQuery = useQuery(requestCountsQuery());
   const columns = useRequestColumns();
-  // The sheet keeps the open row, so stepping through it never renders this page or its table.
   const sheet = useRef<RequestSheetHandle>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
@@ -67,30 +64,25 @@ export function RequestsPage(): JSX.Element {
     [navigate],
   );
 
-  // A ?search= link (a bookmark from an older version, a shared link) fills the box once and
-  // leaves the URL at once, replacing its history entry.
   useEffect(() => {
     if (urlSearch.search === undefined) return;
     setSearchText(urlSearch.search.trim());
     updateSearch({ search: undefined }, { replace: true });
   }, [urlSearch.search, updateSearch]);
 
-  // A failed refetch keeps the rows on screen and says why in one line above them, until a
-  // fetch succeeds or it is closed (a later failure shows it again).
   const { data, error, errorUpdatedAt, isError } = query;
   const hasData = data !== undefined;
   const [closedAt, setClosedAt] = useState(0);
   const refetchFailed = isError && hasData && errorUpdatedAt !== closedAt;
 
   const rows = data?.requests ?? [];
-  // The server echoes the normalized paging values; they win over the URL (gotcha 8).
+  // The server's normalized paging values win over the URL.
   const page = data?.page ?? params.page ?? DEFAULT_PAGE;
   const pageSize = data?.pageSize ?? params.pageSize ?? DEFAULT_PAGE_SIZE;
   const total = data?.total ?? 0;
   const filtered = hasFilters(search);
   const outOfRange = hasData && rows.length === 0 && total > 0 && page > 1;
 
-  // Stable, so the table's memoized rows and cards keep their render across this page's renders.
   const openRow = useCallback((row: RequestRecord) => sheet.current?.open(row), []);
   const renderCard = useCallback(
     (row: RequestRecord) => <RequestCard onOpen={() => openRow(row)} record={row} />,
@@ -108,9 +100,6 @@ export function RequestsPage(): JSX.Element {
   const setSort = (next: RequestSort, desc: boolean) =>
     updateSearch({ sort: next, order: desc ? "desc" : "asc", page: undefined });
 
-  // Clear filters, Show all and the out-of-range action remove themselves when pressed: focus
-  // moves to a status tab, which stays (All, the first, once the status is cleared), not the page.
-  // Says whether there was a tab to focus.
   const focusStatusTab = (which: "first" | "selected"): boolean => {
     const tab = which === "first" ? '[role="tab"]' : '[role="tab"][aria-selected="true"]';
     const target = bodyRef.current?.querySelector<HTMLElement>(
@@ -174,10 +163,6 @@ export function RequestsPage(): JSX.Element {
   }
 
   const fatalError = isError && !hasData;
-  // Search and the status filter can't narrow an empty log, so they wait for the first request;
-  // nor a log that did not load, so a failed first load is the error alone, as on Accounts.
-  // Kept while the previous filter's rows stand in, so clearing a filter that matched nothing
-  // does not drop the toolbar (and the focus moved to its tabs) until the new rows arrive.
   const showFilters = (!hasData && !fatalError) || total > 0 || filtered || query.isPlaceholderData;
   const memoryNote =
     data?.persistent === false ? (
@@ -186,7 +171,6 @@ export function RequestsPage(): JSX.Element {
         <AlertDescription>{t("memoryNote")}</AlertDescription>
       </Alert>
     ) : null;
-  // One conversation's turns: a notice says so, with the way back to every request.
   const conversationNote = search.conversation ? (
     <Alert role="status" size="sm" variant="info">
       <HugeiconsIcon icon={BubbleChatIcon} aria-hidden="true" />
@@ -207,22 +191,18 @@ export function RequestsPage(): JSX.Element {
       </AlertAction>
     </Alert>
   ) : null;
-  // Nothing to page through when the list fits the smallest page, is out of range or failed.
   const showPager = hasData && total > PAGE_SIZES[0] && !outOfRange && !fatalError;
   const refresh = () => {
     void query.refetch();
     void countsQuery.refetch();
   };
-  // Try again and close go with the line: focus moves to the selected status tab, not the body.
-  // An empty log has no tabs (showFilters): the page's Refresh, which does the same, takes it.
   const focusAfterError = () => {
     if (focusStatusTab("selected")) return;
     document
       .querySelector<HTMLElement>('[data-slot="page-header-actions"] [data-slot="refresh-button"]')
       ?.focus();
   };
-  // A new element for each failure: an alert that stays up through Try again would not be read
-  // out again when the retry fails too.
+  // New element per failure, or a repeat alert is not read out again.
   const refetchError = refetchFailed ? (
     <ActionError
       error={error}
@@ -237,8 +217,7 @@ export function RequestsPage(): JSX.Element {
       }}
     />
   ) : null;
-  // The notes alone, without the filters (an empty log); none leaves the card without a toolbar,
-  // since an empty fragment would still draw the toolbar's padded band.
+  // Not an empty fragment: it would still draw the toolbar's padded band.
   const notes =
     conversationNote || memoryNote || refetchError ? (
       <>
@@ -251,7 +230,6 @@ export function RequestsPage(): JSX.Element {
   return (
     <>
       <PageHeader
-        // The first load shows the table's skeleton, so Refresh spins only over rows on screen.
         actions={
           <RefreshButton fetching={query.isFetching && !query.isPending} onRefresh={refresh} />
         }
@@ -260,7 +238,6 @@ export function RequestsPage(): JSX.Element {
       />
 
       <div className="flex min-w-0 flex-col gap-4" ref={bodyRef}>
-        {/* The container the toolbar and column widths respond to. */}
         <DataTableCard
           className="@container/requests"
           toolbar={
@@ -278,7 +255,6 @@ export function RequestsPage(): JSX.Element {
                   }}
                   onSearchChange={(text) => {
                     setSearchText(text.trim());
-                    // A new search starts on page 1.
                     if (urlSearch.page !== undefined) {
                       updateSearch({ page: undefined }, { replace: true });
                     }
@@ -312,7 +288,6 @@ export function RequestsPage(): JSX.Element {
               <DataTable<RequestRecord>
                 caption={t("table")}
                 cardLayout="divided"
-                // Each fetch renders the rows again, so their ages read the clock afresh.
                 refreshKey={query.dataUpdatedAt}
                 cardsBelow="2xl"
                 columns={columns}
@@ -333,7 +308,6 @@ export function RequestsPage(): JSX.Element {
             </div>
           )}
         </DataTableCard>
-        {/* The pager sits under the card, as on Accounts; the page size is the toolbar's Rows. */}
         {showPager ? (
           <DataTablePagination
             onPageChange={(next) => updateSearch({ page: next })}

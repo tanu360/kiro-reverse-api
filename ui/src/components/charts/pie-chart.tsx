@@ -26,10 +26,8 @@ import {
   PieProvider,
 } from "./pie-context";
 
-/** Default hover offset in pixels */
 const DEFAULT_HOVER_OFFSET = 10;
 
-/** Index of the slice whose hitbox (`data-pie-slice`, see `PieSlice`) is `target`, if any. */
 function sliceIndexOf(target: EventTarget | null): number | null {
   if (!(target instanceof Element)) {
     return null;
@@ -40,46 +38,20 @@ function sliceIndexOf(target: EventTarget | null): number | null {
 }
 
 interface PieChartProps {
-  /** Data array - each item represents a slice */
   data: PieData[];
-  /** Chart size in pixels. If not provided, uses parent container size */
   size?: number;
-  /**
-   * Inner radius for donut charts. Default: 0 (solid pie). A value between 0 and 1 is a share of
-   * the outer radius, so the ring keeps its proportions at any size (a fixed pixel radius turned
-   * the ring into a thin line in a narrow card).
-   */
   innerRadius?: number;
-  /** Padding angle between slices in radians. Default: 0 */
   padAngle?: number;
-  /** Corner radius for rounded slice edges. Default: 0 */
   cornerRadius?: number;
-  /** Start angle in radians. Default: -PI/2 (top) */
   startAngle?: number;
-  /** End angle in radians. Default: 3*PI/2 (full circle from top) */
   endAngle?: number;
-  /** Additional class name for the container */
   className?: string;
-  /** Controlled hover state - index of hovered slice */
   hoveredIndex?: number | null;
-  /** Callback when hover state changes */
   onHoverChange?: (index: number | null) => void;
-  /**
-   * Hover offset in pixels for slice hover effects.
-   * This also determines the padding around the chart to prevent clipping.
-   * Default: 10
-   */
   hoverOffset?: number;
-  /** Child components (PieSlice, PieCenter, patterns, gradients, etc.) */
   children: ReactNode;
-  /** Framer Motion transition for slice enter animation */
   enterTransition?: Transition;
-  /** Scales slice stagger delays (1 = default). */
   enterStaggerScale?: number;
-  /**
-   * High-frequency geometry updates (e.g. studio NumberField scrub).
-   * Uses plain SVG paths instead of Motion `d` / spring hover morphing.
-   */
   geometryScrubbing?: boolean;
 }
 
@@ -102,7 +74,6 @@ interface PieChartInnerProps {
   geometryScrubbing: boolean;
 }
 
-// Helper to check if a child is a PieCenter component
 function isPieCenter(child: ReactNode): boolean {
   return (
     isValidElement(child) &&
@@ -121,7 +92,6 @@ function isPieSlice(child: ReactNode): boolean {
   );
 }
 
-// Helper to check if a component is a gradient or pattern definition
 function isDefsComponent(child: ReactElement): boolean {
   const displayName =
     (child.type as { displayName?: string })?.displayName ||
@@ -167,7 +137,6 @@ const PieChartCore = memo(function PieChartCore({
   const [animationKey] = useState(0);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Use controlled or uncontrolled hover state
   const isControlled = hoveredIndexProp !== undefined;
   const hoveredIndex = isControlled ? hoveredIndexProp : internalHoveredIndex;
   const setHoveredIndex = useCallback(
@@ -181,9 +150,6 @@ const PieChartCore = memo(function PieChartCore({
     [isControlled, onHoverChange],
   );
 
-  // Slice hover: the listeners sit on the decorative (aria-hidden) svg root and
-  // update only when the pointer enters or leaves a slice's hitbox, the same
-  // moments per-slice mouseenter / mouseleave would.
   const pointerSliceRef = useRef<number | null>(null);
   const handleSliceMouseMove = useCallback(
     (event: React.MouseEvent<SVGSVGElement>) => {
@@ -202,53 +168,45 @@ const PieChartCore = memo(function PieChartCore({
     }
   }, [setHoveredIndex]);
 
-  // Use the smaller dimension to ensure the chart fits
   const size = Math.min(width, height);
   const center = size / 2;
 
-  // Calculate radii with padding based on hover offset to prevent clipping
   const padding = hoverOffset;
   const outerRadius = center - padding;
   const innerRadius =
     innerRadiusProp > 0 && innerRadiusProp < 1 ? outerRadius * innerRadiusProp : innerRadiusProp;
 
-  // Calculate total value
   const totalValue = useMemo(() => data.reduce((sum, d) => sum + d.value, 0), [data]);
 
-  // Get color for a slice index
   const getColor = useCallback(
     (index: number) => {
       const item = data[index];
       if (item?.color) {
         return item.color;
       }
-      return defaultPieColors[index % defaultPieColors.length] as string;
+      return defaultPieColors[index % defaultPieColors.length];
     },
     [data],
   );
 
-  // Get fill for a slice index (supports patterns/gradients)
   const getFill = useCallback(
     (index: number) => {
       const item = data[index];
-      // Check for explicit fill (pattern/gradient URL)
       if (item?.fill) {
         return item.fill;
       }
-      // Fall back to color
       return getColor(index);
     },
     [data, getColor],
   );
 
-  // Compute arcs using d3-shape pie
   const arcs = useMemo(() => {
     const pieGenerator = d3Pie<PieData>()
       .value((d) => d.value)
       .startAngle(startAngle)
       .endAngle(endAngle)
       .padAngle(padAngle)
-      .sort(null); // Maintain data order
+      .sort(null);
 
     const computed = pieGenerator(data);
 
@@ -273,8 +231,6 @@ const PieChartCore = memo(function PieChartCore({
 
   const effectiveIsLoaded = geometryScrubbing || isLoaded;
 
-  // Replay enter when motion settings change. The reset is adjusted during
-  // render ("store previous props in state") instead of setState in an effect.
   const [enterKey, setEnterKey] = useState({
     enterTransition,
     enterStaggerScale,
@@ -291,7 +247,6 @@ const PieChartCore = memo(function PieChartCore({
     }
   }
 
-  // Each new enter key (a replay) restarts the load delay.
   useEffect(() => {
     if (enterKey.geometryScrubbing) {
       return;
@@ -302,7 +257,6 @@ const PieChartCore = memo(function PieChartCore({
     return () => clearTimeout(timer);
   }, [enterKey]);
 
-  // Separate children into categories
   const { svgChildren, centerChildren, defsChildren } = useMemo(() => {
     const svgNodes: ReactNode[] = [];
     const centerNodes: ReactNode[] = [];
@@ -388,8 +342,6 @@ const PieChartCore = memo(function PieChartCore({
     ],
   );
 
-  // Use CSS Grid stacking to layer SVG and HTML content
-  // This avoids Safari's foreignObject rendering bugs
   return (
     <PieProvider value={contextValue}>
       <div
@@ -401,7 +353,6 @@ const PieChartCore = memo(function PieChartCore({
           height: size,
         }}
       >
-        {/* SVG layer with pie slices */}
         <svg
           aria-hidden="true"
           height={size}
@@ -409,13 +360,12 @@ const PieChartCore = memo(function PieChartCore({
           onMouseMove={handleSliceMouseMove}
           style={{
             gridArea: "1 / 1",
-            // No `paint` containment: it clips hover glow at the svg box.
+            // No paint containment: it clips the hover glow at the svg box.
             contain: "layout style",
             overflow: "visible",
           }}
           width={size}
         >
-          {/* Defs for patterns and gradients */}
           {defsChildren.length > 0 && <defs>{defsChildren}</defs>}
 
           <g transform={`translate(${center}, ${center})`}>
@@ -435,7 +385,6 @@ const PieChartCore = memo(function PieChartCore({
           </g>
         </svg>
 
-        {/* HTML layer with center content - stacked on top via grid */}
         {centerChildren.length > 0 && (
           <div
             className="pointer-events-none flex items-center justify-center"
@@ -488,7 +437,6 @@ export function PieChart({
 }: PieChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // If fixed size is provided, use it directly
   if (fixedSize) {
     return (
       <LazyMotion features={domAnimation}>
@@ -521,7 +469,6 @@ export function PieChart({
     );
   }
 
-  // Otherwise use ParentSize for responsive sizing
   return (
     <LazyMotion features={domAnimation}>
       <div className={cn("relative aspect-square w-full", className)} ref={containerRef}>

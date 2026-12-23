@@ -18,11 +18,6 @@ import { reloginRegion } from "../lib/relogin-method";
 import { useReloginFlow } from "../relogin";
 import { batchResultText } from "../result-text";
 
-/**
- * The regions Kiro serves API keys from, as a select. Until the server's list arrives it holds
- * only the current value. A re-login keeps the account's own region even when Kiro no longer
- * serves it; the flow then asks for another before sending a plain key.
- */
 function ApiKeyRegionField({
   value,
   regions,
@@ -54,16 +49,13 @@ function ApiKeyRegionField({
   );
 }
 
-/** Kiro CLI API keys, one per line, imported one request at a time. */
 export function ApiKeyFlow(): JSX.Element {
   const { t, lang } = useT("add-account");
   const { sessions, finishAdd } = useFlow();
   const relogin = useReloginFlow();
   const formId = useFormId();
-  // config.KiroServiceRegions: the server turns down a key for any other region.
   const regions = useQuery(upstreamQuery()).data?.apiRegions;
   const [keys, setKeys] = useState("");
-  // An API key account's region is its key's, so a pasted key without |region keeps it.
   const [region, setRegion] = useState(() => reloginRegion(relogin.target));
   const [errors, setErrors] = useState<{ keys?: string; region?: string }>({});
   const [failure, setFailure] = useState<FlowFailure | null>(null);
@@ -73,7 +65,6 @@ export function ApiKeyFlow(): JSX.Element {
   const keysRef = useRef<HTMLTextAreaElement>(null);
   const regionRef = useRef<HTMLButtonElement>(null);
 
-  // Until the list arrives every region passes here; the server still checks it.
   const unserved = (value: string) =>
     regions !== undefined && !regions.includes(value)
       ? t("apikey.regionUnsupported", { regions: formatList(regions, lang), region: value })
@@ -84,7 +75,6 @@ export function ApiKeyFlow(): JSX.Element {
     if (pending) return;
     const requests = parseApiKeyLines(keys, region);
     const suffixes = requests.map((request) => keyRegion(request.kiroApiKey ?? ""));
-    // A bar with nothing after it names no region: the server refuses it as invalid.
     const suffixError = (suffix: string) => (suffix ? unserved(suffix) : t("regionInvalid"));
     const badSuffix = suffixes.find((suffix) => suffix !== null && suffixError(suffix));
     const nextErrors = {
@@ -95,7 +85,6 @@ export function ApiKeyFlow(): JSX.Element {
           : badSuffix !== undefined && badSuffix !== null
             ? suffixError(badSuffix)
             : undefined,
-      // Only a key without |region takes the selected one.
       region: suffixes.includes(null) ? unserved(region) : undefined,
     };
     setErrors(nextErrors);
@@ -147,8 +136,6 @@ export function ApiKeyFlow(): JSX.Element {
         finishAdd(added);
         return;
       }
-      // The keys that went in are listed at once and leave the field (the server turns down a key
-      // it already has); the dialog stays open on the ones that failed.
       if (added.length > 0) {
         finishAdd(added, { keepOpen: true });
         setKeys(failedKeys.join("\n"));

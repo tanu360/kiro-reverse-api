@@ -8,9 +8,6 @@ import { mockServer } from "@/lib/mocks/node";
 import { renderApp, renderWithProviders } from "@/test/render";
 import { ApiPage } from "./api-page";
 
-// Focus, keyboard and layout behaviour of the API page (QA fixes).
-
-// GET/POST /settings belong to the settings feature, so these tests serve them.
 beforeEach(() => {
   mockServer.use(
     http.get(apiUrl("/settings"), () => HttpResponse.json(mockDb.settings)),
@@ -35,7 +32,6 @@ function keysTable(): HTMLElement {
   return screen.getByRole("table", { name: "API keys" });
 }
 
-/** Thirty keys: more than a page of cards (10) or table rows (25). */
 function seedManyKeys(): void {
   const first = mockDb.apiKeys[0];
   if (!first) throw new Error("no seeded key");
@@ -52,7 +48,6 @@ describe("API keys layout", () => {
     const cards = screen.getByRole("list", { name: "API keys" });
     expect(cards.closest('[data-slot="data-table-cards"]')).toHaveClass("@4xl/data-table:hidden");
     expect(within(cards).getAllByRole("listitem")).toHaveLength(mockDb.apiKeys.length);
-    // Every row's actions stay one tap away in the card layout.
     await user.click(within(cards).getByRole("button", { name: "Actions for ci-runner" }));
     expect(await screen.findByRole("menuitem", { name: "Reset usage" })).toBeInTheDocument();
   });
@@ -117,7 +112,6 @@ describe("API keys focus", () => {
     const confirm = await screen.findByRole("alertdialog");
     await user.click(within(confirm).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.queryByText("team-a")).not.toBeInTheDocument());
-    // The neighbour's trigger: the one in the layout on screen (jsdom shows both).
     await waitFor(() =>
       expect(screen.getAllByRole("button", { name: "Actions for Unnamed key" })).toContain(
         document.activeElement,

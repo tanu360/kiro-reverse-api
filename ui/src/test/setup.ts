@@ -6,15 +6,9 @@ import { mockServer } from "@/lib/mocks/node";
 import { queryClient } from "@/lib/query-client";
 import { settleRouters } from "./routers";
 
-// waitFor and findBy wait up to 3 s, not 1 s: on a busy CI runner a debounced search and its mock
-// response can take longer than a second to land.
 configure({ asyncUtilTimeout: 3000 });
 
-// The events provider uses the real EventSource only when no test passes createEventSource.
-// Without one it stays 'closed' and requests no ticket. A test can stub its own.
 vi.stubGlobal("EventSource", undefined);
-
-// jsdom lacks several browser APIs that Base UI and the app touch. Stub them once here.
 
 if (!window.matchMedia) {
   Object.defineProperty(window, "matchMedia", {
@@ -54,8 +48,6 @@ if (!Element.prototype.releasePointerCapture) {
   Element.prototype.releasePointerCapture = () => {};
 }
 
-// jsdom has no Web Animations API; Base UI's ScrollArea (sidebar content) calls
-// getAnimations() from a timer.
 if (!Element.prototype.getAnimations) {
   Element.prototype.getAnimations = () => [];
 }
@@ -69,12 +61,10 @@ if (!URL.revokeObjectURL) {
 }
 
 beforeAll(() => {
-  // MSW 3 renamed onUnhandledRequest to onUnhandledFrame.
   mockServer.listen({ onUnhandledFrame: "error" });
 });
 
 afterEach(async () => {
-  // A navigation the test started finishes before the page goes (routers.ts).
   await settleRouters();
   cleanup();
   mockServer.resetHandlers();

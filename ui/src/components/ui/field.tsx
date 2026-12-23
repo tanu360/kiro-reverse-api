@@ -43,11 +43,6 @@ export function FieldDescription({
   );
 }
 
-/**
- * A FieldDescription-styled note with no Field around it (Base UI's FieldDescription needs a
- * Field.Root): a step-level hint in a flow, a note under a group of fields. Same 12 px muted
- * line, at most 42rem wide.
- */
 export function FieldHint({ className, ...props }: React.ComponentProps<"p">): React.ReactElement {
   return (
     <p
@@ -61,10 +56,6 @@ export function FieldHint({ className, ...props }: React.ComponentProps<"p">): R
   );
 }
 
-/**
- * One choice inside a Field (Base UI Field.Item): a radio or checkbox in it keeps its own id and
- * label instead of taking the Field's single control id.
- */
 export function FieldItem(props: FieldPrimitive.Item.Props): React.ReactElement {
   return <FieldPrimitive.Item data-slot="field-item" {...props} />;
 }

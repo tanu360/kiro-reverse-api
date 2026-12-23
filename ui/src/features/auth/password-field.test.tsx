@@ -13,9 +13,6 @@ describe("PasswordField", () => {
   it("shows and hides the password with the shared eye toggle", async () => {
     const { user } = renderWithProviders(<Harness />);
     const toggle = await screen.findByRole("button", { name: "Show password" });
-    // The shared PasswordInput's toggle: an action button whose name flips, with no pressed
-    // state to contradict it (its touch target comes from the Button's coarse-pointer hit
-    // area, not from a class here).
     expect(toggle).not.toHaveAttribute("aria-pressed");
     expect(toggle).not.toHaveClass("max-md:size-10");
     expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");

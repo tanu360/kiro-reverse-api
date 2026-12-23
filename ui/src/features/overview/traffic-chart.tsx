@@ -15,48 +15,32 @@ import type { TrafficPoint } from "./aggregate";
 import { PREVIOUS_COLOR, TRACK_COLOR } from "./colors";
 import { PLOT_HEIGHT } from "./traffic-card";
 
-// The count labels sit in the right margin (mono chart ticks). The 8 px on the left keeps the
-// first time label, centred on the first bar, inside a phone card's padding.
 const MARGIN = { top: 8, right: 36, bottom: 28, left: 8 };
-/** The minute views' x-axis labels: short clock times. */
 const TIME_LABELS = { base: 3, sm: 4, md: 6 };
 
-/** One stacked series, bottom first: its name in the tooltip and its colour. */
 export interface TrafficSeries {
   label: string;
   color: string;
-  /** Switched off in the legend: not drawn, not in the tooltip, and the axis fits the rest. */
   hidden?: boolean;
 }
 
-/** A traffic bucket plus its retried attempts (the proxy counts those apart from requests). */
 export interface TrafficBar extends TrafficPoint {
   retried: number;
 }
 
-/**
- * One bar as the chart draws it: its start, its parts in the order of the series (bottom first)
- * and, in the 1 h view, the previous hour's count for the dashed curve.
- */
 export interface StackedBar {
   date: Date;
   parts: readonly number[];
   previous?: number;
 }
 
-/** All time's calendar bars: dates on the axis and a period title instead of clock times. */
 export interface TrafficPeriod {
   bucket: TimeBucket;
   bucketSeconds: number;
-  /** Minutes east of UTC the server bucketed with. */
   tzOffset: number;
 }
 
-/**
- * Diagonal hatching in one series colour: a 30 % wash with a solid 3 px stripe every 6 px. The
- * name must contain "Pattern" (and survive minifying): BarChart lays such children out first,
- * where the bars' `url(#id)` fills can reach them.
- */
+// Name must contain "Pattern" after minifying: BarChart then lays it out before the bars.
 function HatchPattern({ id, color }: { id: string; color: string }): JSX.Element {
   return (
     <pattern
@@ -73,19 +57,15 @@ function HatchPattern({ id, color }: { id: string; color: string }): JSX.Element
 }
 HatchPattern.displayName = "HatchPattern";
 
-/** Count labels in whole numbers: two requests read 0, 1, 2, not 0, 0.5 … 2. */
 function WholeNumberYAxis(): JSX.Element {
   const scale = useSettledYScale();
   const ticks = scale.ticks(4).filter((tick) => Number.isInteger(tick));
   return <YAxis numTicks={4} side="right" tickValues={ticks} />;
 }
-// Named as the axis it wraps, so the chart keeps it out of the series' reveal clip like YAxis.
+// Named YAxis so BarChart keeps it out of the series' reveal clip.
 WholeNumberYAxis.displayName = "YAxis";
 
-/**
- * The empty column behind every bar, full plot height, so a quiet bucket still reads as a slot
- * on the time axis. BarChart draws a "BarColumnTrack" under the series.
- */
+// BarChart draws a component named "BarColumnTrack" under the series.
 function BarColumnTrack(): JSX.Element | null {
   const { data, barScale, bandWidth, barXAccessor, innerHeight } = useChartStable();
   if (!barScale || !barXAccessor || !bandWidth) return null;
@@ -112,10 +92,7 @@ function BarColumnTrack(): JSX.Element | null {
 }
 BarColumnTrack.displayName = "BarColumnTrack";
 
-/**
- * The previous hour as a dashed curve through the bar centres. BarChart draws a "TrendLine" above
- * every bar.
- */
+// BarChart draws a component named "TrendLine" above every bar.
 function TrendLine({ dataKey }: { dataKey: string }): JSX.Element | null {
   const { data, barScale, bandWidth, barXAccessor, yScale } = useChartStable();
   const path = useMemo(() => {
@@ -141,17 +118,8 @@ function TrendLine({ dataKey }: { dataKey: string }): JSX.Element | null {
 }
 TrendLine.displayName = "TrendLine";
 
-/** The data key of the series at `index` in the chart's rows. */
 const partKey = (index: number) => `part${index}`;
 
-/**
- * Lazy-loaded Bklit bar chart for the traffic card: one stacked bar per bucket, each series
- * hatched in its colour over a faint full-height track (the Overview: succeeded, retried and
- * failed in purple, amber and red), and (1 h) the previous hour as a dashed grey curve. With no
- * traffic only the time axis remains. Loading is not drawn here: the cards show the grey columns
- * of traffic-card's TrafficChartSkeleton instead. The API key usage cards draw a key's requests,
- * tokens or credits with it.
- */
 export default function TrafficChart({
   bars,
   series,
@@ -166,19 +134,13 @@ export default function TrafficChart({
   empty = false,
 }: {
   bars: StackedBar[];
-  /** The stacked series, bottom first, in the order of each bar's parts. */
   series: readonly TrafficSeries[];
   bucketMin: number;
-  /** Bars of an hour or more, labelled by the server's bucket (All time, a key's usage). */
   period?: TrafficPeriod;
   lang: Lang;
-  /** The dashed series' name in the tooltip, for bars that carry `previous`. */
   previousLabel?: string;
-  /** "2 min": the bucket size after the time range in the tooltip title, without a period. */
   bucketSize?: string;
-  /** The tooltip's values; whole numbers in the UI language by default. */
   formatValue?: (value: number) => string;
-  /** Counts that can be small: the axis skips fractional labels. */
   wholeNumbers?: boolean;
   reducedMotion: boolean;
   empty?: boolean;
@@ -187,8 +149,6 @@ export default function TrafficChart({
   const id = useId().replace(/:/g, "");
   const hasPrevious = bars.some((bar) => bar.previous !== undefined);
   const format = formatValue ?? ((value: number) => formatNumber(value, lang));
-  // Only which series show shapes the rows, so a new array of the same series keeps them. A
-  // hidden one stays as zeros: the others keep their place for the legend's hover.
   const shown = series.map((part) => (part.hidden ? "0" : "1")).join("");
   const data = useMemo(
     () =>
@@ -208,15 +168,13 @@ export default function TrafficChart({
         }
         if (bar.previous !== undefined) {
           row.previous = bar.previous;
-          // An invisible cap above the stack, so the y-scale reaches the dashed line too.
+          // Invisible cap above the stack, so the y-scale reaches the dashed line too.
           row.headroom = Math.max(0, bar.previous - stacked);
         }
         return row;
       }),
     [bars, shown, lang, period],
   );
-  // All time: counts past 1,000 can spell long ("1 mil"), and so can dates ("29 de set."); the
-  // minute views keep their fixed margin and labels.
   const margin = useMemo(
     () =>
       period
@@ -247,11 +205,9 @@ export default function TrafficChart({
   return (
     <BarChart
       animationDuration={reducedMotion ? 0 : undefined}
-      // BarChart keeps the series it first laid out: new colours (a key's usage card switching
-      // from tokens to requests) draw on a fresh chart, or the old hatching stays.
+      // BarChart keeps its first series: new colours need a remount or the old hatching stays.
       key={series.map((part) => part.color).join(" ")}
       aspectRatio="auto"
-      // Narrower gaps on a phone, so its fewer bars read as bars, not hairlines.
       barGap={phone ? 0.22 : 0.35}
       className={PLOT_HEIGHT}
       data={data}
@@ -261,17 +217,13 @@ export default function TrafficChart({
       xDataKey="name"
     >
       {series.map((part, index) => (
-        // Siblings of the Bars below, which take partKey: a key of its own, or React warns.
+        // Key must differ from the sibling Bars' partKey, or React warns.
         <HatchPattern
           color={part.color}
           id={`${partKey(index)}-${id}`}
           key={`hatch-${partKey(index)}`}
         />
       ))}
-      {/*
-        An empty chart keeps only its time axis: no columns (their stripes ran through the "No
-        traffic" notice), no count scale over nothing and no flat previous-hour line.
-      */}
       {empty ? null : <BarColumnTrack />}
       {empty ? null : wholeNumbers ? <WholeNumberYAxis /> : <YAxis numTicks={4} side="right" />}
       {series.map((part, index) => (
@@ -286,9 +238,7 @@ export default function TrafficChart({
       ))}
       {hasPrevious ? <Bar animate={false} dataKey="headroom" fill="transparent" /> : null}
       {hasPrevious && !empty ? <TrendLine dataKey="previous" /> : null}
-      {/* No date pill (showDatePill={false} below), so nothing should clear room under the pointer. */}
       <BarXAxis maxLabels={maxLabels} tickerHalfWidth={0} />
-      {/* An empty chart has nothing to inspect: no tooltip over its empty state. */}
       {empty ? null : (
         <ChartTooltip
           content={({ point }) => {

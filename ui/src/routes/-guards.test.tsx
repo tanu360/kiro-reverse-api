@@ -42,7 +42,6 @@ vi.mock("@/lib/api/session", async (importOriginal) => {
   };
 });
 
-// The shell's version check must not reach the network in these tests.
 vi.mock("@/lib/api/system", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api/system")>();
   return {
@@ -76,7 +75,6 @@ describe("route guards", () => {
   });
 
   it("sends a key holder's visit to an admin page to their own page, not the admin sign-in", async () => {
-    // Signed in with an API key only; the /user page's data is stubbed (any token reads as live).
     sessionStorage.setItem(USER_TOKEN_KEY, "c".repeat(64));
     mockServer.use(http.get(`${USER_API_BASE}/*`, () => HttpResponse.json({})));
     for (const path of ["/", "/accounts"]) {
@@ -167,7 +165,6 @@ describe("route guards", () => {
     authed.mockReturnValue(true);
     const { router, user } = await renderApp("/backups");
     authed.mockReturnValue(false);
-    // The backups page marks the reason as its restore ends the session.
     markSignInReason("admin", "restored");
     act(() => {
       for (const listener of sessionListeners) listener(null, "restored");
@@ -179,7 +176,6 @@ describe("route guards", () => {
     );
     expect(notice.closest("[role=alert]")).not.toBeNull();
     expect(screen.queryByText("Your session expired. Sign in again.")).toBeNull();
-    // The next attempt takes its place.
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     expect(screen.queryByText(notice.textContent ?? "")).toBeNull();
   });

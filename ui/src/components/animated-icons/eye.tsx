@@ -24,7 +24,6 @@ const BOTTOM_EYELID_OPEN =
 const BOTTOM_EYELID_HALF =
   "M2 14C2 14.15 2.15201 14.3 2.45604 14.45C5.2 16.8 8.5 18 12 18C15.5 18 18.8 16.8 21.544 14.45C21.848 14.3 22 14.15 22 14";
 
-// The pupil darts first, then yields softly as the lids meet.
 const pupilVariants: Variants = {
   normal: { translateX: 0, scaleX: 1, scaleY: 1 },
   animate: {

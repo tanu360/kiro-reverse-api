@@ -10,7 +10,6 @@ import {
   useState,
 } from "react";
 
-/** `useLayoutEffect` in the browser, `useEffect` on the server (no SSR warning). */
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 interface ElementSize {
@@ -20,11 +19,6 @@ interface ElementSize {
 
 const ZERO_SIZE: ElementSize = { width: 0, height: 0 };
 
-/**
- * Layout size of `element`, unaffected by CSS transforms. Fractional like
- * `ResizeObserver`'s `contentRect`, so the observer's first notification
- * matches and doesn't trigger a second render.
- */
 function readElementSize(element: HTMLElement): ElementSize {
   const style = getComputedStyle(element);
   const width = Number.parseFloat(style.width);
@@ -36,27 +30,12 @@ function readElementSize(element: HTMLElement): ElementSize {
 }
 
 interface ElementSizeOptions {
-  /**
-   * - `"layout"` (default): measure in a layout effect so the sized render
-   *   commits before the first paint; later `ResizeObserver` changes are
-   *   throttled to one update per `debounceTime`.
-   * - `"observer"`: visx `useParentSize` timing, for charts whose enter
-   *   motion was tuned on it. Stays 0×0 until the observer's first
-   *   notification (applied in the next animation frame), reads the
-   *   content-box size (`contentRect`), and debounces like visx: the first
-   *   change applies at once, later ones once `debounceTime` passes without
-   *   another.
-   */
   timing?: "layout" | "observer";
 }
 
 const sameSize = (a: ElementSize, b: ElementSize) => a.width === b.width && a.height === b.height;
 
-/**
- * visx `debounce(fn, wait, { leading: true })`: fires on the first call, then
- * once more with the latest argument `wait` ms after the last call (only if
- * there were calls after the leading one).
- */
+// Mirrors visx debounce with leading: true; some enter motion was tuned on it.
 function leadingDebounce<A>(fn: (arg: A) => void, wait: number) {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let pending: { arg: A } | null = null;
@@ -84,14 +63,6 @@ function leadingDebounce<A>(fn: (arg: A) => void, wait: number) {
   return debounced;
 }
 
-/**
- * Tracks an element's size. The first measurement happens in a layout effect,
- * so the sized render commits before the browser paints its first frame
- * (no blank frame while a `ResizeObserver` round-trips). Later changes come
- * from a `ResizeObserver`; `debounceTime` coalesces bursts after an
- * immediate leading update. `timing: "observer"` keeps visx `useParentSize`
- * behaviour instead (see {@link ElementSizeOptions}).
- */
 function useElementSize<T extends HTMLElement>(
   ref: RefObject<T | null>,
   debounceTime = 0,
@@ -99,7 +70,6 @@ function useElementSize<T extends HTMLElement>(
 ): ElementSize {
   const [size, setSize] = useState<ElementSize>(ZERO_SIZE);
 
-  // visx useParentSize: passive effect, rAF-deferred observer callbacks.
   useEffect(() => {
     const element = ref.current;
     if (timing !== "observer" || !element || typeof ResizeObserver === "undefined") {
@@ -179,11 +149,6 @@ interface ChartParentSizeProps {
   style?: CSSProperties;
 }
 
-/**
- * Drop-in for visx `<ParentSize>` without its `overflow: hidden` measuring
- * layer, so tooltips, markers, and strokes at the chart edge aren't clipped.
- * Measures before first paint (see {@link useElementSize}).
- */
 export function ParentSize({ children, className, debounceTime, style }: ChartParentSizeProps) {
   const parentRef = useRef<HTMLDivElement>(null);
   const { width, height } = useElementSize(parentRef, debounceTime ?? 300);

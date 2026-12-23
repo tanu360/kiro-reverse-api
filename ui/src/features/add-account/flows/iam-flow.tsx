@@ -19,10 +19,6 @@ import { parseRegion } from "../lib/region";
 import { reloginRegion } from "../lib/relogin-method";
 import { useReloginFlow } from "../relogin";
 
-/**
- * IAM Identity Center SSO: start a login, open the URL, then paste the failed 127.0.0.1
- * callback URL. A failed completion stays on step 2; the server keeps the session for 10 min.
- */
 export function IamFlow(): JSX.Element {
   const { t } = useT("add-account");
   const { sessions } = useFlow();
@@ -32,7 +28,6 @@ export function IamFlow(): JSX.Element {
   const [region, setRegion] = useState(() => reloginRegion(relogin.target));
   const [callbackUrl, setCallbackUrl] = useState("");
   const [authorizeUrl, setAuthorizeUrl] = useState("");
-  // The region the login started in, as sent: an empty field means us-east-1.
   const [startedRegion, setStartedRegion] = useState("");
   const [errors, setErrors] = useState<{ startUrl?: string; region?: string; callback?: string }>(
     {},
@@ -96,9 +91,7 @@ export function IamFlow(): JSX.Element {
     } catch (error) {
       if (!sessions.isCurrent(generation)) return;
       if (await relogin.resolveMismatch(error, setFailure)) {
-        // Closed or finished meanwhile: the sessions may already be a new login's.
         if (!sessions.isCurrent(generation)) return;
-        // The server used up the session; a new attempt starts from the first step.
         sessions.iamSession = "";
         setAuthorizeUrl("");
         setCallbackUrl("");
@@ -121,7 +114,6 @@ export function IamFlow(): JSX.Element {
 
   const started = Boolean(authorizeUrl);
   return (
-    // tabIndex -1: a step change focuses the form itself on touch screens (see stepFocus).
     <form
       className="flex flex-col gap-4 outline-none"
       id={formId}
@@ -131,7 +123,6 @@ export function IamFlow(): JSX.Element {
     >
       {started ? (
         <>
-          {/* The start URL and region are fixed once the login starts; one line recalls them. */}
           <FlowNote>
             <TruncatedText>
               {t("iam.summary", { url: startUrl.trim(), region: startedRegion })}
@@ -149,7 +140,6 @@ export function IamFlow(): JSX.Element {
                 title: t("iam.stepPaste"),
                 children: (
                   <>
-                    {/* A step note, not the field hint: it stays in view while the field shows an error. */}
                     <FlowNote>{t("iam.completeLogin")}</FlowNote>
                     <FormField error={errors.callback} label={t("callbackUrl")}>
                       <Input

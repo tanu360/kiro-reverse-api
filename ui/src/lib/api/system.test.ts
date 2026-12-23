@@ -4,7 +4,6 @@ import { mockServer } from "@/lib/mocks/node";
 import { ApiError } from "./errors";
 import { fetchReleaseReady, RELEASE_API_URL } from "./system";
 
-/** Answers the release lookup for any tag with `body` (or `status` with no body). */
 function release(response: () => Response) {
   mockServer.use(http.get(`${RELEASE_API_URL}/:tag`, response));
 }

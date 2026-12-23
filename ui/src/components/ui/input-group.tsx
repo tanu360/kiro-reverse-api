@@ -6,16 +6,7 @@ import { Input, type InputProps } from "@/components/ui/input";
 import { Textarea, type TextareaProps } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
-/*
- * Inline addons. A button inside the field (an eye toggle, a copy or clear button) is pulled
- * toward the edge so its own padding does not double the field's, and its focus ring hugs it
- * (offset 0), so the ring clears the field's border evenly instead of painting over it. An info
- * hint is an icon, not a button box: it keeps the icon inset, which leaves room for its ring.
- */
 const inputGroupAddonVariants = cva(
-  // The addon's own icons (direct children, and an info hint's) take the field's icon size and
-  // pull-in; a button in the addon sizes and spaces its icon itself (an xs Upload button keeps
-  // its 12 px icon and its gap).
   "flex h-auto cursor-text select-none items-center justify-center gap-2 text-muted-foreground leading-none [&>kbd]:rounded-sm in-[[data-slot=input-group]:has([data-slot=input-control],[data-slot=textarea-control])]:[&>svg:not([class*='size-'])]:size-4 [&>svg]:-mx-0.5 [&>[data-slot=info-hint]_svg]:-mx-0.5 not-has-[button]:**:[svg:not([class*='opacity-'])]:opacity-80",
   {
     defaultVariants: {
@@ -36,14 +27,6 @@ const inputGroupAddonVariants = cva(
   },
 );
 
-/**
- * A field with addons (an icon, a button, a kbd) inside its frame: the input's soft field fill
- * (index.css --field-*), a soft purple border on focus and no ring, as the sign-in password field.
- */
-/**
- * A press on an addon's plain area (an icon or a label, not a control inside
- * it) focuses the group's field instead of blurring it.
- */
 function focusFieldFromAddon(e: React.MouseEvent<HTMLFieldSetElement>): void {
   const target = e.target as Element;
   const addon = target.closest("[data-slot='input-group-addon']");
@@ -61,11 +44,6 @@ function focusFieldFromAddon(e: React.MouseEvent<HTMLFieldSetElement>): void {
   }
 }
 
-/**
- * `default`: the filled field every form uses. `bare`: no frame or fill, for a field that sits in
- * a tab row and marks its own focus (the settings search): on focus its icon darkens and its
- * shortcut key cap steps aside while you type.
- */
 const INPUT_GROUP_VARIANTS = {
   default:
     "border-field-border bg-field hover:bg-field-hover has-[input:focus-visible,textarea:focus-visible,[role=textbox]:focus-visible]:border-field-border-focus has-[input:focus-visible,textarea:focus-visible,[role=textbox]:focus-visible]:bg-field-focus",
@@ -80,7 +58,6 @@ export function InputGroup({
 }: React.ComponentProps<"fieldset"> & {
   variant?: keyof typeof INPUT_GROUP_VARIANTS;
 }): React.ReactElement {
-  // <fieldset> carries the group role natively.
   return (
     <fieldset
       className={cn(

@@ -6,10 +6,6 @@ import {
   sectionPage,
 } from "../sections/sections";
 
-/**
- * A link to a card that sits on another Settings page (an old /settings#settings-alerts from
- * before the page was split, or a hand-edited URL) goes to that page, hash kept.
- */
 export function redirectToSectionPage(page: SettingsPageId, hash: string): void {
   const section = findSection(hash);
   if (!section) return;

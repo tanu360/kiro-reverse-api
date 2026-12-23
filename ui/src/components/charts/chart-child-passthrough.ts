@@ -8,7 +8,6 @@ import {
   type ReactNode,
 } from "react";
 
-/** Marker on wrapper components whose single child should inherit clip classification. */
 const CHART_CLIP_PASSTHROUGH = "__chartClipPassthrough" as const;
 
 function isChartClipPassthrough(type: unknown): boolean {
@@ -35,15 +34,7 @@ function isLazyComponentType(type: unknown): type is LazyComponentType {
   );
 }
 
-/**
- * Unwrap a `React.lazy` element type to the component it resolves to.
- *
- * Chart children written in a Server Component (e.g. MDX docs) reach the
- * client chart as lazy client references, which hide `displayName` and the
- * `__isChartMarkers` / `__isPostOverlay` flags. Without unwrapping, markers,
- * axes and grids are classified as series and end up inside the reveal clip,
- * which cuts off marker count badges above the plot.
- */
+// Server Component children arrive lazy, hiding displayName and flags: unwrap to classify.
 function resolveLazyChartChild(child: ReactElement): ReactElement {
   const type: unknown = child.type;
   if (!isLazyComponentType(type)) {
@@ -53,28 +44,19 @@ function resolveLazyChartChild(child: ReactElement): ReactElement {
   try {
     resolved = type._init(type._payload);
   } catch {
-    // Module still loading (lazy init throws a thenable) — keep the lazy element.
     return child;
   }
   if (typeof resolved !== "function" && !(typeof resolved === "object" && resolved !== null)) {
     return child;
   }
-  // Only forward a real key: `createElement` stringifies any non-undefined
-  // key, so `key: null` would become the literal key "null" on every
-  // unkeyed child (duplicate-key warnings, and it defeats the index fallback
-  // in `renderKeyedChartLayers`).
+  // Only forward a real key: createElement turns key null into the string "null".
   return createElement(resolved as Parameters<typeof createElement>[0], {
     ...(child.props as object),
     ...(child.key == null ? {} : { key: child.key }),
   });
 }
 
-/**
- * Unwrap visibility wrappers so `Grid` / axes stay outside the series clip.
- *
- * Use the result to classify a child only — render the child {@link forEachChartChild}
- * hands over instead, or a wrapper that hides its child (Studio layer toggles) is bypassed.
- */
+// Classify with this, but render the original child, or a wrapper that hides it is bypassed.
 export function resolveChartChildElement(child: ReactElement): ReactElement {
   const element = resolveLazyChartChild(child);
   if (isChartClipPassthrough(element.type)) {
@@ -86,7 +68,6 @@ export function resolveChartChildElement(child: ReactElement): ReactElement {
   return element;
 }
 
-/** Walk chart children, flattening React fragments (studio often groups layers in `<>...</>`). */
 export function forEachChartChild(
   children: ReactNode,
   callback: (child: ReactElement, index: number) => void,
@@ -126,7 +107,6 @@ const UNDERLAY_COMPONENT_NAMES = new Set([
   "Deadline",
 ]);
 
-/** Markers render after the interaction overlay so they stay clickable. */
 export function isPostOverlayComponent(child: ReactElement): boolean {
   const childType = child.type as {
     displayName?: string;
@@ -149,7 +129,6 @@ export function isPostOverlayComponent(child: ReactElement): boolean {
   );
 }
 
-/** Renders above grid/axes but below series; excluded from grow-clip reveal. */
 export function isUnderlayComponent(child: ReactElement): boolean {
   const childType = child.type as { displayName?: string; name?: string };
   const componentName =
@@ -157,7 +136,6 @@ export function isUnderlayComponent(child: ReactElement): boolean {
   return UNDERLAY_COMPONENT_NAMES.has(componentName);
 }
 
-/** Grid and axes stay visible during series clip reveal (e.g. loading → ready). */
 export function isClipExcludedComponent(child: ReactElement): boolean {
   const childType = child.type as { displayName?: string; name?: string };
   const componentName =
@@ -165,7 +143,6 @@ export function isClipExcludedComponent(child: ReactElement): boolean {
   return CLIP_EXCLUDED_COMPONENT_NAMES.has(componentName);
 }
 
-/** SVG layer lists from chart shells need stable keys when rendered as arrays. */
 export function renderKeyedChartLayers(children: ReactElement[]) {
   return children.map((child, index) =>
     cloneElement(child, { key: child.key ?? `chart-layer-${index}` }),

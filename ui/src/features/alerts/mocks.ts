@@ -11,7 +11,6 @@ import { mockDb, mockNowUnix, mockScenario } from "@/lib/mocks/db";
 import { publishMockEvent } from "@/lib/mocks/events";
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
 
-/** What the server stores for a channel: the view plus the secrets it never returns. */
 interface StoredChannel
   extends Omit<AlertChannel, "targetHint" | "urlSet" | "botTokenSet" | "secretSet"> {
   url: string;
@@ -26,7 +25,6 @@ interface AlertsState {
 
 const DAY = 86_400;
 
-/** The latest summary slot at or before now (unix s), minute after midnight UTC. */
 function lastSlot(now: number, minute: number): number {
   const slot = Math.floor(now / DAY) * DAY + minute * 60;
   return slot > now ? slot - DAY : slot;
@@ -46,7 +44,6 @@ function seed(): AlertsState {
     dailySummaryLastSent: 0,
   };
   if (mockScenario() !== "full") return { rules, channels: [] };
-  // The full dataset: two channels and the daily summary on at 07:00 UTC, sent at its last slot.
   const now = mockNowUnix();
   const sent = lastSlot(now, 7 * 60) + 2;
   return {
@@ -78,7 +75,6 @@ function seed(): AlertsState {
   };
 }
 
-/** The summary of the last 24 hours as the chat channels get it, from the mock request log. */
 function summaryText(now: number): string {
   const from = now - DAY;
   const rows = mockDb.requests.filter((r) => r.ts >= from && r.ts < now);
@@ -96,8 +92,6 @@ function summaryText(now: number): string {
   ].join("\n");
 }
 
-// The alerts state lives beside mockDb, not in it. resetMockDb replaces mockDb.settings with a
-// fresh object, so keying on it gives every reset (each unit test) a fresh alerts state too.
 const states = new WeakMap<object, AlertsState>();
 function state(): AlertsState {
   let current = states.get(mockDb.settings);
@@ -161,7 +155,6 @@ function channelError(index: number, field: string): Response {
   return jsonError(400, `invalid ${field}`, { code: "alert_channel_invalid", field, index });
 }
 
-/** Go's MergeAlertChannels plus the checks of normalizeAlertChannels. */
 function mergeChannels(inputs: AlertChannelInput[]): StoredChannel[] | Response {
   const stored = new Map(state().channels.map((channel) => [channel.id, channel]));
   const out: StoredChannel[] = [];
@@ -281,7 +274,6 @@ export const handlers: HttpHandler[] = [
     if (!channel) {
       return jsonError(404, "Alert channel not found", { code: "alert_channel_not_found" });
     }
-    // A URL with "fail" in it plays a channel that answers 404, to show a failed result.
     const fails = channel.url.includes("fail");
     const result: AlertDelivery = fails
       ? {
@@ -309,7 +301,6 @@ export const handlers: HttpHandler[] = [
     }
     const now = mockNowUnix();
     const results = channels.map((channel) => {
-      // A URL with "fail" in it plays a channel that answers 404, as the per-channel test does.
       const result: AlertDelivery = channel.url.includes("fail")
         ? {
             ts: now,

@@ -47,10 +47,6 @@ interface AddAccountDialogProps {
   onOpenChange: (open: boolean) => void;
   initialMethod?: AddAccountMethod;
   onAdded?: (accountIds: string[]) => void;
-  /**
-   * Log this account in again instead of adding one: the method it signed in with opens first,
-   * every flow sends its id as reloginAccountId, and success replaces its login in place.
-   */
   relogin?: Account;
 }
 
@@ -65,13 +61,6 @@ const FLOWS: Record<AddAccountMethod, () => JSX.Element> = {
   apikey: ApiKeyFlow,
 };
 
-/**
- * The add-account dialog as a split pane: every method in a rail at the start (a select at the
- * top on phones), the chosen method's steps beside it, so switching methods is one click and
- * there is no list-then-form step. Every way out (X, Escape, backdrop, Cancel, a method switch,
- * success, unmount) resets the shared FlowSessions, which cancels the Microsoft login, stops
- * Builder ID polling, forgets the IAM session and drops late responses.
- */
 export function AddAccountDialog({
   open,
   onOpenChange,
@@ -85,15 +74,11 @@ export function AddAccountDialog({
   const [sessions] = useState(() => new FlowSessions());
   const startMethod = initialMethod ?? (relogin ? reloginMethod(relogin) : "builderid");
   const [method, setMethod] = useState<AddAccountMethod>(startMethod);
-  // A new key remounts the flow, so each visit starts from its first step.
   const [flowKey, setFlowKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
-  // A login that went in with something to read: the dialog shows it in place of the flow.
   const [warning, setWarning] = useState<string | null>(null);
-  // Accounts went in while the dialog stayed open (see FlowContextValue.saved).
   const [saved, setSaved] = useState(false);
-  // Each time the dialog opens, start over at the requested method (Builder ID by default).
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -106,7 +91,6 @@ export function AddAccountDialog({
     }
   }
 
-  // Closing (by any route, including a parent setting open=false) and unmounting both reset.
   useEffect(() => {
     if (!open) return;
     return () => sessions.reset();
@@ -128,7 +112,6 @@ export function AddAccountDialog({
       if (keepOpen || warning) {
         setSaved(true);
         if (warning) {
-          // The flow is done: it gives way to the line, and a late response is dropped.
           sessions.reset({ cancelMicrosoft: false });
           setWarning(warning);
         }
@@ -142,23 +125,17 @@ export function AddAccountDialog({
         queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.status }),
       ]);
-      // A re-login is checked by the server itself, and the list hears the result over SSE.
       if (ids.length === 0 || latest.current.relogin) return;
-      // Fetch usage and subscription for each new account, one at a time, as the old UI did.
       for (const id of ids) {
         try {
           await refreshAccount(id);
-        } catch {
-          // The account is added either way; its usage loads on the next refresh.
-        }
+        } catch {}
       }
       await queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
     },
     [queryClient, sessions],
   );
 
-  // Switching methods drops whatever the open one had started. Focus stays on the rail item (or
-  // the select), so a keyboard user can keep moving through the methods.
   const selectMethod = useCallback(
     (next: AddAccountMethod) => {
       sessions.reset();
@@ -187,24 +164,16 @@ export function AddAccountDialog({
 
   const Flow = FLOWS[method];
   const target = relogin ? t("relogin.target", { name: display(relogin.email, relogin.id) }) : "";
-  // While a request runs, Escape and outside presses do nothing and the X is disabled; Cancel
-  // still closes (it resets the sessions, which drops the late response).
   const onDialogOpenChange = (next: boolean, details?: { reason?: string }) => {
     if (!next && busy && details?.reason === "escape-key") return;
     handleOpenChange(next);
   };
   return (
     <Dialog disablePointerDismissal={busy} onOpenChange={onDialogOpenChange} open={open}>
-      <DialogPopup
-        // Hung from the top, so the title stays put while the methods change height.
-        anchor="top"
-        closeProps={{ disabled: busy }}
-        size="3xl"
-      >
+      <DialogPopup anchor="top" closeProps={{ disabled: busy }} size="3xl">
         <DialogHeader>
           <DialogTitle>{relogin ? t("relogin.title") : t("title")}</DialogTitle>
           {relogin ? (
-            // A long email breaks anywhere instead of running past a phone-width dialog.
             <DialogDescription className="wrap-anywhere">
               {reloginKeepsOff(relogin)
                 ? t("common:text.joinSentences", { first: target, second: t("relogin.staysOff") })
@@ -214,7 +183,6 @@ export function AddAccountDialog({
             <DialogDescription className="sr-only">{t("description")}</DialogDescription>
           )}
         </DialogHeader>
-        {/* A fixed height from sm up, so switching methods never resizes the dialog. */}
         <div className="flex min-h-0 flex-1 border-border-subtle border-t sm:h-128 sm:flex-initial">
           <MethodRail busy={busy} method={method} onSelect={selectMethod} />
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -228,7 +196,6 @@ export function AddAccountDialog({
           </div>
         </div>
         <DialogFooter>
-          {/* The flows portal Cancel and their action in here (one row of two on phones). */}
           <div
             className="contents max-sm:[&>:last-child:nth-child(odd)]:col-span-2"
             ref={setFooter}

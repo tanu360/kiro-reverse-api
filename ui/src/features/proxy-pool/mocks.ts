@@ -12,11 +12,7 @@ import { type MockScenario, mockDb, mockNowUnix, mockScenario } from "@/lib/mock
 import { publishMockEvent } from "@/lib/mocks/events";
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
 
-// Mirrors the Go proxy pool API (proxy/proxy_pool_api.go, proxypool/url.go): the same
-// validation, codes and masking. The password is kept here and never sent back.
-
 const MAX_PROXIES = 100;
-/** Failures in a row that take a pool proxy out (proxypool.MaxFailures). */
 const MAX_FAILURES = 3;
 const MAX_LABEL = 64;
 const SCHEMES = ["http", "https", "socks5", "socks5h"];
@@ -39,13 +35,10 @@ interface PoolState {
   proxies: StoredProxy[];
   assignments: Record<string, string>;
   nextId: number;
-  /** Health of the detected proxies, by detected id. */
   detected: Record<string, PoolProxyHealth>;
-  /** The dataset this state was made for: a scenario switch starts over. */
   scenario: MockScenario;
 }
 
-/** The full dataset's pool: one proxy in each state, with accounts spread over the healthy ones. */
 function seededProxies(nowMs: number): StoredProxy[] {
   const minute = 60_000;
   const base = { username: "", password: "", enabled: true } as const;
@@ -138,20 +131,17 @@ function initialState(): PoolState {
 
 let state = initialState();
 
-/** The state for the dataset now served: a reset or a scenario switch starts it over. */
 function current(): PoolState {
   if (state.scenario !== mockScenario()) state = initialState();
   return state;
 }
 
-/** Back to an empty pool with the defaults; tests call it before each case. */
 export function resetProxyPoolMock(): void {
   state = initialState();
 }
 
 type SeedProxy = Omit<StoredProxy, "enabled"> & { enabled?: boolean };
 
-/** Seeds the pool directly (tests): passwords stay server-side as in Go; proxies start on. */
 export function seedProxyPoolMock(
   next: Partial<Omit<PoolState, "nextId" | "scenario" | "proxies">> & { proxies?: SeedProxy[] },
 ): void {
@@ -159,11 +149,9 @@ export function seedProxyPoolMock(
     ...proxy,
     enabled: proxy.enabled ?? true,
   }));
-  // A test seeds the whole pool: the full dataset's proxies and assignments never leak in.
   state = { ...initialState(), assignments: {}, ...next, proxies, nextId: proxies.length + 1 };
 }
 
-/** proxypool's stateOf. */
 function stateOf(enabled: boolean, health: PoolProxyHealth): PoolProxyState {
   if (!enabled) return "off";
   if (health.status === "failed") return "auto_disabled";
@@ -171,7 +159,6 @@ function stateOf(enabled: boolean, health: PoolProxyHealth): PoolProxyState {
   return health.status === "ok" ? "healthy" : "unknown";
 }
 
-/** proxypool's detectedStateOf: nothing disables a detected proxy. */
 function detectedStateOf(health: PoolProxyHealth): PoolProxyState {
   if ((health.failures ?? 0) > 0 || health.status === "failed") return "unhealthy";
   return health.status === "ok" ? "healthy" : "unknown";
@@ -203,14 +190,12 @@ interface DetectedSource {
   accountIds: string[];
 }
 
-/** A stable id for a proxy URL, as the server's keyed hash (never the URL itself). */
 function detectedId(full: string): string {
   let hash = 2166136261;
   for (const ch of full) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
   return `dx_${hash.toString(16).padStart(8, "0")}${full.length.toString(16).padStart(4, "0")}`;
 }
 
-/** The global proxy and accounts' own, grouped by URL: proxypool's detectedProxies. */
 function detectedSources(): DetectedSource[] {
   const byUrl = new Map<string, DetectedSource>();
   const add = (raw: string): DetectedSource | undefined => {
@@ -251,7 +236,6 @@ function detectedSources(): DetectedSource[] {
   );
 }
 
-/** A detected proxy never checked yet gets the full dataset's realistic first result. */
 function detectedHealth(source: DetectedSource): PoolProxyHealth {
   const pool = current();
   const known = pool.detected[source.id];
@@ -336,7 +320,6 @@ function notFound(): Response {
   return jsonError(404, "proxy not found", { code: "proxy_pool_not_found" });
 }
 
-/** Go's parseProxyURL: scheme://host:port plus any user:pass@ it held. */
 function parseUrl(raw: string): { base: string; user?: string; pass?: string } | { error: string } {
   const text = raw.trim();
   if (!text) return { error: "url is required" };
@@ -368,7 +351,6 @@ function parseUrl(raw: string): { base: string; user?: string; pass?: string } |
   };
 }
 
-/** Go's buildProxy: applies the body to `base` (undefined for a new proxy). */
 function build(body: Json, base?: StoredProxy): StoredProxy | Response {
   const next: StoredProxy = base
     ? { ...base }
@@ -409,11 +391,6 @@ function duplicate(proxy: StoredProxy): boolean {
   );
 }
 
-/**
- * A deterministic check (proxypool's applyCheck): an address on port 9 or with "dead" in it
- * fails, others answer. A failure adds a strike; the third in a row marks the proxy failed, and
- * a pass clears them.
- */
 function applyCheck(health: PoolProxyHealth, url: string): PoolProxyHealth {
   const now = mockNowUnix() * 1000;
   if (/:9$|dead|:1083$|:1087$|203\.0\.113\.24/.test(url)) {
@@ -438,7 +415,6 @@ function check(proxy: StoredProxy): void {
   if (proxy.health.status === "failed" && before !== "failed") moveAccountsOff(proxy.id);
 }
 
-/** proxypool's moveAccountsLocked: accounts on a failed or switched-off proxy go elsewhere. */
 function moveAccountsOff(id: string): void {
   const pool = current();
   const rest = pool.proxies.filter(

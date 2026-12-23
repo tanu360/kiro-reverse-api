@@ -28,8 +28,6 @@ import { MAX_NOTES, MAX_TAGS, normalizeTag, normalizeTags, tagKey } from "./acco
 import { isSuspended } from "./account-model";
 import { accountRefs, accountsPage } from "./mock-account-list";
 
-// Accounts endpoints over mockDb, with the Go server's semantics (research area-accounts §1).
-
 const BATCH_ACTIONS: readonly BatchAction[] = [
   "enable",
   "disable",
@@ -39,7 +37,6 @@ const BATCH_ACTIONS: readonly BatchAction[] = [
 ];
 const MAX_PRIORITY = 999;
 
-/** Go parseAccountPriority: a present "priority" must be an integer JSON number 0..999. */
 function invalidPriority(body: Record<string, unknown>): boolean {
   if (!("priority" in body)) return false;
   const value = body.priority;
@@ -48,15 +45,10 @@ function invalidPriority(body: Record<string, unknown>): boolean {
 
 const TAG_ACTIONS: readonly BatchTagAction[] = ["addTag", "removeTag"];
 
-/** accounts_changed after every account write, as the Go config hook sends it. */
 function accountsChanged(id = "*"): void {
   publishMockEvent("accounts_changed", id);
 }
 
-/**
- * One result per distinct requested id in request order, like Go's matchAccounts: unknown ids
- * fail with status "not_found", known ones get `act`'s outcome.
- */
 function eachRequested(
   ids: string[],
   act: (account: Account) => Omit<AccountActionResult, "id">,
@@ -109,7 +101,6 @@ function isBanned(account: Account): boolean {
   return account.banStatus !== "" && account.banStatus !== "ACTIVE";
 }
 
-/** enabled:true lifts a hold and always clears the silent flags (Go apiUpdateAccount). */
 function enableAccount(account: Account): void {
   if (isBanned(account)) {
     account.banStatus = "ACTIVE";
@@ -122,7 +113,6 @@ function enableAccount(account: Account): void {
   account.enabled = true;
 }
 
-/** Only the keys and types the server honours; anything else is ignored. */
 function applyUpdate(account: Account, body: Record<string, unknown>): void {
   const patch = body as UpdateAccountRequest;
   if (typeof patch.enabled === "boolean") {
@@ -138,7 +128,6 @@ function applyUpdate(account: Account, body: Record<string, unknown>): void {
     account.creditLimitHit = patch.creditLimit > 0 && account.usageCurrent >= patch.creditLimit;
   }
   if (typeof patch.proxyURL === "string") account.proxyURL = patch.proxyURL;
-  // The server normalizes and clamps both (config/account_metadata.go).
   if (typeof patch.notes === "string") {
     account.notes = patch.notes.replace(/\r\n?/g, "\n").trim().slice(0, MAX_NOTES).trim();
   }
@@ -160,7 +149,6 @@ function applyUpdate(account: Account, body: Record<string, unknown>): void {
   }
 }
 
-/** The /full view: the stored secrets over the current list fields. */
 function fullAccount(account: Account): AccountFull {
   const { hasToken: _hasToken, activeRegion: _activeRegion, ...fields } = account;
   const secrets: Partial<AccountFull> = mockDb.secrets[account.id] ?? {};
@@ -197,7 +185,6 @@ function accountInfo(account: Account): AccountInfo {
   };
 }
 
-/** The live model list: the catalog plus `auto`, in server order. */
 function liveModels() {
   return [
     ...makeCachedModelIds().map((modelId) => makeModelInfo({ modelId })),
@@ -210,10 +197,6 @@ function liveModels() {
   ];
 }
 
-/**
- * GET /observe/account-activity over the request log: final requests since local midnight and
- * in the last 60 s per account. The mock has no pool, so "at limit" is the live RPM reaching it.
- */
 function accountActivity(): AccountActivityResponse {
   const now = mockNowUnix();
   const midnight = new Date(now * 1000);
@@ -234,11 +217,6 @@ function accountActivity(): AccountActivityResponse {
   return { nowUnix: now, dayStartUnix: dayStart, rpmLimit: limit, accounts };
 }
 
-/**
- * The mock's duplicate groups: one Kiro user is the same provider, sign-in method and email
- * (the Go rule set also matches refresh tokens, user ids and API keys, which mockDb lacks). The
- * seeded accounts have none, so the list is empty until a test adds a copy.
- */
 function duplicateGroups(): DuplicateGroup[] {
   const byUser = new Map<string, Account[]>();
   for (const account of mockDb.accounts) {
@@ -285,21 +263,14 @@ function duplicateGroups(): DuplicateGroup[] {
 
 const DAY = 86_400;
 const FORECAST_WINDOW_DAYS = 7;
-/** A Kiro credit period, for the mock's spend rate. */
 const PERIOD_DAYS = 30;
 
-/** When the account's credits reset (unix s): the exact moment, else midnight UTC of the date. */
 function resetMoment(account: Account): number {
   if (account.nextResetAt) return account.nextResetAt;
   const ms = Date.parse(`${account.nextResetDate}T00:00:00Z`);
   return Number.isNaN(ms) ? 0 : Math.floor(ms / 1000);
 }
 
-/**
- * GET /accounts/forecast with the Go server's states (proxy/account_forecast.go). The mock's
- * request log is too thin to give a rate, so the rate is the account's average this period:
- * what it used so far over the days since its last reset (a 30-day period).
- */
 export function accountForecast(account: Account, now = mockNowUnix()): AccountForecast {
   const resetAt = resetMoment(account);
   const daysToReset = resetAt > now ? (resetAt - now) / DAY : 0;
@@ -375,7 +346,6 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json(body);
   }),
 
-  // Go loadAccountCacheUsage, over the mock's request log.
   http.get(apiUrl("/accounts/cache-usage"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -452,7 +422,6 @@ export const handlers: HttpHandler[] = [
     }
     if (action === "refresh") {
       const results = eachRequested(ids, (account) => {
-        // The suspended branch marks the account instead of failing it.
         if (isSuspended(account)) {
           account.enabled = false;
           return { ok: true, status: "suspended" };
@@ -492,7 +461,6 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ success: true, deleted: ok, failed, results });
   }),
 
-  // Registered before /accounts/:id/... so "duplicates" is never read as an account id.
   http.get(apiUrl("/accounts/duplicates"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -547,12 +515,10 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ success: true, keptId: keepId, removed, requestsMoved: 0 });
   }),
 
-  // Registered before /accounts/:id/... so "models" is never read as an account id.
   http.post(apiUrl("/accounts/models/refresh"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
     await mockDelay();
-    // One sweep over the enabled accounts; `refreshed` and `failed` count accounts.
     const results: AccountActionResult[] = mockDb.accounts
       .filter((account) => account.enabled)
       .map((account) => ({ id: account.id, ok: true }));
@@ -581,7 +547,6 @@ export const handlers: HttpHandler[] = [
     const account = findAccount(accountId(params));
     if (!account) return jsonError(404, "Account not found", { code: "account_not_found" });
     await mockDelay();
-    // The suspended branch marks the account and answers without `info`.
     if (isSuspended(account)) {
       account.enabled = false;
       accountsChanged(account.id);
@@ -613,7 +578,6 @@ export const handlers: HttpHandler[] = [
     const denied = requireAuth(request);
     if (denied) return denied;
     await mockDelay();
-    // Never 404s; the server iterates a set, so the order is not sorted.
     const models = findAccount(accountId(params)) ? [...makeCachedModelIds()].reverse() : [];
     return HttpResponse.json({ success: true, models });
   }),
@@ -744,7 +708,6 @@ export const handlers: HttpHandler[] = [
         code: "priority_range",
       });
     }
-    // Go parseAccountCreditLimit: a present "creditLimit" must be a JSON number, 0 or more.
     if ("creditLimit" in body && !(typeof body.creditLimit === "number" && body.creditLimit >= 0)) {
       return jsonError(400, "creditLimit must be a number of credits, 0 or more", {
         code: "credit_limit_range",
@@ -758,7 +721,6 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ success: true });
   }),
 
-  // Unknown ids also answer 200 (config.DeleteAccount returns nil when not found).
   http.delete(apiUrl("/accounts/:id"), async ({ request, params }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -770,7 +732,6 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ success: true });
   }),
 
-  // An empty or invalid body exports every account.
   http.post(apiUrl("/export"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;

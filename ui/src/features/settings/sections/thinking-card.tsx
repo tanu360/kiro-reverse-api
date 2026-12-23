@@ -23,7 +23,6 @@ import {
 
 const DEFAULT_SUFFIX = "-thinking";
 
-/** The company each output format comes from, shown as its mark. */
 const FORMAT_MAKER: Record<ThinkingFormat, ModelMaker> = {
   reasoning_content: "deepseek",
   thinking: "claude",
@@ -51,7 +50,6 @@ export function ThinkingCard(): JSX.Element {
   );
 }
 
-/** A select as a settings row: name and hint on the left, the select at the end. */
 function FormatSelect({
   label,
   hint,
@@ -91,7 +89,6 @@ function ThinkingForm({ config }: { config: ThinkingConfig }): JSX.Element {
   const { t } = useT("settings");
   const suffixId = useId();
   const queryClient = useQueryClient();
-  // Empty stored values read back as their defaults.
   const draft = useDraft<ThinkingConfig>({
     suffix: config.suffix || DEFAULT_SUFFIX,
     openaiFormat: config.openaiFormat || "reasoning_content",
@@ -117,7 +114,6 @@ function ThinkingForm({ config }: { config: ThinkingConfig }): JSX.Element {
       }
       hint={t("thinkingHint")}
       id={SECTION_ID.thinking}
-      // Not a patch: all three fields are always sent; an empty suffix becomes the default.
       onSubmit={() =>
         save({
           suffix: draft.value.suffix.trim() || DEFAULT_SUFFIX,

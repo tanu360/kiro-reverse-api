@@ -27,7 +27,6 @@ async function openExport(initialSelection?: string[]) {
   return { ...view, dialog };
 }
 
-/** The dialog over the given accounts only, every one selected. */
 async function openExportOf(accounts: typeof mockDb.accounts) {
   mockDb.accounts = accounts;
   const view = renderWithProviders(<ExportDialog onOpenChange={() => {}} open />);
@@ -39,12 +38,10 @@ async function openExportOf(accounts: typeof mockDb.accounts) {
 describe("ExportDialog", () => {
   it("asks for a selection and copies nothing when no account is selected", async () => {
     const { dialog, user } = await openExport();
-    // The select-all checkbox keeps one name; its checked state says whether all are selected.
     const selectAll = within(dialog).getByRole("checkbox", { name: "Select all" });
     expect(selectAll).toBeChecked();
     expect(within(dialog).queryByRole("checkbox", { name: "Deselect all" })).toBeNull();
     await user.click(selectAll);
-    // The count line asks for one, and the actions wait for it.
     expect(within(dialog).getByText("Select at least one account.")).toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: "Select all" })).not.toBeChecked();
     expect(within(dialog).getByRole("button", { name: "Copy JSON" })).toBeDisabled();
@@ -70,7 +67,6 @@ describe("ExportDialog", () => {
         authMethod: "api_key",
       },
     ]);
-    // The button says so for a moment; a screen reader hears it.
     expect(
       await within(dialog).findByRole("button", { name: "Copied to clipboard" }),
     ).toBeInTheDocument();
@@ -117,7 +113,6 @@ describe("ExportDialog", () => {
       "overfl",
     );
     await waitFor(() => expect(within(list).getAllByRole("checkbox")).toHaveLength(1));
-    // The search hides rows but keeps the selection.
     expect(within(dialog).getByText("1 selected")).toBeInTheDocument();
   });
 
@@ -136,13 +131,11 @@ describe("ExportDialog", () => {
       "aria-pressed",
       "false",
     );
-    // The selection is exactly the Active group.
     expect(within(dialog).getByText(`${activeCount} selected`)).toBeInTheDocument();
     expect(activeCount).toBeLessThan(mockDb.accounts.length);
   });
 
   it("shows the pressed pick as pressed when two picks hold the same accounts", async () => {
-    // Every account active: All and Active are the same selection.
     const now = Math.floor(Date.now() / 1000);
     const active = mockDb.accounts.filter((account) => accountStatus(account, now) === "active");
     const { dialog, user } = await openExportOf(active);
@@ -188,7 +181,6 @@ describe("ExportDialog", () => {
     const { dialog } = await openExport();
     expect(within(dialog).queryByRole("radiogroup")).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
-    // The count ends the quick picks' row.
     const picks = within(dialog).getByRole("group", { name: "Select a group" });
     expect(within(picks).getByText(/\d+ selected/)).toBeInTheDocument();
   });

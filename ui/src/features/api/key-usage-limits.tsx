@@ -11,9 +11,6 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { flooredShare, limitTone } from "./api-key-form";
 
-/** A limit used past this share turns its meter amber; a spent one turns it red. */
-
-/** The counters and caps the card reads: an admin ApiKey or the key holder's own key. */
 type KeyLimitsSource = Pick<
   ApiKey,
   "tokensUsed" | "tokenLimit" | "creditsUsed" | "creditLimit" | "successfulCalls" | "callLimit"
@@ -24,24 +21,11 @@ const LIMIT_KINDS = ["tokens", "credits", "calls"] as const;
 interface LimitRow {
   kind: (typeof LIMIT_KINDS)[number];
   used: number;
-  /** 0 = no limit. */
   limit: number;
   format: (value: number) => string;
 }
 
-/**
- * A key's token, credit and call limits in the usage sheet: per limit its use against the cap on
- * a meter (amber from 75 %, red once spent), the share used and what is left; a measure without a
- * cap says so and shows what was used. Three across once the card is wide enough, stacked on a
- * phone. The counters are the key's own, since it was created or its usage last reset, not the
- * range the sheet charts.
- */
-export function KeyLimitsCard({
-  apiKey,
-}: {
-  /** Undefined while the key loads: each limit is then a placeholder of its name and figures. */
-  apiKey: KeyLimitsSource | undefined;
-}): JSX.Element {
+export function KeyLimitsCard({ apiKey }: { apiKey: KeyLimitsSource | undefined }): JSX.Element {
   const { t, lang } = useT("api");
   const count = (value: number) => formatNumber(value, lang);
   const header = {
@@ -94,12 +78,10 @@ export function KeyLimitsCard({
         {rows.map((row) => {
           const capped = row.limit > 0;
           const reached = capped && row.used >= row.limit;
-          // Floored to a tenth of a percent, so 9,999,998 of 10,000,000 reads 99.9 %, not 100 %.
           const shown = flooredShare(row.used, row.limit, 1);
           const tone = limitTone(row.used, row.limit);
           return (
             <li className="flex min-w-0 flex-col gap-2 p-4" key={row.kind}>
-              {/* Wraps the figures under the name when a third of the card is too narrow. */}
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <span className="font-medium text-sm">{t(`keys.${row.kind}`)}</span>
                 {capped ? (
@@ -115,8 +97,6 @@ export function KeyLimitsCard({
                     })}
                   </span>
                 ) : (
-                  // Centred, not on the baseline: a 20 px badge would push the name 2 px below the
-                  // names of the other limits.
                   <Badge className="self-center" size="sm" tone="neutral">
                     <UnlimitedMark />
                   </Badge>

@@ -20,11 +20,6 @@ import { numberFormat } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { modelRate, sortModels } from "../account-model";
 
-/**
- * Live model list (GET /models updates the server cache) and a route-cache refresh. The list
- * says how its load went; the refresh button spins, then shows a tick for two seconds
- * (a screen reader hears the model count), and a failed refresh is said at the top of the card.
- */
 export function ModelsSection({ accountId }: { accountId: string }): JSX.Element {
   const { t, lang } = useT("accounts");
   const refreshRef = useRef<HTMLButtonElement | null>(null);
@@ -47,7 +42,6 @@ export function ModelsSection({ accountId }: { accountId: string }): JSX.Element
   return (
     <SectionCard
       actions={
-        // Both actions in the header: the route-cache refresh as an icon beside Load models.
         <div className="flex items-center gap-2">
           <Tooltip>
             <TooltipTrigger
@@ -104,7 +98,6 @@ export function ModelsSection({ accountId }: { accountId: string }): JSX.Element
           />
         </CardPanel>
       ) : null}
-      {/* Always holds one row (the hint, a state or the list), so the card keeps its hairline. */}
       <div aria-live="polite" className="min-w-0">
         {load.isPending ? (
           <SettingsEmptyRow className="flex items-center gap-2">

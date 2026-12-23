@@ -10,57 +10,24 @@ import {
   resolveVerticalFadeSides,
 } from "../indicator-fade";
 
-type IndicatorWidth =
-  | number // Pixel width
-  | "line" // 1px line (default)
-  | "thin" // 2px
-  | "medium" // 4px
-  | "thick"; // 8px
+type IndicatorWidth = number | "line" | "thin" | "medium" | "thick";
 
 interface TooltipIndicatorProps {
-  /** X position in pixels (center of the indicator) */
   x: number;
-  /** Height of the indicator */
   height: number;
-  /** Whether the indicator is visible */
   visible: boolean;
-  /**
-   * Width of the indicator - number (pixels) or preset.
-   * Ignored if `span` is provided.
-   */
   width?: IndicatorWidth;
-  /**
-   * Number of columns/days to span, with current point centered.
-   * Requires `columnWidth` to be set.
-   */
   span?: number;
-  /** Width of a single column/day in pixels. Required when using `span`. */
   columnWidth?: number;
-  /** Primary color at edges (10% and 90%) */
   colorEdge?: string;
-  /** Secondary color at center (50%) */
   colorMid?: string;
-  /**
-   * Bottom colour for a vertical colour ramp: the indicator blends from
-   * `colorMid` (top) to `colorEnd` (bottom). Composes with `fadeEdges`.
-   */
   colorEnd?: string;
-  /**
-   * Y (px) where the indicator ends, e.g. the hovered point. Springs with the
-   * indicator. Default: `height` (full plot).
-   */
   bottom?: number;
-  /** Vertical fade: both ends, top, bottom, or none (solid). */
   fadeEdges?: IndicatorFadeEdges | boolean;
-  /** Fade zone size as a percentage of indicator height. Default: 10 */
   fadeLength?: number;
-  /** Animate position with a spring. Default: true */
   animate?: boolean;
-  /** Unique ID for the gradient. Default: generated per instance. */
   gradientId?: string;
-  /** Per-chart override; falls back to `ChartConfigProvider.tooltipSpring`. */
   springConfig?: SpringConfig;
-  /** SVG stroke dash pattern. When set, renders a dashed stroke instead of a solid fill. */
   strokeDasharray?: string;
 }
 
@@ -82,7 +49,6 @@ function resolveWidth(width: IndicatorWidth): number {
   }
 }
 
-/** Colour at a gradient `offset` ("40%") on a top → bottom ramp. */
 function verticalRampColor(top: string, end: string, offset: string): string {
   const percent = Number.parseFloat(offset);
   if (percent <= 0) {
@@ -94,8 +60,7 @@ function verticalRampColor(top: string, end: string, offset: string): string {
   return `color-mix(in srgb, ${end} ${percent}%, ${top})`;
 }
 
-// Inner-only-on-visible so `useSpring` initializes at the real cursor x
-// instead of 0 on first hover.
+// Mount inner only when visible so useSpring starts at the real cursor x, not 0.
 export function TooltipIndicator(props: TooltipIndicatorProps) {
   if (!props.visible) {
     return null;
@@ -120,8 +85,7 @@ function TooltipIndicatorInner({
   springConfig,
   strokeDasharray,
 }: TooltipIndicatorProps) {
-  // Per-instance id: a shared id makes every chart on the page resolve
-  // `url(#…)` to the first chart's gradient (and its colours).
+  // A shared id would resolve url(#...) to the first chart's gradient on the page.
   const generatedId = useId();
   const gradientId = gradientIdProp ?? `tooltip-indicator-gradient-${generatedId}`;
   const { tooltipSpring } = useChartConfig();
@@ -143,9 +107,6 @@ function TooltipIndicatorInner({
     animatedEndY.set(endY);
   }
 
-  // Keep the springs on target while static (`animate={false}`), so turning
-  // animation on starts from the current position. Inner only mounts while
-  // visible, so each show starts at the cursor (see `TooltipIndicator`).
   useEffect(() => {
     animatedX.set(rectX);
     animatedLineX.set(lineX);

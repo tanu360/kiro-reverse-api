@@ -21,39 +21,20 @@ import { formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-// The pieces a list page's DataTableCard toolbar is built from (Accounts, Requests): status tabs
-// with counts, the filter bar, "Label: Value" selects, "Sort by" and "Rows".
-
-/**
- * Below a 64rem FilterBar (where the search and Rows share a line over the controls), Rows shows
- * its value alone. A container query rather than a measured width, so the first paint is already
- * right. The label segment is hidden, and the button takes back the rounded start and hairline
- * the Group gives up beside it (important, as the Group's sibling selectors outrank a utility).
- */
+// Important classes: the Group's sibling selectors outrank a plain utility.
 const NARROW_BAR_LABEL = "@max-5xl/filter-bar:hidden";
 const NARROW_BAR_BUTTON =
   "@max-5xl/filter-bar:rounded-s-lg! @max-5xl/filter-bar:border-s! @max-5xl/filter-bar:before:inset-s-0! @max-5xl/filter-bar:before:rounded-s-lg-inner!";
 
-/**
- * A table toolbar's filter row. From a 64rem bar it is one line: the search, the controls, `end`
- * and `pageSize`. Narrower, the search and `pageSize` (its label dropped, "25") share the first
- * line and the controls and `end` take the second. The controls never wrap: past their room they
- * scroll sideways, fading at the edge with more past it. `end` (Clear and the result count) stays
- * out of the scrolling line, at its right, so it is always in view. Without a search, the
- * controls, `end` and `pageSize` share one line at every width.
- */
 export function FilterBar({
   search,
   children,
   end,
   pageSize,
 }: {
-  /** The search field; its 64rem-up width goes in `@5xl/filter-bar:` classes. */
   search?: ReactNode;
   children?: ReactNode;
-  /** Clear and the result count, kept out of the scrolling line so they are always in view. */
   end?: ReactNode;
-  /** PageSizeSelect, kept out of the scrolling line so it is always in view. */
   pageSize?: ReactNode;
 }): JSX.Element {
   return (
@@ -63,14 +44,13 @@ export function FilterBar({
         {pageSize ? (
           <div className="flex shrink-0 items-center @5xl/filter-bar:order-last">{pageSize}</div>
         ) : null}
-        {/* The controls take what `end` leaves; from 64rem `end` sits right before Rows. */}
         <div
           className={cn(
             "flex min-w-0 flex-1 items-center gap-2",
             search ? "basis-full @5xl/filter-bar:basis-0" : "order-first",
           )}
         >
-          {/* The 4 px bleed (-m-1 with p-1 inside) keeps the controls' focus outline unclipped. */}
+          {/* The -m-1/p-1 bleed keeps focus outlines unclipped by the scroller. */}
           <ScrollArea className="-m-1 h-auto w-auto min-w-0 flex-1" scrollFade>
             <div className="flex w-max items-center gap-2 p-1">{children}</div>
           </ScrollArea>
@@ -81,13 +61,6 @@ export function FilterBar({
   );
 }
 
-/**
- * A "Label: Value" control: the muted label as a group segment, then an outline button with the
- * value and a chevron that opens a menu of radio rows. The button's name spells out "Plan: All",
- * since the label segment is not part of it. Even "All" leaves the button wider than index.css
- * popup-width's icon cut-off (3rem), so a short list such as Rows or Enabled fits its rows instead
- * of taking an icon menu's 11rem past the control (as the pager's Rows select).
- */
 export function FilterTrigger({
   label,
   value,
@@ -97,10 +70,6 @@ export function FilterTrigger({
   label: string;
   value: string;
   after?: ReactNode;
-  /**
-   * Below a 64rem FilterBar, the value button alone, without the label segment (its name still
-   * spells the label). Elsewhere the label shows.
-   */
   compact?: boolean;
 }): JSX.Element {
   const { t } = useT();
@@ -131,14 +100,8 @@ export function FilterTrigger({
   );
 }
 
-/** The radio value of a sort select's server order ("Default"). */
 const DEFAULT_SORT = "default";
 
-/**
- * "Sort by: Usage ↓": the column the table headers sort by, and the direction. With
- * `defaultLabel` the menu starts with the server order, which clears the sort; without it the
- * list always has a sort.
- */
 export function SortSelect<S extends string>({
   options,
   sort,
@@ -151,7 +114,6 @@ export function SortSelect<S extends string>({
   sort: S | undefined;
   desc: boolean;
   onChange: (sort: S | undefined, desc: boolean) => void;
-  /** The direction a newly picked column starts in. */
   defaultSortDesc: (sort: S) => boolean;
   defaultLabel?: string;
 }): JSX.Element {
@@ -213,10 +175,6 @@ export function SortSelect<S extends string>({
   );
 }
 
-/**
- * "Rows: 25": the page size, as a filter-style select at the end of the filter row; "25" alone
- * in a narrow FilterBar, beside the search.
- */
 export function PageSizeSelect({
   value,
   options,
@@ -230,7 +188,6 @@ export function PageSizeSelect({
   return (
     <Menu>
       <FilterTrigger compact label={t("table.rowsShort")} value={formatNumber(value, lang)} />
-      {/* Short numbers: the list fits them (the trigger is past the 3rem icon cut-off), not 11rem. */}
       <MenuPopup align="end">
         <MenuRadioGroup onValueChange={(next) => onChange(Number(next))} value={String(value)}>
           {options.map((size) => (
@@ -244,13 +201,8 @@ export function PageSizeSelect({
   );
 }
 
-/** The scroll box's edge fade (ScrollArea's --fade-size): a tab under it reads as cut off. */
 const TAB_FADE_PX = 24;
 
-/**
- * Scrolls the track so the tab sits centred in it, when the tab is outside the visible part or
- * under an edge fade. Only the track scrolls, never the page.
- */
 function revealTab(tab: HTMLElement | null | undefined, smooth: boolean) {
   const viewport = tab?.closest<HTMLElement>(
     '[data-slot="scroll-area-viewport"], [data-slot="tabs-list-scroller"]',
@@ -266,26 +218,18 @@ function revealTab(tab: HTMLElement | null | undefined, smooth: boolean) {
   viewport.scrollTo?.({ left, behavior: smooth && !reduce ? "smooth" : "auto" });
 }
 
-/**
- * Keeps the selected tab in view: on load (a `?status=` link, a reload), once the counts replace
- * their placeholders (the track grows, so the scroll set while loading falls short), on every
- * change and whenever the track's width changes. Moves are instant until the list has loaded;
- * after that a picked tab glides into place.
- */
 function useSelectedTabInView(value: string, loading: boolean) {
   const listRef = useRef<HTMLDivElement>(null);
   const loadedRef = useRef(false);
   useEffect(() => {
     const smooth = loadedRef.current;
     if (!loading) loadedRef.current = true;
-    // Each tab carries its value (StatusTabs' data-value), so the tab for `value` is found.
     const tabs = listRef.current?.querySelectorAll<HTMLElement>("[data-value]") ?? [];
     revealTab(
       Array.from(tabs).find((tab) => tab.dataset.value === value),
       smooth,
     );
   }, [value, loading]);
-  // A wider or narrower track (counts arriving, a font swap, a rotation) can push it under the fade.
   useEffect(() => {
     const list = listRef.current;
     if (!list || typeof ResizeObserver === "undefined") return;
@@ -301,19 +245,10 @@ function useSelectedTabInView(value: string, loading: boolean) {
 export interface StatusTab<V extends string> {
   value: V;
   label: string;
-  /** Shown before the label from sm up; phones keep the row to text, so more tabs fit. */
   icon?: IconSvgElement;
-  /** Left out when the count could not load: the tab shows no badge. */
   count?: number;
 }
 
-/**
- * Status tabs, each with its count, as underlined page tabs over a hairline that scroll sideways
- * (fading at the edge) when the row is too narrow; the selected tab is kept in view and its count
- * is purple. `end` sits at the right of the same row, on the same hairline (outside the tablist).
- * While `loading` the tabs keep their place, disabled, with a placeholder for each count (zero
- * counts would read as an empty list), so the table does not shift when the counts arrive.
- */
 export function StatusTabs<V extends string>({
   label,
   tabs,
@@ -322,7 +257,6 @@ export function StatusTabs<V extends string>({
   onValueChange,
   end,
 }: {
-  /** The tablist's accessible name. */
   label: string;
   tabs: readonly StatusTab<V>[];
   value: V;
@@ -333,7 +267,6 @@ export function StatusTabs<V extends string>({
   const { lang } = useT();
   const listRef = useSelectedTabInView(value, loading);
   return (
-    // The tabs and `end` stretch to one height, so their two hairlines meet in one line.
     <div className="flex min-w-0 items-stretch">
       <Tabs
         className="min-w-0 flex-1"
@@ -348,7 +281,6 @@ export function StatusTabs<V extends string>({
               ) : null}
               {tab.label}
               {loading ? (
-                // The badge's size, so the track barely moves when the counts arrive.
                 <Skeleton className="h-5 w-7" />
               ) : tab.count === undefined ? null : (
                 <Badge

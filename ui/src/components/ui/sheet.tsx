@@ -19,7 +19,6 @@ function SheetRoot({ open, ...props }: SheetPrimitive.Root.Props): React.ReactEl
   return <SheetPrimitive.Root open={useOpenAfterMount(open)} {...props} />;
 }
 
-/** A sheet that mounts open still slides in (hooks/use-open-after-mount.ts). */
 export const Sheet = SheetRoot as typeof SheetPrimitive.Root;
 
 const SheetPortal: typeof SheetPrimitive.Portal = SheetPrimitive.Portal;
@@ -46,8 +45,6 @@ function SheetViewport({
   return (
     <SheetPrimitive.Viewport
       className={cn(
-        // Phones (below sm): every sheet is an inset floating panel, at most 90vw by 90dvh (the
-        // modal gaps in index.css). A side sheet keeps its side; a top or bottom one is centred.
         "fixed inset-0 z-50 grid max-sm:px-(--modal-gap-x) max-sm:py-(--modal-gap-y)",
         side === "bottom" && "grid grid-rows-[1fr_auto] pt-12",
         side === "top" && "grid grid-rows-[auto_1fr] pb-12",
@@ -88,7 +85,6 @@ export function SheetPopup({
         <SheetViewport side={side} variant={variant}>
           <SheetPrimitive.Popup
             className={cn(
-              // The frosted modal surface (index.css dialog-glass), as dialogs.
               "dialog-glass relative flex max-h-full min-h-0 w-full min-w-0 flex-col text-popover-foreground outline-none transition-[opacity,translate] duration-200 ease-in-out will-change-transform data-ending-style:opacity-0 data-starting-style:opacity-0",
               side === "bottom" &&
                 "row-start-2 rounded-t-2xl border-t data-ending-style:translate-y-8 data-starting-style:translate-y-8",
@@ -136,9 +132,6 @@ export function SheetHeader({
 }: useRender.ComponentProps<"div">): React.ReactElement {
   const defaultProps = {
     className: cn(
-      // 16 px round, 12 px above a panel; clear of the close X (on a phone only the title, as
-      // in DialogHeader, so the description and actions use the full width). Once the
-      // panel scrolls, a hairline under the header marks where the content runs beneath it.
       "flex flex-col gap-2 border-transparent border-b p-4 transition-colors in-[[data-slot=sheet-popup]:has([data-slot=sheet-panel])]:pb-3 in-[[data-slot=sheet-popup]:has([data-slot=scroll-area-content][data-overflow-y-start]>[data-slot=sheet-panel])]:border-border-subtle sm:in-[[data-slot=sheet-popup]:has(>[data-slot=sheet-dismiss])]:pe-12",
       className,
     ),
@@ -158,7 +151,6 @@ export function SheetFooter({
   render,
   ...props
 }: useRender.ComponentProps<"div"> & {
-  /** `split`: the default bar with its content spread to both ends (a status, then actions). */
   variant?: "default" | "bare" | "split";
 }): React.ReactElement {
   const defaultProps = {

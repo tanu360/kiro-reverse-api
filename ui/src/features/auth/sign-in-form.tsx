@@ -17,20 +17,13 @@ import { PasswordField } from "./password-field";
 import { retrySeconds, useRetryCountdown } from "./rate-limit";
 import { SignInReasonNotice, useSignInReason } from "./sign-in-reason";
 
-/**
- * The sign-in form shared by /login and /setup. It never reads the URL: /login passes the
- * validated `redirect`, and /setup carries that same destination. The password lives only in this
- * component's state; signIn stores the token, never the password.
- */
 export function SignInForm({
   redirect,
   onSignedIn,
   defaultPassword,
 }: {
   redirect?: string;
-  /** Runs after the navigation that follows a successful sign-in. */
   onSignedIn?: () => void;
-  /** Filled into the password field (/setup: the generated first-run password). */
   defaultPassword?: string;
 }): JSX.Element {
   const { t, lang } = useT("auth");
@@ -44,19 +37,14 @@ export function SignInForm({
   const [formError, setFormError] = useState<string | null>(null);
   const retry = useRetryCountdown();
   const locked = retry.seconds > 0;
-  // "1m 30s" like every other duration; tabular digits keep the line still as it counts down.
   const retryNotice = t("rateLimited", { time: formatDuration(retry.seconds, lang) });
-  // The lockout's length when it began: the live region reads this once, not every tick.
   const [lockSeconds, setLockSeconds] = useState(0);
   const lockNotice = t("rateLimited", { time: formatDuration(lockSeconds, lang) });
   const inputRef = useRef<HTMLInputElement>(null);
-  // With two-factor sign-in on, the right password leads to a second step with this challenge.
   const [challenge, setChallenge] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [recovery, setRecovery] = useState(false);
   const codeRef = useRef<HTMLInputElement>(null);
-  // Came here because the session ran out or a backup was restored: said above the button until
-  // the next attempt.
   const signInReason = useSignInReason("admin");
 
   const finish = async () => {
@@ -71,15 +59,13 @@ export function SignInForm({
     onSignedIn?.();
   };
 
-  /** A failure both steps share: the rate limit, an unreachable proxy, or the server's text. */
   const showSharedError = (error: unknown) => {
     if (isApiError(error) && error.status === 429) {
       const seconds = retrySeconds(error);
       setLockSeconds(seconds);
       retry.start(seconds);
     }
-    // No answer, or a gateway in front of the proxy answering for it (502 / 503 / 504, whose
-    // body is only the status text, e.g. "Bad Gateway"): the proxy cannot be reached.
+    // A gateway's 502/503/504 body is only status text: treat it as the proxy being unreachable.
     else if (
       isApiError(error) &&
       (error.status === 0 || (error.status >= 502 && error.status <= 504))
@@ -103,7 +89,7 @@ export function SignInForm({
     const value = code.trim();
     if (!value) {
       setFieldError(recovery ? t("recoveryRequired") : t("codeRequired"));
-      // FieldError is no live region: focus brings the field and its error to a screen reader.
+      // FieldError is no live region: focus makes a screen reader read the error.
       codeRef.current?.focus();
       return;
     }
@@ -141,8 +127,7 @@ export function SignInForm({
   };
 
   useEffect(() => {
-    // The default can arrive after the form mounts (a slow first-run fetch). Fill it in then,
-    // unless something was typed already.
+    // The default can arrive after mount (slow first-run fetch); never overwrite typed text.
     if (defaultPassword) setPassword((current) => current || defaultPassword);
   }, [defaultPassword]);
 
@@ -153,7 +138,6 @@ export function SignInForm({
     signInReason.hide();
     if (!password) {
       setFieldError(t("passwordRequired"));
-      // FieldError is no live region: focus brings the field and its error to a screen reader.
       inputRef.current?.focus();
       return;
     }
@@ -166,8 +150,6 @@ export function SignInForm({
       setPending(false);
       if (isApiError(error) && error.status === 401) {
         setFieldError(t("error"));
-        // Back in the field with the wrong text selected, so retyping replaces it (and a phone
-        // brings its keyboard back) without deleting hidden characters first.
         inputRef.current?.focus();
         inputRef.current?.select();
       } else showSharedError(error);
@@ -175,7 +157,6 @@ export function SignInForm({
     }
     if (result.kind === "two-factor") {
       setPending(false);
-      // The password did its part; it does not wait in memory for the code.
       setPassword("");
       setChallenge(result.challenge);
       setCode("");
@@ -229,7 +210,6 @@ export function SignInForm({
           {pending ? null : <AnimatedIcon icon={LogInIcon} aria-hidden="true" />}
           {t("verify")}
         </Button>
-        {/* The labels, not the invisible boxes, line up with the form's edges. */}
         <div className="-mx-2.5 -mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:-mx-3">
           <Button
             onClick={() => {
@@ -264,20 +244,13 @@ export function SignInForm({
         ref={inputRef}
         value={password}
       />
-      {/*
-       * A quiet option between the field and the button (the Label's option look). -my-3 takes
-       * back its row's spare height, so the box sits about 16 px from the field and from the
-       * button, while the row keeps its 40 px target.
-       */}
       <Label className="-my-3 self-start" variant="option">
         <Checkbox checked={remember} onCheckedChange={(checked) => setRemember(checked === true)} />
         {t("remember")}
       </Label>
-      {/* Always rendered, so the notice is announced; empty, it takes back the form's gap. */}
+      {/* Always rendered, so the live region announces the notice. */}
       <div aria-atomic="true" aria-live="polite" className="empty:-mb-4">
         {locked ? (
-          // No role: the live region round it announces the countdown politely. It reads the
-          // fixed sr-only notice once; the ticking copy is hidden, or it would be re-read each second.
           <>
             <span className="sr-only">{lockNotice}</span>
             <Alert aria-hidden="true" role="none" variant="warning">
@@ -295,13 +268,7 @@ export function SignInForm({
       ) : (
         <SignInReasonNotice reason={signInReason.reason} />
       )}
-      {/*
-       * The primary button (components/ui/button.tsx lg): the field's height, full width. While
-       * it signs in, the Button's spinner takes the icon's place and it stays focusable. While
-       * the rate limit holds, aria-disabled (not native disabled) dims it and keeps focus on it,
-       * so a click that set off the lock does not drop focus to the page; onSubmit returns early.
-       * The Button keeps aria-disabled on while loading, whatever this prop says.
-       */}
+      {/* aria-disabled, not disabled, keeps focus on the button during the rate limit. */}
       <Button
         aria-disabled={locked || undefined}
         className="w-full"

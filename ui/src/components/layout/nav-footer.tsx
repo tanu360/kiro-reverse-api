@@ -16,11 +16,6 @@ import { UpdateDot, useUpdateCheck } from "./update-check";
 import { parseChangelog, stripV } from "./update-dialog";
 import { UserMenu } from "./user-menu";
 
-/**
- * The card's eyebrow: "New version", or where the self-update stands, with its dot's tone. Not a
- * live region: the self-update reads its steps out itself (useSelfUpdateController), also while
- * the card is out of sight.
- */
 function eyebrow(update: SelfUpdate | null, t: TFunction): { text: string; dot: string } {
   switch (update?.phase) {
     case "starting":
@@ -43,17 +38,6 @@ function eyebrow(update: SelfUpdate | null, t: TFunction): { text: string; dot: 
   }
 }
 
-/**
- * The update notice while a newer release is known; nothing while up to date (the manual check
- * is in the Admin menu and the ⌘K palette). Expanded, and in the phone sheet, it is a card: the
- * version and the changelog's first line, and a link to the update dialog. A server that can
- * update itself also gets a round status button at the card's end: it downloads the release,
- * fills a ring while it does, then asks to restart on it, and the eyebrow says where it stands
- * (after a failure, the reason replaces the changelog line).
- * The icon rail has no room for the card: it shows that button's glyph (or, for a server that
- * updates by hand, the bell with the orange dot), which does the same. The header and the Admin
- * menu carry no copy.
- */
 function UpdateNotice(): JSX.Element | null {
   const { t } = useT();
   const { latest, openDialog, selfUpdate } = useUpdateCheck();
@@ -80,8 +64,6 @@ function UpdateNotice(): JSX.Element | null {
           <p className="font-medium text-foreground text-sm">
             {t("shell.update.cardTitle", { latest: version })}
           </p>
-          {/* After a failure, why it failed in place of the changelog line (Try again is the
-              round button below). */}
           {failure ? (
             <p className="wrap-break-word text-destructive-foreground text-meta">{failure}</p>
           ) : (
@@ -107,7 +89,6 @@ function UpdateNotice(): JSX.Element | null {
             onClick={action?.run ?? (() => openDialog())}
             tooltip={label}
           >
-            {/* The glyph and its dot share a box, so the dot sits on the bell's corner. */}
             <span className="relative flex shrink-0 text-(--sidebar-icon-color) in-[[data-slot=sidebar-menu-button]:hover]:text-sidebar-foreground">
               {self ? (
                 <span className="-m-2 grid size-8 place-items-center">
@@ -128,11 +109,6 @@ function UpdateNotice(): JSX.Element | null {
   );
 }
 
-/**
- * The sidebar footer: the update card (only while a newer release is known) over the Admin row.
- * The version is the Admin row's second line; the update check, Help & docs, Report an issue,
- * GitHub and Sign out are in its menu. The app name is in the sidebar header.
- */
 export function NavFooter(): JSX.Element {
   return (
     <>

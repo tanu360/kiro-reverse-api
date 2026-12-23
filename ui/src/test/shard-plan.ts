@@ -1,15 +1,5 @@
-/** Recorded run time per test file in milliseconds, keyed by the path from ui/ with `/` separators. */
 export type TestTimings = Readonly<Record<string, number>>;
 
-/**
- * Splits test files into `count` shards of near-equal recorded run time, longest file first, each
- * into the shard with the least time so far (ties go to the lower shard). A file without a recorded
- * time counts as the average of the recorded ones.
- *
- * The plan depends only on the file list and the timings, so every CI shard computes the same plan
- * and each file runs in exactly one shard. Stale timings only make the shards less even; they never
- * drop or repeat a file.
- */
 export function planShards(
   files: readonly string[],
   timings: TestTimings,
@@ -34,7 +24,6 @@ export function planShards(
   return shards.map((shard) => shard.files);
 }
 
-/** The recorded time of each file, or the average recorded time for a file with none. */
 export function timingWeights(
   files: readonly string[],
   timings: TestTimings,

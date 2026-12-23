@@ -35,7 +35,6 @@ describe("OutboundProxyCard under the proxy pool", () => {
     seedProxyPoolMock({ mode: "on", directFallback: false, proxies: [POOL_PROXY] });
     renderWithProviders(<OutboundProxyCard />);
     const hint = await screen.findByText(new RegExp(POOL_NO_FALLBACK));
-    // Alerts go out on this proxy whatever the pool does (proxy/alerts_channels.go).
     expect(hint).toHaveTextContent("used for sign-in and alerts");
     expect(screen.queryByText(new RegExp(POOL_FALLBACK))).not.toBeInTheDocument();
   });

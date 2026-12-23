@@ -24,11 +24,9 @@ describe("TokenCell", () => {
     const flow = screen.getByText("14.5K").parentElement;
     if (!flow) throw new Error("no token line");
     expect(flow.className).toContain("whitespace-nowrap");
-    // Screen readers hear the labels the arrow and the database mark stand for.
     expect(flow.textContent).toBe("In14.5KOut6889.9K cached9.9K");
     expect(screen.getByText("9.9K cached")).toHaveClass("sr-only");
     expect(screen.getByText("9.9K")).toHaveClass("truncate");
-    // No width cap or floor of its own: a narrow card column keeps it inside its border.
     const cell = total.parentElement;
     if (!cell) throw new Error("no token cell");
     expect(cell.className).not.toContain("min-w-48");
@@ -63,7 +61,6 @@ describe("TokenCell", () => {
 
   it("shows 0 without muteZero", () => {
     renderWithProviders(<TokenCell inTokens={0} outTokens={0} />);
-    // The total, then 0 → 0.
     expect(screen.getAllByText("0")).toHaveLength(3);
     expect(screen.getAllByText("0")[0]).toHaveClass("font-medium");
   });

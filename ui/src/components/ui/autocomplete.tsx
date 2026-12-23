@@ -4,25 +4,13 @@ import { Autocomplete as AutocompletePrimitive } from "@base-ui/react/autocomple
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
-/*
- * A search field with its results in a popup under it (the settings search). The popup is the
- * one popup sheet (index.css popup-surface) that menus and selects use; rows follow the command
- * palette's: an icon tile, a title and a muted line under it, the highlight on the accent fill.
- */
-
 export const Autocomplete: typeof AutocompletePrimitive.Root = AutocompletePrimitive.Root;
 export const AutocompleteInput: typeof AutocompletePrimitive.Input = AutocompletePrimitive.Input;
-/** The field's box: a press on its icon or clear button is inside the search, not outside it. */
 export const AutocompleteInputGroup: typeof AutocompletePrimitive.InputGroup =
   AutocompletePrimitive.InputGroup;
 export const AutocompleteCollection: typeof AutocompletePrimitive.Collection =
   AutocompletePrimitive.Collection;
 
-/**
- * The popup under `anchor`. `width`: "anchor" takes the anchor's width (a field across a phone
- * row), "wide" is 25rem whatever the anchor (a narrow field in a toolbar), both capped by the
- * viewport. At most 28rem tall; the list scrolls inside it and the footer stays put.
- */
 export function AutocompletePopup({
   className,
   anchor,
@@ -41,7 +29,6 @@ export function AutocompletePopup({
       <AutocompletePrimitive.Positioner
         align={align}
         anchor={anchor}
-        // z-70: above dialogs and sheets (z-50), as every anchored popup. 16 px: the phone gutter.
         className="z-70"
         collisionPadding={16}
         data-slot="autocomplete-positioner"
@@ -93,7 +80,6 @@ export function AutocompleteEmpty({
   );
 }
 
-/** Read out to screen readers as the results change (a count), not shown. */
 export function AutocompleteStatus({
   className,
   ...props
@@ -133,7 +119,6 @@ export function AutocompleteGroupLabel({
   );
 }
 
-/** A 44 px row (48 px for a finger): an icon tile, then a title over a muted line. */
 export function AutocompleteItem({
   className,
   ...props
@@ -150,7 +135,6 @@ export function AutocompleteItem({
   );
 }
 
-/** The row's 28 px icon tile; the icon brightens with the row's highlight. */
 export function AutocompleteItemIcon({
   className,
   ...props
@@ -167,7 +151,6 @@ export function AutocompleteItemIcon({
   );
 }
 
-/** The title over a muted line, each cut to one line. */
 export function AutocompleteItemText({
   title,
   description,
@@ -185,10 +168,6 @@ export function AutocompleteItemText({
   );
 }
 
-/**
- * Key hints along the popup's bottom edge, then the result count. A touch screen has no keys, so
- * it keeps only the last item, the count.
- */
 export function AutocompleteFooter({
   className,
   ...props
@@ -206,7 +185,6 @@ export function AutocompleteFooter({
   );
 }
 
-/** `text` with the matched spans (`ranges`, [start, end) and sorted) marked. */
 export function AutocompleteMatch({
   text,
   ranges,

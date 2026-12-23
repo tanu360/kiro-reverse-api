@@ -18,10 +18,8 @@ import { useGeneralSettingsSave } from "./general-settings";
 import { SECTION_ID } from "./sections";
 import { Hint, SaveFooter, SectionQuery, SettingsSection } from "./settings-section";
 
-/** Mirrors config/image_resize.go. */
 const DIMENSION = { min: 256, max: 4096, step: 32, fallback: 1568 } as const;
 const SIZE_KB = { min: 50, max: 4096, step: 50, fallback: 400 } as const;
-/** The longest side Claude scales a larger image down to, in pixels. */
 const CLAUDE_MAX_EDGE = 1568;
 
 type Limit = typeof DIMENSION | typeof SIZE_KB;
@@ -40,12 +38,11 @@ export function ImageResizeCard(): JSX.Element {
   );
 }
 
-type AriaProps = { "aria-labelledby"?: string; "aria-describedby"?: string };
+interface AriaProps {
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+}
 
-/**
- * One limit's number field. The row's label and description (SettingsRow puts them on its
- * control) go to the input itself, not to the field's wrapper.
- */
 function LimitField({
   id,
   limit,
@@ -80,15 +77,14 @@ function LimitField({
   );
 }
 
-type Draft = {
+interface Draft {
   imageResize: boolean;
   imageResizeMaxDimension: number | null;
   imageResizeMaxKB: number | null;
-};
+}
 
 function ImageResizeForm({ settings }: { settings: Settings }): JSX.Element {
   const { t, lang } = useT("settings");
-  // Grouped as numbers are everywhere else ("4,096"), in the hints and the errors alike.
   const dimension = {
     min: formatNumber(DIMENSION.min, lang),
     max: formatNumber(DIMENSION.max, lang),
@@ -97,7 +93,6 @@ function ImageResizeForm({ settings }: { settings: Settings }): JSX.Element {
   const dimensionId = useId();
   const sizeId = useId();
   const draft = useDraft<Draft>({
-    // Missing means on.
     imageResize: settings.imageResize !== false,
     imageResizeMaxDimension: settings.imageResizeMaxDimension || DIMENSION.fallback,
     imageResizeMaxKB: settings.imageResizeMaxKB || SIZE_KB.fallback,
@@ -110,8 +105,6 @@ function ImageResizeForm({ settings }: { settings: Settings }): JSX.Element {
     const dimensionOk = inRange(imageResizeMaxDimension, DIMENSION);
     const sizeOk = inRange(imageResizeMaxKB, SIZE_KB);
     if (!imageResize) {
-      // Nothing reads the limits while resizing is off, and their fields cannot be fixed then:
-      // a value they cannot take keeps the saved one.
       setInvalid({ dimension: false, size: false });
       save({
         imageResize,
@@ -152,14 +145,11 @@ function ImageResizeForm({ settings }: { settings: Settings }): JSX.Element {
         checked={draft.value.imageResize}
         description={<Hint more={t("imageResizeMore")}>{t("imageResizeHint")}</Hint>}
         onCheckedChange={(imageResize) => {
-          // Off, the fields cannot be fixed: their errors go with them.
           if (!imageResize) setInvalid({ dimension: false, size: false });
           draft.set((prev) => ({ ...prev, imageResize }));
         }}
         title={t("imageResizeEnable")}
       />
-      {/* One Field round each row: it marks the input invalid and adds the error, which sits
-          under the description, to the input's description. */}
       <Field
         className="items-stretch"
         disabled={!draft.value.imageResize}

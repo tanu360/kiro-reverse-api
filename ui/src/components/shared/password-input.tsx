@@ -14,28 +14,16 @@ type PasswordInputProps = Omit<
 > & {
   value: string;
   onChange: (value: string) => void;
-  /** `lg` is the sign-in field (44 px on phones and touch screens, 40 px from sm up). */
   size?: "default" | "lg";
-  /** A lock icon at the start, as on the sign-in page. */
   lockIcon?: boolean;
   invalid?: boolean;
-  /** The id of the hint or error that describes the field. */
   describedBy?: string;
-  /** The toggle's names; "Show password" and "Hide password" by default. */
   showLabel?: string;
   hideLabel?: string;
-  /** On the group: layout only. */
   className?: string;
 };
 
-/**
- * The sign-in password field, for every password in the app: the soft field with an optional
- * lock icon, and a quiet eye button at the end that shows or hides the text. The toggle is an
- * action button whose name says what a press does ("Show password", then "Hide password"), so it
- * has no aria-pressed: a flipping name plus a pressed state would read as two opposite states.
- * The tooltip repeats the name; the touch target comes from the Button's icon size.
- * Inside a Base UI Field the input takes the field's label, id and error wiring.
- */
+// No aria-pressed: the label already flips, both together read as opposite states.
 export function PasswordInput({
   value,
   onChange,
@@ -77,9 +65,6 @@ export function PasswordInput({
             render={
               <Button
                 aria-label={label}
-                // The lg field is 40 px on a phone, where the eye is 28 px: 2 px more end inset
-                // puts it 6 px from the top, bottom and end, so its focus ring clears the field's
-                // border. From sm up the eye grows with the field and the inset is already even.
                 className={size === "lg" ? "max-sm:me-0.5" : undefined}
                 onClick={() => setVisible((shown) => !shown)}
                 size="icon-sm"

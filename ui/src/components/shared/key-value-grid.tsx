@@ -4,11 +4,6 @@ import { TruncatedText } from "@/components/shared/truncated-text";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/*
- * Columns follow the grid's own width (container queries), not the viewport, so every grid in
- * one sheet or card switches at the same width: 1 column under 16rem, 2 from @3xs (a card in the
- * phone sheet is about 285 px inside its padding and still pairs its facts), 3 from @2xl.
- */
 const COLUMN_CLASS = {
   1: "grid-cols-1",
   2: "grid-cols-1 @3xs:grid-cols-2",
@@ -18,17 +13,8 @@ const COLUMN_CLASS = {
 export interface KeyValueItem {
   label: string;
   value: ReactNode;
-  /** Spans two columns once the grid has two. */
   span?: 1 | 2;
-  /**
-   * An ID, key or URL: mono at the body size of the other values, on one line, cut with an
-   * ellipsis (full text as a tooltip).
-   */
   mono?: boolean;
-  /**
-   * A copy button right after the value. `true` copies the value itself (a string or number);
-   * a string copies that text instead (e.g. the unmasked ID behind a masked one).
-   */
   copy?: boolean | string;
 }
 

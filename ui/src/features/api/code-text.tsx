@@ -3,10 +3,6 @@ import { Code } from "@/components/shared/code";
 
 const PLACEHOLDER = /\{(\w+)\}/g;
 
-/**
- * Renders a translated sentence whose `{name}` placeholders are wire names, each as inline code.
- * Pass the raw message (t(key) without params keeps the placeholders).
- */
 export function CodeText({
   text,
   code,
@@ -14,7 +10,6 @@ export function CodeText({
   text: string;
   code: Record<string, string>;
 }): JSX.Element {
-  // Each part is keyed by where it starts in the sentence.
   const parts: JSX.Element[] = [];
   let last = 0;
   for (const match of text.matchAll(PLACEHOLDER)) {

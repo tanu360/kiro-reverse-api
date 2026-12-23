@@ -8,7 +8,6 @@ import { mockServer } from "@/lib/mocks/node";
 import { renderWithProviders } from "@/test/render";
 import { AlertsCard } from "./alerts-card";
 
-// The dialog tests type whole forms, so a busy run needs more than the 5 s default.
 vi.setConfig({ testTimeout: 15_000 });
 
 interface Recorded {
@@ -17,7 +16,7 @@ interface Recorded {
   body: unknown;
 }
 
-let recorded: Array<Promise<Recorded>> = [];
+let recorded: Promise<Recorded>[] = [];
 
 function onRequestStart({ request }: { request: Request }): void {
   const path = new URL(request.url).pathname.replace(/^\/admin\/api/, "");
@@ -81,7 +80,6 @@ async function renderCard() {
   return result;
 }
 
-/** A line read out by the app's live region (announce()), not a visible notice. */
 async function expectAnnounced(text: string): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
@@ -225,7 +223,6 @@ describe("AlertsCard", () => {
     const { user } = await renderCard();
     await user.click(screen.getByRole("button", { name: "Add channel" }));
     let dialog = await screen.findByRole("dialog", { name: "Add channel" });
-    // A new channel has no saved secret to remove.
     expect(
       within(dialog).queryByRole("checkbox", { name: "Remove the saved secret" }),
     ).not.toBeInTheDocument();
@@ -262,7 +259,6 @@ describe("AlertsCard", () => {
       ],
     });
 
-    // Saved without a secret: nothing is left to keep or remove.
     await user.click(screen.getByRole("button", { name: "Edit Receiver" }));
     dialog = await screen.findByRole("dialog", { name: "Edit channel" });
     expect(within(dialog).getByLabelText("Signing secret")).not.toHaveAttribute("placeholder");
@@ -321,7 +317,6 @@ describe("AlertsCard", () => {
     );
     expect(screen.queryByText(/tok-secret/)).not.toBeInTheDocument();
 
-    // Editing keeps the saved secret, and offers no way to remove it.
     await user.click(screen.getByRole("button", { name: "Edit Feishu / Lark" }));
     const edit = await screen.findByRole("dialog", { name: "Edit channel" });
     expect(within(edit).getByLabelText("Signature secret")).toHaveAttribute(
@@ -441,7 +436,6 @@ describe("AlertsCard rule fields", () => {
     expect(accountThresholds).toBeDisabled();
     await user.click(screen.getByRole("switch", { name: "Pool credit usage" }));
     expect(poolThresholds).toBeDisabled();
-    // The cooldown also spaces the no-account alerts, so it stays while those are on.
     expect(cooldown).toBeEnabled();
     await user.click(screen.getByRole("switch", { name: "No account available" }));
     expect(cooldown).toBeDisabled();
@@ -497,10 +491,8 @@ describe("AlertsCard daily summary", () => {
     const { user } = await renderCard();
     const toggle = screen.getByRole("switch", { name: "Daily usage summary" });
     expect(toggle).not.toBeChecked();
-    // The default 09:00 UTC, labelled with the viewer's own time and the UTC time.
     const time = screen.getByRole("combobox", { name: "Send at" });
     expect(time).toHaveTextContent("(09:00 UTC)");
-    // The local time in the language's own clock: "9:00 AM" in English, not "09:00 AM".
     const nine = new Date();
     nine.setUTCHours(9, 0, 0, 0);
     const local = new Intl.DateTimeFormat("en-US", { timeStyle: "short" }).format(nine);
@@ -511,7 +503,6 @@ describe("AlertsCard daily summary", () => {
     await user.click(toggle);
     await user.click(time);
     const options = await screen.findAllByRole("option");
-    // One option per local hour.
     expect(options).toHaveLength(24);
     const target = options.find((option) => option.textContent?.includes("(06:00 UTC)"));
     if (!target) throw new Error("no 06:00 UTC option");
@@ -548,7 +539,6 @@ describe("AlertsCard daily summary", () => {
     );
     const { user } = await renderCard();
     await user.click(screen.getByRole("button", { name: "Send test" }));
-    // Said under the button until the next test, and read out.
     await waitFor(() => expect(screen.getAllByText("Summary sent to 1 channel.")).toHaveLength(2));
     const lines = screen.getAllByText("Summary sent to 1 channel.");
     expect(lines.filter((line) => line.closest('[data-slot="live-announcer"]'))).toHaveLength(1);
@@ -605,7 +595,6 @@ describe("AlertsCard daily summary", () => {
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-    // Not a fresh, idle form that the first save then flips to Saved and closes.
     await user.click(screen.getByRole("button", { name: "Edit Ops hook" }));
     dialog = await screen.findByRole("dialog", { name: "Edit channel" });
     expect(within(dialog).getByRole("button", { name: /Saving/ })).toBeInTheDocument();

@@ -150,7 +150,7 @@ describe("mock database", () => {
 });
 
 describe("observe builders", () => {
-  const now = 1_800_000_030; // 30 s into a minute
+  const now = 1_800_000_030;
   const accountId = "acc-1";
   const requests = [
     makeRequestRecord({ ts: now, accountId, credits: 0.5 }),
@@ -164,7 +164,6 @@ describe("observe builders", () => {
     }),
     makeRequestRecord({ ts: now - 2 * 3600, accountId }),
   ];
-  // Two failed attempts before the failed request, one of them on another account.
   const errors = [
     makeObserveError({ ts: now - 3 * 60, accountId, model: "claude-sonnet-5" }),
     makeObserveError({ ts: now - 3 * 60, accountId: "acc-2", model: "claude-sonnet-5" }),
@@ -182,7 +181,6 @@ describe("observe builders", () => {
     expect(heatmap.global.cells).toHaveLength(60);
     expect(heatmap.global.cells[0]).toEqual({ offset: 0, reqs: 1, failures: 0, credits: 0.5 });
     expect(heatmap.global.cells[3]).toEqual({ offset: 3, reqs: 1, failures: 1, retries: 2 });
-    // Accounts with traffic in the last day, by id; the idle one has no ring.
     expect(heatmap.accounts.map((a) => a.accountId)).toEqual([accountId, "acc-2"]);
     expect(heatmap.accounts[0]).toEqual(expect.objectContaining({ accountId, email: "a@b.io" }));
     expect(heatmap.accounts[0].cells).toHaveLength(60);
@@ -221,7 +219,6 @@ describe("observe builders", () => {
     expect(overview.successes60).toBe(1);
     expect(overview.retries60).toBe(2);
     expect(overview.activeAccts).toBe(1);
-    // Rings come from the last day whatever the start time; acc-2 has a retry-only ring.
     expect(overview.totalAccts).toBe(2);
     expect(overview.enabledAccts).toBe(3);
     expect(overview.availableAccts).toBe(3);
@@ -290,7 +287,6 @@ describe("core handlers", () => {
   });
 });
 
-/** proxy/request_trace.go classifyRequestError, to check that seeded messages match their type. */
 function classify(status: number, message: string): RequestErrorType {
   const lower = message.toLowerCase();
   const has = (...markers: string[]) => markers.some((m) => lower.includes(m));
@@ -307,7 +303,6 @@ function classify(status: number, message: string): RequestErrorType {
     return "suspended";
   }
   if (has("no available kiro profile")) return "profile";
-  // Before auth: a proxy's own "authentication failed" or "Forbidden" says nothing about the token.
   if (isProxyFailure(message)) return "proxy";
   if (
     has("http 401", "http 403", "unauthorized", "forbidden", "authentication failed") ||
@@ -327,7 +322,6 @@ function classify(status: number, message: string): RequestErrorType {
   return "unknown";
 }
 
-/** proxy/proxy_failure.go isProxyFailureMessage: the fixed wording, or Go's raw proxy text. */
 function isProxyFailure(message: string): boolean {
   const lower = message.toLowerCase();
   const markers = [
@@ -340,7 +334,6 @@ function isProxyFailure(message: string): boolean {
     "proxyconnect ",
   ];
   if (markers.some((m) => lower.includes(m))) return true;
-  // A CONNECT the proxy refused leaves Go's bare reason phrase after the URL.
   const cause = /^[A-Z][A-Za-z]* "[^"]*": (.+)$/.exec(message)?.[1]?.trim();
   if (!cause) return false;
   return (
@@ -435,7 +428,6 @@ describe("full dataset (the browser default, polished for screenshots)", () => {
     for (const client of ["claude-code", "codex", "opencode", "cline", "roo-code", "kilo-code"]) {
       expect(clients).toContain(client);
     }
-    // Some calls come from no tool the server knows (an SDK script).
     expect(clients).toContain(undefined);
     const of = (client: string) =>
       values(

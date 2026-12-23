@@ -15,9 +15,7 @@ const BACKUP_FORMAT = "kiro-proxy-backup";
 const BODY_LIMIT = 32 * 1024 * 1024;
 const KEEP_MIN = 1;
 const KEEP_MAX = 200;
-/** What PruneScheduled keeps when keep was never set. */
 const KEEP_DEFAULT = 50;
-/** The Go scheduler checks every 5 minutes, on wall-clock multiples. */
 const TICK_SECONDS = 300;
 const INTERVAL_SECONDS: Record<BackupCadence, number> = {
   hourly: 3600,
@@ -29,11 +27,9 @@ function isCadence(value: unknown): value is BackupCadence {
   return typeof value === "string" && Object.hasOwn(INTERVAL_SECONDS, value);
 }
 
-/** max(lastRun + interval, now) rounded up to the next tick; undefined while off. */
 function nextRun(schedule: BackupSchedule): number | undefined {
   if (!schedule.enabled || !isCadence(schedule.cadence)) return undefined;
   const now = mockNowUnix();
-  // Like Go's trustedLastRun: a lastRun ahead of the clock counts as never run.
   const due =
     schedule.lastRun && schedule.lastRun <= now
       ? Math.max(schedule.lastRun + INTERVAL_SECONDS[schedule.cadence], now)
@@ -41,8 +37,6 @@ function nextRun(schedule: BackupSchedule): number | undefined {
   return Math.ceil(due / TICK_SECONDS) * TICK_SECONDS;
 }
 
-/** Keeps the newest `keep` scheduled backups, like config.PruneScheduled. */
-/** Go's PruneScheduled: drops the scheduled backups beyond `keep`; returns how many. */
 function pruneScheduled(keep: number): number {
   const scheduled = sortBackups(mockDb.backups.filter((row) => row.kind === "scheduled"));
   const drop = new Set(scheduled.slice(keep).map((row) => row.id));
@@ -54,7 +48,6 @@ function notFound(id: string): Response {
   return jsonError(404, `backup not found: ${id}`, { code: "backup_not_found" });
 }
 
-/** Server order: createdAt DESC, id DESC. */
 function sortBackups(rows: BackupEntry[]): BackupEntry[] {
   return [...rows].sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1));
 }
@@ -73,7 +66,6 @@ function addBackup(fields: Partial<BackupEntry>): BackupEntry {
   return backup;
 }
 
-/** The stored backup file: the whole config plus credentials, as the server writes it. */
 function backupFile(entry: BackupEntry): BackupFile {
   return {
     format: BACKUP_FORMAT,
@@ -91,12 +83,10 @@ function backupFile(entry: BackupEntry): BackupFile {
   };
 }
 
-/** Go's json omitempty: false, 0 and "" fields are left out. */
 function wireSchedule(schedule: BackupSchedule): BackupSchedule {
   const out: BackupSchedule = {};
   if (schedule.enabled) out.enabled = true;
   if (schedule.cadence) out.cadence = schedule.cadence;
-  // Like Go's scheduleView: keep is the one applied, so 50 when never set.
   out.keep = schedule.keep || KEEP_DEFAULT;
   if (schedule.lastRun) out.lastRun = schedule.lastRun;
   const next = nextRun(schedule);
@@ -117,10 +107,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * Validates backup bytes like config.parseBackupData and returns the number of accounts the
- * restore brings in, or the server's 400 message and code.
- */
 function parseBackup(text: string): { accounts: number } | { error: string; code: string } {
   let data: unknown;
   try {
@@ -149,14 +135,12 @@ function parseBackup(text: string): { accounts: number } | { error: string; code
   return { accounts: (credentials ?? accounts).length };
 }
 
-/** Creates the rollback point, then "swaps" the config (the mock keeps its own data). */
 function restoreFrom(note: string, restoredAccountCnt: number): void {
   addBackup({ kind: "pre-restore", note, restoredAccountCnt });
   claimMockPassword();
 }
 
 export const handlers: HttpHandler[] = [
-  // /backups/schedule and /backups/restore are matched before /backups/:id, like Go.
   http.get(apiUrl("/backups/schedule"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -176,7 +160,6 @@ export const handlers: HttpHandler[] = [
       return jsonError(400, "cadence must be hourly, daily or weekly", { code: "invalid_cadence" });
     }
     const keep = update.keep;
-    // Like Go: a stored legacy keep above the max stays valid while it is sent back unchanged.
     const legacyKeep = typeof keep === "number" && keep > KEEP_MAX && keep === mockDb.schedule.keep;
     if (
       typeof keep !== "number" ||
@@ -187,14 +170,12 @@ export const handlers: HttpHandler[] = [
         code: "invalid_keep",
       });
     }
-    // lastRun is preserved.
     mockDb.schedule = {
       lastRun: mockDb.schedule.lastRun,
       enabled: Boolean(update.enabled),
       cadence: update.cadence,
       keep,
     };
-    // Like Go: a schedule that is off never prunes; one that is on prunes on every save.
     if (mockDb.schedule.enabled && pruneScheduled(keep) > 0) {
       publishMockEvent("backup_deleted", "*");
     }
@@ -216,7 +197,7 @@ export const handlers: HttpHandler[] = [
         return jsonError(400, "Failed to parse multipart", { code: "backup_upload_failed" });
       }
       const file = form.get("file");
-      // Duck-typed: under vitest the File class of the request differs from the global one.
+      // Duck-typed: under vitest the request's File class differs from the global one.
       if (!file || typeof file === "string")
         return jsonError(400, "No file uploaded", { code: "backup_upload_failed" });
       if (file.size > BODY_LIMIT) {

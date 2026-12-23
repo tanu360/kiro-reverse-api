@@ -12,7 +12,6 @@ interface TouchEventLike {
   changedTouches: ArrayLike<ClientPointLike>;
 }
 
-/** Native/React mouse, pointer, touch or focus event, or a `Touch`. */
 type LocalPointEvent =
   | Event
   | ClientPointLike
@@ -44,7 +43,6 @@ function clientCoords(event: LocalPointEvent): LocalPoint {
   if ("clientX" in event) {
     return { x: event.clientX, y: event.clientY };
   }
-  // Focus (and other coordinate-less) events: centre of the target.
   const target = (event as { target?: unknown }).target;
   if (target && typeof target === "object" && "getBoundingClientRect" in target) {
     const rect = (target as Element).getBoundingClientRect();
@@ -56,7 +54,6 @@ function clientCoords(event: LocalPointEvent): LocalPoint {
 function localPointFromNode(node: Element, event: LocalPointEvent): LocalPoint {
   const coords = clientCoords(event);
 
-  // Top-most SVG (null for the outermost <svg> itself -> rect fallback).
   const svg: Element | null =
     (typeof SVGElement !== "undefined" && node instanceof SVGElement) || "ownerSVGElement" in node
       ? (node as SVGElement).ownerSVGElement

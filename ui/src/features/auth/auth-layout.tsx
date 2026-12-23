@@ -10,13 +10,6 @@ import { Separator } from "@/components/ui/separator";
 import { fillNodes, useT } from "@/lib/i18n";
 import { AuthShowcase } from "./auth-showcase";
 
-/**
- * Full-page frame for the signed-out pages: the form column on the left (the page settings at
- * the top, the centred page block, the footer) and, from `lg` up, the purple showcase panel on
- * the right. The column is flat: borders and colour only, no shadows. The app icon sits over the
- * heading. The full-page status screens (404, a route that failed) drop the showcase: the column
- * then fills the page.
- */
 export function AuthLayout({
   children,
   showcase = true,
@@ -25,19 +18,8 @@ export function AuthLayout({
   showcase?: boolean;
 }): JSX.Element {
   return (
-    // The panel keeps a wider margin above and below than at its side.
     <div className="flex min-h-svh bg-background surface-grain text-foreground lg:gap-3 lg:px-3 lg:py-6">
-      {/*
-       * Three rows: the page settings, the page block, the footer. The outer rows split the
-       * spare height equally, so the block sits at the true centre of the column whatever their
-       * heights. When the page is taller than the screen the spare space goes first.
-       */}
       <div className="grid min-w-0 flex-1 grid-rows-[1fr_auto_1fr]">
-        {/*
-         * Language and theme, two bare controls of one height (36 px, 40 on touch): language at
-         * the left, theme at the right as one button that steps system → light → dark. Neither
-         * has a fill or border; hovering only moves the colour.
-         */}
         <div className="row-start-1 flex items-center justify-between gap-2 self-start px-4 pt-4 sm:px-10 sm:pt-6 lg:pt-0">
           <LanguageSwitch variant="flag" />
           <ThemeSwitch />
@@ -55,11 +37,6 @@ export function AuthLayout({
   );
 }
 
-/**
- * "© {year} · Kiro Proxy", centred, all in the muted text colour, with a middle dot before the
- * name. The locale's copyright line is split at the app name, so its own word order is
- * kept; the dot is decoration and hidden from screen readers.
- */
 function Copyright(): JSX.Element {
   const { t } = useT();
   const line = t("shell.copyright", { year: new Date().getFullYear() });
@@ -83,7 +60,6 @@ function Copyright(): JSX.Element {
   );
 }
 
-/** Under the copyright: this is an independent project (README wording). Text only. */
 function Disclaimer(): JSX.Element {
   const { t } = useT("auth");
   return (
@@ -91,11 +67,6 @@ function Disclaimer(): JSX.Element {
   );
 }
 
-/**
- * Under a sign-in form, the way to the other sign-in page: a hairline that fades out at both
- * ends, then the locale's sentence (`prompt`, e.g. "Have an API key? {link}") centred, with the
- * link and its arrow a little apart from the question.
- */
 export function AuthSwitchLink({
   prompt,
   label,
@@ -122,10 +93,6 @@ export function AuthSwitchLink({
   );
 }
 
-/**
- * The top of a signed-out page, centred as one block: the app icon, one h1 and a line of help
- * under it. An optional eyebrow (a status code such as "Error 404") sits between icon and h1.
- */
 export function AuthHeader({
   title,
   description,

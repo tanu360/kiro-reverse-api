@@ -26,17 +26,8 @@ function defaultArn(result: AccountProfilesResponse): string {
   return (result.profiles.find((profile) => profile.current) ?? result.profiles[0])?.arn ?? "";
 }
 
-/**
- * Kiro profile pinning. The sheet shows it only where profiles exist (IAM Identity Center and
- * Microsoft sign-ins), never for api_key accounts (the server answers 400). An account pinned
- * before keeps it whatever its sign-in, with loading disabled where there are no profiles, so it
- * can still return to automatic. The pressed button spins ("Verifying profile…"), the
- * rows above show the new region and mode (a screen reader hears the result), and a failure stays
- * under the profiles, where Try again sends the same choice.
- */
 export function ProfileSection({ account }: { account: Account }): JSX.Element {
   const { t } = useT("accounts");
-  // The API region in Settings beats every account's profile region (proxy/kiro_region.go).
   const apiRegion = useQuery(upstreamQuery()).data?.apiRegion;
   const supported = supportsKiroProfiles(account);
   const invalidate = useInvalidateAccounts();
@@ -45,8 +36,6 @@ export function ProfileSection({ account }: { account: Account }): JSX.Element {
   const pinRef = useRef<HTMLButtonElement | null>(null);
   const unpinRef = useRef<HTMLButtonElement | null>(null);
 
-  // Discovery runs upstream and can take up to 30 s. A new list drops a failed choice's notice:
-  // its Try again would pin a profile the new list may not show as chosen.
   const load = useMutation({
     mutationFn: () => getAccountProfiles(account.id),
     onMutate: () => {
@@ -63,10 +52,7 @@ export function ProfileSection({ account }: { account: Account }): JSX.Element {
           ? t("detail.profilePinnedTo", { region: result.region })
           : t("detail.profileAutoRestored"),
       );
-      // activeRegion, profileArn and the pinned flag change; the server also clears the
-      // account's model list until the next refresh.
       load.reset();
-      // The list and its buttons go: focus, if it was on them, moves to Load profiles.
       requestAnimationFrame(() => {
         const active = document.activeElement;
         if (!active || active === document.body) loadRef.current?.focus();
@@ -75,7 +61,6 @@ export function ProfileSection({ account }: { account: Account }): JSX.Element {
     },
   });
 
-  /** The button of the failed choice: Use selected profile, or Use automatic. */
   const pinButton = () => (pin.variables === "" ? unpinRef.current : pinRef.current);
 
   const result = load.data;
@@ -97,12 +82,10 @@ export function ProfileSection({ account }: { account: Account }): JSX.Element {
       }
       description={supported ? t("detail.profileHint") : t("detail.profileUnsupported")}
       footer={
-        // Return to automatic needs no list: a pin stays undoable when discovery fails or is empty.
         account.profileArnPinned || choices ? (
           <div className="ms-auto flex flex-wrap items-center gap-2">
             {account.profileArnPinned ? (
               <Button
-                // The pressed button stays enabled while it spins, so it keeps focus.
                 disabled={pin.isPending && pin.variables !== ""}
                 loading={pin.isPending && pin.variables === ""}
                 onClick={() => pin.mutate("")}
@@ -148,10 +131,6 @@ export function ProfileSection({ account }: { account: Account }): JSX.Element {
             value={account.profileArnPinned ? t("detail.profilePinned") : t("detail.profileAuto")}
           />
         </PropertyList>
-        {/*
-         * Always in the tree, so screen readers hear the list, the wait or the error arrive. Empty
-         * it takes no room; with content it sits under a hairline like the rows above it.
-         */}
         <div
           aria-live="polite"
           className={cn(SETTINGS_ROW_X, "border-border-subtle not-empty:border-t not-empty:pb-4")}
@@ -173,7 +152,6 @@ export function ProfileSection({ account }: { account: Account }): JSX.Element {
               className="mt-4 gap-2"
               onValueChange={(value) => {
                 setSelectedArn(String(value));
-                // Another choice: the failed one's notice (and its Try again) no longer applies.
                 if (pin.isError) pin.reset();
               }}
               value={selectedArn}

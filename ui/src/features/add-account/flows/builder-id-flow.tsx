@@ -23,7 +23,6 @@ import { reloginRegion } from "../lib/relogin-method";
 import { useReloginFlow } from "../relogin";
 
 const DEFAULT_INTERVAL_S = 5;
-/** Network failures in a row before polling gives up. */
 const MAX_NETWORK_RETRIES = 3;
 
 interface DeviceCode {
@@ -31,7 +30,6 @@ interface DeviceCode {
   verificationUri: string;
 }
 
-/** AWS Builder ID device-code sign-in: show the code, then poll until the user approves it. */
 export function BuilderIdFlow(): JSX.Element {
   const { t } = useT("add-account");
   const { sessions } = useFlow();
@@ -48,11 +46,9 @@ export function BuilderIdFlow(): JSX.Element {
   const regionRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLDivElement>(null);
 
-  // The poll chain reads the latest render's helpers, not the ones from when it started.
   const latest = useRef({ relogin, focusAfter });
   latest.current = { relogin, focusAfter };
 
-  // Stop polling if this view goes away while the dialog stays open.
   useEffect(() => () => sessions.stopBuilderId(), [sessions]);
 
   const schedule = (generation: number, intervalS: number, networkFailures: number) => {
@@ -70,7 +66,6 @@ export function BuilderIdFlow(): JSX.Element {
           return;
         }
         setReconnecting(false);
-        // slow_down raises the interval; always follow the latest one.
         schedule(generation, res.interval || intervalS, 0);
       } catch (error) {
         if (!sessions.isCurrent(generation) || sessions.builderIdSession !== sessionId) return;
@@ -82,8 +77,6 @@ export function BuilderIdFlow(): JSX.Element {
         sessions.stopBuilderId();
         setCode(null);
         setReconnecting(false);
-        // Back on the first step, which says why; the code view and its focus are gone. The
-        // step stays busy while a mismatch is confirmed and applied, so no second login starts.
         setStarting(true);
         try {
           if (!(await again.resolveMismatch(error, setFailure))) setFailure({ error });
@@ -138,7 +131,6 @@ export function BuilderIdFlow(): JSX.Element {
               state: "done",
               title: t("builderid.stepCode"),
               children: (
-                // The code is the new step's main content, so it takes focus when the step opens.
                 <div
                   className="flex max-w-full items-center gap-2 self-start rounded-lg focus-outline"
                   ref={codeRef}
@@ -221,11 +213,6 @@ export function BuilderIdFlow(): JSX.Element {
   );
 }
 
-/**
- * The device code as one tile per character (the dash between the halves stays plain), mono and
- * large, so it reads at a glance; on a narrow phone the tiles shrink to fit the line. Screen
- * readers get the code once, whole.
- */
 function UserCode({ code }: { code: string }): JSX.Element {
   const chars = Array.from(code, (char, position) => ({ char, id: `${position}${char}` }));
   return (

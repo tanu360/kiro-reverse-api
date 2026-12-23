@@ -114,7 +114,6 @@ import {
   useSectionSave,
 } from "./settings-section";
 
-/** Events a last result can name; anything else shows no event label. */
 const EVENTS = [
   "account_usage",
   "pool_usage",
@@ -124,7 +123,6 @@ const EVENTS = [
   "test",
 ];
 
-/** Example targets for the URL field; addresses, so not translated. */
 const URL_PLACEHOLDER: Record<Exclude<AlertChannelType, "telegram">, string> = {
   webhook: "https://example.com/hooks/kiro",
   discord: "https://discord.com/api/webhooks/…",
@@ -134,7 +132,6 @@ const URL_PLACEHOLDER: Record<Exclude<AlertChannelType, "telegram">, string> = {
 
 const SIGNATURE_HEADER = "X-Kiro-Proxy-Signature";
 
-/** The code, field and channel index of a 400 from POST /alerts. */
 function alertErrorFields(error: unknown): { code?: string; field?: string; index?: number } {
   if (!isApiError(error) || typeof error.body !== "object" || error.body === null) return {};
   const body = error.body as Record<string, unknown>;
@@ -145,7 +142,6 @@ function alertErrorFields(error: unknown): { code?: string; field?: string; inde
   };
 }
 
-/** The reason for one of the alert codes, in the UI language; null for any other error. */
 function alertsCodeText(error: unknown, t: TFunction): string | null {
   switch (alertErrorFields(error).code) {
     case "alert_thresholds_invalid":
@@ -159,10 +155,6 @@ function alertsCodeText(error: unknown, t: TFunction): string | null {
   }
 }
 
-/**
- * A POST /alerts that throws the alert codes' reasons in the UI language, so the card's inline
- * error shows them translated; the code, field and index stay on the error's body.
- */
 async function postAlerts(
   body: Parameters<typeof updateAlerts>[0],
   t: TFunction,
@@ -181,7 +173,6 @@ async function postAlerts(
   }
 }
 
-/** The channel field a failed channel save names, when the dialog can mark it; else null. */
 function channelFieldError(
   error: unknown,
   vars: { index: number; draft?: ChannelDraft } | undefined,
@@ -207,7 +198,6 @@ function isChannelField(field: string | undefined): field is ChannelField {
   );
 }
 
-/** The channel's name (emails in it masked under privacy), or its type when it has none. */
 function channelLabel(
   channel: { name: string; type: AlertChannelType },
   t: TFunction,
@@ -226,7 +216,6 @@ export function AlertsCard(): JSX.Element {
   );
 }
 
-/** The rules as POST /alerts takes them; only called with a form that passed validation. */
 function rulesPatch(form: RulesForm) {
   const account = parseThresholds(form.accountThresholds);
   const pool = parseThresholds(form.poolThresholds);
@@ -243,7 +232,6 @@ function rulesPatch(form: RulesForm) {
   };
 }
 
-/** The viewer's time zone name ("Europe/Ljubljana"); "" when the browser does not say. */
 function viewerTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
@@ -252,10 +240,6 @@ function viewerTimeZone(): string {
   }
 }
 
-/**
- * The summary's send time: each whole hour of the viewer's day, labelled with the local time and
- * the UTC time the server stores, so the zone is never in doubt.
- */
 function SummaryTimeSelect({
   id,
   value,
@@ -268,11 +252,9 @@ function SummaryTimeSelect({
   onChange: (utcMinute: number) => void;
 }): JSX.Element {
   const { t, lang } = useT("alerts");
-  // The language's own clock: "7:00 AM" in English (not "07:00 AM"), "07:00" where 24-hour.
   const clock = dateTimeFormat(lang, { timeStyle: "short" });
   return (
     <OptionSelect
-      // 48 half hours: laid over the field, the list would grow to the window's height.
       alignItemWithTrigger={false}
       disabled={disabled}
       id={id}
@@ -289,10 +271,6 @@ function SummaryTimeSelect({
   );
 }
 
-/**
- * One card: the channels first (nothing is sent without one), each saved at once from its
- * dialog like the outbound proxy; then the rules, saved together with Save.
- */
 function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
   const { t } = useT("alerts");
   const mask = useMaskText();
@@ -308,7 +286,6 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
   const [invalid, setInvalid] = useState<RulesField[]>([]);
   const edit = (patch: Partial<RulesForm>, field?: RulesField) => {
     const next = { ...draft.value, ...patch };
-    // A field its rules no longer use is off and cannot be fixed: its error goes with it.
     setInvalid((prev) => prev.filter((item) => item !== field && rulesFieldInUse(next, item)));
     draft.set((prev) => ({ ...prev, ...patch }));
   };
@@ -326,7 +303,6 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
     onFailed: (error) => {
       const { field } = alertErrorFields(error);
       if (!isRulesField(field)) return false;
-      // The field shows the reason; the footer shows nothing more.
       setInvalid([field]);
       return true;
     },
@@ -335,11 +311,9 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
   const onSubmit = () => {
     const bad = invalidRulesFields(draft.value);
     setInvalid(bad);
-    // A field whose rules are off cannot be fixed (it is off too): an invalid one keeps its saved value.
     if (bad.length === 0) rules.save(withSavedUnusedFields(draft.value, draft.saved));
   };
 
-  // The channel dialog: `session` remounts the form on each open.
   const [editor, setEditor] = useState<{ open: boolean; session: number; id: string | null }>({
     open: false,
     session: 0,
@@ -351,8 +325,6 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
   const editing = editor.id
     ? config.channels.find((channel) => channel.id === editor.id)
     : undefined;
-  // The dialog's Save reads "Saved", then the dialog closes on the saved row; a removed row
-  // goes. A failure shows in the dialog, or under the row for a removal.
   const savedClose = useSavedThenClose(() => setEditor((prev) => ({ ...prev, open: false })));
 
   const channels = useMutation({
@@ -374,7 +346,6 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
         setServerErrors({ [field]: serverChannelProblem(field, vars.draft) });
     },
   });
-  // A failed save that the dialog cannot mark at a field: over its buttons.
   const dialogError =
     channels.isError &&
     channels.variables?.draft &&
@@ -386,7 +357,6 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
 
   const openEditor = (id: string | null) => {
     setServerErrors({});
-    // A save still on its way keeps its state (Save stays busy); only a failure is cleared.
     if (channels.isError && channels.variables?.draft) channels.reset();
     savedClose.reset();
     setEditor((prev) => ({ open: true, session: prev.session + 1, id }));
@@ -418,9 +388,7 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
     if (confirmed) removeNow(channel);
   };
 
-  // Channels with a test in flight: tests of two channels can overlap, and each keeps its spinner.
   const [testing, setTesting] = useState<ReadonlySet<string>>(() => new Set());
-  // Tests that did not reach the server, by channel: each shows under its row until retried.
   const [testErrors, setTestErrors] = useState<ReadonlyMap<string, unknown>>(() => new Map());
   const clearTestError = (id: string) =>
     setTestErrors((prev) => {
@@ -429,7 +397,6 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
       next.delete(id);
       return next;
     });
-  // The row's last result changes on screen, and a screen reader hears it.
   const test = useMutation({
     mutationFn: (channel: AlertChannel) => testAlertChannel(channel.id),
     onMutate: (channel) => {
@@ -464,7 +431,6 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
     onError: (error, channel) => setTestErrors((prev) => new Map(prev).set(channel.id, error)),
   });
 
-  // The summary test's outcome, said under its button until the next test.
   const [summaryResult, setSummaryResult] = useState<{ failed: number; count: number } | null>(
     null,
   );
@@ -504,7 +470,6 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
   const summaryTimeHint = zone
     ? t("dailySummaryTimeHint", { zone, utc: summaryUtc })
     : t("dailySummaryTimeHintNoZone", { utc: summaryUtc });
-  // A live "5 minutes ago": nothing refetches the config while the page stays open.
   const lastSent =
     config.dailySummaryLastSent > 0
       ? fillNodes(t("dailySummaryLastSent"), {
@@ -612,9 +577,7 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
       )}
 
       <SettingsRow description={t("rulesHint")} title={t("rulesHeading")}>
-        {/* proxy/alerts.go evaluate: with no channel on, every rule only re-arms. */}
         {enabledCount === 0 ? <p className={ROW_DESCRIPTION}>{t("rulesNoChannel")}</p> : null}
-        {/* Credit usage changes only on a usage refresh (proxy/handler.go refreshAllAccounts). */}
         {usageRefreshOff ? <p className={ROW_DESCRIPTION}>{t("rulesUsageRefreshOff")}</p> : null}
       </SettingsRow>
       <SwitchField
@@ -626,7 +589,7 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
       <SettingsRow
         control={
           <FieldControl error={invalidText("accountThresholds")}>
-            {/* A text keyboard, not the numeric pad: a phone's pad has no comma or space. */}
+            {/* Not inputMode numeric: a phone's number pad has no comma or space. */}
             <Input
               autoComplete="off"
               disabled={!rulesFieldInUse(draft.value, "accountThresholds")}
@@ -685,7 +648,6 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
         onCheckedChange={(allUnavailable) => edit({ allUnavailable })}
         title={t("allUnavailable")}
       />
-      {/* One Field round the row, as the auto-continue card: the error sits under the description. */}
       <Field
         className="items-stretch"
         disabled={!rulesFieldInUse(draft.value, "poolCooldownMinutes")}
@@ -808,9 +770,11 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
   );
 }
 
-type AriaProps = { "aria-labelledby"?: string; "aria-describedby"?: string };
+interface AriaProps {
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+}
 
-/** The cooldown number field; the row's label and description go to the input itself. */
 function CooldownField({
   id,
   value,
@@ -843,10 +807,6 @@ function CooldownField({
   );
 }
 
-/**
- * One channel as a settings row: its name with the type (and Off) pills, where it sends, and its
- * last result; Send test, Edit and Remove under the text on a narrow row, at its end on a wide one.
- */
 function ChannelRow({
   channel,
   testing,
@@ -859,7 +819,6 @@ function ChannelRow({
   channel: AlertChannel;
   testing: boolean;
   removing: boolean;
-  /** A test or removal that failed, under the row until retried or closed. */
   failure: {
     action: "test" | "remove";
     error: unknown;
@@ -930,7 +889,6 @@ function ChannelRow({
         ) : undefined
       }
       notice={
-        // Try again removes at once: the removal was already confirmed.
         failure ? (
           <RowActionError
             error={failure.error}
@@ -959,7 +917,6 @@ function ChannelRow({
   );
 }
 
-/** "Delivered · Test · 5 minutes ago · 1 attempt", and the scrubbed error under a failure. */
 function LastResult({ result }: { result: AlertDelivery | null }): JSX.Element {
   const { t } = useT("alerts");
   const mask = useMaskText();
@@ -1008,11 +965,6 @@ function problemText(problem: ChannelProblem, t: TFunction): string {
   }
 }
 
-/**
- * The add/edit form. Saved secrets are never sent to the browser: their fields start blank, say
- * so in their placeholder, and a blank one keeps the saved value. A saved signing secret can also
- * be removed. Changing the type asks for the new type's secrets.
- */
 function ChannelEditor({
   saved,
   saving,
@@ -1025,9 +977,7 @@ function ChannelEditor({
 }: {
   saved: AlertChannel | undefined;
   saving: boolean;
-  /** Saved: Save reads "Saved" while the dialog closes. */
   done: boolean;
-  /** A failed save no field can show, over the buttons until the form changes. */
   error: unknown;
   serverErrors: ChannelErrors;
   onEdit: () => void;
@@ -1166,8 +1116,6 @@ function ChannelEditor({
                 </FieldDescription>
                 {error("secret")}
               </Field>
-              {/* Outside the Field: a second control inside it would take the field's label. */}
-              {/* A Lark bot's secret is required, so it can be replaced but not removed. */}
               {draft.type === "webhook" && sameType && saved?.secretSet ? (
                 <Label className="self-start" variant="option">
                   <Checkbox
@@ -1190,7 +1138,6 @@ function ChannelEditor({
               onCheckedChange={(enabled) => update({ enabled })}
             />
           </div>
-          {/* Over the buttons; Try again saves the form again. */}
           {saveError != null ? (
             <FooterSaveError error={saveError} onDismiss={onDismissError} saveRef={saveRef} />
           ) : null}

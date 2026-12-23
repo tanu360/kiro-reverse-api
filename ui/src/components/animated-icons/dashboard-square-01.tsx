@@ -11,7 +11,6 @@ interface DashboardSquare01IconHandle {
 
 type DashboardSquare01IconProps = AnimatedIconProps;
 
-// dashboard tiles assemble in reading order with a crisp diagonal ripple
 const tileVariants: Variants = {
   normal: { transform: "scale(1)", visibility: "visible" },
   animate: (i: number) => ({

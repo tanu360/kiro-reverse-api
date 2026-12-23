@@ -14,7 +14,6 @@ const buttonClassNames =
 
 type CalendarProps = React.ComponentProps<typeof DayPicker>;
 
-/** The month arrows and the dropdown caret, in Hugeicons; the arrows mirror in RTL. */
 function CalendarChevron({
   className,
   orientation,
@@ -37,7 +36,6 @@ function CalendarChevron({
   );
 }
 
-/** The first day of the week in the language's own region (Intl weekInfo); Sunday when unknown. */
 function weekStart(lang: Lang): 0 | 1 | 2 | 3 | 4 | 5 | 6 {
   try {
     const locale = new Intl.Locale(intlLocale(lang)) as Intl.Locale & {
@@ -51,13 +49,6 @@ function weekStart(lang: Lang): 0 | 1 | 2 | 3 | 4 | 5 | 6 {
   }
 }
 
-/**
- * The coss ui Calendar (it wraps @daypicker/react), on the app's tokens and Hugeicons. Month and
- * weekday names, the first day of the week and the accessible names follow the app's language
- * through Intl and the `ui` namespace, so it needs no date-fns locale of its own. Days look as in
- * shadcn Nova: 32 px cells (the icon button's size), today on the muted fill, days that cannot be
- * picked faded (no strike-through). A popup may size the cells itself (--cell-size).
- */
 export function Calendar({
   className,
   classNames,
@@ -102,7 +93,7 @@ export function Calendar({
       acc[key as keyof typeof defaultClassNames] = userClass ? cn(baseClass, userClass) : baseClass;
       return acc;
     },
-    { ...defaultClassNames } as typeof defaultClassNames,
+    { ...defaultClassNames },
   );
 
   const caption = (month: Date) =>

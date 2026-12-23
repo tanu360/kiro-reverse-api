@@ -1,5 +1,3 @@
-// Pure helpers for the Accounts page. Rules keep the old admin panel's behaviour unless noted.
-
 import { serverCodeMessage } from "@/lib/api/server-errors";
 import type {
   Account,
@@ -28,16 +26,9 @@ import {
 
 const DAY_MS = 86_400_000;
 
-// ---------------------------------------------------------------------------
-// Labels
-// ---------------------------------------------------------------------------
-
 type SubscriptionTier = "power" | "proMax" | "proPlus" | "pro" | "free";
 
-/**
- * Checked in this order: POWER, PRO_PLUS/PROPLUS, PRO_MAX/PROMAX, PRO, FREE. Empty is Free;
- * unknown is null.
- */
+// Order matters: PRO is a substring of the more specific plan types.
 export function subscriptionTier(type: string): SubscriptionTier | null {
   const upper = (type ?? "").toUpperCase();
   if (upper.includes("POWER")) return "power";
@@ -48,7 +39,6 @@ export function subscriptionTier(type: string): SubscriptionTier | null {
   return null;
 }
 
-/** Plan name; an unknown raw type is shown as-is. */
 export function subscriptionLabel(type: string, t: TFunction): string {
   const tier = subscriptionTier(type);
   return tier ? t(`subscription.${tier}`) : type;
@@ -67,7 +57,6 @@ const AUTH_KEYS: Readonly<Record<string, string>> = {
   google: "auth.google",
 };
 
-/** Label for `provider || authMethod`. Unknown values are shown raw, empty as a dash. */
 export function formatAuthMethod(value: string, t: TFunction): string {
   if (!value) return EMPTY;
   const key = AUTH_KEYS[value.toLowerCase()];
@@ -82,57 +71,35 @@ export function isApiKeyAccount(account: Pick<Account, "authMethod">): boolean {
   return account.authMethod.toLowerCase() === "api_key";
 }
 
-/**
- * Builder ID and IAM Identity Center tokens refresh through AWS OIDC, the only refresh the
- * sign-in region override reaches; social, Microsoft and API key accounts never use it
- * (auth/auth_region.go usesOIDCRefresh).
- */
+// Only OIDC refresh reads the region override (auth/auth_region.go usesOIDCRefresh).
 export function refreshesThroughOidc(account: Pick<Account, "authMethod">): boolean {
   const method = account.authMethod.toLowerCase();
   return method !== "social" && method !== "external_idp" && !isApiKeyAccount(account);
 }
 
-// ---------------------------------------------------------------------------
-// Health and filters
-// ---------------------------------------------------------------------------
-
-/**
- * The banStatus the server writes when an account is switched off, by the admin or by the pool
- * (config.SetAccountEnabled, pool DisableAccount). It reads as Disabled, not as a ban.
- */
+// The server writes this for admin or pool switch-off; it is not a ban.
 const DISABLED_BAN_STATUS = "DISABLED";
 
-/** banStatus is set and not ACTIVE: the server holds the account back (config.go). */
 export function isHeld(account: Pick<Account, "banStatus">): boolean {
   return Boolean(account.banStatus) && account.banStatus !== "ACTIVE";
 }
 
-/** In the pool's rotation: on, not silenced and not held back (config.GetEnabledAccounts). */
 export function inRotation(account: Pick<Account, "enabled" | "silent" | "banStatus">): boolean {
   return account.enabled && !account.silent && !isHeld(account);
 }
 
-/** Banned or suspended upstream: held back for any reason but the admin's own DISABLED. */
 export function isBanned(account: Pick<Account, "banStatus">): boolean {
   return isHeld(account) && account.banStatus !== DISABLED_BAN_STATUS;
 }
 
-/** The ban reasons the proxy writes with BANNED (proxy/account_failover.go). */
 const BAN_REASON_SUSPENDED = "AWS temporarily suspended - unusual user activity detected";
 export const BAN_REASON_AUTH_FAILED = "Authentication failed - token invalid or expired";
 
-/**
- * Suspended by Kiro: the proxy bans the account (BANNED) with the suspension reason; it never
- * writes a status of its own for it (proxy/kiro_api.go, proxy/account_failover.go).
- */
+// The server has no suspended status: it bans the account with this reason.
 export function isSuspended(account: Pick<Account, "banStatus" | "banReason">): boolean {
   return isBanned(account) && account.banReason === BAN_REASON_SUSPENDED;
 }
 
-/**
- * Same rule as the pool's over-limit check (pool/account.go): plan credits are spent and neither
- * the account's own overage nor the global Allow over usage lets the pool keep serving it.
- */
 function isOutOfCredits(
   account: Pick<Account, "usageLimit" | "usageCurrent" | "overageStatus">,
   allowOverUsage: boolean,
@@ -141,12 +108,6 @@ function isOutOfCredits(
   return account.overageStatus.toUpperCase() !== "ENABLED" && !allowOverUsage;
 }
 
-/**
- * The one status a row shows: the worst state of the account, in the order of ACCOUNT_STATUSES
- * (banned, suspended, no token, out of credits, at the admin's credit limit, expired token, disabled
- * by the admin, active).
- * An unknown ban status that is not ACTIVE counts as banned; DISABLED is the admin's switch.
- */
 export function accountStatus(
   account: Account,
   nowSec: number,
@@ -157,33 +118,27 @@ export function accountStatus(
   if (isOutOfCredits(account, allowOverUsage)) return "outOfCredits";
   if (account.creditLimitHit) return "creditLimit";
   if (account.expiresAt && account.expiresAt < nowSec) return "expired";
-  //! The pool leaves out a silenced account (config.GetEnabledAccounts) as it does a disabled one.
   if (!account.enabled || account.silent || account.banStatus === DISABLED_BAN_STATUS) {
     return "disabled";
   }
   return "active";
 }
 
-/** Why an account at its admin-set credit limit gets no requests. */
 export function creditLimitReason(account: Account, t: TFunction, lang: Lang): string {
   return t("detail.creditLimitReached", { limit: formatCreditAmount(account.creditLimit, lang) });
 }
 
-/** 0 for the worst status, rising to `active`. */
 function statusRank(status: AccountStatus): number {
   return ACCOUNT_STATUSES.indexOf(status);
 }
 
-/** The status tabs past All: working, needs a look, switched off by the admin. */
 export type StatusGroup = "active" | "attention" | "disabled";
 export const STATUS_GROUPS: readonly StatusGroup[] = ["active", "attention", "disabled"];
 
-/** Banned, suspended, no token, out of credits, at its credit limit and token expired need a look. */
 export function statusGroup(status: AccountStatus): StatusGroup {
   return status === "active" || status === "disabled" ? status : "attention";
 }
 
-/** The tab a `status` filter belongs to; undefined is All. */
 export function statusFilterGroup(
   filter: AccountStatusFilter | undefined,
 ): StatusGroup | undefined {
@@ -191,7 +146,6 @@ export function statusFilterGroup(
   return filter === "attention" ? "attention" : statusGroup(filter);
 }
 
-/** Canonical auth method ids: one per label, so a filter never lists Enterprise twice. */
 const AUTH_IDS: Readonly<Record<string, string>> = {
   idc: "enterprise",
   enterprise: "enterprise",
@@ -206,16 +160,12 @@ const AUTH_IDS: Readonly<Record<string, string>> = {
   google: "google",
 };
 
-/** `provider || authMethod` as a canonical id; an unknown value is kept, lowercased. */
 export function authKey(account: Pick<Account, "provider" | "authMethod">): string {
   const raw = (account.provider || account.authMethod || "").toLowerCase();
   return AUTH_IDS[raw] ?? raw;
 }
 
-/**
- * Login types Kiro lists no profiles for: ListAvailableProfiles answers 403 for Builder ID and
- * an empty list for social logins, and api_key accounts have no profile at all.
- */
+// Kiro lists no profiles for these: Builder ID gets 403, social an empty list.
 const NO_PROFILE_AUTH: ReadonlySet<string> = new Set([
   "builderId",
   "social",
@@ -224,10 +174,6 @@ const NO_PROFILE_AUTH: ReadonlySet<string> = new Set([
   "apiKey",
 ]);
 
-/**
- * Whether Kiro can list profiles for this account: Enterprise (IAM Identity Center) and
- * Microsoft SSO logins. An unknown login type stays allowed, so the server decides.
- */
 export function supportsKiroProfiles(account: Pick<Account, "provider" | "authMethod">): boolean {
   return !NO_PROFILE_AUTH.has(authKey(account));
 }
@@ -243,7 +189,6 @@ export const FILTER_DIMENSIONS: readonly FilterDimension[] = [
 ];
 export type AccountFilters = Pick<AccountsSearch, "q" | FilterDimension>;
 
-/** The query against the email, nickname, notes and every tag, ignoring case. */
 export function matchesQuery(account: Account, query: string): boolean {
   const needle = query.trim().toLowerCase();
   return (
@@ -254,10 +199,6 @@ export function matchesQuery(account: Account, query: string): boolean {
   );
 }
 
-/**
- * One filter's values as its menu lists them, from the server's (over every account). Statuses go
- * worst first and enabled is On, Off; the rest are sorted by label.
- */
 export function filterOptions(
   values: readonly AccountFilterOption[],
   dimension: FilterDimension,
@@ -293,26 +234,16 @@ function optionLabel(
   }
 }
 
-/** The order a column sorts in on its first click: big numbers and recent use first. */
 export function defaultSortDesc(column: string): boolean {
   return column === "usage" || column === "requests" || column === "lastUsed";
 }
 
-// ---------------------------------------------------------------------------
-// Credits and time
-// ---------------------------------------------------------------------------
-
-/** A 0..1 usage fraction as a percent clamped to 0..100. */
 export function usagePercent(fraction: number): number {
   const pct = Number(fraction) * 100;
   if (!Number.isFinite(pct)) return 0;
   return Math.min(100, Math.max(0, pct));
 }
 
-/**
- * Grouped credits with at most one decimal ("1,488.9", "9,200"), like every other count. A tiny
- * non-zero amount reads "<0.1", never "0".
- */
 export function formatCreditAmount(value: number, lang?: Lang): string {
   const n = Number(value);
   if (roundsToZero(n, 1)) return belowStep(1, lang);
@@ -321,10 +252,7 @@ export function formatCreditAmount(value: number, lang?: Lang): string {
 
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/**
- * A reset date as a medium date in the active language. A bare `YYYY-MM-DD` is a calendar day,
- * so it is formatted in UTC and never shifts with the viewer's time zone. Unparsable text is kept.
- */
+// A bare date is formatted in UTC so it never shifts with the viewer time zone.
 export function formatResetDate(value: string, lang?: Lang): string {
   const text = (value ?? "").trim();
   if (!text) return EMPTY;
@@ -339,7 +267,6 @@ export function formatResetDate(value: string, lang?: Lang): string {
   }).format(date);
 }
 
-/** A reset date as unix seconds (a bare `YYYY-MM-DD` is midnight UTC); null when it is unparsable. */
 export function resetDateSec(value: string): number | null {
   const text = (value ?? "").trim();
   if (!text) return null;
@@ -350,7 +277,6 @@ export function resetDateSec(value: string): number | null {
   return Number.isNaN(ms) ? null : Math.floor(ms / 1000);
 }
 
-/** Plan name as the list badge shows it; an unknown type falls back to the server's title. */
 export function planLabel(
   account: Pick<Account, "subscriptionType" | "subscriptionTitle">,
   t: TFunction,
@@ -363,7 +289,6 @@ export function planLabel(
 
 type CreditTone = "default" | "warning" | "destructive";
 
-/** Warning over 70 %, destructive over 90 % (old UI bar classes). */
 export function creditTone(pct: number): CreditTone {
   if (pct > 90) return "destructive";
   if (pct > 70) return "warning";
@@ -372,11 +297,9 @@ export function creditTone(pct: number): CreditTone {
 
 type TrialExpiry = { kind: "expired" } | { kind: "today" } | { kind: "days"; days: number };
 
-/** Label for a trial expiry: none for 0 or more than 7 days away. */
 export function trialExpiry(trialExpiresAt: number, nowMs: number): TrialExpiry | null {
   if (!trialExpiresAt) return null;
   const left = trialExpiresAt * 1000 - nowMs;
-  //! Today is the day ahead: rounded up, the day past the expiry came out as 0 and read "today".
   if (left < 0) return { kind: "expired" };
   if (left < DAY_MS) return { kind: "today" };
   const days = Math.ceil(left / DAY_MS);
@@ -386,7 +309,6 @@ export function trialExpiry(trialExpiresAt: number, nowMs: number): TrialExpiry 
 
 type TokenExpiry = { kind: "none" } | { kind: "expired" } | { kind: "left"; seconds: number };
 
-/** Time left on the access token, in seconds. */
 export function tokenExpiry(expiresAt: number, nowSec: number): TokenExpiry {
   if (!expiresAt) return { kind: "none" };
   const diff = expiresAt - nowSec;
@@ -394,11 +316,6 @@ export function tokenExpiry(expiresAt: number, nowSec: number): TokenExpiry {
   return { kind: "left", seconds: diff };
 }
 
-/**
- * Time left on the token in its two largest units, as every duration reads: "45s", "17m",
- * "5h 12m", "3d 4h". From a minute up the seconds are dropped (the list refreshes each minute),
- * so a token is never shown with more time than it has.
- */
 export function formatTokenExpiry(expiry: TokenExpiry, t: TFunction, lang?: Lang): string {
   if (expiry.kind === "none") return EMPTY;
   if (expiry.kind === "expired") return t("time.expired");
@@ -406,47 +323,28 @@ export function formatTokenExpiry(expiry: TokenExpiry, t: TFunction, lang?: Lang
   return formatDuration(seconds < 60 ? seconds : Math.floor(seconds / 60) * 60, lang);
 }
 
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
-
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HEX32_PATTERN = /^[0-9a-f]{32}$/i;
 
-/** Empty (clears the value), a UUID or 32 hex characters, any case. */
 export function isValidMachineId(value: string): boolean {
   const trimmed = value.trim();
   return trimmed === "" || UUID_PATTERN.test(trimmed) || HEX32_PATTERN.test(trimmed);
 }
 
-/**
- * A proxy URL to show on screen: the password goes, the user name stays
- * (`socks5://user:secret@host:1080` reads `socks5://user@host:1080`).
- */
 export function proxyDisplayUrl(url: string): string {
   return url.trim().replace(/^([a-z][a-z0-9+.-]*:\/\/)([^:@/]*):[^@/]*@/i, "$1$2@");
 }
 
-/** What the server shows in place of a saved proxy password; sent back, it keeps the password. */
+// The server masks a saved proxy password with this; sending it back keeps the password.
 const MASKED_PROXY_PASSWORD = "********";
 
-/** Whether a proxy URL from the server holds a saved password (shown masked). */
 export function hasMaskedProxyPassword(url: string): boolean {
   return url.includes(`:${MASKED_PROXY_PASSWORD}@`);
 }
 
-/** The account's own proxy URL: empty (the pool or the global proxy) or one the server accepts. */
 export { isValidProxyUrl } from "@/features/settings/lib/proxy-url";
 
-// ---------------------------------------------------------------------------
-// Credentials JSON (contains secrets: never log)
-// ---------------------------------------------------------------------------
-
-/**
- * The credentials a client needs for one account, by auth type (old copyAccountJSON). Builder ID,
- * IdC and social sign-ins keep their provider and region: the token refresh goes to the region's
- * OIDC host, and the credentials import otherwise falls back to us-east-1 and BuilderId/Google.
- */
+// Keep provider and region: import otherwise falls back to us-east-1 and BuilderId/Google.
 export function buildCopyJson(account: AccountFull): Record<string, unknown> {
   if (account.authMethod === "api_key") {
     return {
@@ -475,11 +373,6 @@ export function buildCopyJson(account: AccountFull): Record<string, unknown> {
   return { clientId, clientSecret, accessToken, refreshToken, provider, region };
 }
 
-/**
- * Copy JSON of the export dialog, item by item as buildCopyJson copies one account: API keys keep
- * their region, Microsoft sign-ins what their refresh needs, others the client, tokens, provider
- * and region.
- */
 export function buildExportCopy(data: ExportData): Record<string, unknown>[] {
   return (data.accounts ?? []).map((account) => {
     const credentials =
@@ -507,21 +400,15 @@ export function buildExportCopy(data: ExportData): Record<string, unknown>[] {
   });
 }
 
-/** kiro-accounts-YYYY-MM-DD.json in local time. */
 export function exportFilename(date: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `kiro-accounts-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.json`;
 }
 
-// ---------------------------------------------------------------------------
-// Models
-// ---------------------------------------------------------------------------
-
 export function modelRate(model: Pick<ModelInfo, "rateMultiplier">): number {
   return model.rateMultiplier || 1;
 }
 
-/** `auto` first, then by credit multiplier ascending (a missing multiplier counts as 1). */
 export function sortModels(models: ModelInfo[]): ModelInfo[] {
   return [...models].sort((a, b) => {
     if (a.modelId === "auto") return -1;
@@ -530,7 +417,6 @@ export function sortModels(models: ModelInfo[]): ModelInfo[] {
   });
 }
 
-/** Overage switch state from the snapshot fields. */
 export function overageEnabled(account: Pick<Account, "overageStatus">): boolean {
   return (account.overageStatus ?? "").toUpperCase() === "ENABLED";
 }
@@ -539,20 +425,8 @@ export function overageCapable(account: Pick<Account, "overageCapability">): boo
   return (account.overageCapability ?? "").toUpperCase() !== "NOT_OVERAGE_CAPABLE";
 }
 
-// ---------------------------------------------------------------------------
-// Batch results
-// ---------------------------------------------------------------------------
-
-/** How many failed accounts a batch result names before it says "and N more". */
 const FAILURE_NAMES_SHOWN = 3;
 
-/**
- * The failed rows of a batch or sweep answer as one line of text. Rows that share an error
- * show it once ("name and 4 more: error"), so a sweep where every account hit the same upstream
- * error reads as one line. The first few reasons are listed, then "and N more" counts the
- * accounts left out. `nameOf` gives the display name (masked under privacy); an id with no
- * account falls back to the id. Empty when nothing failed.
- */
 export function describeFailures(
   results: readonly AccountActionResult[] | undefined,
   nameOf: (id: string) => string,
@@ -561,11 +435,9 @@ export function describeFailures(
   const groups = new Map<string, { reason: string; ids: string[] }>();
   for (const result of results ?? []) {
     if (result.ok) continue;
-    // The row's code picks the text; `error`, the server's English, is left for an unknown code.
     const reason =
       serverCodeMessage(result.code, result, t) ??
       (result.status === "not_found" ? t("batch.notFound") : result.error || "");
-    //! A row with no reason has nothing to share, so it keeps a line of its own.
     const key = reason ? `reason:${reason}` : `id:${result.id}`;
     const group = groups.get(key);
     if (group) group.ids.push(result.id);
@@ -582,6 +454,5 @@ export function describeFailures(
     .slice(FAILURE_NAMES_SHOWN)
     .reduce((total, group) => total + group.ids.length, 0);
   if (rest > 0) lines.push(t("batch.moreFailures", { count: rest }));
-  // One line: it follows the result's counts in the one-line notice that says it.
   return joinList(t, lines);
 }

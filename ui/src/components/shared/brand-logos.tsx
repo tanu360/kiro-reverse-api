@@ -1,16 +1,8 @@
 import { type JSX, type SVGProps, useId } from "react";
 import { cn } from "@/lib/utils";
 
-/*
- * Brand marks, inlined so the app never hotlinks: the "works with" stickers on the sign-in
- * showcase and the upstream endpoints in Settings. Nominative use only: they name the APIs and
- * services the proxy works with. Each mark keeps its own brand colours; size them with
- * `className` (they fill a square, aspect kept).
- */
-
 type LogoProps = Omit<SVGProps<SVGSVGElement>, "children" | "viewBox">;
 
-/** Claude (Anthropic). Source: thesvg.org `claude` (colour), via Iconify `thesvg-color:claude`; MIT. */
 export function ClaudeLogo(props: LogoProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -22,10 +14,6 @@ export function ClaudeLogo(props: LogoProps): JSX.Element {
   );
 }
 
-/**
- * Anthropic's mark (the A and slash), in the text colour. Source: LobeHub icons, `@lobehub/icons-static-svg`
- * 1.45.0 `anthropic.svg`; MIT.
- */
 export function AnthropicLogo(props: LogoProps): JSX.Element {
   return (
     <svg aria-hidden="true" fill="currentColor" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -38,7 +26,6 @@ export function AnthropicLogo(props: LogoProps): JSX.Element {
   );
 }
 
-/** OpenAI. Source: thesvg.org `openai` (light), via Iconify `thesvg-color:openai-light`; MIT. */
 export function OpenAILogo(props: LogoProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 256 260" {...props}>
@@ -50,12 +37,7 @@ export function OpenAILogo(props: LogoProps): JSX.Element {
   );
 }
 
-/**
- * Codex (OpenAI). Source: LobeHub icons, `@lobehub/icons-static-svg` 1.102.0 `codex-color.svg`;
- * MIT. The app-tile square behind the mark is left out.
- */
 export function CodexLogo(props: LogoProps): JSX.Element {
-  // The gradient needs a page-unique id; `useId` keeps two copies from sharing one.
   const gradient = `codex-${useId().replace(/:/g, "")}`;
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -74,10 +56,6 @@ export function CodexLogo(props: LogoProps): JSX.Element {
   );
 }
 
-/**
- * Claude Code's mascot, Clawd (the orange pixel crab). Source: LobeHub icons,
- * `@lobehub/icons-static-svg` 1.102.0 `claudecode-color.svg`; MIT.
- */
 export function ClaudeCodeLogo(props: LogoProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -90,12 +68,6 @@ export function ClaudeCodeLogo(props: LogoProps): JSX.Element {
     </svg>
   );
 }
-
-/*
- * Coding tools that call the proxy, for the Requests table's client line. Source: LobeHub icons,
- * `@lobehub/icons-static-svg` 1.102.0 (`opencode.svg`, `cline.svg`, `roocode.svg`,
- * `kilocode.svg`); MIT. One colour each: they fill with `currentColor`, so they follow the text.
- */
 
 export function OpencodeLogo(props: LogoProps): JSX.Element {
   return (
@@ -140,9 +112,7 @@ export function KiloCodeLogo(props: LogoProps): JSX.Element {
   );
 }
 
-/** Kiro. Source: LobeHub icons, `@lobehub/icons-static-svg` 1.102.0 `kiro-color.svg`; MIT. */
 export function KiroLogo({ className, ...props }: LogoProps): JSX.Element {
-  // The mark is a tile: it rounds its own box (rounded-xs), so callers do not round it.
   return (
     <svg
       aria-hidden="true"
@@ -167,12 +137,7 @@ export function KiroLogo({ className, ...props }: LogoProps): JSX.Element {
   );
 }
 
-/**
- * Amazon Q. Source: thesvg.org `amazon-q`, via Iconify `thesvg-color:amazon-q`; MIT. The
- * viewBox is cropped from the source's 842 x 595 artboard to the square around the hexagon.
- */
 export function AmazonQLogo(props: LogoProps): JSX.Element {
-  // The gradient needs a page-unique id; `useId` keeps two copies from sharing one.
   const gradient = `amazon-q-${useId().replace(/:/g, "")}`;
   return (
     <svg aria-hidden="true" focusable="false" viewBox="185.4 61.7 470 470" {...props}>
@@ -205,11 +170,6 @@ export function AmazonQLogo(props: LogoProps): JSX.Element {
   );
 }
 
-/**
- * AWS, for CodeWhisperer (an AWS service with no mark of its own any more: it became Amazon Q
- * Developer). Source: LobeHub icons, `@lobehub/icons-static-svg` 1.102.0 `aws-color.svg`; MIT.
- * The wordmark takes `currentColor`, so it follows the theme; the smile keeps AWS orange.
- */
 export function AwsLogo(props: LogoProps): JSX.Element {
   return (
     <svg
@@ -229,10 +189,6 @@ export function AwsLogo(props: LogoProps): JSX.Element {
   );
 }
 
-/**
- * GitHub (Invertocat). Source: Simple Icons `github`; CC0. One colour: it fills with
- * `currentColor`, so it is black on the light theme and white on the dark one.
- */
 export function GithubLogo(props: LogoProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -244,7 +200,6 @@ export function GithubLogo(props: LogoProps): JSX.Element {
   );
 }
 
-/** Google "G", in its four brand colours. Source: Google Identity sign-in button mark. */
 export function GoogleLogo(props: LogoProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -268,7 +223,6 @@ export function GoogleLogo(props: LogoProps): JSX.Element {
   );
 }
 
-/** Microsoft, the four-square mark in its brand colours. */
 export function MicrosoftLogo(props: LogoProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 23 23" {...props}>

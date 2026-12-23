@@ -12,7 +12,7 @@ import {
   type UserSessionChangeReason,
 } from "./user-session";
 
-const unsubscribers: Array<() => void> = [];
+const unsubscribers: (() => void)[] = [];
 
 function recordReasons(): UserSessionChangeReason[] {
   const reasons: UserSessionChangeReason[] = [];

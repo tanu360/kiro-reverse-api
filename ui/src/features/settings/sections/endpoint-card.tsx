@@ -27,11 +27,6 @@ const CHAT_API_LABEL_KEYS: Record<ChatApi, string> = {
   legacy: "chatApiLegacy",
 };
 
-/**
- * Each endpoint's mark, in the menu rows and the trigger. Automatic has no brand, so it takes a
- * muted icon. The AWS wordmark is pinned to the text colour (`text-foreground`): the rows and
- * the trigger otherwise mute an svg, and a picked row turns its text purple.
- */
 const ENDPOINT_ICONS: Record<PreferredEndpoint, ReactNode> = {
   auto: <HugeiconsIcon aria-hidden="true" icon={AiMagicIcon} />,
   kiro: <KiroLogo />,
@@ -64,7 +59,6 @@ function EndpointForm({ config }: { config: EndpointConfig }): JSX.Element {
   const queryClient = useQueryClient();
   const draft = useDraft<EndpointConfig>({
     preferredEndpoint: config.preferredEndpoint || "auto",
-    // Missing means on.
     endpointFallback: config.endpointFallback !== false,
     chatApi: config.chatApi ?? "auto",
   });
@@ -76,12 +70,7 @@ function EndpointForm({ config }: { config: EndpointConfig }): JSX.Element {
     },
   });
 
-  // The endpoints serve only generateAssistantResponse (proxy/kiro.go callKiroLegacyAPI):
-  // CreateResponse has one endpoint of its own. The select stays, turned off and saying why, and
-  // keeps its value for when it applies again.
   const endpointsUnused = draft.value.chatApi === "responses";
-  // Fallback always decides about the other API domain (proxy/upstream_domain.go), also when the
-  // endpoints are unused or Automatic tries all three anyway, so it never turns off.
   let fallbackHint = t("endpointFallbackHint");
   if (endpointsUnused) fallbackHint = t("endpointFallbackResponses");
   else if (draft.value.preferredEndpoint === "auto") fallbackHint = t("endpointFallbackBuiltIn");

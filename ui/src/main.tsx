@@ -17,7 +17,6 @@ import { queryClient } from "@/lib/query-client";
 import { router } from "./router";
 
 async function bootstrap(): Promise<void> {
-  // Statically false in production builds, so MSW and the fixtures never ship.
   if (import.meta.env.VITE_MOCK === "1") {
     const { startMockWorker } = await import("@/lib/mocks/browser");
     await startMockWorker();
@@ -28,7 +27,6 @@ async function bootstrap(): Promise<void> {
 
   createRoot(rootElement).render(
     <StrictMode>
-      {/* Motion components follow the viewer's reduced-motion setting, as the CSS does. */}
       <MotionConfig reducedMotion="user">
         <ThemeProvider>
           <SkeletonThemeProvider>

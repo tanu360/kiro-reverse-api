@@ -151,7 +151,6 @@ describe("cleanSearch", () => {
 });
 
 describe("formatRowDate", () => {
-  // 2026-11-03 12:00 local time, and the same day a year earlier.
   const thisYear = new Date(2026, 10, 3, 12).getTime() / 1000;
   const lastYear = new Date(2025, 10, 3, 12).getTime() / 1000;
   const now = new Date(2026, 10, 4, 9);
@@ -187,7 +186,6 @@ describe("errorTypeForSearch", () => {
 
 describe("conversationSpan", () => {
   const t = (key: string, params?: TParams) => translate("en", "requests", key, params);
-  // Local times, so the day boundary is the browser's, as on the page.
   const at = (day: number, hour: number, minute: number, second = 0) =>
     new Date(2026, 10, day, hour, minute, second).getTime() / 1000;
 

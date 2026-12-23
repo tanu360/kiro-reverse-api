@@ -22,13 +22,10 @@ import { cn } from "@/lib/utils";
 import { formatDay } from "./key-overview";
 import { userKeyStatus } from "./key-status";
 
-/** Under this long before its expiry, a key's countdown turns amber. */
 const EXPIRY_WARNING_S = 3 * 86_400;
 
-/** The makers whose models a key without a model list may call, as a stack of marks. */
 const ALL_MAKERS: readonly ModelMaker[] = ["claude", "deepseek", "qwen", "minimax", "zhipu"];
 
-/** One fact in the strip: icon and label over the value. */
 function Fact({
   icon,
   label,
@@ -51,15 +48,12 @@ function Fact({
   );
 }
 
-/** When the key expires: never, in how long (amber under three days) or how long ago. */
 function Expiry({ apiKey }: { apiKey: UserKey }): JSX.Element {
   const { t, lang } = useT("user-panel");
-  // The countdown moves on with the clock, not only when the key is fetched again.
   const now = useMinuteClock() / 1000;
   if (!apiKey.expiresAt) return <>{t("details.never")}</>;
   const left = apiKey.expiresAt - now;
   const expired = userKeyStatus({ ...apiKey, enabled: true }, now) === "expired";
-  // A minute at least, so a key on its last seconds never reads "In 0s".
   const span = formatDuration(Math.max(60, Math.abs(left)), lang);
   return (
     <span
@@ -74,13 +68,10 @@ function Expiry({ apiKey }: { apiKey: UserKey }): JSX.Element {
   );
 }
 
-/** The allowed models as chips with their maker's mark, or "All models" over a stack of marks. */
 function ModelChips({ models }: { models: readonly string[] }): JSX.Element {
   const { t } = useT("user-panel");
   if (models.length === 0) {
     return (
-      // The words sit on the other facts' baseline and the 24 px marks centre on them, overhanging
-      // the 20 px line by 2 px a side; centred as a 24 px row, the words sat 2 px low.
       <span className="inline-flex min-w-0 items-baseline gap-2">
         <span aria-hidden="true" className="-my-0.5 flex -space-x-1 self-center">
           {ALL_MAKERS.map((maker) => (
@@ -110,11 +101,6 @@ function ModelChips({ models }: { models: readonly string[] }): JSX.Element {
   );
 }
 
-/**
- * The key's settings in one strip under its usage: the rate limit, its expiry, when it was last
- * used and created, and the models it may call. Two across on a phone (the models on a row of
- * their own), five across from 48rem of card.
- */
 export function KeyFacts({ apiKey }: { apiKey: UserKey | undefined }): JSX.Element {
   const { t, lang } = useT("user-panel");
   const bar = <Skeleton className="my-0.5 h-4 w-24" />;
@@ -145,7 +131,7 @@ export function KeyFacts({ apiKey }: { apiKey: UserKey | undefined }): JSX.Eleme
           {!apiKey ? (
             bar
           ) : apiKey.lastUsedAt ? (
-            //! A server clock ahead of this browser's read as "in 2 minutes".
+            // Clamp to now: a server clock ahead of the browser's would read as "in 2 minutes".
             <RelativeTime value={Math.min(apiKey.lastUsedAt, Math.floor(Date.now() / 1000))} />
           ) : (
             <span className="text-muted-foreground">{t("details.neverUsed")}</span>

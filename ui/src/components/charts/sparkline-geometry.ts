@@ -23,13 +23,11 @@ export interface SparklinePadding {
 export interface SparklinePoint {
   x: number;
   y: number;
-  /** NaN when the source value is missing. */
   value: number;
 }
 
 export interface SparklineLayout {
   points: SparklinePoint[];
-  /** Pixel y of the baseline (0, clamped into the domain). */
   baselineY: number;
   domain: [number, number];
 }
@@ -65,13 +63,12 @@ export function resolveSparklineValues<T>(
     const raw =
       typeof dataKey === "function"
         ? dataKey(datum, index)
-        : (datum as Record<PropertyKey, unknown>)[dataKey as PropertyKey];
+        : (datum as Record<PropertyKey, unknown>)[dataKey];
     const value = typeof raw === "number" ? raw : Number(raw);
     return raw === null || raw === undefined ? Number.NaN : value;
   });
 }
 
-/** Value domain for the sparkline: it hugs the data unless `yDomain` pins an end. */
 export function computeSparklineDomain(
   values: readonly number[],
   options: { yDomain?: [number?, number?] } = {},
@@ -95,7 +92,6 @@ export function computeSparklineDomain(
   min = options.yDomain?.[0] ?? min;
   max = options.yDomain?.[1] ?? max;
   if (min === max) {
-    // Flat series: centre the line instead of pinning it to an edge.
     return [min - 1, max + 1];
   }
   return [min, max];
@@ -160,7 +156,6 @@ export function buildSparklineAreaPath(
   );
 }
 
-/** Nearest data index for a pointer x position (in chart pixels). */
 export function sparklineIndexAtX(
   x: number,
   options: {
@@ -189,7 +184,6 @@ function formatCompact(value: number, locale: string): string {
   }).format(value);
 }
 
-/** Message lookup for the summary; keys are `sparkline.*` in the `ui` namespace. */
 type SparklineTranslate = (
   key: "sparkline.empty" | "sparkline.summary" | "sparkline.summaryUp" | "sparkline.summaryDown",
   params?: Record<string, string | number>,
@@ -197,10 +191,6 @@ type SparklineTranslate = (
 
 const englishSummary: SparklineTranslate = (key, params) => translate("en", "ui", key, params);
 
-/**
- * Screen-reader summary, e.g. "12 points, from 3.1K to 4.2K, up 35%". Pass the UI language's
- * `t` and locale so the summary is read in that language; English is the fallback.
- */
 export function describeSparkline(
   values: readonly number[],
   t: SparklineTranslate = englishSummary,
@@ -210,7 +200,7 @@ export function describeSparkline(
   if (finite.length === 0) {
     return t("sparkline.empty");
   }
-  const first = finite[0] as number;
+  const first = finite[0];
   const last = finite.at(-1) as number;
   const params = {
     count: finite.length,
@@ -227,11 +217,6 @@ export function describeSparkline(
   });
 }
 
-/**
- * Tween frame between two layouts. Points take the target x; the previous
- * shape is resampled onto the target grid so series of different lengths
- * rise and fall into place. Missing values snap.
- */
 export function interpolateSparklineLayout(
   from: SparklineLayout,
   to: SparklineLayout,

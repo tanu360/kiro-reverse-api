@@ -9,7 +9,6 @@ import { maskEmail } from "@/lib/privacy";
 import { renderApp, renderWithProviders } from "@/test/render";
 import { RequestDetailSheet } from "./request-detail-sheet";
 
-/** The newest request of a conversation with two turns or more, whose body was kept. */
 function conversationRecord(): { record: RequestRecord; turns: RequestRecord[] } {
   for (const record of mockDb.requests) {
     if (!record.conversationId || !record.hasBody || record.replayOf) continue;
@@ -63,7 +62,6 @@ describe("conversations", () => {
   });
 
   it("offers no conversation or replay while the log comes from memory, as both read the database", async () => {
-    // proxy/observe.go: a row logged before the database failed keeps its id and kept body.
     const { record } = conversationRecord();
     mockServer.use(
       http.get(apiUrl("/observe/recent-requests"), () =>
@@ -104,7 +102,6 @@ describe("conversations", () => {
     await waitFor(() =>
       expect(screen.queryByText(/Showing the turns of conversation/)).not.toBeInTheDocument(),
     );
-    // The notice took its button along; focus is on the status tab, not the page.
     expect(screen.getByRole("tab", { selected: true })).toHaveFocus();
   });
 });
@@ -130,7 +127,6 @@ describe("replay", () => {
     await user.click(within(dialog).getByRole("button", { name: "Run replay" }));
 
     expect(await within(dialog).findByText("HTTP 200")).toBeInTheDocument();
-    // Announced when the run finishes, as a failure's alert is.
     expect(within(dialog).getByText("HTTP 200").closest('[role="status"]')).not.toBeNull();
     expect(mockDb.requests).toHaveLength(before + 1);
     const logged = mockDb.requests[0];
@@ -139,7 +135,6 @@ describe("replay", () => {
     expect(within(dialog).getByText(`Logged as request #${logged.id}.`)).toBeInTheDocument();
   });
 
-  /** Opens the replay dialog of `record` and waits for its accounts. */
   async function openReplay(record: RequestRecord) {
     const view = renderSheet(record);
     await view.user.click(await screen.findByRole("button", { name: "Replay" }));
@@ -219,7 +214,6 @@ describe("replay", () => {
     const { user } = renderSheet(record);
     await user.click(await screen.findByRole("button", { name: "Replay" }));
     const dialog = await screen.findByRole("dialog", { name: `Replay request #${record.id}` });
-    // The accounts are in (the request's own is picked), the body is not.
     await waitFor(() =>
       expect(within(dialog).getByRole("combobox", { name: "Account" })).not.toHaveTextContent(
         "Choose an account",

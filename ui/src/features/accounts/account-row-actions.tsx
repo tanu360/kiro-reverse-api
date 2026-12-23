@@ -36,16 +36,10 @@ export interface RowActionHandlers {
   onDetails: (account: Account) => void;
 }
 
-/**
- * The admin switch, with no confirm (old UI parity). A banned or suspended account keeps a
- * switch, locked, so every row has one in the same place; its tooltip says why it is locked (the
- * server's reason when it sent one).
- */
 export function EnabledSwitch({ account }: { account: Account }): JSX.Element {
   const { t } = useT("accounts");
   const displayEmail = useDisplayEmail();
   const switchRef = useRef<HTMLElement | null>(null);
-  // A failed switch is said in the card; Try again and close come back to the switch.
   const toggle = useToggleEnabled(account, () => switchRef.current);
   const label = t("actions.enableAccount", { email: displayEmail(account.email, account.id) });
   if (isBanned(account)) {
@@ -54,7 +48,7 @@ export function EnabledSwitch({ account }: { account: Account }): JSX.Element {
       t(isSuspended(account) ? "lockedSwitch.suspended" : "lockedSwitch.banned");
     return (
       <Tooltip>
-        {/* The wrapper takes the hover: a disabled switch does not open a tooltip itself. */}
+        {/* A disabled switch does not open a tooltip itself, so the wrapper takes the hover. */}
         <TooltipTrigger render={<span className="inline-flex" />}>
           <Switch aria-label={label} checked={account.enabled} disabled />
         </TooltipTrigger>
@@ -65,8 +59,6 @@ export function EnabledSwitch({ account }: { account: Account }): JSX.Element {
   return (
     <Switch
       aria-label={label}
-      // On only while the pool may pick it: a silenced or held account reads as off, and turning
-      // it on lifts that too (apiUpdateAccount).
       checked={inRotation(account)}
       disabled={toggle.isPending}
       onCheckedChange={(checked) => toggle.mutate(checked)}
@@ -75,12 +67,6 @@ export function EnabledSwitch({ account }: { account: Account }): JSX.Element {
   );
 }
 
-/**
- * Copy JSON and Delete for one account's menu. They live with the menu's trigger, not its popup
- * (which closes at once): the trigger spins while either runs and shows a tick for two seconds
- * after a copy; a failure is said in the card (or the sheet), and its close or Try again comes
- * back to the trigger.
- */
 function useManageActions() {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const target = () => triggerRef.current;
@@ -97,7 +83,6 @@ function useManageActions() {
 
 type ManageActions = ReturnType<typeof useManageActions>;
 
-/** The menu trigger's icon: a spinner while an action runs, a tick after a copy, else ⋮. */
 function MenuTriggerIcon({ busy, copied }: { busy: boolean; copied: boolean }): JSX.Element {
   if (busy) return <Spinner aria-hidden="true" />;
   if (copied) {
@@ -108,10 +93,6 @@ function MenuTriggerIcon({ busy, copied }: { busy: boolean; copied: boolean }): 
   return <HugeiconsIcon icon={EllipsisVerticalIcon} aria-hidden="true" />;
 }
 
-/**
- * Sign in again (when the page can open it), Copy JSON, then Delete after a separator: the end of
- * every account menu.
- */
 function ManageMenuItems({
   account,
   manage,
@@ -159,7 +140,6 @@ function IconAction({
 }: {
   ref?: Ref<HTMLButtonElement>;
   label: string;
-  /** The row's account, read after the action (aria-description), so 25 Tests are told apart. */
   description: string;
   onClick: () => void;
   children: ReactElement;
@@ -187,11 +167,6 @@ function IconAction({
   );
 }
 
-/**
- * Row actions. `inline` (table): Refresh usage and Test buttons plus a menu with Details, Copy
- * JSON and Delete (a click on the row opens Details too). `menu` (card): every action in one
- * kebab menu.
- */
 export function AccountRowActions({
   account,
   onTest,
@@ -200,11 +175,9 @@ export function AccountRowActions({
 }: RowActionHandlers & { account: Account; variant?: "inline" | "menu" }): JSX.Element {
   const { t } = useT("accounts");
   const { t: tc } = useT();
-  // Every row has the same actions; the account, read after each one, tells them apart.
   const name = useAccountName()(account).text;
   const refreshRef = useRef<HTMLButtonElement | null>(null);
   const manage = useManageActions();
-  // A failed refresh comes back to the refresh button (the menu's trigger on a card).
   const refresh = useRefreshAccount(account.id, () =>
     variant === "menu" ? manage.triggerRef.current : refreshRef.current,
   );
@@ -213,11 +186,7 @@ export function AccountRowActions({
   if (variant === "menu") {
     return (
       <Menu>
-        {/*
-          Busy, not loading: a loading Button drops the click that opens the menu and is
-          aria-disabled, so Test, Details, Copy JSON and Delete would wait for the refresh.
-          Only the Refresh item waits.
-        */}
+        {/* Not loading: a loading Button drops the click that would open the menu. */}
         <MenuTrigger
           render={
             <Button
@@ -301,12 +270,6 @@ export function AccountRowActions({
   );
 }
 
-/**
- * The detail sheet's actions, under its title: Test and Refresh usage as labelled buttons, then
- * the Enabled switch and the More menu (Copy JSON, Delete) at the end, the row's own actions
- * with words. The switch's word is left out on phones, where the row needs the room; the switch
- * keeps its full name for screen readers either way.
- */
 export function AccountSheetActions({
   account,
   onTest,
@@ -314,7 +277,6 @@ export function AccountSheetActions({
 }: {
   account: Account;
   onTest: () => void;
-  /** Layout classes only. */
   className?: string;
 }): JSX.Element {
   const { t } = useT("accounts");
@@ -323,7 +285,6 @@ export function AccountSheetActions({
   const refresh = useRefreshAccount(account.id, () => refreshRef.current);
   const manage = useManageActions();
   return (
-    // On a phone icon buttons, as every header's actions there.
     <CompactOnPhone>
       <div className={cn("flex flex-wrap items-center gap-2", className)}>
         <Button onClick={onTest} size="sm" variant="secondary">
@@ -354,7 +315,6 @@ export function AccountSheetActions({
                       <Button
                         aria-busy={manage.busy || undefined}
                         aria-label={t("actions.more")}
-                        // Its dots, not its box, on the content edge: under the close X.
                         className={ICON_BUTTON_PULL["icon-sm"].end}
                         ref={manage.triggerRef}
                         size="icon-sm"

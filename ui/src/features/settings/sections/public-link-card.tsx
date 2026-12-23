@@ -53,14 +53,8 @@ import {
 } from "./settings-section";
 
 const FUNNEL_GUIDE = "https://tailscale.com/docs/features/tailscale-funnel";
-/** The admin console's device list, for a helper that does not name the device's own page. */
 const TAILSCALE_MACHINES = "https://login.tailscale.com/admin/machines";
 
-/**
- * Settings card for the public link: Tailscale Funnel puts this server, dashboard and API alike,
- * on https://<device>.<tailnet>.ts.net. The server runs Tailscale's helper; the card shows where
- * it stands and the one thing the user must do at Tailscale (sign in, approve, turn on Funnel).
- */
 export function PublicLinkCard(): JSX.Element {
   const { t } = useT("settings");
   const query = useQuery(tunnelQuery());
@@ -81,8 +75,6 @@ function PublicLinkPanel({ status }: { status: TunnelStatus }): JSX.Element {
   const signedOut = useRef(false);
   const setStatus = (next: TunnelStatus) =>
     queryClient.setQueryData(queryKeys.settings.tunnel(), next);
-  // The switch, the status and the account row change on screen; a failure shows under the row
-  // it came from (the device name's own failures stay with its field).
   const save = useMutation({
     mutationFn: updateTunnel,
     onSuccess: (next) => setStatus(next),
@@ -96,8 +88,6 @@ function PublicLinkPanel({ status }: { status: TunnelStatus }): JSX.Element {
       announce(t("publicLink.signedOut"));
     },
   });
-  // Sign out goes with the account row: focus, left on the page or still in the closing confirm
-  // (which would drop it next), moves to the switch.
   useEffect(() => {
     if (status.signedIn || logout.isPending || !signedOut.current) return;
     signedOut.current = false;
@@ -106,7 +96,6 @@ function PublicLinkPanel({ status }: { status: TunnelStatus }): JSX.Element {
     switchRef.current?.focus();
   }, [status.signedIn, logout.isPending]);
   const enabled = pending ?? status.enabled;
-  // A failed switch or Retry (an enabled change); a failed name shows in its own row.
   const failedEnabled =
     save.isError && save.variables?.enabled !== undefined ? save.variables.enabled : undefined;
 
@@ -128,7 +117,6 @@ function PublicLinkPanel({ status }: { status: TunnelStatus }): JSX.Element {
     setEnabled(next);
   };
 
-  // Try again sends the same change at once: a turn-off was already confirmed.
   const switchFailure =
     failedEnabled === undefined ? null : (
       <RowActionError
@@ -176,7 +164,6 @@ function PublicLinkPanel({ status }: { status: TunnelStatus }): JSX.Element {
           </Hint>
         }
         disabled={save.isPending || logout.isPending}
-        // A failed Retry of a failed link shows by its button instead.
         notice={status.state === "error" ? null : switchFailure}
         onCheckedChange={(next) => void toggle(next)}
         switchRef={switchRef}
@@ -226,7 +213,6 @@ function PublicLinkPanel({ status }: { status: TunnelStatus }): JSX.Element {
           controlWidth="actions"
           description={t("publicLink.accountHint")}
           notice={
-            // Try again signs out at once: the sign-out was already confirmed.
             logout.isError ? (
               <RowActionError
                 error={logout.error}
@@ -243,7 +229,6 @@ function PublicLinkPanel({ status }: { status: TunnelStatus }): JSX.Element {
   );
 }
 
-/** A button that opens a Tailscale page in a new tab, with the external-link arrow. */
 function TailscaleLink({ href, children }: { href: string; children: ReactNode }): JSX.Element {
   return (
     <Button render={<a href={href} rel="noopener noreferrer" target="_blank" />} size="sm">
@@ -253,7 +238,6 @@ function TailscaleLink({ href, children }: { href: string; children: ReactNode }
   );
 }
 
-/** Where the link stands: the live link, a failure, or the setup steps on the way to the link. */
 function StatusRow({
   status,
   onRetry,
@@ -263,15 +247,12 @@ function StatusRow({
   status: TunnelStatus;
   onRetry: () => void;
   retrying: boolean;
-  /** Under a failed link's reason: a failed Retry. */
   notice?: ReactNode;
 }): JSX.Element {
   const { t } = useT("settings");
   const linkLabel = useId();
 
   if (status.state === "running" && status.url) {
-    // The link sits beside its text at its own width (the 18rem field slot broke a ts.net
-    // address at its hyphen), and goes under the text on a narrow row.
     return (
       <SettingsRow
         control={
@@ -329,7 +310,6 @@ function StatusRow({
   return <SetupRow status={status} />;
 }
 
-/** The first-time setup, in order: each waiting state stands at one of these steps. */
 const SETUP_STEPS = [
   { id: "download", label: "publicLink.stepDownload" },
   { id: "connect", label: "publicLink.stepConnect" },
@@ -338,7 +318,6 @@ const SETUP_STEPS = [
   { id: "live", label: "publicLink.stepLive" },
 ] as const;
 
-/** The step a state stands at, as an index into SETUP_STEPS. */
 function setupStep(status: TunnelStatus): number {
   switch (status.state) {
     case "downloading":
@@ -349,18 +328,12 @@ function setupStep(status: TunnelStatus): number {
     case "needs-funnel":
       return 3;
     case "running":
-      // Funnel is on; the HTTPS certificate is on its way, or the link is going online.
       return 4;
     default:
       return 1;
   }
 }
 
-/**
- * The setup steps with the current one's progress or the button for what to do at Tailscale.
- * Tailscale reports "starting" again between steps (after the sign-in, say), so the steps never
- * go back while it does.
- */
 function SetupRow({ status }: { status: TunnelStatus }): JSX.Element {
   const { t } = useT("settings");
   const stepsLabel = useId();
@@ -385,7 +358,6 @@ function SetupRow({ status }: { status: TunnelStatus }): JSX.Element {
               key={step.id}
             >
               {index > 0 ? (
-                // From the previous circle's edge to this one's, 4 px clear of both.
                 <span
                   aria-hidden="true"
                   className={cn(
@@ -426,7 +398,6 @@ function SetupRow({ status }: { status: TunnelStatus }): JSX.Element {
   );
 }
 
-/** What the current step is doing, or the button for what to do at Tailscale. */
 function SetupDetail({ status }: { status: TunnelStatus }): JSX.Element {
   const { t, lang } = useT("settings");
   const waiting = (text: string, button?: ReactNode) => (
@@ -492,14 +463,11 @@ function SetupDetail({ status }: { status: TunnelStatus }): JSX.Element {
         ) : undefined,
       );
     case "running":
-      // The link shows once it opens from the internet; a Tailscale relay that has not heard of
-      // the device yet drops visitors, sometimes for minutes.
       return status.publishing ? (
         <div className="flex flex-col gap-1 text-muted-foreground text-xs">
           <p>
             <Busy>{t("publicLink.publishing")}</Busy>
           </p>
-          {/* Under the text, clear of the spinner (size-3 plus Busy's gap-1.5). */}
           <p className="ps-4.5">{t("publicLink.publishingHint")}</p>
         </div>
       ) : (
@@ -510,7 +478,6 @@ function SetupDetail({ status }: { status: TunnelStatus }): JSX.Element {
   }
 }
 
-/** A status line with a small spinner before it. */
 function Busy({ children }: { children: ReactNode }): JSX.Element {
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -520,11 +487,6 @@ function Busy({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
-/**
- * What to fix before sharing the link (two-factor sign-in off, no API key for public calls), and
- * the day Tailscale's key for this device runs out, which stops the link. The key line goes once
- * key expiry is off for the device: the helper reports that within seconds.
- */
 function Warnings({ status }: { status: TunnelStatus }): JSX.Element | null {
   const { t, lang } = useT("settings");
   const keyExpiry = status.state === "running" && status.url ? status.keyExpiry : undefined;
@@ -589,7 +551,6 @@ function Warnings({ status }: { status: TunnelStatus }): JSX.Element | null {
   );
 }
 
-/** The tailnet's part of a live link ("tail1234.ts.net"), or undefined while there is none. */
 function tailnetDomain(url: string | undefined): string | undefined {
   if (!url) return undefined;
   try {
@@ -601,12 +562,6 @@ function tailnetDomain(url: string | undefined): string | undefined {
   }
 }
 
-/**
- * The device name, the first part of the link: typed as one DNS label (lowercase letters, digits,
- * hyphens) and saved on blur or Enter; an empty field saves the default name. A name the server
- * refuses shows under the field. A page that came through the link cannot change it: a new name
- * moves the link, and the page with it.
- */
 function DeviceNameRow({
   status,
   onSave,
@@ -621,18 +576,13 @@ function DeviceNameRow({
   const inputId = useId();
   const [draft, setDraft] = useState(status.hostname);
   const [synced, setSynced] = useState(status.hostname);
-  // The name on its way to the server: Enter then blur must not save it twice. A save that lands
-  // a new name clears it below; a failure, or a save the server answers with the current name
-  // (so nothing below runs), clears it through onSave.
+  // Guards against Enter then blur saving the same name twice.
   const [sent, setSent] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
-  // A save that failed for another reason than the name: shown under the row, with Try again.
   const [failure, setFailure] = useState<unknown>(null);
   const name = draft || status.defaultHostname;
   const link = `https://${name}.${tailnetDomain(status.url) ?? "<tailnet>.ts.net"}`;
 
-  // A new name from the server (a save, another tab) resets the field, unless the user is typing
-  // another one. Not remounting keeps focus in the field after Enter.
   if (status.hostname !== synced) {
     setSynced(status.hostname);
     setSent(null);
@@ -671,7 +621,6 @@ function DeviceNameRow({
             id={inputId}
             maxLength={TUNNEL_HOSTNAME_MAX}
             onBlur={(event) => {
-              // Tab from the field into its failure's Try again or close is no new save.
               if (event.relatedTarget?.closest('[data-slot="action-error"]')) return;
               commit();
             }}

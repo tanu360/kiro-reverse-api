@@ -26,11 +26,6 @@ function isSettingsPath(pathname: string): boolean {
   return pathname === "/settings" || pathname.startsWith("/settings/");
 }
 
-/**
- * After a sign-in with the generated first-run password (/setup): the hint to change it, shown
- * over the page the sign-in leads to. It goes when it is closed, once Settings is opened, and when
- * this session ends, so it never waits on the sign-in page or comes back with the next session.
- */
 export function showChangePasswordNotice(): void {
   setShown(true);
   const stop = subscribeSession((session) => {
@@ -40,10 +35,6 @@ export function showChangePasswordNotice(): void {
   });
 }
 
-/**
- * The hint as one line at the top of the page, in the app shell: an arrow to the admin password
- * in Settings, and close. Nothing while it is not wanted, or on Settings, which it points to.
- */
 export function ChangePasswordNotice(): JSX.Element | null {
   const { t } = useT("auth");
   const { t: tc } = useT();
@@ -53,8 +44,6 @@ export function ChangePasswordNotice(): JSX.Element | null {
     select: (state) => isSettingsPath(state.location.pathname),
   });
 
-  // It has nothing to add once Settings is open: it does not come back after. Also when the
-  // sign-in itself led to Settings, where it is asked for after this page mounted.
   useEffect(() => {
     if (onSettings && visible) setShown(false);
   }, [onSettings, visible]);
@@ -79,7 +68,6 @@ export function ChangePasswordNotice(): JSX.Element | null {
             label={tc("actions.close")}
             onClick={() => {
               setShown(false);
-              // The close button goes with the notice: focus stays on the page, not the body.
               document.getElementById("main")?.focus();
             }}
           />

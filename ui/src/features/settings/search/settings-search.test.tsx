@@ -6,7 +6,6 @@ import { mockServer } from "@/lib/mocks/node";
 import { renderApp, renderWithProviders } from "@/test/render";
 import { SettingsPage } from "../settings-page";
 
-/** A window `width` px wide: min-width and max-width queries answer for it. */
 function setWidth(width: number): void {
   vi.spyOn(window, "matchMedia").mockImplementation((query: string) => {
     const max = /max-width:\s*(\d+)px/.exec(query);
@@ -33,10 +32,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/**
- * The page lands on a result from another page each time its column grows. Here the test runs
- * those passes: the returned function runs every landing still watching.
- */
 function stubLandingPasses(): () => void {
   const passes = new Set<() => void>();
   vi.stubGlobal(
@@ -44,7 +39,7 @@ function stubLandingPasses(): () => void {
     class {
       private readonly run: () => void;
       constructor(callback: ResizeObserverCallback) {
-        this.run = () => callback([], this as unknown as ResizeObserver);
+        this.run = () => callback([], this);
       }
       observe(): void {
         passes.add(this.run);
@@ -61,17 +56,12 @@ function stubLandingPasses(): () => void {
     });
 }
 
-/**
- * Waits until no card on the page is still a placeholder. A landing from search does nothing
- * before then, so a pass run sooner (a slow runner still loading another card) lands nowhere.
- */
 async function cardsLoaded(): Promise<void> {
   await waitFor(() =>
     expect(document.querySelector("[data-section-loading]")).not.toBeInTheDocument(),
   );
 }
 
-/** A settings row's title, where a search result puts focus. */
 function rowTitle(name: string): HTMLElement {
   return screen.getByText(name, { selector: "[data-row-title]" });
 }
@@ -94,10 +84,8 @@ describe("settings search on a wide screen", () => {
     expect(within(list).getByRole("option", { name: /Allow overage/ })).toBeInTheDocument();
 
     await user.keyboard("{Enter}");
-    // Focus goes to the row's title with no ring; the card's edge is tinted for a moment.
     await waitFor(() => expect(rowTitle("Allow overage")).toHaveFocus());
     expect(document.getElementById("settings-usage")).toHaveAttribute("data-highlighted");
-    // The field keeps the query, and focusing it again brings the list back.
     expect(field).toHaveValue("overage");
     await user.click(field);
     expect(await screen.findByRole("listbox")).toBeInTheDocument();
@@ -164,8 +152,6 @@ describe("settings search on a wide screen", () => {
 
     await user.type(screen.getByRole("combobox", { name: "Search settings" }), "preferred");
     const option = await screen.findByRole("option", { name: /Preferred endpoint/ });
-    // Memory history leaves the window's URL alone; the browser's would carry the hash, which
-    // the landing reads.
     window.location.hash = "settings-endpoint";
     await user.click(option);
 
@@ -187,7 +173,6 @@ describe("settings search on a wide screen", () => {
   it("scrolls to a result on another page once, after that page's cards load", async () => {
     setWidth(1440);
     const runPasses = stubLandingPasses();
-    // The metrics card on the Server page loads only when the test lets it.
     let load = () => {};
     const loaded = new Promise<void>((resolve) => {
       load = resolve;
@@ -209,7 +194,6 @@ describe("settings search on a wide screen", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/server"));
     await screen.findByText("Preferred endpoint");
 
-    // A glide begun while a card is still a placeholder would stop and start as it grows.
     runPasses();
     expect(scrollTo).not.toHaveBeenCalled();
 
@@ -263,7 +247,6 @@ describe("settings search on a phone", () => {
     const { user } = await renderRequests();
     await user.click(screen.getByRole("button", { name: "Search settings" }));
     await user.type(screen.getByRole("combobox", { name: "Search settings" }), "token");
-    // While the list is open, the page behind it is hidden from screen readers; a tap still works.
     await user.click(screen.getByText("Cancel"));
     expect(screen.getByRole("tab", { name: "General" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Search settings" })).toHaveFocus();

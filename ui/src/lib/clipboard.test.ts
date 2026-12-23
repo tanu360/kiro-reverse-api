@@ -10,7 +10,7 @@ function setClipboard(value: Partial<Clipboard> | undefined): void {
 
 function setExecCommand(impl: (command: string) => boolean): ReturnType<typeof vi.fn> {
   const fn = vi.fn(impl);
-  document.execCommand = fn as unknown as typeof document.execCommand;
+  document.execCommand = fn;
   return fn;
 }
 

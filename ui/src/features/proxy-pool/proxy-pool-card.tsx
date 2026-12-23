@@ -59,7 +59,6 @@ import {
 } from "./lib/pool-model";
 import { ProxyEditor } from "./proxy-pool-editor";
 
-/** Settings card for the outbound proxy pool: its switches, the health check and the proxies. */
 export function ProxyPoolCard(): JSX.Element {
   const { t } = useT("proxy-pool");
   const query = useQuery(proxyPoolQuery());
@@ -70,28 +69,21 @@ export function ProxyPoolCard(): JSX.Element {
   );
 }
 
-/** A row action whose control can take focus back: `data-proxy` and `data-action` on it. */
 type RowAction = "switch" | "test" | "remove" | "adopt";
 
-/** The row's control for `action`, if it is on screen. */
 function rowControl(id: string, action: RowAction): HTMLElement | null {
   const card = document.getElementById(SECTION_ID.proxyPool);
   const controls = card?.querySelectorAll<HTMLElement>(`[data-action="${action}"]`) ?? [];
   return [...controls].find((control) => control.dataset.proxy === id) ?? null;
 }
 
-/** The last action that failed, shown at the top of the card until retried or closed. */
 interface PoolFailure {
   error: unknown;
-  /** Runs the same action again; a confirmed one does not ask again. */
   retry: () => void;
-  /** Where focus goes as the notice goes: the control that ran the action. */
   focus: () => void;
-  /** Nothing is left to run again: its row is gone (or already in the pool), so it never shows. */
   moot?: (view: ProxyPoolView) => boolean;
 }
 
-/** A request's result, or its error, so the row can be read again before either shows. */
 type Attempt<T> = { ok: true; value: T } | { ok: false; error: unknown };
 
 async function attempt<T>(request: () => Promise<T>): Promise<Attempt<T>> {
@@ -102,20 +94,17 @@ async function attempt<T>(request: () => Promise<T>): Promise<Attempt<T>> {
   }
 }
 
-/** Whether the view still has a pool or detected row with this id. */
 function hasRow(view: ProxyPoolView, id: string): boolean {
   return (
     view.proxies.some((item) => item.id === id) || view.detected.some((item) => item.id === id)
   );
 }
 
-/** Where focus goes once the view shows a result that took the focused control. */
 interface Refocus {
   done: (view: ProxyPoolView) => boolean;
   focus: () => void;
 }
 
-/** A copy of `set` with `id` in it or out of it. */
 function toggled(set: ReadonlySet<string>, id: string, on: boolean): ReadonlySet<string> {
   const next = new Set(set);
   if (on) next.add(id);
@@ -123,29 +112,17 @@ function toggled(set: ReadonlySet<string>, id: string, on: boolean): ReadonlySet
   return next;
 }
 
-/**
- * The pool's settings save as they change (a switch or the interval), like the other system
- * switches; each proxy is added, edited, tested or removed on its own, at once.
- *
- * A row shows its own result (its state, last check and error, the row going away), its control
- * spins meanwhile, a screen reader hears the result, and a failure shows at the top of the card.
- * Each row stays pending until the pool is read again, so nothing flips back for a moment; a
- * failure shows only then, so its Try again never runs beside the first try.
- */
 function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
   const { t, lang } = useT("proxy-pool");
-  // Proxy logins are often e-mail addresses: privacy mode masks them wherever a name shows.
+  // Proxy logins are often e-mail addresses, so privacy mode must mask proxy names.
   const mask = useMaskText();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const [pending, setPending] = useState<ProxyPoolSettingsPatch | null>(null);
   const [testing, setTesting] = useState<ReadonlySet<string>>(new Set());
-  // Proxy id -> the state its switch is moving to.
   const [switching, setSwitching] = useState<ReadonlyMap<string, boolean>>(new Map());
-  // Proxies being removed, or added to the pool from the detected ones.
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [failure, setFailure] = useState<PoolFailure | null>(null);
-  // `session` remounts the form on each open, so it starts from the saved proxy.
   const [editor, setEditor] = useState<{ open: boolean; session: number; proxy?: PoolProxy }>({
     open: false,
     session: 0,
@@ -157,19 +134,15 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
   const intervalRef = useRef<HTMLButtonElement>(null);
   const refocus = useRef<Refocus | null>(null);
 
-  // Remove takes the row and its focused button, Add to pool its own button: focus goes on to
-  // the next row's Remove (else the previous one's, else Add proxy), or the row's Test.
   useEffect(() => {
     const target = refocus.current;
     if (!target?.done(view)) return;
     refocus.current = null;
-    // Focus is lost (on <body>), or still in the closing confirm, which would drop it next.
     const active = document.activeElement;
     if (active && active !== document.body && !active.closest('[role="alertdialog"]')) return;
     target.focus();
   }, [view]);
 
-  // The row a failure is about went meanwhile (another tab): its notice goes too.
   useEffect(() => {
     if (!failure?.moot?.(view)) return;
     const notice = document
@@ -183,12 +156,7 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
   const store = (next: ProxyPoolView) => {
     queryClient.setQueryData(queryKeys.settings.proxyPool(), next);
   };
-  /** Reads the pool again; resolves once the new view is stored. */
   const reload = () => queryClient.invalidateQueries({ queryKey: queryKeys.settings.proxyPool() });
-  /**
-   * Shows a row's failure, unless the pool as last read makes it moot (a remove that went
-   * through but timed out). Says whether it shows.
-   */
   const showFailure = (next: PoolFailure): boolean => {
     const now = queryClient.getQueryData<ProxyPoolView>(queryKeys.settings.proxyPool());
     if (now && next.moot?.(now)) return false;
@@ -196,7 +164,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
     return true;
   };
 
-  /** Focus a row's control, else Add proxy (the row is gone). */
   const focusRow = (id: string, action: RowAction) => {
     (rowControl(id, action) ?? addRef.current)?.focus();
   };
@@ -207,7 +174,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
       setPending(patch);
       setFailure(null);
     },
-    // The switch or select already shows the new value.
     onSuccess: (next) => {
       store(next);
       announce(t("settings:saved"));
@@ -219,7 +185,7 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
           : patch.directFallback !== undefined
             ? fallbackRef
             : intervalRef;
-      // `mutate`, not saveSettings: this closure is from a render where the save was pending.
+      // Use mutate: saveSettings in this closure is from a render where the save was pending.
       setFailure({
         error,
         retry: () => settings.mutate(patch),
@@ -232,7 +198,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
     if (!settings.isPending) settings.mutate(patch);
   };
 
-  // Every row shows its new check; Check all spins meanwhile.
   const checkAll = useMutation({
     mutationFn: checkAllPoolProxies,
     onMutate: () => setFailure(null),
@@ -248,7 +213,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
       }),
   });
 
-  /** Tests one proxy: its row shows the result (state, last check, error) as Test stops. */
   const runTest = async (id: string, name: string, check: () => Promise<PoolProxyHealth>) => {
     setFailure(null);
     setTesting((prev) => toggled(prev, id, true));
@@ -280,7 +244,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
       checkDetectedProxy(proxy.id).then(({ detected }) => detected.health),
     );
 
-  /** The switch moves at once and waits, disabled, until the pool is read again. */
   const toggle = async (proxy: PoolProxy, enabled: boolean) => {
     setFailure(null);
     setSwitching((prev) => new Map(prev).set(proxy.id, enabled));
@@ -304,7 +267,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
     announce(enabled ? t("card.switchedOn", { name }) : t("card.switchedOff", { name }));
   };
 
-  /** Add to pool spins; then the row says it is also in the pool, and the pool has a new row. */
   const runAdopt = async (proxy: DetectedProxy) => {
     setFailure(null);
     const adopted = (next: ProxyPoolView) =>
@@ -315,7 +277,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
     const result = await attempt(() => adoptDetectedProxy(proxy.id));
     await reload();
     setBusy((prev) => toggled(prev, proxy.id, false));
-    // A failure the pool shows went through anyway counts as done (its refocus has run).
     if (
       !result.ok &&
       showFailure({
@@ -325,7 +286,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
         moot: adopted,
       })
     ) {
-      // Another row's remove or add may have taken the refocus meanwhile: leave that one be.
       if (refocus.current === mine) refocus.current = null;
       return;
     }
@@ -341,7 +301,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
     if (confirmed) await runAdopt(proxy);
   };
 
-  /** Remove spins; then the row goes. */
   const runRemove = async (proxy: PoolProxy, order: readonly string[]) => {
     setFailure(null);
     const gone = (next: ProxyPoolView) => !next.proxies.some((item) => item.id === proxy.id);
@@ -364,7 +323,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
     const result = await attempt(() => removePoolProxy(proxy.id));
     await reload();
     setBusy((prev) => toggled(prev, proxy.id, false));
-    // A failure the pool shows went through anyway counts as done (its refocus has run).
     if (
       !result.ok &&
       showFailure({
@@ -374,7 +332,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
         moot: gone,
       })
     ) {
-      // Another row's remove or add may have taken the refocus meanwhile: leave that one be.
       if (refocus.current === mine) refocus.current = null;
       return;
     }
@@ -403,9 +360,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
   const interval = pending?.checkIntervalMin ?? view.checkIntervalMin;
   const empty = view.proxies.length === 0;
   const anyProxy = !empty || view.detected.length > 0;
-  // proxypool/manager.go: Resolve reads the fallback only while the pool is on with a proxy, and
-  // CheckAll checks the pool's proxies that are switched on and the detected ones; tick runs it
-  // while the pool is on and whenever a proxy is detected.
   const poolInUse = on && !empty;
   const poolCheckable = view.proxies.some((proxy) => proxy.enabled);
   const nothingToCheck = !(on && poolCheckable) && view.detected.length === 0;
@@ -413,9 +367,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
   const openEditor = (proxy?: PoolProxy) =>
     setEditor((prev) => ({ open: true, session: prev.session + 1, proxy }));
 
-  // The rows get handlers that stay the same from render to render and call the latest ones, so
-  // a memoised row renders again only when its own proxy or busy state changes, not for a test,
-  // a switch or the dialog elsewhere in a pool of a hundred proxies.
   const latest = useRef({ test, toggle, remove, openEditor, testDetected, adopt });
   latest.current = { test, toggle, remove, openEditor, testDetected, adopt };
   const rowActions = useMemo<ProxyRowActions>(
@@ -477,7 +428,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
               failure.focus();
             }}
             onRetry={() => {
-              // The notice goes: focus moves to the control that runs the action first.
               failure.focus();
               failure.retry();
             }}
@@ -487,7 +437,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
       <SwitchField
         checked={on}
         description={empty && !on ? t("card.modeNeedsProxy") : t("card.modeHint")}
-        // One settings save at a time: a change made while one is saving would be dropped.
         disabled={(empty && !on) || settings.isPending}
         onCheckedChange={(checked) => saveSettings({ mode: checked ? "on" : "off" })}
         notes={
@@ -588,7 +537,6 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
   );
 }
 
-/** The proxies in each state: healthy always, the others when there are any. */
 function CountsRow({ view }: { view: ProxyPoolView }): JSX.Element {
   const { t } = useT("proxy-pool");
   return (
@@ -606,7 +554,6 @@ function CountsRow({ view }: { view: ProxyPoolView }): JSX.Element {
   );
 }
 
-/** The last check's time and latency, the same on pool and detected rows. */
 function CheckFacts({ proxy }: { proxy: PoolProxy | DetectedProxy }): JSX.Element {
   const { t, lang } = useT("proxy-pool");
   const { checkedAt, latencyMs } = proxy.health;
@@ -626,21 +573,10 @@ function CheckFacts({ proxy }: { proxy: PoolProxy | DetectedProxy }): JSX.Elemen
   );
 }
 
-/** Whether a proxy in this state has a StateNote: every state but healthy (and unknown). */
 function hasStateNote(state: PoolProxyState): boolean {
   return state === "off" || state === "auto_disabled" || state === "unhealthy";
 }
 
-/**
- * Why a proxy is not plainly healthy: how many failures in a row it has (and that the next ones
- * take it out), that it was taken out, or that it is switched off; with the last error behind
- * Details, which opens below so the sentence stays readable on a phone. A switched-off proxy
- * shows its last error only while its last check failed (a Test of it): its state stays Off.
- *
- * It goes under the whole row, text and buttons, at the row's padding (the row keeps 12 px of its
- * bottom padding): in the text column beside the buttons it would wrap narrow. The row and the
- * note share one element, so the card draws one hairline above both.
- */
 function StateNote({
   proxy,
   maxFailures,
@@ -669,7 +605,6 @@ function StateNote({
     return null;
   }
   const error = proxy.state === "off" ? failures > 0 && lastError : lastError;
-  // Sentences joined the language's way: a space in English, none after "。" in Chinese.
   const join = t("common:text.joinSentences");
   return (
     <p className={cn(SETTINGS_ROW_X, "wrap-anywhere pb-4 text-xs", tone)}>
@@ -680,7 +615,6 @@ function StateNote({
               first: t("card.lastError", {
                 error: proxyFailureSentence(errorCode, errorStatus, t),
               }),
-              // The link look of Settings' "Learn more": the raw error is a longer note.
               second: (
                 <InfoHint hint={mask(error)} variant="link">
                   {t("card.lastErrorDetails")}
@@ -693,7 +627,6 @@ function StateNote({
   );
 }
 
-/** A pool row's actions; the same object on every render of the card. */
 interface ProxyRowActions {
   onTest: (proxy: PoolProxy) => void;
   onToggle: (proxy: PoolProxy, enabled: boolean) => void;
@@ -701,16 +634,11 @@ interface ProxyRowActions {
   onRemove: (proxy: PoolProxy) => void;
 }
 
-/** A detected row's actions; the same object on every render of the card. */
 interface DetectedRowActions {
   onTest: (proxy: DetectedProxy) => void;
   onAdopt: (proxy: DetectedProxy) => void;
 }
 
-/**
- * One proxy: its name and state, then its address, sign-in, last check, latency and load. The
- * switch takes it out of the pool without removing it.
- */
 const ProxyRow = memo(function ProxyRow({
   proxy,
   maxFailures,
@@ -722,7 +650,6 @@ const ProxyRow = memo(function ProxyRow({
   proxy: PoolProxy;
   maxFailures: number;
   testing: boolean;
-  /** Switched on or off, and saving: the switch shows the new state, disabled, meanwhile. */
   switchingTo?: boolean;
   removing: boolean;
   actions: ProxyRowActions;
@@ -737,7 +664,6 @@ const ProxyRow = memo(function ProxyRow({
       <SettingsRow
         className={noted ? "pb-3" : undefined}
         control={
-          // A group named by the row; under the text on a narrow row, at its end on a wide one.
           <fieldset className="flex min-w-0 flex-wrap items-center gap-2 @xl/settings-row:justify-end">
             <Switch
               aria-label={t("card.switchLabel", { name })}
@@ -747,7 +673,6 @@ const ProxyRow = memo(function ProxyRow({
               disabled={switchingTo !== undefined}
               onCheckedChange={(next) => actions.onToggle(proxy, next)}
             />
-            {/* Each action also reads the proxy after its name, so nine Tests are told apart. */}
             <Button
               aria-description={name}
               data-action="test"
@@ -807,7 +732,6 @@ const ProxyRow = memo(function ProxyRow({
           proxy.label ? (
             mask(proxy.label)
           ) : (
-            // A long host wraps at its dots and colon first, mid-label only when it must.
             <span className="wrap-anywhere font-mono text-meta" translate="no">
               {proxy.url}
             </span>
@@ -819,10 +743,6 @@ const ProxyRow = memo(function ProxyRow({
   );
 });
 
-/**
- * A proxy in use outside the pool: the global proxy or accounts' own. Checked like a pool proxy
- * and never shared; one without a sign-in can join the pool, one with a sign-in never does.
- */
 const DetectedRow = memo(function DetectedRow({
   proxy,
   testing,
@@ -845,7 +765,6 @@ const DetectedRow = memo(function DetectedRow({
         className={noted ? "pb-3" : undefined}
         control={
           <fieldset className="flex min-w-0 flex-wrap items-center gap-2 @xl/settings-row:justify-end">
-            {/* Each action also reads the proxy after its name, as in the pool's rows. */}
             <Button
               aria-description={proxy.url}
               data-action="test"

@@ -27,14 +27,9 @@ import type {
 } from "@/lib/api/types";
 import type { MockDb } from "./db";
 
-// Seeded fixture factories for mock mode and tests. Every seed function draws from its own
-// fixed-seed PRNG, so the data is the same on every load (stable screenshots); timestamps are
-// relative to "now".
-
 const HOUR = 3600;
 const DAY = 86_400;
 
-/** Seeded PRNG (mulberry32): the same seed always gives the same sequence in [0, 1). */
 export function createRng(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -48,7 +43,6 @@ export function createRng(seed: number): () => number {
 
 export type Rng = () => number;
 
-// Factories called at runtime (handlers creating new rows) share one stream.
 const factoryRng = createRng(0x5eed);
 
 function nowUnix(): number {
@@ -63,7 +57,7 @@ export function pick<T>(rng: Rng, items: readonly T[]): T {
   return items[Math.floor(rng() * items.length)];
 }
 
-export function weighted<T>(rng: Rng, items: ReadonlyArray<readonly [T, number]>): T {
+export function weighted<T>(rng: Rng, items: readonly (readonly [T, number])[]): T {
   const total = items.reduce((sum, [, weight]) => sum + weight, 0);
   let roll = rng() * total;
   for (const [item, weight] of items) {
@@ -94,7 +88,6 @@ export function uuid(rng: Rng): string {
   return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`;
 }
 
-/** FNV-1a, to derive a stable seed from an id. */
 export function hashSeed(text: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
@@ -127,11 +120,7 @@ function isApiKeyAccount(account: Pick<Account, "authMethod">): boolean {
   return account.authMethod === "api_key" || account.authMethod === "apikey";
 }
 
-// ---------------------------------------------------------------------------
-// Models
-// ---------------------------------------------------------------------------
-
-const MODEL_CATALOG: ReadonlyArray<{ id: string; name: string; rate: number }> = [
+const MODEL_CATALOG: readonly { id: string; name: string; rate: number }[] = [
   { id: "claude-sonnet-5", name: "Claude Sonnet 5", rate: 1.3 },
   { id: "claude-opus-5", name: "Claude Opus 5", rate: 2.2 },
   { id: "claude-haiku-4.5", name: "Claude Haiku 4.5", rate: 0.4 },
@@ -140,7 +129,7 @@ const MODEL_CATALOG: ReadonlyArray<{ id: string; name: string; rate: number }> =
   { id: "claude-opus-4.6", name: "Claude Opus 4.6", rate: 2.2 },
 ];
 
-const MODEL_WEIGHTS: ReadonlyArray<readonly [string, number]> = [
+const MODEL_WEIGHTS: readonly (readonly [string, number])[] = [
   ["claude-sonnet-5", 34],
   ["claude-opus-5", 14],
   ["claude-haiku-4.5", 22],
@@ -153,7 +142,6 @@ function modelRate(model: string): number {
   return MODEL_CATALOG.find((m) => m.id === model)?.rate ?? 1;
 }
 
-/** A model from the catalog; `modelId` picks the entry, other overrides win. */
 export function makeModelInfo(overrides: Partial<ModelInfo> = {}): ModelInfo {
   const entry =
     MODEL_CATALOG.find((m) => m.id === overrides.modelId) ??
@@ -172,14 +160,9 @@ export function makeModelInfo(overrides: Partial<ModelInfo> = {}): ModelInfo {
   };
 }
 
-/** Lowercase model ids, as GET /accounts/{id}/models/cached returns them. */
 export function makeCachedModelIds(): string[] {
   return MODEL_CATALOG.map((m) => m.id);
 }
-
-// ---------------------------------------------------------------------------
-// Accounts
-// ---------------------------------------------------------------------------
 
 export function makeAccount(overrides: Partial<Account> = {}): Account {
   const now = nowUnix();
@@ -241,7 +224,6 @@ export function makeAccount(overrides: Partial<Account> = {}): Account {
 
 const MS_TENANT = "6a1d3f52-90c4-4b7e-8f3a-2c9d1e7b5a40";
 
-/** The account with its secrets, as GET /accounts/{id}/full returns it. */
 export function makeAccountFull(account: Account): AccountFull {
   const rng = createRng(hashSeed(account.id));
   const { hasToken, activeRegion: _activeRegion, ...rest } = account;
@@ -270,7 +252,6 @@ export const MS_PROFILE_SANDBOX =
   "arn:aws:codewhisperer:us-east-1:381492027763:profile/HV4N8TQW2JDE";
 export const DEFAULT_PROFILE = "arn:aws:codewhisperer:us-east-1:699475941385:profile/EHGA3GRVQMUK";
 
-/** Kiro profiles offered to an account: none for API keys, two for the Microsoft account. */
 export function makeProfiles(account: Account): AccountProfile[] {
   if (isApiKeyAccount(account)) return [];
   if (account.authMethod === "external_idp") {
@@ -328,10 +309,8 @@ export function makeTestResult(model: string): TestAccountResponse {
   };
 }
 
-// The eight seeded accounts. Ids come from fixed seeds so requests can point at them.
 const ACCOUNT_IDS = Array.from({ length: 8 }, (_, i) => uuid(createRng(7000 + i)));
 
-/** One account per state the UI must handle (see the Task 3 fixture list). */
 export function seedAccounts(): Account[] {
   const now = nowUnix();
   const reset = nextResetDate();
@@ -538,10 +517,6 @@ export function seedAccounts(): Account[] {
   ];
 }
 
-// ---------------------------------------------------------------------------
-// API keys
-// ---------------------------------------------------------------------------
-
 function makeApiKey(overrides: Partial<ApiKey & { key: string }> = {}): ApiKey & { key: string } {
   const key = overrides.key ?? `sk-${hex(factoryRng, 64)}`;
   return {
@@ -559,8 +534,7 @@ function makeApiKey(overrides: Partial<ApiKey & { key: string }> = {}): ApiKey &
 
 const API_KEY_IDS = Array.from({ length: 4 }, (_, i) => uuid(createRng(8000 + i)));
 
-/** team-a near its limits, an unnamed unlimited key, an auto-disabled key, a short custom key. */
-export function seedApiKeys(): Array<ApiKey & { key: string }> {
+export function seedApiKeys(): (ApiKey & { key: string })[] {
   const now = nowUnix();
   const rng = createRng(5005);
   return [
@@ -609,10 +583,6 @@ export function seedApiKeys(): Array<ApiKey & { key: string }> {
   ];
 }
 
-// ---------------------------------------------------------------------------
-// Requests and errors
-// ---------------------------------------------------------------------------
-
 export function makeRequestRecord(overrides: Partial<RequestRecord> = {}): RequestRecord {
   const inTokens = overrides.inTokens ?? 1200;
   const outTokens = overrides.outTokens ?? 300;
@@ -634,18 +604,12 @@ export function makeRequestRecord(overrides: Partial<RequestRecord> = {}): Reque
   };
 }
 
-const ENDPOINT_WEIGHTS: ReadonlyArray<readonly [RequestEndpoint, number]> = [
+const ENDPOINT_WEIGHTS: readonly (readonly [RequestEndpoint, number])[] = [
   ["claude", 6],
   ["openai", 3],
   ["responses", 2],
 ];
 
-/**
- * The coding tool a mock request came from, hashed from its own seed (the row's index, id or
- * time) so the seeded streams draw exactly as before: Claude Code on most Claude API calls, Codex
- * on most Responses calls, the other tools now and then, and some calls from no tool the server
- * knows (an SDK script).
- */
 export function mockClient(
   endpoint: RequestEndpoint | undefined,
   seed: number,
@@ -677,7 +641,6 @@ const REFUSALS = [
   "The model refused this request.",
 ];
 
-/** How a seeded request ended and its effort, by its index or time: a refusal is rare. */
 export function mockOutcome(
   i: number,
 ): Pick<RequestRecord, "stopReason" | "effort" | "effortSent" | "errorType" | "message"> {
@@ -695,7 +658,6 @@ export function mockOutcome(
   return i % 8 === 3 ? { stopReason, effort: "medium" } : { stopReason };
 }
 
-/** The types a failed row can carry: a refusal is a success with a type (see seedRequests). */
 export type FailureType = Exclude<RequestErrorType, "refusal">;
 
 const ERROR_TYPES: readonly FailureType[] = [
@@ -733,7 +695,6 @@ const FAILURES: Record<FailureType, { status: number; message: string }> = {
   unknown: { status: 500, message: "unexpected error while translating the response" },
 };
 
-// Auth failures happen before routing: no account, no model. One sits in the newest 25 rows.
 const AUTH_FAILURE_ROWS: ReadonlyMap<
   number,
   { status: number; errorType: RequestErrorType; message: string; keyIndex?: number }
@@ -743,8 +704,7 @@ const AUTH_FAILURE_ROWS: ReadonlyMap<
   [263, { status: 401, errorType: "auth", message: "API key disabled", keyIndex: 2 }],
 ]);
 
-// Rows that serve traffic, by share of requests.
-const ROUTED_ACCOUNTS: ReadonlyArray<readonly [number, number]> = [
+const ROUTED_ACCOUNTS: readonly (readonly [number, number])[] = [
   [0, 35],
   [1, 30],
   [6, 15],
@@ -766,10 +726,6 @@ function successTokens(rng: Rng, model: string) {
   return { inTokens, outTokens, cacheReadTokens, cacheWriteTokens, credits };
 }
 
-/**
- * `count` requests over the last 24 h, newest first, with persisted ids. Traffic is denser near
- * now so the 1 h and 2 h charts have data. About 8 % fail, covering every error type.
- */
 export function seedRequests(nowUnix: number, count: number): RequestRecord[] {
   const rng = createRng(1001);
   const accounts = seedAccounts();
@@ -844,7 +800,6 @@ export function seedRequests(nowUnix: number, count: number): RequestRecord[] {
       rng() < 0.15 ? int(rng, 10_000, 55_000) : int(rng, 350, 9800);
     let rowEndpoint: RequestEndpoint | undefined = endpoint;
     if (i === 40) {
-      // A row logged before durations were tracked: no duration and no endpoint.
       durationMs = undefined;
       rowEndpoint = undefined;
     } else if (i === 90) {
@@ -855,7 +810,6 @@ export function seedRequests(nowUnix: number, count: number): RequestRecord[] {
         ...routed,
         ...successTokens(rng, model),
         endpoint: rowEndpoint,
-        // Logged before endpoints were, so before clients were too.
         ...(rowEndpoint ? {} : { client: undefined }),
         ...mockOutcome(i),
         durationMs,
@@ -876,7 +830,7 @@ export function makeObserveError(overrides: Partial<ObserveError> = {}): Observe
   };
 }
 
-const RETRY_ERRORS: ReadonlyArray<{ status: number; message: string }> = [
+const RETRY_ERRORS: readonly { status: number; message: string }[] = [
   {
     status: 429,
     message: "ThrottlingException: rate exceeded for {email}, retrying on another account",
@@ -886,7 +840,6 @@ const RETRY_ERRORS: ReadonlyArray<{ status: number; message: string }> = [
   { status: 403, message: "access token for {email} expired, refreshed and retried" },
 ];
 
-/** 40 error events, newest first: every failed request plus retried upstream errors. */
 export function seedErrors(requests: RequestRecord[]): ObserveError[] {
   const rng = createRng(2002);
   const accounts = seedAccounts();
@@ -921,28 +874,21 @@ export function seedErrors(requests: RequestRecord[]): ObserveError[] {
   return errors.sort((a, b) => b.ts - a.ts).slice(0, 40);
 }
 
-// ---------------------------------------------------------------------------
-// Observe aggregates
-// ---------------------------------------------------------------------------
-
 function minuteOffset(ts: number, nowUnix: number): number {
   return Math.floor(nowUnix / 60) - Math.floor(ts / 60);
 }
 
-/** Minutes the Go rings keep (and rebuild from SQLite on start). */
 const RING_MINUTES = 1440;
-/** Minutes in the overview series. */
 const SERIES_MINUTES = 30;
-/** Minutes that rank accounts for top=N. */
 const TOP_RANK_MINUTES = 60;
 
-type CellSums = {
+interface CellSums {
   offset: number;
   reqs: number;
   failures: number;
   retries: number;
   credits: number;
-};
+}
 
 function emptyCells(count: number): CellSums[] {
   return Array.from({ length: count }, (_, offset) => ({
@@ -958,7 +904,6 @@ function isEmptyCell(cell: CellSums): boolean {
   return cell.reqs === 0 && cell.failures === 0 && cell.retries === 0 && cell.credits === 0;
 }
 
-/** Like Go's JSON: `retries` and `credits` are omitted when 0; sparse rows drop empty cells. */
 function finishCells(cells: CellSums[], sparse: boolean): HeatmapCell[] {
   return cells
     .filter((cell) => !sparse || !isEmptyCell(cell))
@@ -969,9 +914,7 @@ function finishCells(cells: CellSums[], sparse: boolean): HeatmapCell[] {
     }));
 }
 
-/** The query params of GET /observe/account-heatmap, plus the errors log retries come from. */
 interface BuildHeatmapOptions {
-  /** failed upstream attempts (the mock's recent-errors ring); each adds a retry */
   errors?: readonly ObserveError[];
   scope?: "global" | "all";
   top?: number;
@@ -979,12 +922,6 @@ interface BuildHeatmapOptions {
   bucketMin?: number;
 }
 
-/**
- * The account heatmap like Go: offset 0 is the current minute (or bucket). `reqs` and
- * `failures` count final requests, `retries` count failed attempts. Accounts are the configured
- * ones with traffic in the last day (Go prunes deleted ones), sorted by id, or with `top` the
- * busiest by requests plus retries over the last hour, idle ones left out.
- */
 export function buildHeatmap(
   requests: readonly RequestRecord[],
   accounts: readonly Account[],
@@ -1063,7 +1000,6 @@ export function buildHeatmap(
   return result;
 }
 
-/** Go's accountAvailability: enabled, and of those the ones that can take traffic. */
 export function buildAvailability(
   accounts: readonly Account[],
   allowOverUsage: boolean,
@@ -1080,20 +1016,12 @@ export function buildAvailability(
   return { enabledAccts, availableAccts };
 }
 
-/** What GET /observe/overview reads besides the request log. */
 interface BuildOverviewContext {
-  /** failed upstream attempts; each adds a retry */
   errors?: readonly ObserveError[];
-  /** configured accounts, for enabledAccts/availableAccts and the ring prune */
   accounts?: readonly Account[];
   allowOverUsage?: boolean;
 }
 
-/**
- * GET /observe/overview like Go: the rings hold final requests from the last day whatever the
- * process start, retries come from the errors log, and `series` is the last 30 minutes, oldest
- * first.
- */
 export function buildOverview(
   requests: readonly RequestRecord[],
   nowUnix: number,
@@ -1199,10 +1127,6 @@ function makeModelMixEntry(overrides: Partial<ModelMixEntry> = {}): ModelMixEntr
   };
 }
 
-/**
- * Like Go: every final request counts once, with its tokens and credits, success or failure;
- * each failed attempt in the errors log adds a retry. Sorted by credits, highest first.
- */
 export function buildModelMix(
   requests: readonly RequestRecord[],
   errors: readonly ObserveError[] = [],
@@ -1245,10 +1169,6 @@ function isExhausted(account: Account): boolean {
   return account.usageLimit > 0 && account.usageCurrent >= account.usageLimit;
 }
 
-/**
- * When the account's billing cycle began, as cycleStart in proxy/account_forecast.go: a calendar
- * month before its reset, or the start of this month when it has none.
- */
 function cycleStart(account: Account): number {
   let reset: Date;
   if (account.nextResetAt) reset = new Date(account.nextResetAt * 1000);
@@ -1261,7 +1181,6 @@ function cycleStart(account: Account): number {
   return Math.floor(reset.getTime() / 1000);
 }
 
-/** GET /status from the mock database, with the Go definitions of each count. */
 export function buildStatus(db: MockDb): StatusResponse {
   const now = nowUnix();
   const midnight = new Date();
@@ -1334,10 +1253,6 @@ export function buildStatus(db: MockDb): StatusResponse {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Backups and export
-// ---------------------------------------------------------------------------
-
 export function backupId(createdAt: number, rng: Rng): string {
   const d = new Date(createdAt * 1000);
   const date = `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
@@ -1345,7 +1260,6 @@ export function backupId(createdAt: number, rng: Rng): string {
   return `${date}-${time}-${pad(int(rng, 0, 999_999_999), 9)}-${hex(rng, 8)}`;
 }
 
-/** The note the UI writes for a manual backup: local time `YYYY-MM-DD HH:MM:SS`. */
 export function manualNote(createdAt: number): string {
   const d = new Date(createdAt * 1000);
   return `manual backup ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(
@@ -1371,7 +1285,6 @@ export function makeBackupEntry(overrides: Partial<BackupEntry> = {}): BackupEnt
   };
 }
 
-/** Five backups, newest first: manual, two scheduled and two rollback points. Go makes no "auto" kind. */
 export function seedBackups(nowUnix: number): BackupEntry[] {
   const rng = createRng(3003);
   const entry = (createdAt: number, fields: Partial<BackupEntry>): BackupEntry => {
@@ -1409,7 +1322,6 @@ export function seedBackups(nowUnix: number): BackupEntry[] {
   ];
 }
 
-/** As proxy/handler.go exportSubscriptionType: Pro Max and Power export as Pro_Plus. */
 function exportSubscription(type: string): ExportAccount["subscription"]["type"] {
   if (type.includes("PRO_PLUS") || type.includes("PRO_MAX") || type.includes("POWER")) {
     return "Pro_Plus";
@@ -1418,7 +1330,6 @@ function exportSubscription(type: string): ExportAccount["subscription"]["type"]
   return "Free";
 }
 
-/** POST /export: Kiro Account Manager format, times in ms, with live secrets. */
 export function makeExport(accounts: Account[]): ExportData {
   const nowMs = Date.now();
   return {
@@ -1472,10 +1383,6 @@ export function makeExport(accounts: Account[]): ExportData {
   };
 }
 
-/**
- * Every exact tag spelling once, sorted ignoring case, as {id, name} with the name as the id
- * (Go exportTagObjects), so every account's tag ids resolve.
- */
 function exportTags(accounts: Account[]): { id: string; name: string }[] {
   const names = new Set<string>();
   for (const account of accounts) {
@@ -1485,10 +1392,6 @@ function exportTags(accounts: Account[]): { id: string; name: string }[] {
     .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()) || (a < b ? -1 : a > b ? 1 : 0))
     .map((name) => ({ id: name, name }));
 }
-
-// ---------------------------------------------------------------------------
-// Settings defaults (the Go server defaults)
-// ---------------------------------------------------------------------------
 
 export function defaultSettings(): Settings {
   return {
@@ -1546,7 +1449,6 @@ export function defaultPromptFilter(): PromptFilterConfig {
   };
 }
 
-/** A stable UUID-shaped id from a number, for mock conversation ids. */
 function mockUuid(seed: number): string {
   let x = (seed * 2654435761) >>> 0;
   const hex = Array.from({ length: 32 }, () => {
@@ -1556,12 +1458,6 @@ function mockUuid(seed: number): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
-/**
- * Groups routed requests into conversations, as the server's session affinity key does: turns
- * of one account, model and API in a row, two to seven at a time. Requests from the last 30 days
- * keep their body (one in eleven was too large), and a few later turns are replays of an earlier
- * one. Rows that never reached an account have none of these.
- */
 export function annotateConversations(requests: RequestRecord[], now: number): void {
   const open = new Map<string, { id: string; left: number; first: number }>();
   const oldestFirst = [...requests].sort((a, b) => a.ts - b.ts || (a.id ?? 0) - (b.id ?? 0));

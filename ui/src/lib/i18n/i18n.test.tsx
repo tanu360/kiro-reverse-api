@@ -18,7 +18,6 @@ import {
   useT,
 } from "./index";
 
-// Fixture namespaces only: these tests must not depend on other features' locale files.
 beforeAll(() => {
   registerMessages("en", "fixture", {
     greeting: "Hello {name}",
@@ -229,7 +228,6 @@ describe("pseudo language", () => {
   it("wraps every translated string in markers in tests and dev", () => {
     expect(PSEUDO_ENABLED).toBe(true);
     expect(translate(PSEUDO_LANG, "fixture", "greeting", { name: "Ada" })).toBe("⟦Hello Ada⟧");
-    // A missing key is not translated, so it stays unwrapped and the e2e check flags it.
     expect(translate(PSEUDO_LANG, "fixture", "missing.key")).toBe("missing.key");
   });
 

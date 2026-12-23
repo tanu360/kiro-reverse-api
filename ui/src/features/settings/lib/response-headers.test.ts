@@ -32,7 +32,6 @@ describe("headerNameProblem", () => {
     expect(headerNameProblem("X-Id:")?.code).toBe("response_header_name_invalid");
     expect(headerNameProblem("X-Ünïcode")?.code).toBe("response_header_name_invalid");
     expect(headerNameProblem("x".repeat(129))?.code).toBe("response_header_name_too_long");
-    // Go counts bytes: 65 two-byte letters are 130 bytes.
     expect(headerNameProblem("é".repeat(65))?.code).toBe("response_header_name_too_long");
     expect(headerNameProblem("x".repeat(128))).toBeNull();
   });
@@ -80,7 +79,6 @@ describe("headerValueProblem", () => {
   it("counts the length in UTF-8 bytes", () => {
     expect(headerValueProblem("x".repeat(512))).toBeNull();
     expect(headerValueProblem("x".repeat(513))?.code).toBe("response_header_value_too_long");
-    // 171 three-byte characters are 513 bytes.
     expect(headerValueProblem("中".repeat(171))?.code).toBe("response_header_value_too_long");
   });
 
@@ -136,7 +134,7 @@ describe("headerProblem and listProblem", () => {
 
 describe("problemMessage", () => {
   it("passes the params and shows a variable in braces", () => {
-    const calls: Array<[string, unknown]> = [];
+    const calls: [string, unknown][] = [];
     const t = (key: string, params?: unknown) => {
       calls.push([key, params]);
       return key;

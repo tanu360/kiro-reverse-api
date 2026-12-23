@@ -3,90 +3,43 @@
 
 @custom-variant dark (&:is(.dark, .dark *));
 
-/*
- * Design tokens from t3code apps/web/src/index.css (MIT). Light palette from its :root block,
- * dark palette from its `@variant dark` block. The contrast layer is skipped: every --color-*
- * maps straight to its base token, except the two contrast tokens the sidebar palette reads
- * (see the `[data-app-sidebar]` block below).
- */
 :root {
   color-scheme: light;
   --radius: 0.5rem;
-  /* Compact UI geometry shared by sidebar rows and controls (t3code :root). */
-  --control-radius: 0.5rem;
   --sidebar-content-inset: 0.5rem;
   --sidebar-control-gap: 0.5rem;
   --sidebar-row-content-inset: 0.625rem;
-  /* Frosted dialogs (t3code dialog-glass). */
   --glass-blur: 12px;
   --glass-opacity: 80%;
   --glass-saturation: 1.14;
-  /*
-   * The surface ladder: the page (--background), then a solid sheet one step up for cards,
-   * popovers and popups (--surface-solid), then --surface-2 for what sits on a card: header
-   * chips, icon chips, the active nav row, kbd. Light: zinc-50 page, white cards, zinc-100 chips.
-   */
   --background: var(--color-zinc-50);
   --surface-solid: var(--color-white);
   --surface-2: var(--color-zinc-100);
-  /* t3code paints html and body with the chrome background, which is the canvas. */
   --app-chrome-background: var(--background);
   --foreground: var(--color-zinc-900);
   --card: var(--surface-solid);
   --card-foreground: var(--foreground);
   --popover: var(--surface-solid);
   --popover-foreground: var(--foreground);
-  /* Kiro purple-500 (#9046ff, kiro.dev --cta-primary): white text on it is 4.6:1. */
   --primary: #9046ff;
   --primary-foreground: var(--color-white);
-  /*
-   * A filled purple button's hover: a step deeper on the light page. The dark theme lifts it a
-   * step toward white instead (the .dark block), since a deeper purple on the near-black page
-   * reads as disabled.
-   */
   --primary-hover: color-mix(in oklab, var(--primary) 88%, var(--color-black));
   --secondary: var(--color-zinc-50);
-  --secondary-foreground: var(--color-zinc-800);
   --muted: var(--color-zinc-50);
-  /* zinc at L 0.5 (#62626c): 5.9:1 on the page, 5.2:1 on a selected row (zinc-500 was 4.4). */
   --muted-foreground: oklch(0.5 0.016 286);
   --placeholder: var(--muted-foreground);
-  /* Model logos without their own colour (components/shared/model-logo.tsx). */
   --icon-muted: var(--muted-foreground);
   --accent: var(--color-zinc-100);
-  --accent-foreground: var(--foreground);
-  /*
-   * Hairlines: --border-subtle for dividers inside a card (header rules, row dividers, footers),
-   * --border for cards, popups and outline buttons, --border-strong for a control's own edge that
-   * must read at 3:1 (checkbox, radio).
-   */
   --border-subtle: color-mix(in srgb, var(--color-zinc-200) 55%, transparent);
   --border: var(--color-zinc-200);
   --border-strong: color-mix(in oklab, var(--foreground) 50%, transparent);
   --input: var(--color-zinc-300);
-  /*
-   * Focus and the selected-card edge: a muted neutral grey, as in shadcn (its neutral-400 ring,
-   * about 2.5:1), never the brand purple. A focused field's border, the keyboard outline and a
-   * checked choice card's edge all take it.
-   */
   --ring: color-mix(in oklab, var(--foreground) 40%, transparent);
-  /*
-   * Status ramps, one per tone (the pill colours further down are their source): the bare token
-   * is the disc or icon (at least 3:1 on a card), -foreground the text (at least 4.5:1) and
-   * -surface the tint behind it. Red is the one alert accent.
-   */
   --destructive: var(--color-red-500);
   --destructive-foreground: var(--pill-error-fg);
   --error-surface: var(--pill-error-bg);
-  /* Solid red for a destructive confirm button and a danger button's hover: white on it is 4.8:1. */
   --destructive-solid: var(--color-red-600);
   --destructive-solid-foreground: var(--color-white);
-  /*
-   * Code highlighting (lib/highlight.ts maps the TextMate scopes onto these): keywords in the
-   * brand purple, strings green, numbers and variables yellow, commands and functions teal, flags
-   * orange, keys and properties pink, comments and punctuation muted. Each is at least 4.5:1 on
-   * the code well.
-   */
   --code-block-foreground: var(--color-neutral-800);
   --code-token-keyword: var(--info-foreground);
   --code-token-string: var(--color-emerald-700);
@@ -96,15 +49,10 @@
   --code-token-property: var(--color-pink-700);
   --code-token-comment: var(--color-neutral-500);
   --code-token-punctuation: var(--color-neutral-500);
-  /*
-   * The two-factor QR code, the same in both themes: a scanner reads dark modules on a light
-   * tile, so the tile stays white on the dark page too. The corner eyes take the deep Kiro
-   * purple of info text (7.4:1 on white), still dark enough to scan.
-   */
+  /* QR tile stays white in dark mode too: scanners need dark modules on light. */
   --qr-tile: var(--color-white);
   --qr-module: var(--color-zinc-900);
   --qr-eye: #7a0ecd;
-  /* Kiro purple, not blue: purple-700 text is 7.4:1 on white. */
   --info: var(--primary);
   --info-foreground: #7a0ecd;
   --info-surface: var(--pill-primary-bg);
@@ -119,37 +67,25 @@
   --sidebar-muted-foreground: var(--muted-foreground);
   --sidebar-control-surface: var(--color-zinc-100);
   --sidebar-border: var(--border);
-  /* Sidebar row tints over --sidebar (mixed in the `:root, [data-app-sidebar]` block below). */
   --sidebar-row-hover-mix: 3%;
   --sidebar-row-selected-mix: 7%;
   --sidebar-row-active-mix: 9%;
-  /* Inline code (the inline-code utility): a see-through chip that reads on the page and cards. */
   --code-background: color-mix(in oklab, var(--foreground) 6%, transparent);
   --code-foreground: var(--foreground);
   --switch-track: var(--color-zinc-500);
   --switch-thumb: var(--color-white);
-  /*
-   * Loading bars: components/ui/skeleton.tsx and setup-page's password bar. The highlight is the
-   * soft sheen that sweeps across a bar.
-   */
   --skeleton: color-mix(in srgb, var(--muted-foreground) 15%, transparent);
   --skeleton-highlight: color-mix(in srgb, var(--background) 64%, transparent);
 }
 
 .dark {
   color-scheme: dark;
-  /*
-   * A lighter purple on hover. 92 % keeps the white label at 4:1 while it is hovered (the purple
-   * is 4.66:1; 88 % toward white would drop it to 3.7:1).
-   */
   --primary-hover: color-mix(in oklab, var(--primary) 92%, var(--color-white));
-  /* Near-black, not #000: a lifted ladder keeps page, card and chip apart and softens halation. */
   --background: #0f0f10;
   --surface-solid: #161618;
   --surface-2: #1f1f22;
   --foreground: var(--color-neutral-100);
   --secondary: --alpha(var(--color-white) / 3%);
-  --secondary-foreground: var(--color-neutral-100);
   --muted: --alpha(var(--color-white) / 3%);
   --muted-foreground: var(--color-neutral-400);
   --accent: --alpha(var(--color-white) / 4%);
@@ -159,7 +95,6 @@
   --ring: color-mix(in oklab, var(--color-white) 25%, transparent);
   --input: --alpha(var(--color-white) / 11%);
   --destructive: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
-  /* Kiro purple-300: 9.7:1 on black. */
   --info-foreground: #c59eff;
   --code-block-foreground: var(--color-neutral-200);
   --code-token-string: var(--color-emerald-300);
@@ -179,10 +114,6 @@
   --skeleton-highlight: color-mix(in srgb, var(--foreground) 4%, transparent);
 }
 
-/*
- * The navigation (desktop sidebar and mobile sheet) shares the app palette. In dark it sits on
- * the page colour rather than the card, so the sidebar reads as part of the chrome.
- */
 [data-app-sidebar] {
   @variant dark {
     --card: var(--background);
@@ -190,12 +121,6 @@
   }
 }
 
-/*
- * t3code recomputes contrast tokens wherever a subtree owns its palette. With no contrast boost
- * they equal their base tokens, so they are declared again on the sidebar to resolve there. The
- * sidebar row tints and icon colour are mixed here too, so inside the sidebar they mix with its
- * own --sidebar.
- */
 :root,
 [data-app-sidebar] {
   --contrast-foreground: var(--foreground);
@@ -223,10 +148,6 @@
   );
 }
 
-/*
- * The sidebar's stage artwork (sidebar-stage.tsx): neutral stars on the sidebar's own colour,
- * grey on the light sidebar and white on the dark one.
- */
 :root {
   --stage-star: var(--color-zinc-400);
   --stage-sparkle: var(--color-zinc-500);
@@ -237,15 +158,10 @@
   --stage-sparkle: var(--color-white);
 }
 
-/* The stars thin out from just under the header row and are gone by the first row. */
 .sidebar-stage-backdrop {
   mask-image: linear-gradient(#000 0% 40%, #0000 80%);
 }
 
-/*
- * Twinkle: a star dims and comes back; four-point stars also shrink a little. Each star sets its
- * own --twinkle-duration and --twinkle-delay (sidebar-stage.tsx).
- */
 .sidebar-stage-twinkle {
   animation: sidebar-stage-twinkle var(--twinkle-duration, 4s) ease-in-out var(--twinkle-delay, 0s)
     infinite;
@@ -280,29 +196,7 @@
 }
 
 @theme {
-  /*
-   * The type scale (shadcn new-york's, as the efferd dashboard reference uses it). Three steps
-   * carry almost everything: 12 px secondary, 14 px body, 16 px titles.
-   *   meta     12 px  secondary text: meta lines, hints, timestamps, legends, captions, footers,
-   *                   KPI labels and deltas (badges use text-xs, the same 12 px)
-   *   (sm)     14 px  body: table cells and heads, card descriptions, control labels, row names
-   *   heading  16 px  card, section, empty and error state titles (semibold)
-   *   subtitle 16 px  dialog, alert dialog and sheet titles (semibold)
-   *   title    20 px  a page's h1 (semibold)
-   *   kpi      24 px  a KPI or live tile figure (semibold)
-   *   display  28 px  the sign-in h1 and the device code; nothing else
-   *   2xs      11 px  chart ticks and the smallest pills only
-   *   control  16 px on phones, 14 px from sm: what goes into a form control (inputs,
-   *                   textareas, select and number fields, the large button). iOS zooms the page
-   *                   into a field whose text is under 16 px. Set by --control-text below.
-   * Weights: 400 for text, 500 for controls, names, table heads and badges, 600 only for titles
-   * and KPI figures; no bold outside the sign-in showcase art.
-   * Spacing: a card pads 16 px on every side at every width (shadcn's compact card spacing), its
-   * header and footer too; list rows run about 64 px with 16 px icons and a 12 px gap.
-   * Line heights follow the page's 1.5 unless the step is a title; 12 px text sits on 16 px.
-   * Only the large steps tighten their tracking; body text keeps Geist's own spacing.
-   * lib/utils.ts lists these steps for cn(), so a new step goes there too.
-   */
+  /* New type-scale steps must also be listed for cn() in lib/utils.ts. */
   --text-display: 1.75rem;
   --text-display--line-height: 1.25;
   --text-display--letter-spacing: -0.02em;
@@ -320,19 +214,12 @@
   --text-meta--line-height: calc(1 / 0.75);
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
-  /* shadcn Nova's small-button label (0.8rem, 12.8 px): the sm button's text on phones. */
   --text-button-sm: 0.8rem;
   --text-button-sm--line-height: 1rem;
   --text-control: var(--control-text);
   --text-control--line-height: var(--control-text-leading);
 }
 
-/*
- * t3code's app-chrome grain (index.css `--surface-grain`): fractal noise at 3.5% in a 256 px
- * tile. It is baked into each chrome surface's own background (body, sidebar, main inset), not a
- * fixed overlay, so it costs nothing per frame; surfaces that sit over the body opt in with the
- * `surface-grain` utility, which layers it over their background colour.
- */
 :root {
   --surface-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
   --surface-grain-size: 256px 256px;
@@ -344,11 +231,6 @@
   background-size: var(--surface-grain-size);
 }
 
-/*
- * Shadows are kept to floating layers (menus, select and combobox lists, popovers, tooltips,
- * dialogs, sheets), and there one soft drop only: cards, panels, buttons, fields, tabs, switches
- * and badges have none. Lighter than t3code's 0 16px 40px -18px rgb(0 0 0 / 55%) by request.
- */
 :root {
   --floating-shadow: 0 8px 24px -12px rgb(0 0 0 / 16%);
 }
@@ -360,23 +242,11 @@
   box-shadow: var(--floating-shadow);
 }
 
-/*
- * Every floating layer (select, menu, combobox, autocomplete, popover, tooltip) is one
- * popup: the sign-in language picker's solid raised sheet, not glass. The card's sheet with the
- * card's hairline, lifted by the one floating shadow. Rows inside use the accent tone for their
- * highlight (components/ui/popup-row.tsx). --popup is an alias of --popover, kept because the
- * coss ui components read it.
- */
+/* --popup aliases --popover because the coss ui components read it. */
 :root {
   --popup: var(--popover);
   --popup-border: var(--border);
   --popup-shadow: var(--floating-shadow);
-  /*
-   * Phones (below sm): every modal (dialog, alert dialog, sheet) floats clear of the
-   * screen edge, at most 90 % of the screen wide and 90 % tall. These are the gaps it keeps: 5vw
-   * at the sides and 5dvh above and below a centred panel. Anchored popups stay within 90vw
-   * (popup-width).
-   */
   --modal-gap-x: 5vw;
   --modal-gap-y: 5dvh;
 }
@@ -389,16 +259,7 @@
   box-shadow: var(--popup-shadow);
 }
 
-/*
- * Dropdown width, the one rule for menus, selects and comboboxes: a popup opened from a field or
- * a text button is as wide as that trigger (Base UI's --anchor-width). It grows past it only when
- * its items need the room (a label beside a count and a check mark), up to 14rem; a longer label
- * truncates and slides when highlighted. A popup from an icon button (under 3rem wide; icon
- * buttons are 32-44 px, the shortest text buttons such as "All" or a Rows count are wider) is at
- * least 11rem. The `* 1000` term turns that floor on in CSS alone: far above 11rem when the
- * trigger is under 3rem, zero or below otherwise. Never wider than 90 % of the viewport, nor the
- * viewport less 1rem a side (--popup-max-w).
- */
+/* The * 1000 term applies the 11rem floor only when the trigger is under 3rem (icon button). */
 @utility popup-width {
   --popup-anchor: var(--anchor-width, 0px);
   --popup-icon-floor: min(11rem, calc((3rem - var(--popup-anchor)) * 1000));
@@ -407,12 +268,6 @@
   max-width: min(max(var(--popup-anchor), 14rem), var(--popup-max-w));
 }
 
-/*
- * A select's list: at least as wide as its field (a select trigger is always a field showing the
- * chosen option, so the options usually fit it), growing to fit a longer option up to 14rem or
- * the field, whichever is wider. Never wider than 90 % of the viewport, nor the viewport less
- * 1rem a side.
- */
 @utility popup-width-field {
   --popup-max-w: min(90vw, calc(100vw - 2rem));
   min-width: min(var(--anchor-width, 11rem), var(--popup-max-w));
@@ -420,30 +275,16 @@
   max-width: min(max(var(--anchor-width, 11rem), 14rem), var(--popup-max-w));
 }
 
-/*
- * Form fields (input, textarea, select trigger, number field, input group): the sign-in
- * password field's soft fill. A faint foreground tint with a hairline border barely darker than
- * it, kept soft on purpose (the sign-in look; the label and the fill mark the field); hover
- * deepens the tint a step, and focus turns the border the neutral ring grey (at least 3:1) and
- * lightens the fill. No focus ring. Checkboxes and radios take the same fill with the firmer
- * --border-strong edge (--field-border-strong), so the box reads at 3:1 at 16 px.
- */
 :root {
   --field: color-mix(in oklab, var(--foreground) 3.5%, transparent);
   --field-hover: color-mix(in oklab, var(--foreground) 7%, transparent);
   --field-focus: color-mix(in oklab, var(--foreground) 2%, transparent);
   --field-border: color-mix(in oklab, var(--foreground) 8%, transparent);
-  --field-border-strong: var(--border-strong);
   --field-border-focus: var(--ring);
-  /* The text-control step: 16 px (text-base) on phones, 14 px (text-sm) from sm. */
   --control-text: 1rem;
   --control-text-leading: 1.5;
 }
-/*
- * Phones: a field's placeholder stays at 14 px. The typed text keeps 16 px, since iOS zooms into a
- * field whose own text is smaller, but the placeholder does not count, and at 16 px it read
- * larger than the 12 / 14 px labels around a 32 px field.
- */
+/* Typed text stays 16px because iOS zooms into smaller fields; the placeholder does not count. */
 @media (width < 40rem) {
   :is(input, textarea)::placeholder {
     font-size: var(--text-sm);
@@ -462,12 +303,6 @@
   --field-border: color-mix(in oklab, var(--color-white) 7%, transparent);
 }
 
-/*
- * The neutral button (components/ui/button.tsx `outline`): the field's see-through tint a step
- * deeper, so it takes the colour of the card, dialog or page under it with a slight lift, and a
- * clear step deeper on hover or press. The hover tint is also the selected segment and tab
- * indicator. Its edge is the card hairline.
- */
 :root {
   --neutral-button: color-mix(in oklab, var(--foreground) 4.5%, transparent);
   --neutral-button-hover: color-mix(in oklab, var(--foreground) 11%, transparent);
@@ -478,12 +313,6 @@
   --neutral-button-hover: color-mix(in oklab, var(--color-white) 13%, transparent);
 }
 
-/*
- * The segmented control (components/ui/segmented-control.tsx, and the default tabs list): a
- * faint tint in the pill so it reads as one control, and the chosen segment raised out of it on
- * a solid thumb with a soft shadow. No hairline ring on the thumb: 1 px inside the track's own
- * edge it doubled that edge into a thick line at the ends. Dark mode lifts the thumb with white.
- */
 :root {
   --segment-track: color-mix(in oklab, var(--foreground) 3.5%, transparent);
   --segment-thumb: var(--color-white);
@@ -497,36 +326,19 @@
   --segment-thumb-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
 }
 
-/*
- * Inset panels (t3code's SettingsGroup fill): the card at 40 % over the page, for a list panel,
- * a sticky table cell or a backdrop on a chart. Table rows (components/ui/table.tsx) lay a see-
- * through tint over that panel: the foreground at 4.5 % on hover (6 % in dark), Kiro purple at
- * 9 % when selected (12 % hovered), and the header row a 2.5 % foreground band. The opaque
- * --surface-inset-* steps are the same tints already mixed into the panel, for sticky cells,
- * which must hide what scrolls under them, so a pinned cell matches its row exactly.
- */
 :root {
   --surface-inset: color-mix(in srgb, var(--card) 40%, var(--background));
   --row-head: color-mix(in srgb, var(--foreground) 2.5%, transparent);
   --row-hover: color-mix(in srgb, var(--foreground) 4.5%, transparent);
   --row-selected: color-mix(in srgb, var(--primary) 9%, transparent);
   --row-selected-hover: color-mix(in srgb, var(--primary) 12%, transparent);
-  --surface-inset-head: color-mix(in srgb, var(--surface-inset), var(--foreground) 2.5%);
-  --surface-inset-hover: color-mix(in srgb, var(--surface-inset), var(--foreground) 4.5%);
-  --surface-inset-selected: color-mix(in srgb, var(--surface-inset), var(--primary) 9%);
-  --surface-inset-selected-hover: color-mix(in srgb, var(--surface-inset), var(--primary) 12%);
   --card-hover: color-mix(in srgb, var(--card), var(--foreground) 2%);
   --card-selected: color-mix(in srgb, var(--card), var(--foreground) 4%);
 }
 .dark {
   --row-hover: color-mix(in srgb, var(--foreground) 6%, transparent);
-  --surface-inset-hover: color-mix(in srgb, var(--surface-inset), var(--foreground) 6%);
 }
 
-/*
- * Inline code in running text: Geist Mono, a touch smaller than the line but never under the
- * 12 px meta step, on the see-through --code-background chip.
- */
 @utility inline-code {
   border-radius: 0.25rem;
   background-color: var(--code-background);
@@ -535,12 +347,6 @@
   font-family: var(--font-mono);
   font-size: max(0.85em, 0.75rem);
 
-  /*
-   * Phones, where hints wrap and two chips land on neighbouring lines: a 20 px chip in an 18 px
-   * (or 16 px) line overlapped the chip above. Here the chip is an inline block about 16 px tall
-   * (1.2 line height, 1 px above and below), so it fits its line, and a line holding a taller one
-   * grows instead of overlapping.
-   */
   @media (width < 40rem) {
     display: inline-block;
     padding-block: 0.0625rem;
@@ -548,7 +354,6 @@
   }
 }
 
-/* Chart axis ticks: small mono figures in the chart label grey, for SVG text (fill) and HTML. */
 @utility chart-tick {
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
@@ -558,10 +363,6 @@
   color: var(--chart-label);
 }
 
-/*
- * A larger touch target without a larger control: on a coarse pointer an invisible ::after,
- * centred on the control, is at least 44 px square. The control must not clip its overflow.
- */
 @utility touch-hit {
   position: relative;
 
@@ -580,10 +381,6 @@
   }
 }
 
-/*
- * A control's icon slot: an icon never shrinks in the control's flex row, and a click on it
- * lands on the control. Each control sets its own default icon size beside this.
- */
 @utility icon-slot {
   & svg {
     pointer-events: none;
@@ -591,11 +388,6 @@
   }
 }
 
-/*
- * t3code's frosted dialog surface (index.css dialog-glass, dialog-backdrop): the background tone
- * at 80% under a 12 px blur, a foreground-tinted hairline, and a solid fallback where
- * backdrop-filter is missing, with the floating shadow instead of t3code's deeper one.
- */
 @utility dialog-glass {
   background: color-mix(in srgb, var(--background) var(--glass-opacity), transparent);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
@@ -607,10 +399,7 @@
   }
 }
 
-/*
- * Where backdrop-filter is missing, the glass falls back to the solid popover. Unlayered, so it
- * wins over the glass mix and every background utility on the surface (all in the utilities layer).
- */
+/* Unlayered so this fallback beats the utilities layer. */
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .dialog-glass {
     background: var(--popover);
@@ -624,13 +413,12 @@
   background: color-mix(in srgb, var(--background) 60%, transparent);
   backdrop-filter: blur(4px);
 
-  /* It fades in and out; each modal sets the transition's duration and easing. */
   &[data-starting-style],
   &[data-ending-style] {
     opacity: 0;
   }
 
-  /* iOS Safari (the one engine with -webkit-touch-callout): absolute in its portal, as coss ui. */
+  /* iOS Safari only (-webkit-touch-callout). */
   @supports (-webkit-touch-callout: none) {
     position: absolute;
   }
@@ -640,12 +428,6 @@
   }
 }
 
-/*
- * Scrollbars: none, anywhere. Every page, panel, list, table, code block and field still scrolls
- * by wheel, touch, trackpad and keys, and the scroll fades (ScrollArea scrollFade, the menu and
- * select lists) show where more content sits. One rule for every browser: Firefox reads
- * scrollbar-width, Chromium and Safari the ::-webkit-scrollbar pseudo-element.
- */
 @layer base {
   * {
     scrollbar-width: none;
@@ -657,14 +439,7 @@
   }
 }
 
-/*
- * A vertical scroller that fades its content out at an edge it can still scroll past: 20 px at
- * the top once it has scrolled down, 20 px at the bottom until it reaches the end (the menu and
- * select lists). The fades follow the scroll position through a scroll-driven animation of two
- * registered lengths, so a list that does not scroll shows no fade. The mask sits behind
- * @supports: without scroll timelines the animation would run once as a plain 0 s animation and
- * hold its last frame, a fade at the start edge that never goes, so such a browser gets none.
- */
+/* Without scroll timelines the animation would freeze a permanent fade, hence @supports. */
 @property --scroll-fade-top {
   syntax: "<length>";
   inherits: false;
@@ -705,11 +480,6 @@
   }
 }
 
-/*
- * The sideways twin of scroll-fade-y (tab strips, chip rows): 24 px at the leading edge once it
- * has scrolled, 24 px at the trailing edge until it reaches the end. Right-to-left text flips it.
- * Behind the same @supports guard: a browser without scroll timelines shows the strip unmasked.
- */
 @property --scroll-fade-start {
   syntax: "<length>";
   inherits: false;
@@ -756,11 +526,6 @@
   }
 }
 
-/*
- * A popup row's one-line label (components/ui/marquee-text.tsx): an ellipsis when it is wider than
- * the row, and while the row is highlighted it slides left by --marquee-distance to show the rest,
- * pausing at each end, then back. Reduced motion wraps the label instead of moving it.
- */
 @keyframes marquee-text {
   0%,
   15% {
@@ -795,14 +560,6 @@
   }
 }
 
-/*
- * The ⌘K command menu (components/ui/command.tsx), a Raycast-style palette: 40 px slots (a row,
- * or a group title with its gap) under a 60 px search row, and a floating foot that the list
- * scrolls behind. It hangs 8 px under the header trigger, centred on it (--command-x and
- * --command-y, set when it opens), and kept 16 px inside the window; without them it sits
- * centred 12vh down. Phones float it 90vw wide and centred both ways at one fixed height.
- * Shorter windows drop whole slots, so the last row in view ends 8 px over the foot.
- */
 @utility command-palette {
   --command-w: min(640px, calc(100vw - 32px));
   --command-top: var(--command-y, 12vh);
@@ -817,10 +574,6 @@
   max-height: min(470px, calc(100dvh - var(--command-top) - 16px));
   max-height: min(470px, calc(70px + round(down, 100dvh - var(--command-top) - 86px, 40px)));
 
-  /*
-   * Phones: one fixed height, centred like every other modal (equal gaps above and below), so
-   * the panel neither sits high nor jumps while the results filter: up to 470 px, or 90dvh.
-   */
   @media (width < 40rem) {
     --command-w: calc(100vw - var(--modal-gap-x) * 2);
     --command-h: min(470px, calc(100dvh - var(--modal-gap-y) * 2));
@@ -831,7 +584,6 @@
   }
 }
 
-/* Rows fade behind the foot; the right inset, where the scrollbar runs, fades out above it. */
 @utility command-list-fade {
   mask-image:
     linear-gradient(
@@ -849,15 +601,6 @@
   mask-repeat: no-repeat;
 }
 
-/*
- * Film grain over a solid fill (the filled buttons, solid pills and the sign-in button, all at
- * --grain-overlay-opacity 0.1): the showcase's mid-grey fractal noise
- * (auth-showcase.tsx GRAIN; filtered in sRGB, so it averages 50% grey and the overlay blend
- * neither lightens nor darkens the fill) on a ::before layer. The host must be positioned.
- * `isolate` keeps the blend inside the host, and z-index -1 paints the grain over the host's
- * background but under its content, so the label keeps its contrast. Set
- * --grain-overlay-opacity on the host to tune the strength.
- */
 :root {
   --grain-overlay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -878,19 +621,7 @@
   }
 }
 
-/*
- * The keyboard focus cue. The UI is flat: bordered fields (input, select, textarea…) show focus
- * by their border colour alone, with no halo. Controls without a visible border (ghost and icon
- * buttons, links, tabs, rows, checkboxes) get a 2 px outline in the ring colour instead.
- * :focus-visible does not match a mouse click on a button, so pointer users never see it.
- * The rule sets outline-style itself: Tailwind's outline-none/outline-hidden zero
- * --tw-outline-style, which would leave `focus-visible:outline-1` invisible.
- * `focus-outline` sits 2 px off the edge; `focus-outline-inset` is the same 2 px ring on the inner
- * edge, for rows, cells, panels and scrolling boxes that would clip an outer outline.
- * `focus-outline-inner` is the full 2 px ring drawn just inside the edge, for items packed in a
- * track (segmented items, tabs), so it matches the 2 px ring of the controls beside them
- * without touching a neighbour or the track's own border.
- */
+/* Set outline-style explicitly: Tailwind's outline-none zeroes --tw-outline-style. */
 @utility focus-outline {
   &:focus-visible {
     outline: 2px solid var(--color-ring);
@@ -912,14 +643,6 @@
   }
 }
 
-/*
- * Pill disc icons (components/ui/badge.tsx): a circled Hugeicons icon (CircleCheck, CircleX,
- * Clock01…) becomes a filled circle in the tone colour with its glyph knocked out, a little
- * heavier so it holds up at 12-14 px. The colours come from the pill's --badge-dot/--badge-glyph.
- * The circle is the icon's first element (a <circle> or a closed <path>). Hugeicons set the
- * stroke width on every element, so these rules style the elements, not the <svg>. Notices
- * draw their icons as plain outlines in the tone.
- */
 [data-badge-icon="disc"] > * {
   stroke-width: 2.5;
 }
@@ -931,12 +654,6 @@
   stroke: var(--badge-glyph);
 }
 
-/*
- * Sticker colours: the pastel API stickers of the sign-in showcase (features/auth/auth-showcase.tsx),
- * reused as the solid supporting buttons (components/ui/button.tsx lime, periwinkle, peach). Each
- * label is at least 5.4:1 on its pastel. The pastels stay the same in the dark theme, where they
- * stand out on the dark page like the stickers on the purple panel.
- */
 :root {
   --sticker-claude: #ffe9de;
   --sticker-claude-fg: #a3401c;
@@ -946,21 +663,6 @@
   --sticker-codex-fg: #3941d0;
 }
 
-/*
- * Status pill colours (components/ui/badge.tsx soft pills), after a reference status set: a very
- * light tint of the hue (no border, no shadow), a disc in the hue itself, and the label in a
- * darker step of the same hue. The reference's own label colours miss AA (its orange on cream is
- * about 2.3:1), so each label is the lightest step of its hue that keeps at least 4.6:1 on the
- * tint, measured over a selected table row (the darkest surface a pill sits on):
- *   neutral #3a3a3a 9.5:1, warning #ab5000 4.6:1, success #27793c 4.6:1, error #c92518 4.6:1,
- *   primary #7a0ecd 6.1:1.
- * The tints are see-through, so a pill keeps its look on cards, the page and tinted rows. These
- * are the source of the status ramps (--success-foreground, --error-surface… at the top), so a
- * pill, a notice and a delta of one tone share one colour.
- * Dark theme: the tint is the hue at low alpha over near-black, the disc and label lighter
- * steps of it, and the glyph is knocked out to black (white on a light disc was under 2:1).
- * Labels there: neutral 8.9:1, warning 7.4:1, success 7.1:1, error 5.9:1, primary 6.2:1.
- */
 :root {
   --pill-glyph: var(--color-white);
   --pill-neutral: #a8a8a8;
@@ -972,7 +674,6 @@
   --pill-success: #3dbe5f;
   --pill-success-fg: #27793c;
   --pill-success-bg: color-mix(in srgb, var(--pill-success) 10%, transparent);
-  /* The same pill laid on the card colour: opaque, so it reads alike on any grey behind it. */
   --pill-success-bg-solid: color-mix(in srgb, var(--pill-success) 10%, var(--card));
   --pill-warning: #ff9f4a;
   --pill-warning-fg: #ab5000;
@@ -991,7 +692,6 @@
   --pill-success: #4cc96d;
   --pill-success-fg: #6fd68b;
   --pill-success-bg: color-mix(in srgb, var(--pill-success) 16%, transparent);
-  /* The dark pill already clears 4.5:1 on every surface, so it stays see-through. */
   --pill-success-bg-solid: var(--pill-success-bg);
   --pill-warning: #ffa95e;
   --pill-warning-fg: #ffb87a;
@@ -1001,13 +701,6 @@
   --pill-error-bg: color-mix(in srgb, var(--pill-error) 18%, transparent);
 }
 
-/*
- * Notice colours (components/ui/alert.tsx), after Vercel's Geist Note in its filled form: a light
- * fill of the tone with a hairline a step deeper, the text and icon in a dark step of the tone,
- * and the action an outline in the text's colour (Button variant "tone"). Every label is at
- * least 4.6:1 on its fill in both themes, the action's label included. The fills are opaque.
- * The dark theme lifts the fills and text a step, so a notice reads on the near-black card.
- */
 :root {
   --notice-neutral-fg: rgb(0 0 0 / 70%);
   --notice-neutral-bg: rgb(0 0 0 / 6%);
@@ -1047,7 +740,6 @@
   --font-sans:
     "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  /* Headings use the body face (the sign-in h1 and showcase lines ask for font-heading). */
   --font-heading: var(--font-sans);
 
   --color-background: var(--background);
@@ -1060,13 +752,11 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
   --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-placeholder: var(--placeholder);
   --color-icon-muted: var(--icon-muted);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
   --color-border-subtle: var(--border-subtle);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
@@ -1107,10 +797,8 @@
   --color-field-hover: var(--field-hover);
   --color-field-focus: var(--field-focus);
   --color-field-border: var(--field-border);
-  --color-field-border-strong: var(--field-border-strong);
   --color-field-border-focus: var(--field-border-focus);
   --color-surface-inset: var(--surface-inset);
-  /* The inverted pill (chart date tickers): dark on light, light on dark. */
   --color-inverse: var(--inverse);
   --color-inverse-foreground: var(--inverse-foreground);
   --color-card-hover: var(--card-hover);
@@ -1119,18 +807,14 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  /* lg one hairline in: the inner edge of a 1 px border round an lg shape (a ::before inside it). */
   --radius-lg-inner: calc(var(--radius) - 1px);
   --radius-xl: calc(var(--radius) + 4px);
-  /* xl one hairline in: the inner edge of a card's 1 px border, for a child that fills a corner. */
   --radius-xl-inner: calc(var(--radius) + 3px);
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
 
-  /* t3code's skeleton: one stepped opacity breath per bar. */
   --animate-skeleton: skeleton 2.4s infinite;
 
-  /* Sign-in showcase: the paper plane rocks about its tip, so it stays on its trail. */
   --animate-plane-float: plane-float 5s ease-in-out infinite alternate;
 
   @keyframes plane-float {
@@ -1159,13 +843,6 @@
   }
 }
 
-/*
- * Bklit UI chart variables (merged by the shadcn CLI from @bklit/chart-context). chart-1 is Kiro
- * purple and chart-2..5 plus chart-other the categorical series (see the :root block below),
- * with red as the only alert series. Labels, grid and comparison lines use the app's own greys and hairline.
- * chart-scale-01..05 is the volume ramp for heatmap cells and idle bars: 01 is empty, 02..05 run
- * from a faint to the full purple.
- */
 @theme inline {
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -1173,7 +850,6 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-chart-other: var(--chart-other);
-  --color-chart-positive: var(--chart-positive);
   --color-chart-negative: var(--chart-negative);
   --color-chart-background: var(--chart-background);
   --color-chart-foreground: var(--chart-foreground);
@@ -1191,13 +867,7 @@
   --color-chart-marker-foreground: var(--chart-marker-foreground);
   --color-chart-label: var(--chart-label);
   --color-chart-comparison: var(--chart-comparison);
-  --color-chart-scale-mix: var(--chart-scale-mix);
   --color-chart-scale-01: var(--chart-scale-01);
-  --color-chart-scale-02: var(--chart-scale-02);
-  --color-chart-scale-03: var(--chart-scale-03);
-  --color-chart-scale-04: var(--chart-scale-04);
-  --color-chart-scale-05: var(--chart-scale-05);
-  --color-chart-scale-pattern-color: var(--chart-scale-pattern-color);
   --color-chart-indicator-color: var(--chart-indicator-color);
   --color-chart-indicator-secondary-color: var(--chart-indicator-secondary-color);
   --color-chart-marker-badge-background: var(--chart-marker-badge-background);
@@ -1208,23 +878,12 @@
 
 :root {
   --chart-1: var(--primary);
-  /*
-   * The categorical series (model-mix donut, traffic-by-account bars): cool hues around the brand
-   * purple, no grey and no red (a share is not bad news). chart-1 is the brand purple, chart-2
-   * orchid, chart-3 blue, chart-4 teal and chart-5 indigo, all at one calm lightness (OKLCH L
-   * 0.5-0.64, C 0.12-0.18) so no slice shouts. The order is the colour-blind safety: every pair
-   * of neighbours (stacked segments, donut slices) stays apart under protan and deutan vision
-   * (OKLab delta E >= 12.4) and to the normal eye (>= 17), and each clears 3:1 on the white card.
-   * chart-other, for the rest, is a soft tint of the brand purple.
-   */
   --chart-2: #cd509f;
   --chart-3: #1289e7;
   --chart-4: #01a38f;
   --chart-5: #504fc6;
   --chart-other: color-mix(in oklab, var(--primary) 32%, var(--card));
-  --chart-positive: var(--success);
   --chart-negative: var(--destructive);
-  /* The card the charts sit on, so dot outlines and ring gaps cut cleanly into it. */
   --chart-background: var(--card);
   --chart-foreground: var(--foreground);
   --chart-foreground-muted: var(--muted-foreground);
@@ -1232,7 +891,6 @@
   --chart-line-secondary: var(--chart-2);
   --chart-crosshair: color-mix(in oklab, var(--foreground) 30%, transparent);
   --chart-grid: var(--border);
-  /* The previous-window line, drawn dashed. */
   --chart-comparison: var(--muted-foreground);
   --chart-brush-border: var(--chart-grid);
   --chart-tooltip-background: var(--popup);
@@ -1242,13 +900,7 @@
   --chart-marker-border: oklch(0.85 0.01 260);
   --chart-marker-foreground: oklch(0.3 0.01 260);
   --chart-label: var(--muted-foreground);
-  --chart-scale-mix: oklch(1 0 0);
   --chart-scale-01: oklch(0.922 0 0);
-  --chart-scale-02: color-mix(in oklab, var(--chart-1) 35%, var(--chart-scale-mix));
-  --chart-scale-03: color-mix(in oklab, var(--chart-1) 55%, var(--chart-scale-mix));
-  --chart-scale-04: color-mix(in oklab, var(--chart-1) 78%, var(--chart-scale-mix));
-  --chart-scale-05: var(--chart-1);
-  --chart-scale-pattern-color: oklch(1 0 0);
   --chart-indicator-color: oklch(0.21 0.006 285);
   --chart-indicator-secondary-color: oklch(0.913 0 0);
   --chart-marker-badge-background: oklch(0 0 0);
@@ -1258,23 +910,16 @@
 }
 
 .dark {
-  /*
-   * The series' lighter steps of the same hues, so they read on the near-black card (OKLCH L
-   * 0.54-0.66; neighbours stay >= 8.8 apart colour-blind and >= 15.6 to the normal eye).
-   */
   --chart-2: #d562af;
   --chart-3: #3690e3;
   --chart-4: #1ba995;
   --chart-5: #5b5ece;
   --chart-other: color-mix(in oklab, var(--primary) 38%, var(--card));
-  /* Ring spokes and loading strokes: a mid grey that still reads on the dark card. */
   --chart-foreground: color-mix(in oklab, var(--foreground) 45%, transparent);
   --chart-marker-background: oklch(0.25 0.01 260);
   --chart-marker-border: oklch(0.4 0.01 260);
   --chart-marker-foreground: oklch(0.9 0 0);
-  --chart-scale-mix: oklch(0.25 0 0);
   --chart-scale-01: oklch(0.3 0 0);
-  --chart-scale-pattern-color: oklch(0.145 0 0);
   --chart-indicator-color: oklch(1 0 0);
   --chart-indicator-secondary-color: oklch(0.145 0 0);
   --chart-marker-badge-background: oklch(1 0 0);
@@ -1283,7 +928,6 @@
   --chart-segment-line: oklch(1 0 0 / 0.25);
 }
 
-/* The inverted pill (chart date tickers): dark on the light theme, light on the dark page. */
 :root {
   --inverse: var(--color-zinc-900);
   --inverse-foreground: var(--color-zinc-50);
@@ -1298,20 +942,10 @@
   * {
     @apply border-border outline-ring;
   }
-  /*
-   * Every icon is a Hugeicons <HugeiconsIcon> (its <svg> carries a `color` attribute), drawn at
-   * one 2 px stroke app-wide; the set ships at 1.5. Hugeicons write the width on each element,
-   * so this styles the elements. An icon given its own strokeWidth (which <HugeiconsIcon> also
-   * writes on the <svg>) keeps it, and later rules such as the pill discs still win.
-   */
+  /* Hugeicons set stroke-width on each child element, so style the children, not the svg. */
   :where(svg[color]:not([stroke-width])) > :where([stroke-width]) {
     stroke-width: 2;
   }
-  /*
-   * Selected text in Kiro purple instead of the browser's blue, and the text turns white on it,
-   * as on a filled button: solid purple in light (4.7:1 for white text), a step deeper in dark
-   * (the purple at 80 % over the dark page), so a selection reads as one highlighted strip.
-   */
   ::selection {
     background-color: var(--primary);
     color: var(--primary-foreground);
@@ -1323,11 +957,6 @@
   body {
     background-color: var(--app-chrome-background);
   }
-  /*
-   * Touch screens: no grey flash over a tapped control (every control draws its own pressed
-   * state), and no double-tap zoom on controls, so a tap answers at once instead of after the
-   * browser's wait for a second tap. Pinch zoom still works everywhere.
-   */
   html {
     -webkit-tap-highlight-color: transparent;
   }
@@ -1352,25 +981,12 @@
   body {
     @apply text-foreground font-sans antialiased surface-grain;
   }
-  /*
-   * Japanese has no spaces between words, so lines break between any two characters and split
-   * words ("パス" | "ワード"). auto-phrase breaks between phrases instead (Chrome 119+); other
-   * browsers ignore it and break as before.
-   */
   :root:lang(ja) {
     word-break: auto-phrase;
   }
 }
 
-/*
- * Reduced motion: every animation and transition finishes at once, and an endless one (spinner,
- * skeleton, ping, twinkle) runs a single pass instead of looping every 0.01 ms, so it rests on
- * its own style. This is the only reduced-motion rule for CSS motion: components add no
- * motion-reduce or motion-safe classes. Unlayered, so it wins over every Tailwind layer; the
- * :root prefix brings it level with the single-class unlayered rules above (e.g.
- * .sidebar-stage-twinkle), and being last it wins those ties. Components keep their transitions
- * in classes, not inline styles, so this reaches them.
- */
+/* Must stay unlayered and last in the file to beat the other animation rules. */
 @media (prefers-reduced-motion: reduce) {
   :root,
   :root *,
@@ -1382,11 +998,7 @@
   }
 }
 
-/*
- * More contrast (the OS setting, prefers-contrast: more): secondary text and the hairlines move
- * toward the text colour; the palette keeps its hues. Both themes are set, the dark one last,
- * since the light values here would otherwise reach the dark root too.
- */
+/* Dark must come last, or the light values would also apply to the dark root. */
 @media (prefers-contrast: more) {
   :root {
     --muted-foreground: oklch(0.4 0.016 286);
@@ -1402,12 +1014,6 @@
   }
 }
 
-/*
- * Forced colours (Windows contrast themes) repaint every fill with the system colours, which
- * erases the charts, bars, meters and dots, a switch's state and the picked tab, segment or
- * section. Data keeps its own colours (an empty round span is a dot or a bar segment); state
- * takes the system highlight.
- */
 @media (forced-colors: active) {
   svg,
   .rounded-full:empty,

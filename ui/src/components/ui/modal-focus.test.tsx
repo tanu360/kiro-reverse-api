@@ -27,7 +27,6 @@ const cases = [
         </DialogPopup>
       </Dialog>
     ),
-    // DialogPopup renders its Close button after the content.
     last: "Close",
   },
   {
@@ -74,7 +73,6 @@ describe("modal popups keep keyboard focus inside", () => {
       await user.tab({ shift: true });
       expect(document.activeElement).toBe(lastControl);
 
-      // Holding Tab down cycles inside the popup and never reaches the page behind it.
       for (let i = 0; i < 6; i += 1) {
         await user.tab();
         expect(dialog.contains(document.activeElement)).toBe(true);

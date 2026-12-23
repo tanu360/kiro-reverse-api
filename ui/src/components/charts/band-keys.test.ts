@@ -8,11 +8,10 @@ describe("bandKeys", () => {
   });
 
   it("gives a repeated label its own band, so no two bars overlap", () => {
-    // The fall-back night: 01:00 comes round twice.
     const labels = ["00:00", "01:00", "01:00", "02:00"];
     const keys = bandKeys(labels);
     expect(new Set(keys).size).toBe(labels.length);
-    const scale = scaleBand<string>().domain(keys).range([0, 400]);
+    const scale = scaleBand().domain(keys).range([0, 400]);
     const xs = keys.map((key) => scale(key));
     expect(new Set(xs).size).toBe(labels.length);
     expect(xs).toEqual([...xs].sort((a, b) => (a ?? 0) - (b ?? 0)));

@@ -133,7 +133,6 @@ describe("editor", () => {
     model.proxy = { ...model.proxy, host: "127.0.0.1:19403", port: "1080" };
     expect(editorErrors(model).host).toBe("port");
     expect(hasErrors(editorErrors(model))).toBe(true);
-    // Two ports typed after the host are a port too, as the server reads them.
     model.proxy = { ...model.proxy, host: "1.2.3.4:8080:9" };
     expect(editorErrors(model).host).toBe("port");
     model.proxy = { ...model.proxy, host: "::1" };

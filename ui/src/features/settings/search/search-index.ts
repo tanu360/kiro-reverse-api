@@ -1,11 +1,5 @@
 import type { SectionId } from "../sections/sections";
 
-/**
- * The rows of each card the settings search finds, beside the card's own title (sections.ts): the
- * locale keys of the row titles in card order, exactly as the card renders them (keys of the
- * settings namespace, or `ns:key`). A card built of user data (mappings, headers) lists none. A
- * card that gains or renames a row updates its entry here; search.test.ts checks every key.
- */
 export const SECTION_SEARCH: Record<SectionId, readonly string[]> = {
   "settings-usage": ["allowOverUsage", "usageRefresh.title"],
   "settings-stream-integrity": ["lenientStreamIntegrity", "stopRepetition"],

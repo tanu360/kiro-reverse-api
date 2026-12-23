@@ -1,14 +1,5 @@
 import type { CSSProperties, JSX } from "react";
 
-/**
- * The sky behind the sidebar's top row: dots and four-point stars on the sidebar's own colour,
- * some of them twinkling, fading out towards the first row (see `.sidebar-stage-backdrop` in
- * index.css). No fill of its own, so it reads as the sidebar in either theme.
- *
- * The SVG is 8192 units wide and sliced from the top left, so the 96-unit height fills the 80 px
- * strip and the sidebar shows as much of the left as fits (about 330 units open, 57 collapsed).
- * The 288-unit tile is drawn twice. Decorative only.
- */
 export function SidebarStage(): JSX.Element {
   return (
     <div
@@ -58,9 +49,11 @@ export function SidebarStage(): JSX.Element {
 
 const TILE = 288;
 
-type Twinkle = { duration: number; delay: number };
+interface Twinkle {
+  duration: number;
+  delay: number;
+}
 
-/** Dots across the tile, fewer and fainter lower down; about half of them twinkle. */
 const DOTS: { cx: number; cy: number; r: number; opacity: number; twinkle?: Twinkle }[] = [
   { cx: 10, cy: 12, r: 1.19, opacity: 0.8, twinkle: { duration: 3.2, delay: 0 } },
   { cx: 31, cy: 27, r: 0.85, opacity: 0.5 },
@@ -81,17 +74,13 @@ const DOTS: { cx: number; cy: number; r: number; opacity: number; twinkle?: Twin
   { cx: 282, cy: 36, r: 0.85, opacity: 0.4, twinkle: { duration: 4.8, delay: 2.5 } },
 ];
 
-/** Four-point stars, all twinkling, out of step with each other. */
 const SPARKLES: { x: number; y: number; s: number; twinkle: Twinkle }[] = [
   { x: 64, y: 30, s: 3.2, twinkle: { duration: 3.8, delay: 0.6 } },
   { x: 152, y: 40, s: 2.8, twinkle: { duration: 4.4, delay: 2.1 } },
   { x: 214, y: 13, s: 3.6, twinkle: { duration: 3.4, delay: 1.2 } },
 ];
 
-/**
- * Each star's timing as custom properties, read by .sidebar-stage-twinkle (index.css). Inline
- * animation-* styles would beat the reduced-motion rule there and keep the stars twinkling.
- */
+// Custom properties: inline animation styles would beat the reduced-motion CSS rule.
 function twinkle({ duration, delay }: Twinkle): CSSProperties {
   return { "--twinkle-delay": `${delay}s`, "--twinkle-duration": `${duration}s` } as CSSProperties;
 }

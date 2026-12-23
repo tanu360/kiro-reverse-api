@@ -11,8 +11,6 @@ interface PlusSignIconHandle {
 
 type PlusSignIconProps = AnimatedIconProps;
 
-// a mark stamping into place: the combined glyph hands off to two
-// hand-drawn strokes that each overshoot long, pinch short, and settle
 const plusBaseVariants: Variants = {
   normal: { visibility: "visible", transition: { duration: 0.2, delay: 0.05 } },
   animate: { visibility: "hidden", transition: { duration: 0.08 } },

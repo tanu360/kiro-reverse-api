@@ -6,7 +6,6 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
 import { usePrivacy } from "@/lib/privacy";
 
-/** The header's privacy switch: a quiet icon button whose on state is the pressed fill. */
 export function PrivacyToggle(): JSX.Element {
   const { t } = useT();
   const { enabled, toggle } = usePrivacy();

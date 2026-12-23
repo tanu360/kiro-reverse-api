@@ -62,8 +62,6 @@ describe("serverPhase", () => {
     );
   });
 
-  // updater.Start downloads a newer version over one that is ready; a restart would run the
-  // older one.
   it("offers the newest release again while an older one waits in place", () => {
     expect(serverPhase({ state: "ready", supported: true, version: "3.5.0" }, "3.6.0")).toBe(
       "idle",

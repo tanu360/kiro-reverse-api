@@ -9,10 +9,6 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 
-/**
- * The two sizes of an empty or error state. `compact` is for a state inside a card: a 36 px
- * icon tile with 12 px under it, and tighter padding. ErrorState uses the same sizes.
- */
 export const EMPTY_SIZING = {
   default: { root: undefined, media: undefined },
   compact: { root: "gap-3 px-4 py-6 md:py-8", media: "mb-3" },
@@ -30,7 +26,6 @@ export function EmptyState({
   title: string;
   description?: ReactNode;
   action?: ReactNode;
-  /** The state sits inside a card: compact unless `variant` says otherwise. */
   inCard?: boolean;
   variant?: "default" | "compact";
 }): JSX.Element {

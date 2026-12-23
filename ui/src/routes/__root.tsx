@@ -35,10 +35,6 @@ function RootComponent(): JSX.Element {
   return <Outlet />;
 }
 
-/**
- * One subscription for the app: an expired session and a backup restore go to sign-in, which
- * says why; a sign-out goes there silently; a password change keeps the user where they are.
- */
 function useSessionRedirects(): void {
   const router = useRouter();
 
@@ -55,7 +51,6 @@ function useSessionRedirects(): void {
           });
           return;
         }
-        // The backups page marks a restore's reason itself: it knows which password applies.
         if (reason === "signout" || reason === "restored") {
           void router.navigate({ to: "/login" });
         }
@@ -64,11 +59,7 @@ function useSessionRedirects(): void {
   );
 }
 
-/**
- * A route that failed to load or render. A server answer shows its own message (and status
- * code); anything else keeps to the generic line, so no stack text reaches the page. "Go to
- * Overview" is left out when Overview is the page that failed.
- */
+// Only server messages are shown, so no stack text reaches the page.
 function RootError({ error }: ErrorComponentProps): JSX.Element {
   const router = useRouter();
   const { t } = useT();

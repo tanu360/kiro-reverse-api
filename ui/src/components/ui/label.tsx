@@ -5,12 +5,6 @@ import { useRender } from "@base-ui/react/use-render";
 import type React from "react";
 import { cn } from "@/lib/utils";
 
-/**
- * A form label: 14 / 20 px medium at every width, the same as FieldLabel and SelectLabel.
- * `option`: the caption of a checkbox, radio or switch it wraps (the sign-in "Remember me"),
- * regular weight in muted text, with a 40 px row to tap (44 px on a coarse pointer). In a card
- * header's actions the row centres on the title line (card.tsx).
- */
 export function Label({
   className,
   render,

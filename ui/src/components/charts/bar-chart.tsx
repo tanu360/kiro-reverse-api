@@ -48,52 +48,29 @@ import {
 } from "./y-axis-scales";
 import { collectBarValueExtents, resolveBarValueDomain } from "./y-domain-utils";
 
-/** Skeleton bars to show when `status="loading"` and `data` is empty. */
 const FALLBACK_LOADING_BARS = 12;
 
 type BarOrientation = "vertical" | "horizontal";
 
 interface BarChartProps {
-  /** Data array - each item should have an x-axis key and numeric values */
   data: Record<string, unknown>[];
-  /** Key in data for the categorical axis. Default: "name" */
   xDataKey?: string;
-  /** Chart margins */
   margin?: Partial<Margin>;
-  /** Animation duration in milliseconds. Default: 1100 */
   animationDuration?: number;
-  /** CSS easing for bar grow transitions. */
   animationEasing?: string;
-  /** Motion enter transition (spring or cubic-bezier tween). */
   enterTransition?: Transition;
-  /** Signature of motion URL state — triggers enter replay when it changes. */
   revealSignature?: string;
-  /** Aspect ratio as "width / height". Default: "2 / 1" */
   aspectRatio?: string;
-  /** Additional class name for the container */
   className?: string;
-  /** Gap between bar groups as a fraction of band width (0-1). Default: 0.2 */
   barGap?: number;
-  /** Fixed bar width in pixels. If not set, bars auto-size to fill the band. */
   barWidth?: number;
-  /** Bar chart orientation. Default: "vertical" */
   orientation?: BarOrientation;
-  /** Whether to stack bars instead of grouping them. Default: false */
   stacked?: boolean;
-  /** Gap between stacked bar segments in pixels. Default: 0 */
   stackGap?: number;
-  /** When set, tooltip Y positions snap to the top square center (shape variant). */
   squareSnap?: { squareGap: number; groupGap?: number; fit?: boolean };
-  /** Child components (Bar, Grid, ChartTooltip, etc.). Optional — omit for a
-   * pure `status="loading"` skeleton. */
   children?: ReactNode;
-  /** Reports reveal lifecycle for OG screenshots and loading orchestration. */
   onPhaseChange?: (phase: ChartPhase) => void;
-  /** Fetch / display status. When `"loading"`, a shimmer skeleton replaces the
-   * bars (no chart data required). Default: `"ready"`. */
   status?: ChartStatus;
-  /** Fill color for the loading skeleton. Defaults to the first `<Bar>`'s
-   * `stroke`, falling back to `var(--foreground)`. */
   loadingFill?: string;
 }
 
@@ -106,7 +83,6 @@ function isSeriesOverlayComponent(child: ReactElement): boolean {
   return componentName === "TrendLine";
 }
 
-// Extract bar configs from children synchronously
 function extractBarConfigs(children: ReactNode): LineConfig[] {
   const configs: LineConfig[] = [];
 
@@ -116,15 +92,12 @@ function extractBarConfigs(children: ReactNode): LineConfig[] {
       name?: string;
       __isBarDepthLayer?: boolean;
     };
-    // Bar-depth surface layers (BarDepthBack/Front, BarPulse) carry a
-    // `dataKey` to pair with a Bar but are not series themselves — skip them
-    // so they don't inflate the series count and shrink the real bars.
+    // Bar-depth layers carry a dataKey but are not series: counting them shrinks the bars.
     if (childType.__isBarDepthLayer) {
       return;
     }
     const componentName =
       typeof child.type === "function" ? childType.displayName || childType.name || "" : "";
-    // Trend overlays fit an existing series — not a bar series themselves.
     if (componentName === "TrendLine") {
       return;
     }
@@ -136,8 +109,6 @@ function extractBarConfigs(children: ReactNode): LineConfig[] {
       (props && typeof props.dataKey === "string" && props.dataKey.length > 0);
 
     if (isBarComponent && props?.dataKey) {
-      // Use stroke for tooltip dot color if provided, otherwise fall back to fill
-      // This allows gradient/pattern fills to have a solid dot color
       const dotColor = props.stroke || props.fill || "var(--chart-line-primary)";
       configs.push({
         dataKey: props.dataKey,
@@ -206,22 +177,18 @@ const ChartCore = memo(function ChartCore({
 }: ChartInnerProps) {
   const { tooltipData, setTooltipData, scheduleTooltip, clearTooltip, resetTooltipDedupe } =
     useScheduledTooltip<TooltipData>();
-  // A zero-duration reveal is loaded from the first render, so static charts
-  // don't re-render (cursor / interaction wiring) after their first paint.
   const [isLoaded, setIsLoaded] = useState(() => animationDuration <= 0 && status !== "loading");
   const [revealEpoch, setRevealEpoch] = useState(1);
   const hoveredBarIndex = tooltipData?.index ?? null;
 
   const isHorizontal = orientation === "horizontal";
 
-  // Extract bar configs synchronously from children
   const lines = useMemo(() => extractBarConfigs(children), [children]);
   const effectiveLoadingFill = loadingFill ?? lines[0]?.stroke ?? "var(--foreground)";
 
   const innerWidth = width - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
 
-  // Category accessor function - returns string for categorical scale
   const categoryAccessor = useCallback(
     (d: Record<string, unknown>): string => {
       const value = d[xDataKey];
@@ -233,7 +200,6 @@ const ChartCore = memo(function ChartCore({
     [xDataKey],
   );
 
-  // For compatibility with ChartContext, provide a Date-based xAccessor
   const xAccessorDate = useCallback(
     (d: Record<string, unknown>): Date => {
       const value = d[xDataKey];
@@ -245,11 +211,8 @@ const ChartCore = memo(function ChartCore({
     [xDataKey],
   );
 
-  // Labels on screen (axis ticks, tooltip title), by index; also feed the ticker animation.
   const dateLabels = useMemo(() => data.map((d) => categoryAccessor(d)), [data, categoryAccessor]);
 
-  //! The band scale keys bars apart: two can share a label (the hour that repeats when clocks go
-  //! back), and keyed on the label the second drew over the first.
   const categoryKeys = useMemo(() => {
     const keys = bandKeys(dateLabels);
     return new Map(data.map((d, index) => [d, keys[index]]));
@@ -259,14 +222,12 @@ const ChartCore = memo(function ChartCore({
     [categoryKeys, categoryAccessor],
   );
 
-  // Category scale (band) - for the categorical axis
   const categoryScale = useMemo(() => {
     const domain = data.map((d) => categoryKey(d));
     const range: [number, number] = isHorizontal ? [0, innerHeight] : [0, innerWidth];
-    return scaleBand<string>().domain(domain).range(range).padding(barGap);
+    return scaleBand().domain(domain).range(range).padding(barGap);
   }, [innerWidth, innerHeight, data, categoryKey, barGap, isHorizontal]);
 
-  // Band width for bars - use prop if provided, otherwise use scale's bandwidth
   const bandWidth = barWidthProp ?? categoryScale.bandwidth();
 
   const valueExtents = useMemo(
@@ -279,8 +240,6 @@ const ChartCore = memo(function ChartCore({
     [data, lines, stacked],
   );
 
-  // Value scale (linear) - for the value axis. Always includes zero so bars
-  // grow from the zero line in either direction.
   const valueScale = useMemo(() => {
     const range = isHorizontal ? [0, innerWidth] : [innerHeight, 0];
     return scaleLinear().domain(resolveBarValueDomain(valueExtents)).nice().range(range);
@@ -301,7 +260,6 @@ const ChartCore = memo(function ChartCore({
 
   const primaryYScale = getPrimaryYScale(yScales, valueScale);
 
-  // Compute stack offsets for stacked bars
   const stackOffsets = useMemo(() => {
     if (!stacked) {
       return undefined;
@@ -326,7 +284,6 @@ const ChartCore = memo(function ChartCore({
     return offsets;
   }, [data, lines, stacked]);
 
-  // Column width for tooltip indicator
   const columnWidth = useMemo(() => {
     if (data.length < 1) {
       return 0;
@@ -334,7 +291,6 @@ const ChartCore = memo(function ChartCore({
     return isHorizontal ? innerHeight / data.length : innerWidth / data.length;
   }, [innerWidth, innerHeight, data.length, isHorizontal]);
 
-  // Create a fake time scale for compatibility with ChartContext
   const fakeTimeScale = useMemo(() => {
     const now = Date.now();
     const start = now - data.length * 24 * 60 * 60 * 1000;
@@ -348,9 +304,6 @@ const ChartCore = memo(function ChartCore({
     return scale;
   }, [categoryScale, innerWidth, data.length]);
 
-  // Animation timing — replay when motion settings / status change. The
-  // reset is adjusted during render ("store previous props in state") instead
-  // of setState in an effect, so a replay costs a single render.
   const [revealKey, setRevealKey] = useState({
     animationDuration,
     revealSignature,
@@ -366,11 +319,8 @@ const ChartCore = memo(function ChartCore({
     setIsLoaded(animationDuration <= 0 && status !== "loading");
   }
 
-  // Each new reveal key (a replay) restarts the reveal timer.
   const staggered = data.length > 1;
   useEffect(() => {
-    // While loading, hold the skeleton (no reveal, no interaction). When
-    // status flips to "ready" this effect re-runs and plays the grow reveal.
     if (revealKey.status === "loading") {
       return;
     }
@@ -386,7 +336,6 @@ const ChartCore = memo(function ChartCore({
     onPhaseChange?.(isLoaded ? "ready" : "revealing");
   }, [isLoaded, onPhaseChange]);
 
-  // Tooltip for the bar at `clampedIndex`, built from the current data and scales.
   const buildTooltipAt = useCallback(
     (clampedIndex: number): TooltipData | null => {
       const d = data[clampedIndex];
@@ -395,20 +344,17 @@ const ChartCore = memo(function ChartCore({
         return null;
       }
 
-      // Calculate positions for each bar
       const yPositions: Record<string, number> = {};
       const xPositions: Record<string, number> = {};
       const barPos = categoryScale(categoryKey(d)) ?? 0;
 
       if (isHorizontal) {
-        // Horizontal bars: dots at end of bar (x = value), centered vertically in band
         const seriesCount = lines.length;
         const groupGap = seriesCount > 1 ? 4 : 0;
         const individualBarHeight =
           seriesCount > 0 ? (bandWidth - groupGap * (seriesCount - 1)) / seriesCount : bandWidth;
 
         if (stacked) {
-          // Stacked horizontal: all bars same y, x at cumulative end
           let cumulative = 0;
           for (const line of lines) {
             const value = d[line.dataKey];
@@ -420,7 +366,6 @@ const ChartCore = memo(function ChartCore({
             }
           }
         } else {
-          // Grouped horizontal: each bar at its own y position
           lines.forEach((line, idx) => {
             const value = d[line.dataKey];
             if (typeof value === "number") {
@@ -432,7 +377,6 @@ const ChartCore = memo(function ChartCore({
           });
         }
       } else if (stacked) {
-        // Vertical stacked bars
         let cumulative = 0;
         let seriesIdx = 0;
         for (const line of lines) {
@@ -446,7 +390,6 @@ const ChartCore = memo(function ChartCore({
           }
         }
       } else {
-        // Vertical grouped bars
         const seriesCount = lines.length;
         const groupGap = seriesCount > 1 ? 4 : 0;
         const individualBarWidth =
@@ -478,11 +421,8 @@ const ChartCore = memo(function ChartCore({
         });
       }
 
-      // Tooltip position: for horizontal, position at max bar end; for vertical, center of band
       let tooltipX: number;
       if (isHorizontal) {
-        // Position tooltip at the right-most bar edge — the value end for
-        // positive bars, the zero line for negative ones.
         const maxX = Math.max(...Object.values(xPositions), valueScale(0) ?? 0);
         tooltipX = maxX;
       } else {
@@ -514,7 +454,6 @@ const ChartCore = memo(function ChartCore({
     ],
   );
 
-  // Mouse move handler
   const handleMouseMove = useCallback(
     (event: React.MouseEvent<SVGElement>) => {
       const point = localPoint(event);
@@ -524,7 +463,6 @@ const ChartCore = memo(function ChartCore({
 
       const pos = isHorizontal ? point.y - margin.top : point.x - margin.left;
 
-      // Find which band the mouse is over
       const bandIndex = Math.floor(pos / columnWidth);
       const clampedIndex = Math.max(0, Math.min(data.length - 1, bandIndex));
       const tooltip = buildTooltipAt(clampedIndex);
@@ -543,9 +481,7 @@ const ChartCore = memo(function ChartCore({
     ],
   );
 
-  // Live data (e.g. a sliding 1h window) replaces the rows under a still
-  // pointer: the dedupe key (index + x) doesn't change, so rebuild the shown
-  // tooltip from the new row at the same index instead of keeping the old one.
+  // Live data swaps rows under a still pointer and the dedupe key is unchanged: rebuild.
   useEffect(() => {
     setTooltipData((prev) => (prev === null ? prev : buildTooltipAt(prev.index)));
     resetTooltipDedupe();
@@ -557,9 +493,6 @@ const ChartCore = memo(function ChartCore({
 
   const canInteract = isLoaded;
 
-  // The plot group is the hover surface. Its listeners sit on the decorative
-  // (aria-hidden) svg root and only track the pointer while it is over the
-  // plot; moving into the margins (or off the svg) leaves it, once.
   const plotRef = useRef<SVGGElement>(null);
   const pointerInPlotRef = useRef(false);
   const handlePlotMouseMove = (event: React.MouseEvent<SVGSVGElement>) => {
@@ -579,12 +512,10 @@ const ChartCore = memo(function ChartCore({
     pointerInPlotRef.current = false;
   };
 
-  // Separate children into defs, pre-overlay, and post-overlay
   const defsChildren: ReactElement[] = [];
   const clipExcludedChildren: ReactElement[] = [];
   const underlayChildren: ReactElement[] = [];
   const preOverlayChildren: ReactElement[] = [];
-  // Trend lines draw above every bar regardless of child order.
   const seriesOverlayChildren: ReactElement[] = [];
   const postOverlayChildren: ReactElement[] = [];
 
@@ -637,7 +568,6 @@ const ChartCore = memo(function ChartCore({
     revealEpoch,
     xAccessor: xAccessorDate,
     dateLabels,
-    // Bar-specific properties
     barScale: categoryScale,
     bandWidth,
     hoveredBarIndex,
@@ -658,7 +588,6 @@ const ChartCore = memo(function ChartCore({
         onMouseMove={canInteract ? handlePlotMouseMove : undefined}
         width={width}
       >
-        {/* Gradient and pattern definitions */}
         {defsChildren.length > 0 && <defs>{defsChildren}</defs>}
 
         <rect fill="transparent" height={height} width={width} x={0} y={0} />
@@ -668,7 +597,6 @@ const ChartCore = memo(function ChartCore({
           style={{ cursor: canInteract ? "crosshair" : "default" }}
           transform={`translate(${margin.left},${margin.top})`}
         >
-          {/* Background rect for mouse event detection */}
           <rect fill="transparent" height={innerHeight} width={innerWidth} x={0} y={0} />
 
           {renderKeyedChartLayers(clipExcludedChildren)}
@@ -687,7 +615,6 @@ const ChartCore = memo(function ChartCore({
             </>
           )}
 
-          {/* Markers rendered last so they're on top for interaction */}
           {renderKeyedChartLayers(postOverlayChildren)}
         </g>
       </svg>

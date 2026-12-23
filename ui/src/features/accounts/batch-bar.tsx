@@ -36,11 +36,6 @@ import type { ReportAccountFailure } from "./account-failure";
 import { describeFailures, isBanned } from "./account-model";
 import { useInvalidateAccounts } from "./use-account-actions";
 
-/**
- * Sticks to the bottom of the viewport (above the home indicator) while the list scrolls under
- * it, so the actions stay in reach after selecting a row far down the page. The page renders it
- * after the list, so it rests below the last row once the list ends.
- */
 const BAR_POSITION =
   "sticky bottom-[calc(env(safe-area-inset-bottom,0px)+(--spacing(3)))] z-20 floating-shadow";
 
@@ -52,10 +47,6 @@ const CONFIRM_KEYS: Record<BatchAction, string> = {
   delete: "batch.confirmDelete",
 };
 
-/**
- * The actions that wait while a batch runs. The app's usual 64 % disabled fade still reads as a
- * live white label on the purple bar, so they fade further; the running one keeps full strength.
- */
 const WAITING = "aria-disabled:not-aria-busy:opacity-40";
 
 const ACTION_ICONS: Record<BatchAction, IconSvgElement> = {
@@ -66,13 +57,11 @@ const ACTION_ICONS: Record<BatchAction, IconSvgElement> = {
   delete: Delete02Icon,
 };
 
-/** Reads every account's name and ban: a selection reaches past the page's own rows. */
 export function useAccountRefs(): () => Promise<AccountRef[]> {
   const queryClient = useQueryClient();
   return () => queryClient.fetchQuery(accountRefsQuery());
 }
 
-/** The names of failed accounts, as the list shows them (masked under privacy). */
 export function useAccountNames(): (accounts: readonly AccountRef[]) => (id: string) => string {
   const displayEmail = useDisplayEmail();
   return (accounts) => (id) => {
@@ -81,7 +70,6 @@ export function useAccountNames(): (accounts: readonly AccountRef[]) => (id: str
   };
 }
 
-/** The ids of a batch answer's failed rows that are still in the list, to select again. */
 export function failedIdsIn(
   results: readonly AccountActionResult[] | undefined,
   accounts: readonly AccountRef[],
@@ -90,14 +78,6 @@ export function failedIdsIn(
   return accounts.filter((account) => failed.has(account.id)).map((account) => account.id);
 }
 
-/**
- * The batch actions over the selection, run for the page (the bar unmounts with the selection).
- * Each confirms first; while it runs the bar's button spins (BatchBar).
- * Batch endpoints answer 200 even when items fail, so `failed` and the per-id `results` are read.
- * A clean run clears the selection and a screen reader hears the result; a partial
- * one keeps only the failed accounts selected and names them at the top of the accounts card,
- * where Try again runs the action on them; a failed request keeps the selection and says why.
- */
 export function useBatchActions({
   selectedIds,
   select,
@@ -105,11 +85,8 @@ export function useBatchActions({
   target,
 }: {
   selectedIds: string[];
-  /** Sets the selection; empty clears it (and the bar goes). */
   select: (ids: string[]) => void;
-  /** Says a failure in the accounts card. */
   report: ReportAccountFailure;
-  /** The action's button on the bar (or what stands in for it), for focus after the notice. */
   target: (action: BatchAction) => HTMLElement | null | undefined;
 }): { running: BatchAction | null; run: (action: BatchAction) => Promise<void> } {
   const { t } = useT("accounts");
@@ -161,8 +138,7 @@ export function useBatchActions({
 
   const run = async (action: BatchAction) => {
     if (running || selectedIds.length === 0) return;
-    // The row switch never turns a banned account on (signing in again lifts a ban), so Enable
-    // leaves the banned ones out too, though the server would clear their ban.
+    // The server would clear a ban on enable, so banned accounts are left out.
     const banned = new Set<string>();
     if (action === "enable") {
       try {
@@ -201,11 +177,6 @@ export function useBatchActions({
   return { running, run };
 }
 
-/**
- * Batch actions over the selection, on the purple inverted toolbar. The page runs them
- * (useBatchActions). While one runs the bar keeps its layout: that action's button spins, the
- * others fade, and the close button steps out of sight (it would do nothing) but keeps its place.
- */
 export function BatchBar({
   selectedIds,
   running,
@@ -215,14 +186,10 @@ export function BatchBar({
   onTags,
 }: {
   selectedIds: string[];
-  /** The action running now, if any. */
   running: BatchAction | null;
-  /** Confirms and runs an action over the selection. */
   onRun: (action: BatchAction) => void;
   onClear: () => void;
-  /** Opens the export dialog with the selection checked. */
   onExport: () => void;
-  /** Opens the dialog that adds or removes a tag on the selection. */
   onTags: () => void;
 }): JSX.Element {
   const { t, lang } = useT("accounts");
@@ -241,15 +208,11 @@ export function BatchBar({
         : running
           ? t("batch.processing")
           : null;
-  // The live count line. While a batch runs its action's button spins and the count stays (the
-  // bar keeps its width); the run is named for screen readers only. A phone shows the bare
-  // number, so every action fits on one row; a screen reader still hears "3 selected".
   const countLabel = (
     <p
       aria-live="polite"
       className={cn(
         "whitespace-nowrap text-sm tabular-nums",
-        // Desktop: the count sits as far from the bar's start as Delete's label from its end.
         isMobile ? "min-w-0 flex-1 px-1 font-semibold" : "ps-2.5 pe-1.5 font-medium",
       )}
     >
@@ -265,7 +228,6 @@ export function BatchBar({
     </p>
   );
 
-  /** One action as a toolbar button; `label` is the visible text, `name` the full name. */
   const actionButton = (action: BatchAction, label: string, name?: string) => (
     <ToolbarButton
       aria-label={name}
@@ -287,10 +249,6 @@ export function BatchBar({
     </ToolbarButton>
   );
 
-  /**
-   * One action as an icon button, named by its tooltip (phones). A batch action spins while it
-   * runs; Tags and Export open their dialogs.
-   */
   const iconButton = (
     name: string,
     icon: IconSvgElement,
@@ -332,7 +290,6 @@ export function BatchBar({
             aria-label={t("batch.clear")}
             className={cn(busy && "invisible")}
             disabled={busy}
-            // Out of the keyboard's way too while it is out of sight.
             focusableWhenDisabled={false}
             onClick={onClear}
             render={<Button size="icon-sm" variant="on-primary" />}
@@ -357,7 +314,6 @@ export function BatchBar({
       variant="inverted"
     >
       {isMobile ? (
-        // Phones: one row, the clear button and the count, then every action as an icon.
         <>
           <ToolbarGroup className="min-w-0 flex-1">
             {clearButton}
@@ -413,7 +369,6 @@ export function BatchBar({
   );
 }
 
-/** A batch answer in words: counts in the title, the failed accounts named in `details`. */
 interface BatchOutcome {
   failed: boolean;
   title: string;
@@ -457,7 +412,6 @@ function batchOutcome(
       details,
     };
   }
-  // `count` counts the accounts saved; unknown ids are in `failed`.
   const { count = 0 } = result as Partial<BatchEnableDisableResponse>;
   return {
     failed,

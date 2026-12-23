@@ -33,8 +33,6 @@ const generatedGeometryVariants: Variants = {
   animate: { visibility: "visible", transition: { duration: 0 } },
 };
 
-// The completed stroke compresses once as it lands, then releases without a
-// trailing bounce.
 const impactVariants: Variants = {
   normal: { transform: "translateY(0px) rotate(0deg) scale(1)" },
   animate: {
@@ -52,8 +50,6 @@ const impactVariants: Variants = {
   },
 };
 
-// Erase and redraw both start at the tail. The offset resets while the path is
-// hidden, so the direction change cannot show a cap or jump.
 const checkVariants: Variants = {
   normal: { pathLength: 1, pathOffset: 0, visibility: "visible" },
   animate: {

@@ -7,12 +7,6 @@ import { useEffect, useRef } from "react";
 import { observeWidth } from "@/hooks/use-element-width";
 import { cn } from "@/lib/utils";
 
-/**
- * Marks a horizontal scroller with what it hides: `data-overflow-start` once it has scrolled
- * away from the start, `data-overflow-end` while there is more past the end. Sticky columns
- * draw their edge from these, so a pinned column shows a divider only while something actually
- * slides under it. Attributes, not state: scrolling never re-renders the table.
- */
 function useOverflowEdges(ref: React.RefObject<HTMLDivElement | null>): void {
   useEffect(() => {
     const scroller = ref.current;
@@ -55,12 +49,6 @@ export function Table({
     children: (
       <table
         className={cn(
-          // Column dividers, so the table reads as a grid of boxes: a 1 px inset line on the left
-          // of every cell but the first, in the row divider's colour (border at 50 %). An inset
-          // shadow, not a border, so it matches the sticky end column's own edge instead of
-          // doubling it. The cell after a row's checkbox gets none: the box belongs to the row.
-          // Figures are tabular, so right-aligned numbers line up on their digits and widths
-          // hold on refetch.
           "w-full caption-bottom in-data-[variant=card]:border-separate in-data-[variant=card]:border-spacing-0 text-sm tabular-nums [&_tr>*:not(:has([role=checkbox]))+*]:shadow-[inset_1px_0_0_color-mix(in_srgb,var(--border)_50%,transparent)]",
           className,
         )}
@@ -117,10 +105,7 @@ export function TableRow({ className, ...props }: React.ComponentProps<"tr">): R
   return (
     <tr
       className={cn(
-        // Hover is the --row-hover tint; a row whose menu is open keeps half the selected tint,
-        // so it is clear which row the menu belongs to. Only a menu trigger counts
-        // ([aria-haspopup=menu]): a hover popover in a cell (the Limit reached hint) also sets
-        // aria-expanded and must not tint the row. Body rows only: the header row stays flat.
+        // Only menu triggers tint the row: hover popovers also set aria-expanded.
         "relative border-border-subtle border-b transition-colors not-in-data-[variant=card]:[tbody>&]:hover:bg-(--row-hover) not-in-data-[variant=card]:[tbody>&]:has-[[aria-haspopup=menu][aria-expanded=true]]:bg-(--row-selected)/50 not-in-data-[variant=card]:data-[state=selected]:bg-(--row-selected) not-in-data-[variant=card]:data-[state=selected]:hover:bg-(--row-selected-hover)",
         className,
       )}

@@ -11,7 +11,6 @@ export const LOCAL_PROVIDERS: readonly LocalProvider[] = [
   "Microsoft",
 ];
 
-/** Social sign-ins have no client file. */
 export function isSocialProvider(provider: LocalProvider): boolean {
   return provider === "Google" || provider === "Github";
 }
@@ -27,18 +26,12 @@ export type LocalCacheErrorKey =
   | "clientMissing"
   | "clientSecretMissing";
 
-/** A validation message: `local.<key>` in the add-account namespace, plus an optional hint. */
 export interface LocalCacheError {
   key: LocalCacheErrorKey;
   params?: { file: string };
   hint?: "microsoftChoiceHint";
 }
 
-/**
- * The textarea a validation message belongs under: kiro-auth-token.json ("token") or
- * {hash}.json ("client"). A client-file problem goes under the token file when the client
- * field is hidden (social providers), since that is the only file on screen.
- */
 export function localCacheErrorField(
   key: LocalCacheErrorKey,
   clientShown: boolean,
@@ -58,7 +51,6 @@ type LocalCacheResult =
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The claims of a JWT, decoded from base64url with the padding restored; {} when unreadable. */
 export function jwtClaims(token: string): Record<string, unknown> {
   try {
     const part = String(token || "").split(".")[1];
@@ -83,7 +75,6 @@ const LOCAL_MICROSOFT_ALIASES = [
   "entraid",
 ];
 
-/** Kiro IDE spells Microsoft sign-ins its own way ("ExternalIdp"), so case and separators fold. */
 function isLocalMicrosoftToken(data: Record<string, unknown>): boolean {
   const fold = (value: unknown) =>
     textField(value)
@@ -96,7 +87,7 @@ function isLocalMicrosoftToken(data: Record<string, unknown>): boolean {
   );
 }
 
-/** The Entra access token is audience-bound to the Kiro app, so it names the client ID. */
+// The Entra access token is audience-bound, so it names the client ID.
 function microsoftClientIdFromToken(accessToken: string): string {
   const claims = jwtClaims(accessToken);
   const aud = textField(Array.isArray(claims.aud) ? claims.aud[0] : claims.aud)
@@ -146,10 +137,6 @@ function parseObject(text: string): Record<string, unknown> | null {
   }
 }
 
-/**
- * Validates the pasted kiro-auth-token.json and {hash}.json and builds one import request.
- * The checks run in the old admin panel's order, so the first problem found is reported.
- */
 export function buildLocalCachePayload(input: {
   provider: LocalProvider;
   tokenJson: string;

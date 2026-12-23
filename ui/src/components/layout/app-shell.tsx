@@ -9,8 +9,7 @@ import { activeNavItem } from "./nav-items";
 import { SiteHeader } from "./site-header";
 import { UpdateCheckProvider } from "./update-check";
 
-// 232 px sidebar: the narrowest that keeps the English footer (version, status, GitHub) on one
-// line; every nav row, the longest tree row "Needs attention" included, fits with room to spare.
+// 232px: narrowest that keeps the English sidebar footer on one line.
 const SIDEBAR_STYLE = { "--sidebar-width": "calc(var(--spacing) * 58)" } as CSSProperties;
 
 const PAGE_FADE_CLASS = "pointer-events-none sticky z-15 h-4 shrink-0 from-background md:h-6";
@@ -30,18 +29,12 @@ export function AppShell({ children }: { children: ReactNode }): JSX.Element {
           {t("shell.skipToContent")}
         </a>
         <AppSidebar />
-        {/* A plain canvas, no grain: t3code's page reads as flat black (#000) or near-white. */}
         <div
           className="relative flex w-full min-w-0 flex-1 flex-col overflow-x-clip bg-background"
           data-slot="sidebar-inset"
         >
           <SiteHeader />
-          {/*
-           * Scroll edges: the page fades into the canvas under the sticky header and at the
-           * window's bottom edge. Each fade is as tall as main's padding, so at rest it covers
-           * only padding and content fades only while it scrolls past. z-15 sits above in-card
-           * layers (z-10 tab indicators) and below the batch bar (z-20) and the header (z-40).
-           */}
+          {/* z-15: above in-card z-10 tabs, below the z-20 batch bar and z-40 header. */}
           <div
             aria-hidden="true"
             className={cn(PAGE_FADE_CLASS, "top-12 -mb-4 bg-linear-to-b md:-mb-6")}

@@ -2,14 +2,12 @@ import type { ResponseHeaderRule } from "@/lib/api/response-headers";
 import type { TFunction, TParams } from "@/lib/i18n";
 import { isEqual } from "./dirty";
 
-// Mirrors config/response_headers.go: the same limits, checks, order and error codes, so the
-// editor refuses what the server would.
+// Mirrors config/response_headers.go: same limits, check order and error codes.
 
 export const MAX_RESPONSE_HEADERS = 20;
 export const MAX_HEADER_NAME_LENGTH = 128;
 export const MAX_HEADER_VALUE_BYTES = 512;
 
-/** The variables a value may use, in the order the editor offers them. */
 export const RESPONSE_HEADER_VARIABLES = [
   "request_id",
   "model",
@@ -19,10 +17,8 @@ export const RESPONSE_HEADER_VARIABLES = [
 ] as const;
 export type ResponseHeaderVariable = (typeof RESPONSE_HEADER_VARIABLES)[number];
 
-/** RFC 7230 token characters. */
 const TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 
-/** Hop-by-hop and framing headers, Date and Set-Cookie; Access-Control-* goes by prefix. */
 const FORBIDDEN = new Set([
   "connection",
   "keep-alive",
@@ -43,7 +39,6 @@ const FORBIDDEN = new Set([
 ]);
 const FORBIDDEN_PREFIX = "access-control-";
 
-// Every control character but tab (CR, LF, NUL, DEL...).
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the point is to find them
 const CONTROL = /[\u0000-\u0008\u000a-\u001f\u007f]/;
 
@@ -61,11 +56,10 @@ type ResponseHeaderErrorCode =
 
 interface ResponseHeaderProblem {
   code: ResponseHeaderErrorCode;
-  /** The text's placeholders: name, max, variable. */
   params?: TParams;
 }
 
-/** Only spaces and tabs are trimmed, as on the server: a line break anywhere is refused. */
+// Trim only spaces and tabs, as the server does: line breaks must be refused.
 export function trimHeaderText(text: string): string {
   return text.replace(/^[ \t]+|[ \t]+$/g, "");
 }
@@ -77,7 +71,6 @@ function utf8Length(text: string): number {
 export function headerNameProblem(raw: string): ResponseHeaderProblem | null {
   const name = trimHeaderText(raw);
   if (name === "") return { code: "response_header_name_empty" };
-  // Bytes, as Go counts them; a token is ASCII, so this is its length in characters too.
   if (utf8Length(name) > MAX_HEADER_NAME_LENGTH) {
     return { code: "response_header_name_too_long", params: { max: MAX_HEADER_NAME_LENGTH } };
   }
@@ -89,10 +82,6 @@ export function headerNameProblem(raw: string): ResponseHeaderProblem | null {
   return null;
 }
 
-/**
- * The first {name} placeholder that is not a variable; other braces are literal text. A name
- * in another case, such as {Request_Id}, counts: the proxy would send it as written.
- */
 export function unknownVariable(value: string): string | null {
   let rest = value;
   for (;;) {
@@ -128,10 +117,6 @@ export function headerValueProblem(raw: string, name = ""): ResponseHeaderProble
   return null;
 }
 
-/**
- * The first problem of one header among `others` (the rest of the list), in the server's order:
- * name, duplicate name, value.
- */
 export function headerProblem(
   rule: Pick<ResponseHeaderRule, "name" | "value">,
   others: readonly Pick<ResponseHeaderRule, "name">[],
@@ -145,7 +130,6 @@ export function headerProblem(
   return headerValueProblem(rule.value, name);
 }
 
-/** The first problem of the whole list and its index (-1 for the list), as the server finds it. */
 export function listProblem(
   rules: readonly ResponseHeaderRule[],
 ): (ResponseHeaderProblem & { index: number }) | null {
@@ -159,7 +143,6 @@ export function listProblem(
   return null;
 }
 
-/** The list as the server stores it: names and values trimmed of spaces and tabs. */
 export function normalizeHeaders(rules: readonly ResponseHeaderRule[]): ResponseHeaderRule[] {
   return rules.map((rule) => ({
     name: trimHeaderText(rule.name),
@@ -175,7 +158,6 @@ export function sameResponseHeaders(
   return isEqual(a, b);
 }
 
-/** The settings key for each code, namespaced so t() can take it as it is. */
 const PROBLEM_KEYS: Record<ResponseHeaderErrorCode, string> = {
   response_headers_too_many: "settings:responseHeaders.limit",
   response_header_name_empty: "settings:responseHeaders.error.nameEmpty",
@@ -193,20 +175,12 @@ export function isResponseHeaderErrorCode(code: unknown): code is ResponseHeader
   return typeof code === "string" && Object.hasOwn(PROBLEM_KEYS, code);
 }
 
-/**
- * The translated text for a problem, from this card or from a server 400 body (whose `name`,
- * `max` and `variable` fields fill the same placeholders). The variable shows in braces.
- */
 export function problemMessage(problem: ResponseHeaderProblem, t: TFunction): string {
   const params: TParams = { ...problem.params };
   if (typeof params.variable === "string") params.variable = `{${params.variable}}`;
   return t(PROBLEM_KEYS[problem.code], params);
 }
 
-/**
- * `{name}` put in place of the selection [start, end) of `value`, and where the caret goes
- * after it. A selection past the end clamps to the end.
- */
 export function insertVariable(
   value: string,
   start: number | null,

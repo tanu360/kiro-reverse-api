@@ -1,9 +1,4 @@
-/*
- * ThemeProvider adds this class to <html> for one frame while it swaps the theme. Unlayered, so
- * it wins over every Tailwind layer; :root.no-transitions outranks any single-class unlayered
- * rule (e.g. .animated-icon). Components keep their transitions in classes, not inline styles,
- * so this reaches them.
- */
+/* Unlayered and :root-qualified so it beats Tailwind layers and single-class rules. */
 :root.no-transitions,
 :root.no-transitions *,
 :root.no-transitions ::before,
@@ -11,11 +6,6 @@
   transition: none;
 }
 
-/*
- * The theme reveal (ThemeProvider): the new theme grows over the old one as a circle, so the
- * browser's default cross-fade and blend are turned off. Scoped to the reveal's class, so any
- * other view transition keeps the defaults.
- */
 .theme-reveal::view-transition-old(root),
 .theme-reveal::view-transition-new(root) {
   animation: none;

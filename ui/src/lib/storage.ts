@@ -1,5 +1,4 @@
-// Guarded Web Storage access. Private mode, blocked site data or a sandboxed frame can make the
-// storage accessor itself throw, so every read and write goes through try/catch.
+// Private mode or blocked site data can make the storage accessor itself throw.
 
 type StorageArea = "local" | "session";
 
@@ -19,14 +18,11 @@ export function readStorage(key: string, area: StorageArea = "local"): string | 
   }
 }
 
-/** Writes `value`, or removes the key when `value` is null. Failures are ignored. */
 export function writeStorage(key: string, value: string | null, area: StorageArea = "local"): void {
   try {
     const storage = getArea(area);
     if (!storage) return;
     if (value === null) storage.removeItem(key);
     else storage.setItem(key, value);
-  } catch {
-    // Quota exceeded or storage blocked: the preference is simply not persisted.
-  }
+  } catch {}
 }

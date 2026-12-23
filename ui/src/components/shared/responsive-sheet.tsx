@@ -23,22 +23,12 @@ interface ResponsiveSheetProps {
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
   className?: string;
-  /**
-   * Where focus lands on open. Defaults to the sheet itself: the first field would open the
-   * on-screen keyboard over half the sheet on phones, and a first copy button would show its
-   * tooltip and spend the first Escape closing it. Tab still reaches the first control.
-   */
+  // Default focus is the sheet: a field opens the phone keyboard, a button shows its tooltip.
   initialFocus?: RefObject<HTMLElement | null>;
   showCloseButton?: boolean;
-  /** Keys pressed while focus is in the sheet (its own shortcuts, hooks/use-key-shortcut). */
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
 }
 
-/**
- * The one detail sheet: from md up a right sheet 576 px wide; below md a bottom sheet that fills
- * the screen under a 48 px strip, with 16 px top corners; on phones (below sm) a floating panel
- * 90vw by 90dvh, centred, rounded all round (sheet.tsx). Compose it with the parts below.
- */
 export function ResponsiveSheet({
   open,
   onOpenChange,
@@ -79,7 +69,6 @@ export {
   SheetTitle as ResponsiveSheetTitle,
 };
 
-/** The sheet's foot. `split` (the default) puts a status at the start and actions at the end. */
 export function ResponsiveSheetFooter({
   variant = "split",
   ...props

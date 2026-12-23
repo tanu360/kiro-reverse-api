@@ -46,11 +46,8 @@ import { cn, placeholderKeys } from "@/lib/utils";
 import { authLabel, planLabel, proxyDisplayUrl } from "./account-model";
 import { TestModelPicker } from "./test-model-picker";
 
-/** The old UI's fallback when nothing is cached (the server's own default differs). */
 const DEFAULT_TEST_MODEL = "claude-sonnet-4.6";
-/** The steps kept per model; older ones drop off the top. */
 export const MAX_LOG_LINES = 100;
-/** How many models one batch tests at the same time; the rest wait their turn. */
 const TEST_CONCURRENCY = 3;
 
 type LogType = "info" | "ok" | "warn" | "err";
@@ -59,11 +56,9 @@ interface LogLine {
   time: string;
   type: LogType;
   text: string;
-  /** A model id inside `text` that must not wrap at its hyphens ("claude-" / "sonnet-4.6"). */
   keep?: string;
 }
 
-/** One model's latest run. A model with no entry has not run yet. */
 type ModelRun =
   | { kind: "queued" }
   | { kind: "running"; started: number }
@@ -72,17 +67,10 @@ type ModelRun =
 
 type DetailTab = "response" | "steps";
 
-/*
- * One grid for the column heads and every row, so the columns line up: the model takes the rest,
- * then status, time, credits and the chevron. Phones keep the model, time and chevron: the
- * status moves under the name and the credits column goes, so the name is never cut.
- */
 const ROW_GRID =
   "grid grid-cols-[minmax(0,1fr)_auto_--spacing(12)_--spacing(16)_--spacing(4)] items-center gap-3 px-3 max-sm:grid-cols-[minmax(0,1fr)_--spacing(10)_--spacing(4)] max-sm:gap-2";
-/** The open row's panel keeps one height across its tabs and states, so nothing below moves. */
 const DETAIL_HEIGHT = "h-56";
 
-/** The line text with its `keep` part (first match) on one line; the rest wraps as usual. */
 function LogText({ text, keep }: { text: string; keep?: string }): JSX.Element {
   const at = keep ? text.indexOf(keep) : -1;
   if (!keep || at < 0) return <>{text}</>;
@@ -95,7 +83,6 @@ function LogText({ text, keep }: { text: string; keep?: string }): JSX.Element {
   );
 }
 
-/** One circled icon per step type, in the status colours (the icon step, ≥3:1 on the surface). */
 const STEP_ICON: Record<LogType, { icon: IconSvgElement; className: string }> = {
   info: { icon: InformationCircleIcon, className: "text-muted-foreground" },
   ok: { icon: CircleCheckIcon, className: "text-success" },
@@ -103,7 +90,6 @@ const STEP_ICON: Record<LogType, { icon: IconSvgElement; className: string }> = 
   err: { icon: CircleXIcon, className: "text-destructive" },
 };
 
-/** Problem steps keep their readable status colour; the rest are plain text. */
 const STEP_TEXT_CLASS: Record<LogType, string | undefined> = {
   info: undefined,
   ok: undefined,
@@ -116,7 +102,6 @@ function defaultModel(models: string[]): string {
   return models[0];
 }
 
-/** Seconds since `started`, ticking every 100 ms (only this text re-renders). */
 function Elapsed({
   started,
   format,
@@ -137,11 +122,6 @@ function Elapsed({
   );
 }
 
-/**
- * One step of the timeline: its icon on the first line with a hairline down to the next step,
- * the text, and the time at the end. Memoised: a new step renders only itself, not the 100
- * before it.
- */
 const Step = memo(function Step({ line }: { line: LogLine }): JSX.Element {
   const step = STEP_ICON[line.type];
   return (
@@ -162,7 +142,6 @@ const Step = memo(function Step({ line }: { line: LogLine }): JSX.Element {
   );
 });
 
-/** The Status cell: Not run, Queued, Running, Succeeded or Failed. */
 function RunBadge({ run }: { run: ModelRun | undefined }): JSX.Element {
   const { t } = useT("accounts");
   if (!run) return <Badge size="sm">{t("test.status.notRun")}</Badge>;
@@ -190,7 +169,6 @@ function RunBadge({ run }: { run: ModelRun | undefined }): JSX.Element {
   }
 }
 
-/** A model as plain text: its logo and its id, with no chip around it. */
 function ModelName({ model, className }: { model: string; className?: string }): JSX.Element {
   return (
     <span className={cn("flex min-w-0 items-center gap-2", className)}>
@@ -200,13 +178,11 @@ function ModelName({ model, className }: { model: string; className?: string }):
   );
 }
 
-/** The reply as the server sent it, less the `success` flag and an empty `reasoning`. */
 function responseJson(result: TestAccountResponse): string {
   const { success: _success, reasoning, ...rest } = result;
   return JSON.stringify(reasoning ? { ...rest, reasoning } : rest, null, 2);
 }
 
-/** A quiet centred state inside the open row's panel: Not run yet, Queued or Waiting. */
 function DetailState({
   icon,
   title,
@@ -230,10 +206,6 @@ function DetailState({
   );
 }
 
-/**
- * The tapped row's Response and Steps: the tabs, the model and a copy button on one strip, then
- * the raw response (or the error) as JSON, or that model's steps.
- */
 function Inspector({
   id,
   model,
@@ -300,7 +272,6 @@ function Inspector({
         </div>
         <TabsPanel value="response">
           {run?.kind === "ok" && !run.result.stopReason ? (
-            // The Steps tab explains it (common on Enterprise accounts).
             <div className="border-border-subtle border-b bg-surface-inset px-3 py-2">
               <Badge icon={AlertCircleIcon} size="sm" tone="warning">
                 {t("test.noStopReason")}
@@ -373,16 +344,11 @@ function Inspector({
   );
 }
 
-/**
- * The proxy a test goes through, as the details' Proxy row reads it: the account's own (without
- * its password), its pool proxy while the pool is on, else the global proxy, or Direct.
- */
 function useTestProxy(account: Account): string {
   const { t } = useT("accounts");
   const { t: tp } = useT("proxy-pool");
   const maskText = useMaskText();
   const own = account.proxyURL;
-  // The pool and the global proxy are read only when the account has none of its own.
   const global = useQuery({ ...proxyQuery(), enabled: !own }).data;
   const pool = useQuery({ ...proxyPoolQuery(), enabled: !own }).data;
   if (own) return proxyDisplayUrl(own);
@@ -391,18 +357,12 @@ function useTestProxy(account: Account): string {
       const proxy = assignedProxy(pool, account.id);
       return proxy ? maskText(proxyName(proxy)) : tp("account.pool");
     }
-    // No proxy to pick: the fallback, or every request fails while it is off.
     if (!pool.directFallback) return t("detail.proxyPoolNone");
   }
   if (global === undefined) return EMPTY;
   return global.proxyURL ? t("test.globalProxy") : t("detail.proxyDirect");
 }
 
-/**
- * Sends a real "say ok" request through one account for each picked model, a few at a time, and
- * lists every model's outcome. Tapping a row opens its response and steps. Spends credits per
- * model.
- */
 export function TestAccountDialog({
   account,
   open,
@@ -424,7 +384,6 @@ export function TestAccountDialog({
   const cached = useQuery({
     queryKey: queryKeys.accounts.modelsCached(account.id),
     queryFn: () => getAccountModelsCached(account.id),
-    // The server answers lowercase ids in set order.
     select: (result) => [...result.models].sort(),
     enabled: open,
     staleTime: 0,
@@ -433,9 +392,7 @@ export function TestAccountDialog({
   });
   const models = cached.data ?? [];
 
-  // Model names typed in by hand, after the cached ones.
   const [added, setAdded] = useState<string[]>([]);
-  // The picked models; null until the first change, which means "just the default model".
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const [runs, setRuns] = useState<Record<string, ModelRun>>({});
   const [steps, setSteps] = useState<Record<string, LogLine[]>>({});
@@ -445,7 +402,6 @@ export function TestAccountDialog({
   const batchingRef = useRef(false);
   const nextIdRef = useRef(0);
 
-  // Without a cached list the default model is still offered, so one tap tests it.
   const base = cached.isPending ? [] : models.length > 0 ? models : [DEFAULT_TEST_MODEL];
   const options = [...base, ...added.filter((model) => !base.includes(model))];
   const selected: ReadonlySet<string> =
@@ -533,7 +489,6 @@ export function TestAccountDialog({
     }
   };
 
-  /** Tests the picked models, a few at a time; the rest show Queued until their turn. */
   const run = async () => {
     if (batchingRef.current || cached.isPending || rows.length === 0) return;
     batchingRef.current = true;
@@ -561,7 +516,6 @@ export function TestAccountDialog({
 
   const toggle = (model: string) => setExpanded((current) => (current === model ? null : model));
 
-  // The status line over the rows, once any of them has run.
   const outcomes = rows.map((model) => runs[model]).filter((item) => item !== undefined);
   const succeeded = outcomes.filter((item) => item.kind === "ok");
   const failed = outcomes.filter((item) => item.kind === "err").length;
@@ -578,7 +532,6 @@ export function TestAccountDialog({
 
   return (
     <ResponsiveDialog
-      // A long email or proxy URL breaks anywhere instead of running past a phone-width panel.
       description={
         <span className="wrap-anywhere">
           {`${email} · ${planLabel(account, t)} · ${authLabel(account, t)} · ${proxy}`}
@@ -595,10 +548,6 @@ export function TestAccountDialog({
       title={t("test.title")}
     >
       <div className="flex flex-col gap-3">
-        {/*
-          The request bar: the picked models as plain text, and the run button. The picker is as
-          tall as the sm button beside it at every width (28 / 32 / 36 px).
-        */}
         <div
           className="flex h-10 min-w-0 items-center gap-2 rounded-lg border border-input bg-field px-1 has-aria-expanded:border-ring sm:pointer-coarse:h-11"
           ref={barRef}
@@ -610,7 +559,6 @@ export function TestAccountDialog({
               disabled={cached.isPending}
             >
               {cached.isPending ? (
-                // A bar in the skeleton tint while the models load, as the list below.
                 <>
                   <Skeleton aria-hidden="true" className="h-4 w-1/3" />
                   <span className="sr-only">{t("test.modelsLoading")}</span>
@@ -618,7 +566,6 @@ export function TestAccountDialog({
               ) : rows.length === 0 ? (
                 <span className="truncate text-muted-foreground text-sm">{t("test.noPicked")}</span>
               ) : (
-                // The first pick in full, then how many more: a second name would only fit cut.
                 <>
                   <ModelName model={rows[0]} />
                   {rows.length > 1 ? (
@@ -628,14 +575,12 @@ export function TestAccountDialog({
                   ) : null}
                 </>
               )}
-              {/* Pulled 3 px to the end: the chevron sits well inside its box (BUTTON_END_ICON). */}
               <HugeiconsIcon
                 aria-hidden="true"
                 className="-me-0.75 ms-auto size-4 shrink-0 text-muted-foreground"
                 icon={ArrowDown01Icon}
               />
             </PopoverTrigger>
-            {/* As wide as the bar, hung just under it. */}
             <PopoverPopup
               align="start"
               anchor={barRef}
@@ -645,7 +590,6 @@ export function TestAccountDialog({
               sideOffset={6}
             >
               <TestModelPicker
-                // Not while a batch runs: the bar's button shows it running.
                 canRun={!cached.isPending && rows.length > 0 && !batching}
                 count={rows.length}
                 models={options}
@@ -662,7 +606,6 @@ export function TestAccountDialog({
               />
             </PopoverPopup>
           </Popover>
-          {/* While it runs the spinner takes the icon's place and the label stays: no shift. */}
           <Button
             disabled={cached.isPending || rows.length === 0}
             loading={batching}
@@ -674,7 +617,6 @@ export function TestAccountDialog({
           </Button>
         </div>
         {cached.isPending ? (
-          // The model count is a skullet bar measured from a sample count while the models load.
           <div className="-mt-1 flex min-w-0 items-center gap-1 text-meta text-muted-foreground">
             <SkulletSkeleton label={status} loading>
               <span>{t("test.modelsReady", { count: 12 })}</span>
@@ -692,7 +634,6 @@ export function TestAccountDialog({
           </p>
         )}
 
-        {/* The status line, summed over the picked models. */}
         {outcomes.length > 0 ? (
           <p
             aria-live="polite"
@@ -719,7 +660,6 @@ export function TestAccountDialog({
           </p>
         ) : null}
 
-        {/* One row per picked model; a tapped row opens below the list. */}
         <div className="overflow-hidden rounded-xl border border-border">
           <div
             aria-hidden="true"
@@ -735,7 +675,6 @@ export function TestAccountDialog({
             <span />
           </div>
           {cached.isPending ? (
-            // Skeleton rows on the table's grid while the models load, like every other list.
             <div aria-busy="true" role="status">
               <span className="sr-only">{t("test.modelsLoading")}</span>
               <ul aria-hidden="true" className="divide-y divide-border-subtle">
@@ -769,7 +708,6 @@ export function TestAccountDialog({
                       aria-expanded={isOpen}
                       className={cn(
                         "relative flex w-full cursor-pointer flex-col text-start outline-none hover:bg-(--row-hover) focus-visible:bg-(--row-hover) focus-visible:outline-1 focus-visible:outline-ring focus-visible:-outline-offset-1",
-                        // The open row: tinted, with a short purple bar at its start edge.
                         isOpen &&
                           "bg-(--row-hover) before:absolute before:inset-y-2 before:start-0 before:w-0.5 before:rounded-full before:bg-primary",
                       )}

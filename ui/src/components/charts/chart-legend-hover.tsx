@@ -9,12 +9,6 @@ interface ChartLegendHoverContextValue {
 
 const ChartLegendHoverContext = createContext<ChartLegendHoverContextValue | null>(null);
 
-/**
- * Shares the hovered series index between a `Legend` and the chart series it
- * describes (series dim and marker fade read it). Indices follow the order the
- * series are declared in the chart. Controlled with `hoveredIndex` +
- * `onHoverChange`, or uncontrolled when `hoveredIndex` is omitted.
- */
 export function ChartLegendHoverProvider({
   hoveredIndex: controlledIndex,
   onHoverChange,
@@ -43,7 +37,6 @@ export function ChartLegendHoverProvider({
   );
 }
 
-/** The shared legend hover, or `null` outside a `ChartLegendHoverProvider`. */
 export function useOptionalChartLegendHover(): ChartLegendHoverContextValue | null {
   return useContext(ChartLegendHoverContext);
 }
@@ -53,9 +46,7 @@ export function useChartLegendHover(): ChartLegendHoverContextValue {
   return (
     context ?? {
       hoveredIndex: null,
-      setHoveredIndex: () => {
-        /* noop outside ChartLegendHoverProvider */
-      },
+      setHoveredIndex: () => {},
     }
   );
 }

@@ -1,7 +1,6 @@
 import type { RequestRecord } from "@/lib/api/types";
 import type { TFunction } from "@/lib/i18n";
 
-// The keys written out, so the locale checks see each one in use.
 const STOP_KEYS: Record<string, string> = {
   end_turn: "stopReason.end_turn",
   tool_use: "stopReason.tool_use",
@@ -13,13 +12,11 @@ const STOP_KEYS: Record<string, string> = {
   repetition: "stopReason.repetition",
 };
 
-/** Why the reply ended, in words; a reason this UI does not know shows as the server sent it. */
 export function stopReasonText(reason: string, t: TFunction): string {
   const key = STOP_KEYS[reason];
   return key ? t(key) : reason;
 }
 
-/** The effort the client asked for and, where Kiro got another level or none, what it got. */
 export function effortText(
   record: Pick<RequestRecord, "effort" | "effortSent">,
   t: TFunction,

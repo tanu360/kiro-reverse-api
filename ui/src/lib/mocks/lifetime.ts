@@ -1,9 +1,5 @@
 import type { TimeBucket } from "@/lib/time-buckets";
 
-// The all-time bucket grid of proxy/usage_alltime.go (newLifetimeLayout), for the mocks: local
-// days, Monday weeks, months or years, at most 60 bars from the oldest row to today, and at least
-// a week of days.
-
 const DAY = 86_400;
 const MAX_BUCKETS = 60;
 const MIN_DAYS = 7;
@@ -11,12 +7,9 @@ const MIN_DAYS = 7;
 interface LifetimeGrid {
   bucket: Exclude<TimeBucket, "hour">;
   bucketSeconds: number;
-  /** Bucket starts, unix s: the viewer's local midnights. */
   buckets: number[];
   from: number;
-  /** The end of the current, partial bucket. */
   to: number;
-  /** The bucket that holds ts, or -1 outside the grid. */
   index: (ts: number) => number;
 }
 
@@ -33,7 +26,6 @@ function monthDay(month: number): number {
   return Date.UTC(Math.floor(month / 12), month % 12, 1) / 1000 / DAY;
 }
 
-/** The grid for rows from `oldestTs` (undefined: none) to `nowUnix`, at `tzOffset` minutes. */
 export function lifetimeGrid(
   oldestTs: number | undefined,
   nowUnix: number,

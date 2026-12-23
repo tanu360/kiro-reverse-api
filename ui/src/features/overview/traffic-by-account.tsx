@@ -19,9 +19,7 @@ import { busyAccounts, HOUR } from "./aggregate";
 import { FAILED_COLOR, OTHER_MODEL_COLOR, SUCCEEDED_COLOR } from "./colors";
 import { useTotalsFailed } from "./totals";
 
-/** Accounts listed by name; the rest of the traffic is one "N other accounts" row. */
 const TOP_ACCOUNTS = 5;
-/** A full list's rows while loading: the top accounts and the others. */
 const ROW_PLACEHOLDERS = placeholderKeys("row", TOP_ACCOUNTS + 1);
 
 type Metric = "requests" | "credits";
@@ -35,7 +33,6 @@ interface Totals {
 
 const NONE: Totals = { requests: 0, failures: 0, credits: 0 };
 
-/** The last hour of one heatmap row: offsets 0-59. */
 function hourTotals(cells: readonly HeatmapCell[]): Totals {
   return cells
     .filter((cell) => cell.offset >= 0 && cell.offset < HOUR)
@@ -49,12 +46,10 @@ function hourTotals(cells: readonly HeatmapCell[]): Totals {
     );
 }
 
-/** The row's amount in the chosen measure. */
 function amountOf(totals: Totals, metric: Metric): number {
   return metric === "credits" ? totals.credits : totals.requests;
 }
 
-/** Diagonal hatching in one series colour, as the traffic bars: a 30 % wash, a 3 px stripe. */
 function hatch(color: string): CSSProperties {
   return {
     backgroundImage: `repeating-linear-gradient(135deg, ${color} 0 3px, color-mix(in oklab, ${color} 30%, var(--card)) 3px 6px)`,
@@ -69,15 +64,9 @@ interface Row {
   totals: Totals;
 }
 
-/**
- * Traffic by account over the last hour: the five busiest accounts (the server's `top`, ranked
- * by requests plus failed attempts) as hatched bars, failures in red at the end of each, and the
- * rest of the traffic as one lighter row. Requests or credits, picked in the header.
- */
 export function TrafficByAccount(): JSX.Element {
   const { t, lang } = useT("overview");
   const query = useQuery(heatmapQuery(HOUR, { top: TOP_ACCOUNTS }));
-  // The sign-in marks come from the account list the Accounts page shares (same key).
   const accounts = useQuery(accountsQuery());
   const totalsFailed = useTotalsFailed();
   const [metric, setMetric] = useState<Metric>("requests");
@@ -103,7 +92,6 @@ export function TrafficByAccount(): JSX.Element {
       }),
       NONE,
     );
-    // Whatever the busiest accounts do not cover: never below zero (rounding between rows).
     const other: Totals = {
       requests: Math.max(0, total.requests - shown.requests),
       failures: Math.max(0, total.failures - shown.failures),
@@ -145,8 +133,6 @@ export function TrafficByAccount(): JSX.Element {
             icon={UserMultipleIcon}
           />
         ),
-        // With every busy account listed, the rest never reached an account (a wrong key, an
-        // unknown model, no account free); "Other accounts" read as if accounts were missing.
         label:
           otherCount > 0
             ? t("heatmap.otherCount", { count: otherCount, n: formatNumber(otherCount, lang) })
@@ -157,7 +143,6 @@ export function TrafficByAccount(): JSX.Element {
     ];
   }, [view, byId, metric, t, lang]);
 
-  // The busiest named account fills the track; the others row is capped at full width.
   const scale = Math.max(
     1e-9,
     ...rows.filter((row) => !row.other).map((row) => amountOf(row.totals, metric)),
@@ -223,15 +208,10 @@ export function TrafficByAccount(): JSX.Element {
             }),
           })}
         </p>
-        {/*
-          Each row: the account, its bar and its numbers. A phone puts the name and numbers on
-          one line and the bar under the name; a wider card lays the three side by side.
-        */}
         <ul aria-label={t("heatmap.legendLabel")} className="flex flex-col gap-4 @lg:gap-3">
           {rows.map((row) => {
             const amount = amountOf(row.totals, metric);
             const width = Math.min(100, (amount / scale) * 100);
-            // Credits have no failed part; requests end in their failures.
             const failed = metric === "requests" ? row.totals.failures : 0;
             const passed = Math.max(0, amount - failed);
             return (

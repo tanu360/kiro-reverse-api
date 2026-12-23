@@ -20,7 +20,6 @@ const EYE_OFF_PUPIL_PATH =
 const EYE_OFF_UPPER_PATH =
   "M10 5.14847C10.5934 5.05255 11.224 5 11.8936 5C17.7747 5 20.6528 9.05385 21.6779 10.9517C21.8927 11.3492 22 11.548 22 11.9106C22 12.2733 21.8921 12.4727 21.6765 12.8717C21.3678 13.4428 20.8916 14.2085 20.2167 15";
 
-// These bridges continue directly from the three interrupted source paths.
 const EYE_UPPER_CONTINUATION = "M6.43385 6.51953C7.518 5.841 8.69 5.36 10 5.14847";
 const EYE_LOWER_CONTINUATION = "M20.2167 15C19.493 15.972 18.594 16.86 17.5 17.4972";
 const EYE_PUPIL_CONTINUATION =
@@ -31,8 +30,7 @@ const EYE_OFF_TIMES = [
   0, 0.05, 0.1, 0.16, 0.24, 0.34, 0.44, 0.56, 0.68, 0.76, 0.82, 0.87, 0.92, 0.97, 1,
 ];
 
-// A zero-length stroke with round caps draws a dot, so each continuation is
-// only visible while it has length.
+// A zero-length stroke with round caps still draws a dot, so hide it until it has length.
 function createContinuationVariants(pathLength: number[]): Variants {
   return {
     normal: {
@@ -64,7 +62,6 @@ const pupilContinuationVariants = createContinuationVariants([
   0, 0, 0, 0, 0.4, 0.82, 1, 1, 1, 1, 1, 0.75, 0.25, 0, 0,
 ]);
 
-// One complete slash clears the eye toward the bottom right.
 const departingSlashVariants: Variants = {
   normal: {
     transform: "translate(0px, 0px)",
@@ -96,8 +93,6 @@ const departingSlashVariants: Variants = {
   },
 };
 
-// A second complete slash returns from the top left after the visible-eye hold.
-// The continuations close in the same upper, pupil, lower order it crosses.
 const arrivingSlashVariants: Variants = {
   normal: {
     transform: "translate(-24px, -24px)",

@@ -46,12 +46,10 @@ function section(sheet: HTMLElement, title: string): HTMLElement {
   return within(sheet).getByRole("region", { name: title });
 }
 
-/** The row being edited in place, if any. */
 function editingRow(sheet: HTMLElement): HTMLElement | null {
   return sheet.querySelector<HTMLElement>('[data-slot="inline-edit-row"][data-editing]');
 }
 
-/** Opens a row's inline edit ("Edit Machine ID") and returns the row in its edit view. */
 async function openEditor(
   sheet: HTMLElement,
   user: Awaited<ReturnType<typeof openSheet>>["user"],
@@ -69,11 +67,9 @@ describe("AccountDetailSheet", () => {
   it("titles the sheet with the email over the nickname, plan and sign-in line", async () => {
     const account = dana();
     const { sheet } = await openSheet(account);
-    // Masked by the default privacy mode, as in the list.
     expect(sheet).toHaveAccessibleName("da***@no***.com");
     expect(sheet).toHaveAccessibleDescription(`${account.nickname} · Pro · Enterprise`);
     const facts = section(sheet, "Account");
-    // The email is the title, and the plan and sign-in the meta line: neither is a fact again.
     expect(within(facts).queryByText("Email")).not.toBeInTheDocument();
     expect(within(facts).queryByText("Pro")).not.toBeInTheDocument();
     expect(within(facts).getByRole("button", { name: "Copy User ID" })).toBeInTheDocument();
@@ -125,16 +121,13 @@ describe("AccountDetailSheet", () => {
     const { sheet, user } = await openSheet(dana());
     const row = await openEditor(sheet, user, "Weight");
     const input = within(row).getByRole("textbox", { name: "Weight" });
-    // The edit starts in the field.
     expect(input).toHaveFocus();
     await user.clear(input);
     await user.type(input, "4{Enter}");
     await waitFor(() => expect(puts).toEqual([{ weight: 4 }]));
     const saved = await screen.findByText("The change was saved.");
-    // Read out; on screen the closed edit and its new value show it.
     expect(saved.closest('[data-slot="live-announcer"]')).not.toBeNull();
     await waitFor(() => expect(editingRow(sheet)).toBeNull());
-    // Focus goes back to the row.
     expect(within(sheet).getByRole("button", { name: "Edit Weight" })).toHaveFocus();
   });
 
@@ -169,7 +162,6 @@ describe("AccountDetailSheet", () => {
     const account = accountBy((a) => !a.proxyURL);
     const { sheet } = await openSheet(account);
     const facts = section(sheet, "Account");
-    // The seed's global proxy is socks5://user:p%40ss@127.0.0.1:1080.
     expect(await within(facts).findByText("socks5://user@127.0.0.1:1080")).toBeInTheDocument();
     expect(within(facts).getByText("Global")).toBeInTheDocument();
     expect(facts).not.toHaveTextContent("p%40ss");
@@ -322,7 +314,6 @@ describe("AccountDetailSheet", () => {
     const profile = section(sheet, "Kiro profile");
     await user.click(within(profile).getByRole("button", { name: "Load Kiro profiles" }));
     const sandbox = await within(profile).findByRole("radio", { name: /Fabrikam Sandbox/ });
-    // The current profile is selected first.
     expect(within(profile).getByRole("radio", { name: /Fabrikam Engineering/ })).toBeChecked();
     await user.click(sandbox);
     const reads: unknown[] = capture("get", "/accounts/:id");
@@ -398,7 +389,6 @@ describe("AccountDetailSheet", () => {
     const use = within(profile).getByRole("button", { name: "Use selected profile" });
     await user.click(use);
     expect(await within(profile).findByRole("alert")).toHaveTextContent("boom");
-    // Its Try again would pin the failed choice, not the one now selected.
     await user.click(sandbox);
     expect(within(profile).queryByRole("alert")).not.toBeInTheDocument();
 
@@ -446,7 +436,6 @@ describe("AccountDetailSheet", () => {
         <AccountDetailSheet accountId={account.id} onOpenChange={() => {}} open />,
       );
       const sheet = await screen.findByRole("dialog");
-      // The loading bar is measured from its text, so wait for the loaded one.
       const row = within(sheet).getByRole("button", { name: "Cache hit" }).closest("div");
       await waitFor(() => expect(row?.querySelector('[aria-busy="true"]')).toBeNull());
       expect(row).toHaveTextContent(text);
@@ -461,7 +450,6 @@ describe("AccountDetailSheet", () => {
     const reset = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(
       new Date(Date.UTC(year, month - 1, day)),
     );
-    // Plan credits lead the sheet in the meter, over the last day and the lifetime numbers.
     const statistics = section(sheet, "Statistics");
     expect(within(statistics).getByRole("meter", { name: "Plan credits" })).toBeInTheDocument();
     expect(within(statistics).getByRole("meter", { name: "Plan credits" })).toHaveTextContent(
@@ -469,7 +457,6 @@ describe("AccountDetailSheet", () => {
     );
     expect(within(statistics).getByText(new RegExp(`^Resets ${reset} · `))).toBeInTheDocument();
     expect(within(statistics).getByText("Last 24 hours")).toBeInTheDocument();
-    // Same one-decimal credits as the list ("312.5", not "312.48").
     expect(within(statistics).getByText("312.5")).toBeInTheDocument();
   });
 
@@ -518,7 +505,6 @@ describe("AccountDetailSheet notes and tags", () => {
 
     let row = await openEditor(sheet, user, "Notes");
     const notes = within(row).getByRole("textbox", { name: "Notes" });
-    // Enter adds a line in the notes; Save stores them.
     await user.type(notes, "Owner: ops{Enter}rotate in May");
     expect(within(row).getByText("24 / 2,000 characters")).toBeInTheDocument();
     await user.click(within(row).getByRole("button", { name: "Save" }));
@@ -601,10 +587,8 @@ describe("AccountDetailSheet notes and tags", () => {
     await user.type(input, "4{Enter}");
     const notice = await within(row).findByRole("alert");
     expect(notice).toHaveTextContent("boom");
-    // Under the whole row (both columns, after Save and Cancel), not beside them with the field.
     expect(notice.closest("form")).toBeNull();
     expect(notice.closest("dd")).toHaveClass("col-span-full");
-    // The edit stays open on the draft: Save is the retry.
     expect(input).toHaveValue("4");
     await user.click(within(row).getByRole("button", { name: "Cancel" }));
     const again = await openEditor(sheet, user, "Weight");

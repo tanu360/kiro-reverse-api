@@ -34,7 +34,6 @@ function listAccounts(): Promise<Account[]> {
   return apiRequest<Account[] | null>("/accounts").then((list) => list ?? []);
 }
 
-/** Every account. The accounts list reads a page at a time (accountsPageQuery). */
 export function accountsQuery() {
   return queryOptions({
     queryKey: queryKeys.accounts.list(),
@@ -45,14 +44,12 @@ export function accountsQuery() {
 export function accountsPageQuery(params: AccountsPageParams) {
   return queryOptions({
     queryKey: queryKeys.accounts.page(params),
-    // The signal lets TanStack cancel a page nobody waits for any more (typing a search).
     queryFn: ({ signal }) =>
       apiRequest<AccountsPage>("/accounts/page", { signal, query: { ...params } }),
     placeholderData: keepPreviousData,
   });
 }
 
-/** Every account a view matches, on all its pages; without params, every account. */
 export function accountRefsQuery(params: AccountListParams = {}) {
   return queryOptions({
     queryKey: queryKeys.accounts.refs(params),
@@ -61,7 +58,6 @@ export function accountRefsQuery(params: AccountListParams = {}) {
   });
 }
 
-/** One account; null once it is gone. */
 export function accountQuery(id: string) {
   return queryOptions({
     queryKey: queryKeys.accounts.one(id),
@@ -73,7 +69,6 @@ export function accountQuery(id: string) {
   });
 }
 
-/** The newest copy of an account that a list or page in the cache holds. */
 export function cachedAccount(
   queryClient: QueryClient,
   id: string,
@@ -95,7 +90,6 @@ export function cachedAccount(
   return newest;
 }
 
-/** Changes one account wherever the cache holds it: the full list, the pages and its own entry. */
 export function updateCachedAccount(
   queryClient: QueryClient,
   id: string,
@@ -114,10 +108,6 @@ export function updateCachedAccount(
   );
 }
 
-/**
- * Every account's credit forecast from its last 7 days of spend. Under ["accounts"], so an
- * accounts_changed event refetches it; the spend itself moves slowly, so it is kept a minute.
- */
 export function accountForecastQuery() {
   return queryOptions({
     queryKey: queryKeys.accounts.forecast(),
@@ -126,7 +116,6 @@ export function accountForecastQuery() {
   });
 }
 
-/** Every account's cache reads over its lifetime input. The rate moves slowly, so it is kept a minute. */
 export function accountCacheUsageQuery() {
   return queryOptions({
     queryKey: queryKeys.accounts.cacheUsage(),
@@ -143,10 +132,6 @@ export function deleteAccount(id: string): Promise<SuccessResponse> {
   return apiRequest(accountPath(id), { method: "DELETE" });
 }
 
-/**
- * Every action answers with per-id `results`. refresh and refreshModels run 8 accounts at a
- * time on the server; unknown ids count as failed with status "not_found".
- */
 export function batchAccounts(req: BatchAccountsRequest): Promise<BatchAccountsResponse> {
   return apiRequest("/accounts/batch", { method: "POST", body: req });
 }
@@ -159,7 +144,6 @@ export function testAccount(id: string, req: TestAccountRequest): Promise<TestAc
   return apiRequest(accountPath(id, "/test"), { method: "POST", body: req });
 }
 
-/** Live list from AWS. No query options: features call it on demand. */
 export function getAccountModels(id: string): Promise<AccountModelsResponse> {
   return apiRequest<AccountModelsResponse>(accountPath(id, "/models")).then((res) => ({
     ...res,
@@ -178,7 +162,6 @@ export function refreshAccountModels(id: string): Promise<RefreshAccountModelsRe
   return apiRequest(accountPath(id, "/models/refresh"), { method: "POST" });
 }
 
-/** `refreshed` and `failed` count accounts; `models` is the cached model count. */
 export function refreshAllModels(): Promise<RefreshAllModelsResponse> {
   return apiRequest("/accounts/models/refresh", { method: "POST" });
 }
@@ -191,7 +174,6 @@ export function setAccountOverage(id: string, enabled: boolean): Promise<Overage
   return apiRequest(accountPath(id, "/overage"), { method: "POST", body: { enabled } });
 }
 
-/** Discovers Kiro profiles upstream. No query options: features call it on demand. */
 export function getAccountProfiles(id: string): Promise<AccountProfilesResponse> {
   return apiRequest<AccountProfilesResponse>(accountPath(id, "/profiles")).then((res) => ({
     ...res,
@@ -199,7 +181,6 @@ export function getAccountProfiles(id: string): Promise<AccountProfilesResponse>
   }));
 }
 
-/** An empty profileArn unpins the account. */
 export function setAccountProfile(
   id: string,
   profileArn: string,
@@ -207,12 +188,12 @@ export function setAccountProfile(
   return apiRequest(accountPath(id, "/profile"), { method: "POST", body: { profileArn } });
 }
 
-/** Full secrets. Never cache. */
+// Full secrets: never cache.
 export function getAccountFull(id: string): Promise<AccountFull> {
   return apiRequest(accountPath(id, "/full"));
 }
 
-/** POST /export { ids }. The server exports every account for an empty list; callers guard it. */
+// The server exports every account for an empty list, so callers must guard it.
 export function exportAccounts(ids: string[]): Promise<ExportData> {
   return apiRequest("/export", { method: "POST", body: { ids } });
 }

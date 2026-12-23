@@ -16,10 +16,8 @@ import type {
 import { errorMessage, serverErrorCode } from "@/lib/api/server-errors";
 import type { TFunction } from "@/lib/i18n";
 
-/** The longest label the server accepts, in characters. */
 export const MAX_LABEL = 64;
 
-/** Minutes the interval select offers; 0 is off. A saved value outside the list is added. */
 const INTERVAL_PRESETS = [0, 1, 5, 10, 30, 60] as const;
 
 export function intervalOptions(current: number): number[] {
@@ -30,7 +28,6 @@ export function intervalOptions(current: number): number[] {
 
 type Tone = "success" | "destructive" | "neutral" | "warning";
 
-/** The badge tone and label key of a proxy's state. */
 export function stateLook(state: PoolProxyState): { tone: Tone; key: string } {
   switch (state) {
     case "healthy":
@@ -46,7 +43,6 @@ export function stateLook(state: PoolProxyState): { tone: Tone; key: string } {
   }
 }
 
-/** The count chips over the list, in a fixed order, without the ones at 0 (but healthy). */
 export function countChips(counts: ProxyPoolCounts): { key: string; count: number; tone: Tone }[] {
   const chips = [
     { key: "proxy-pool:counts.healthy", count: counts.healthy, tone: "success" as const },
@@ -61,39 +57,29 @@ export function countChips(counts: ProxyPoolCounts): { key: string; count: numbe
   return chips.filter((chip, index) => index === 0 || chip.count > 0);
 }
 
-/** The label, or the address when the proxy has none. */
 export function proxyName(proxy: Pick<PoolProxy, "label" | "url">): string {
   return proxy.label?.trim() || proxy.url;
 }
 
-/** The pool proxy an account is on, if any. */
 export function assignedProxy(view: ProxyPoolView, accountId: string): PoolProxy | undefined {
   const id = view.assignments[accountId];
   return id ? view.proxies.find((proxy) => proxy.id === id) : undefined;
 }
 
-/** An account without its own proxy goes through the pool while it is on and has proxies. */
 export function routesThroughPool(view: ProxyPoolView | undefined): view is ProxyPoolView {
   return view !== undefined && view.mode === "on" && view.proxies.length > 0;
 }
 
-/**
- * Whether the pool has a proxy it may pick: switched on and not failed (proxypool/manager.go
- * eligibleLocked). Without one, requests take the fallback, or fail while it is off.
- */
 export function poolHasEligibleProxy(view: ProxyPoolView): boolean {
   return view.proxies.some((proxy) => proxy.state !== "off" && proxy.state !== "auto_disabled");
 }
 
-/** The editor's state: the shared proxy form plus the label and the password choice. */
 export interface EditorModel {
   label: string;
   proxy: ProxyModel;
-  /** Edit only: drop the saved password. */
   clearPassword: boolean;
 }
 
-/** A new proxy starts as SOCKS5; an edit starts from the saved address and username. */
 export function editorModel(proxy?: PoolProxy): EditorModel {
   if (!proxy) {
     return {
@@ -111,10 +97,6 @@ export function editorModel(proxy?: PoolProxy): EditorModel {
 }
 
 interface EditorErrors {
-  /**
-   * What the server would refuse in the host (proxyHostProblem): none given, a port typed after
-   * it (an IPv6 host keeps its colons), or a space or slash.
-   */
   host: ProxyHostProblem | null;
   port: boolean;
   label: boolean;
@@ -132,10 +114,6 @@ export function hasErrors(errors: EditorErrors): boolean {
   return errors.host !== null || errors.port || errors.label;
 }
 
-/**
- * The request body. The address goes without sign-in; the username and password go as their
- * own fields. On an edit an empty password field keeps the saved one unless Clear is ticked.
- */
 export function editorRequest(model: EditorModel, editing: boolean): PoolProxyInput {
   const url = buildProxyUrl({ ...model.proxy, username: "", password: "" });
   const username = model.proxy.username.trim();
@@ -156,7 +134,6 @@ const POOL_ERROR_KEYS: Record<string, string> = {
   proxy_pool_detected_sign_in: "proxy-pool:serverError.detectedSignIn",
 };
 
-/** A pool error code's own text (with the server's detail), or the app's usual error text. */
 export function poolErrorMessage(error: unknown, t: TFunction): string {
   const code = serverErrorCode(error);
   const key = code ? POOL_ERROR_KEYS[code] : undefined;

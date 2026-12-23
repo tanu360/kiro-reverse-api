@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import { StatusPage } from "./status-page";
 
-/** Any address no route matches. "Go back" only appears when this tab has a page to go back to. */
 export function NotFound(): JSX.Element {
   const { t } = useT();
   const router = useRouter();

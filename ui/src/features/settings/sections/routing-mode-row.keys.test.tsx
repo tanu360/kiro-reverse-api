@@ -6,7 +6,7 @@ import { renderWithProviders } from "@/test/render";
 import { RoutingCard } from "./routing-card";
 
 async function renderWith(
-  keyModes: Array<"inherit" | RoutingMode>,
+  keyModes: ("inherit" | RoutingMode)[],
   { required = true, linkOn = false, expired = false } = {},
 ) {
   mockDb.settings = { ...mockDb.settings, requireApiKey: required };

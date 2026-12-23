@@ -2,7 +2,6 @@ import { waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderApp } from "@/test/render";
 
-// Each page names itself in document.title, in the UI language.
 describe("document title", () => {
   it("names the signed-in page", async () => {
     await renderApp("/accounts");
@@ -15,7 +14,6 @@ describe("document title", () => {
   });
 
   it("names the first-run page", async () => {
-    // Mock mode has a pending first run, so signed-out visits land on /setup.
     await renderApp("/login", { authed: false });
     await waitFor(() => expect(document.title).toBe("Setup · Kiro Proxy"));
   });

@@ -18,13 +18,6 @@ import { cn } from "@/lib/utils";
 
 export const Select: typeof SelectPrimitive.Root = SelectPrimitive.Root;
 
-/*
- * The trigger is a form field (index.css --field-*, the sign-in password field's soft fill): a
- * faint tint, a hairline border, a deeper tint on hover and while open, and a soft purple border
- * on keyboard focus, with no ring. Sizes match the input and the button: 36 px by default and
- * 32 px sm on phones and desktops alike, 44 / 40 px lg (the sign-in field), and on a coarse
- * pointer 40 / 36 px (44 lg), with a 44 px hit area (the ::after layer).
- */
 export const selectTriggerVariants = cva(
   "relative inline-flex cursor-pointer select-none items-center justify-between gap-2 rounded-lg border border-field-border bg-field text-left text-sm text-foreground outline-none transition-[background-color,border-color] duration-150 hover:bg-field-hover focus-visible:border-field-border-focus focus-visible:bg-field-focus data-popup-open:bg-field-hover data-disabled:pointer-events-none data-disabled:opacity-64 aria-invalid:border-destructive/36 focus-visible:aria-invalid:border-destructive/64 pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground icon-slot",
   {
@@ -33,19 +26,12 @@ export const selectTriggerVariants = cva(
       size: "default",
     },
     variants: {
-      /**
-       * `field` (default): a form field, as wide as its column. `content`: as wide as the chosen
-       * option, for toolbars and pagers (a "25 / page" select).
-       */
       fit: {
         content: "w-fit",
         field: "w-full min-w-0",
       },
       size: {
-        // As the input: 32 / 28 px on phones (shadcn Nova), 36 / 32 from sm up, and a real 40 /
-        // 36 px trigger on a touch tablet (sm:pointer-coarse sorts after sm:). The label is
-        // 14 px at every width, as Nova's: a trigger is a button, which iOS does not zoom
-        // into, so it does not need a field's 16 px phone text. lg (sign-in) keeps it.
+        // A trigger is a button, so iOS never zooms it; it does not need 16 px phone text.
         default: "min-h-8 px-[calc(--spacing(3)-1px)] sm:min-h-9 sm:pointer-coarse:min-h-10",
         lg: "min-h-10 px-[calc(--spacing(3)-1px)] text-control sm:pointer-coarse:min-h-11",
         sm: "min-h-7 gap-1.5 px-[calc(--spacing(2.5)-1px)] sm:min-h-8 sm:pointer-coarse:min-h-9",
@@ -54,7 +40,6 @@ export const selectTriggerVariants = cva(
   },
 );
 
-/** The trigger's chevron, pulled 3 px to the end: its glyph sits well inside its box. */
 export const selectTriggerIconClassName = "-me-0.75 size-4 shrink-0";
 
 export function SelectTrigger({
@@ -106,14 +91,7 @@ export function SelectPopup({
   ...props
 }: SelectPrimitive.Popup.Props & {
   portalProps?: SelectPrimitive.Portal.Props;
-  /** The space kept from the viewport edge: the 16 px phone gutter, as menus (menu.tsx). */
   collisionPadding?: SelectPrimitive.Positioner.Props["collisionPadding"];
-  /**
-   * Kiro: "field" (default) makes the list at least as wide as its field-like trigger, growing
-   * to fit its longest option up to max(trigger, 14rem) (index.css popup-width-field); "content"
-   * lets it grow past a narrow, flat trigger (a bare label such as the sign-in language picker)
-   * to fit its options, as menus do (index.css popup-width).
-   */
   fit?: "field" | "content";
   side?: SelectPrimitive.Positioner.Props["side"];
   sideOffset?: SelectPrimitive.Positioner.Props["sideOffset"];
@@ -130,7 +108,6 @@ export function SelectPopup({
           alignItemWithTrigger={alignItemWithTrigger}
           alignOffset={alignOffset}
           anchor={anchor}
-          // z-70: above dialogs and sheets (z-50), as every anchored popup.
           className="z-70 select-none"
           collisionPadding={collisionPadding}
           data-slot="select-positioner"
@@ -148,11 +125,6 @@ export function SelectPopup({
             >
               <HugeiconsIcon icon={ChevronUpIcon} className="relative size-4" />
             </SelectPrimitive.ScrollUpArrow>
-            {/* The one popup sheet (index.css popup-surface), the same as menus. */}
-            {/* At least as wide as the trigger, growing to fit its longest option up to
-              max(trigger, 14rem) (index.css popup-width-field, or popup-width with fit="content"),
-              and at most 22rem tall, fading at an edge it can still scroll past; a label still too
-              long slides when its row is highlighted. */}
             <div
               className={cn(
                 "popup-surface relative h-full",
@@ -182,15 +154,6 @@ export function SelectPopup({
   );
 }
 
-/**
- * One option as the sign-in language picker draws it: the label (icons inline before it), then,
- * on the chosen option, a CheckedDot at the row's end. `meta` adds muted trailing text such as a
- * count; with it the dot's place is kept on every row, so the counts line up.
- * The label starts 12 px in from the popup's outer edge (1 px border, the list's 4 px, then
- * ps-1.75), the same as the default trigger's value (1 px border, then 11 px). The popup lines
- * the chosen option's text up with the trigger's, so equal insets keep the popup square over
- * the trigger instead of 1 px to its left.
- */
 export function SelectItem({
   className,
   children,

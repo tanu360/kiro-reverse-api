@@ -16,13 +16,11 @@ describe("TwoFactorCard", () => {
     expect(
       await within(dialog).findByRole("img", { name: "QR code for your authenticator app" }),
     ).toBeInTheDocument();
-    // The key to type waits behind "Can't scan?".
     expect(within(dialog).queryByText("MZXW6YTBOI4DGNJQGEZTSMBVGM2DONZY")).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Can't scan? Use the setup key" }));
     expect(within(dialog).getByText("MZXW6YTBOI4DGNJQGEZTSMBVGM2DONZY")).toBeInTheDocument();
 
     const field = within(dialog).getByLabelText("Code from the app");
-    // Digits only, six at most: letters and the space of a pasted "123 456" never show.
     await user.type(field, "1a2 3b45-678");
     expect(field).toHaveValue("123456");
     await user.clear(field);
@@ -46,7 +44,6 @@ describe("TwoFactorCard", () => {
     expect(
       await screen.findByText("10 unused codes left. Each code signs in once without the app."),
     ).toBeInTheDocument();
-    // Turn on is gone with the dialog: focus goes to Turn off, which took its place.
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole("button", { name: "Turn off" })).toHaveFocus());
   });
@@ -77,7 +74,6 @@ describe("TwoFactorCard", () => {
       recovery: ["abcde-23456"],
     });
     const { user } = renderWithProviders(<TwoFactorCard />);
-    // One code left: the card asks for new ones.
     expect(await screen.findByText(/almost out of recovery codes/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Turn off" }));
     const dialog = await screen.findByRole("dialog");
@@ -89,7 +85,6 @@ describe("TwoFactorCard", () => {
     await user.type(within(dialog).getByLabelText("Admin password"), "12345678");
     await user.click(within(dialog).getByRole("button", { name: "Turn off" }));
     await waitFor(() => expect(mockDb.twoFactor.enabled).toBe(false));
-    // Turn off is gone with the dialog: focus goes to Turn on, which took its place.
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole("button", { name: "Turn on" })).toHaveFocus());
   });

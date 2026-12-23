@@ -74,7 +74,6 @@ function SortedTable({ onSortChange }: { onSortChange: (sort: DataTableSort) => 
   );
 }
 
-/** A page that re-renders around a table with the same rows, its row handler new each time. */
 function RerenderingPage({
   columns,
   onClick,
@@ -94,7 +93,6 @@ function RerenderingPage({
         columns={columns}
         data={ROWS}
         getRowId={(row) => row.id}
-        // A new handler on every render, reading this render's count.
         onRowClick={(row) => onClick(`${row.name} ${count}`)}
         renderCard={renderCard}
         rowLabel={(row) => `Open ${row.name}`}
@@ -103,7 +101,6 @@ function RerenderingPage({
   );
 }
 
-/** A page that re-renders around a table, and refetches the same rows (a new refreshKey). */
 function RefetchingPage({ columns }: { columns: DataTableColumn<Row>[] }) {
   const [renders, setRenders] = useState(0);
   const [fetchedAt, setFetchedAt] = useState(1);
@@ -120,7 +117,6 @@ function RefetchingPage({ columns }: { columns: DataTableColumn<Row>[] }) {
   );
 }
 
-/** The select-all checkbox is the first one; its label depends on the loaded catalog. */
 function headerCheckbox(): HTMLElement {
   const [first] = screen.getAllByRole("checkbox");
   if (!first) throw new Error("no checkbox rendered");
@@ -206,7 +202,6 @@ describe("DataTable", () => {
         renderCard={(row) => <div>Card {row.name}</div>}
       />,
     );
-    // Both views render; the data-table container query shows one of them.
     const root = container.querySelector('[data-slot="data-table"]');
     expect(root).toHaveClass("@container/data-table");
     const cards = container.querySelector('[data-slot="data-table-cards"]');
@@ -311,7 +306,6 @@ describe("DataTable", () => {
       />,
     );
     const empty = screen.getByText("No matches");
-    // Inside the table it would be centred across the full scroll width, off-screen on phones.
     expect(empty.closest("table")).toBeNull();
     expect(empty.closest('[data-slot="table-container"]')).toBeNull();
     expect(screen.getByRole("columnheader", { name: "Name" })).toBeInTheDocument();
@@ -325,11 +319,7 @@ describe("DataTable", () => {
   it("pins a sticky end column to the right edge and a sticky column to the left", () => {
     renderWithProviders(
       <DataTable
-        columns={[
-          { ...COLUMNS[0], sticky: true } as DataTableColumn<Row>,
-          COLUMNS[1] as DataTableColumn<Row>,
-          { ...COLUMNS[2], sticky: "end" } as DataTableColumn<Row>,
-        ]}
+        columns={[{ ...COLUMNS[0], sticky: true }, COLUMNS[1], { ...COLUMNS[2], sticky: "end" }]}
         data={ROWS}
         getRowId={(row) => row.id}
       />,
@@ -355,9 +345,7 @@ describe("DataTable", () => {
     );
     const row = container.querySelector('tbody tr[aria-hidden="true"]') as HTMLElement;
     const cells = row.querySelectorAll("td");
-    // The selection cell, then one per column; a column hidden by a breakpoint stays hidden.
     expect(cells).toHaveLength(3);
-    // The data rows' checkbox cell drops its end padding; so does its placeholder.
     expect(cells[0]).toHaveClass("w-px", "pe-0");
     expect(cells[2]).toHaveClass("hidden", "wide:table-cell");
     expect(cells[1]).not.toHaveClass("hidden");
@@ -418,7 +406,7 @@ describe("DataTable", () => {
   it("gives a sticky start column an edge once columns scroll under it", () => {
     renderWithProviders(
       <DataTable
-        columns={[{ ...COLUMNS[0], sticky: "start" } as DataTableColumn<Row>, COLUMNS[1]]}
+        columns={[{ ...COLUMNS[0], sticky: "start" }, COLUMNS[1]]}
         data={ROWS}
         getRowId={(row) => row.id}
       />,
@@ -499,7 +487,6 @@ describe("DataTable", () => {
     const cards = container.querySelector('[data-slot="data-table-cards"]') as HTMLElement;
     const all = within(cards).getByRole("checkbox", { name: "Select all" });
     expect(all).toHaveAttribute("aria-checked", "mixed");
-    // The row's label text toggles it too, not only the 16 px box.
     await user.click(within(cards).getByText("Select all"));
     expect(onChange).toHaveBeenLastCalledWith(new Set(["b", "a", "c"]));
   });

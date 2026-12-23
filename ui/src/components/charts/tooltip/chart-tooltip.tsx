@@ -27,110 +27,37 @@ import { TooltipDot } from "./tooltip-dot";
 import { TooltipIndicator } from "./tooltip-indicator";
 
 interface ChartTooltipProps {
-  /** Whether to show the date pill at bottom. Default: true */
   showDatePill?: boolean;
-  /**
-   * Whether to show the crosshair indicator line. Default: `true` for
-   * line / area / composed / scatter charts, `false` inside `BarChart`
-   * (vertical and horizontal) and `ScatterChart` with `jitter` (hover snaps to
-   * the nearest point, not a date) — pass `showCrosshair` to opt in.
-   */
   showCrosshair?: boolean;
-  /** Whether to show dots on the lines. Default: true */
   showDots?: boolean;
-  /**
-   * Dot style: filled circle with a soft same-color halo, or transparent ring.
-   * Default: "dot"
-   */
   dotVariant?: "dot" | "ring";
-  /** Dot core / ring radius in pixels. Default: 5 */
   dotSize?: number;
-  /**
-   * `dot` variant: halo radius as a multiple of the core radius. `0` hides the halo.
-   * Default: `2.6`
-   */
   dotHaloScale?: number;
-  /** `dot` variant: halo opacity (0–1). Default: `0.3` */
   dotHaloOpacity?: number;
-  /** `dot` variant: blur (px) on the halo for a soft glow. `0` = crisp disc. Default: `0` */
   dotHaloBlur?: number;
-  /** Ring corner radius as a fraction of side length (0 = square, 0.5 = circle). */
   dotRadiusFraction?: number;
-  /** Multiplier applied to the computed dot / ring pixel radius. Default: 1 */
   dotScale?: number;
-  /**
-   * Ring stroke width in pixels (default `1.5`). For the `dot` variant, draws a
-   * background-colored outline around the core (default `0`, none).
-   */
   dotStrokeWidth?: number;
-  /**
-   * Color for the crosshair/indicator line. When a function, receives the hovered point
-   * (e.g. for candlestick: match candle color from close vs open). Default: --chart-crosshair.
-   */
   indicatorColor?: string | ((point: Record<string, unknown>) => string);
-  /**
-   * Bottom colour of a vertical crosshair ramp: the crosshair blends from
-   * `indicatorColor` (top) to this colour (bottom). Composes with the fade.
-   */
   indicatorEndColor?: string;
-  /**
-   * Where the crosshair ends: `"plot"` spans the full plot height, `"point"`
-   * stops at the hovered point (the topmost dot). Default: `"plot"`.
-   */
   indicatorEnd?: "plot" | "point";
-  /** Custom content renderer for the tooltip box */
   content?: (props: { point: Record<string, unknown>; index: number }) => React.ReactNode;
-  /** Custom row renderer - return array of TooltipRow */
   rows?: (point: Record<string, unknown>) => TooltipRow[];
-  /**
-   * Override tooltip dot fill. When omitted and `rows` is set, dot colors match row colors.
-   * When a function, receives the hovered point and line config.
-   */
   dotColor?: string | ((point: Record<string, unknown>, line: LineConfig) => string);
-  /** Additional content to show below rows (e.g., markers) */
   children?: React.ReactNode;
-  /** Custom class name */
   className?: string;
-  /** Optional labels aligned with chart data for the x-axis ticker. */
   dateLabels?: string[];
-  /** Per-chart override for the crosshair / dot / date-pill spring. */
   springConfig?: SpringConfig;
-  /**
-   * When `true`, the floating panel uses the crosshair spring and stays in sync.
-   * Default `false` — panel follow uses `damping` (`20`).
-   */
   matchCrosshair?: boolean;
-  /**
-   * Spring damping for the floating tooltip panel when `matchCrosshair` is `false`.
-   * `0` disables spring motion (instant). Default: `20`.
-   */
   damping?: number;
-  /** SVG stroke dash pattern for the crosshair. Omit for solid. */
   indicatorDasharray?: string;
-  /** Vertical crosshair fade: `both`, `top`, `bottom`, or `none` (solid). Default: `both`. */
   indicatorFadeEdges?: IndicatorFadeEdges;
-  /** Crosshair fade zone size (% of height). Default: `10`. */
   indicatorFadeLength?: number;
-  /** Per-chart override for the floating-panel spring. */
   boxSpringConfig?: SpringConfig;
-  /** Inline styles for the tooltip panel (background, blur, etc.). */
   panelStyle?: React.CSSProperties;
-  /**
-   * Tooltip panel background color (CSS variable or color value).
-   * Default: `var(--chart-tooltip-background)`.
-   */
   backgroundColor?: string;
-  /** Fade the panel out when hover ends. Default: true */
   exit?: boolean;
-  /**
-   * Tween the panel to its new size when the content grows or shrinks. Off
-   * under reduced motion and with `damping={0}`. Default: true
-   */
   animateSize?: boolean;
-  /**
-   * Extra gap (px) between the top of the plot and the panel when it is pinned
-   * to the top (vertical charts without a single active point). Default: `0`.
-   */
   topOffset?: number;
 }
 
@@ -138,10 +65,6 @@ interface ChartTooltipInnerProps extends ChartTooltipProps {
   container: HTMLElement;
 }
 
-/**
- * Hovered point for nearest-point hover: `activeDataKey`'s point, else the
- * first series with a value in the row. Positions are plot-relative.
- */
 function resolveActivePoint(
   tooltipData: TooltipData | null,
   lines: LineConfig[],
@@ -164,7 +87,6 @@ function resolveActivePoint(
   };
 }
 
-/** Smallest (topmost) hovered y across series — `indicatorEnd="point"`. */
 function resolveTopmostPointY(
   tooltipData: TooltipData | null,
   lines: LineConfig[],
@@ -182,7 +104,6 @@ function resolveTopmostPointY(
   return topmost;
 }
 
-/** TooltipBox position props for the hovered row / point. */
 function resolveBoxPlacement({
   activePoint,
   tooltipData,
@@ -201,9 +122,6 @@ function resolveBoxPlacement({
   topOffset: number;
 }): Pick<TooltipBoxProps, "x" | "y" | "top" | "flipX" | "replayOnFlip"> {
   if (activePoint) {
-    // Beside the hovered point, vertically centred + clamped. The side is
-    // picked from the column so a column's points share it, and a flip springs
-    // across rather than replaying the entrance.
     return {
       flipX: xWithMargin,
       replayOnFlip: false,
@@ -212,7 +130,6 @@ function resolveBoxPlacement({
     };
   }
   if (isHorizontal) {
-    // Horizontal charts: centre on the first line's y (middle of the bar).
     const firstLineDataKey = lines[0]?.dataKey;
     const firstLineY = firstLineDataKey ? (tooltipData?.yPositions[firstLineDataKey] ?? 0) : 0;
     return { x: xWithMargin, y: firstLineY + margin.top };
@@ -279,8 +196,6 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
   const dateLabels = dateLabelsProp ?? contextDateLabels;
 
   const isHorizontal = orientation === "horizontal";
-  // Bar charts (any orientation) and nearest-point hover (jittered scatter)
-  // hide the crosshair line by default.
   const showCrosshair = showCrosshairProp ?? !(barXAccessor || nearestPointHover);
   const discreteInteraction = dateLabels.length > DISCRETE_INTERACTION_LABEL_THRESHOLD;
 
@@ -313,8 +228,6 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
   const x = tooltipData?.x ?? 0;
   const xWithMargin = x + margin.left;
 
-  // Nearest-point hover (jittered scatter): the dot and panel follow the
-  // hovered point, not the column / first series.
   const activePoint = nearestPointHover ? resolveActivePoint(tooltipData, lines) : null;
   const boxPlacement = resolveBoxPlacement({
     activePoint,
@@ -335,9 +248,6 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
       return rowsRenderer(tooltipData.point);
     }
 
-    // Default: generate rows from registered lines, then `<Band>` ranges.
-    // With nearest-point hover (jittered scatter) a row may hold only some
-    // series — skip the rest.
     const rowLines = nearestPointHover
       ? lines.filter((line) => typeof tooltipData.point[line.dataKey] === "number")
       : lines;
@@ -355,7 +265,6 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
     return rows;
   }, [tooltipData, lines, tooltipBands, rowsRenderer, nearestPointHover]);
 
-  // One dot per band edge (deduped; edges shared with a `<Line>` use its dot).
   const bandDots = useMemo(() => {
     const lineKeys = new Set(lines.map((line) => line.dataKey));
     const seen = new Set<string>();
@@ -389,7 +298,6 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
     };
   }, [dotColorProp, rowsRenderer, tooltipData, tooltipRows]);
 
-  // Resolve indicator color (static or from hovered point)
   const indicatorColor = useMemo(() => {
     if (indicatorColorProp == null) {
       return chartCssVars.crosshair;
@@ -403,24 +311,18 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
   const indicatorBottom =
     indicatorEnd === "point" ? resolveTopmostPointY(tooltipData, lines) : undefined;
 
-  // Title from date or category
   const title = useMemo(() => {
     if (!tooltipData) {
       return undefined;
     }
-    // For bar charts (horizontal or vertical), use the category name
     if (barXAccessor) {
       return dateLabels[tooltipData.index] ?? barXAccessor(tooltipData.point);
     }
-    // For line/area charts, use the date
     return weekdayDateFmt.format(xAccessor(tooltipData.point));
   }, [tooltipData, barXAccessor, dateLabels, xAccessor]);
 
   const tooltipContent = (
     <>
-      {/* Crosshair indicator - rendered as SVG overlay. The indicator has no
-          exit animation (it unmounts when hidden), so the overlay is only
-          mounted while hovering. */}
       {showCrosshair && visible && (
         <svg
           aria-hidden="true"
@@ -449,7 +351,6 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
         </svg>
       )}
 
-      {/* Dots on bars/lines - show for vertical charts only */}
       {showDots && visible && !isHorizontal && (
         <svg
           aria-hidden="true"
@@ -459,9 +360,7 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
         >
           <g transform={`translate(${margin.left},${margin.top})`}>
             {nearestPointHover
-              ? // One dot that springs between points (any series) instead of
-                // one per series mounting / unmounting as rows change.
-                activePoint && (
+              ? activePoint && (
                   <TooltipDot
                     animate={!discreteInteraction}
                     color={resolveDotColor(activePoint.line, activePoint.index)}
@@ -527,7 +426,6 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
         </svg>
       )}
 
-      {/* Tooltip Box */}
       <TooltipBox
         animate={boxMotion.animate}
         animateSize={animateSize}
@@ -554,7 +452,6 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
             )}
       </TooltipBox>
 
-      {/* Date/Category Ticker - only show for vertical charts */}
       <DatePillTracker
         currentIndex={tooltipData?.index ?? 0}
         discreteInteraction={discreteInteraction}
@@ -590,16 +487,11 @@ interface DatePillTrackerProps {
   labels: string[];
   currentIndex: number;
   xWithMargin: number;
-  /** The chart's width: the pill stays inside it. */
   containerWidth: number;
   discreteInteraction: boolean;
   springConfig?: SpringConfig;
 }
 
-/**
- * The pill's centre, kept far enough from the chart's edges that the whole pill shows (the card
- * clips anything past them). Before the pill is measured (width 0) it follows the crosshair.
- */
 function clampPillCenter(x: number, pillWidth: number, containerWidth: number): number {
   const half = pillWidth / 2;
   if (containerWidth <= 0) return x;
@@ -607,8 +499,7 @@ function clampPillCenter(x: number, pillWidth: number, containerWidth: number): 
   return Math.min(Math.max(x, half), containerWidth - half);
 }
 
-// Inner-only-on-visible so `useSpring` initializes at the real cursor x
-// instead of `margin.left` on first hover.
+// Mount inner only when visible so useSpring starts at the real cursor x.
 function DatePillTracker(props: DatePillTrackerProps) {
   if (!(props.enabled && props.visible && props.labels.length > 0)) {
     return null;
@@ -628,7 +519,6 @@ function DatePillTrackerInner({
   const { tooltipSpring } = useChartConfig();
   const effectiveSpring = springConfig ?? tooltipSpring;
   const animatedX = useSpring(xWithMargin, effectiveSpring);
-  // Discrete charts jump straight to the crosshair; the clamp below reads either source.
   const discreteX = useMotionValue(xWithMargin);
 
   if (discreteInteraction) {
@@ -637,9 +527,6 @@ function DatePillTrackerInner({
     animatedX.set(xWithMargin);
   }
 
-  // The pill's own width (it follows the label), so its centre can be held inside the chart
-  // the way TooltipBox keeps its panel in: near the first or last bucket it stops at the edge
-  // instead of being cut by the card.
   const pillRef = useRef<HTMLDivElement>(null);
   const pillWidth = useMotionValue(0);
   useLayoutEffect(() => {
@@ -666,7 +553,7 @@ function DatePillTrackerInner({
       style={{
         left,
         transform: "translateX(-50%)",
-        // Centred on the x-axis labels (bottom 12, one 16 px chart-tick line): the pill is 20 px.
+        // Centres the 20px pill on the x-axis labels (bottom 12, 16px line).
         bottom: 10,
       }}
     >

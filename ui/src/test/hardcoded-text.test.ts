@@ -2,15 +2,12 @@ import { describe, expect, it } from "vitest";
 import allowlist from "./hardcoded-text-allowlist.json";
 import { type Finding, scanSource } from "./i18n-scan";
 
-// Every source file as text, keyed by its path from the ui/ root ("/src/...").
 const sources = import.meta.glob<string>("/src/**/*.{ts,tsx}", {
   eager: true,
   query: "?raw",
   import: "default",
 });
 
-// Not shipped or not UI: tests and their helpers, MSW fixtures (dev-only mock data that never
-// reaches dist) and the generated route tree.
 const SKIPPED = [
   /\.test\.tsx?$/,
   /^src\/test\//,

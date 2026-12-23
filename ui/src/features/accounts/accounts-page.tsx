@@ -51,11 +51,9 @@ import { useAccount } from "./use-account";
 const PAGE_SIZES = [10, 25, 50, 100];
 const DEFAULT_PAGE_SIZE = 25;
 
-/** Keeps the last target after close, so a dialog's content stays during its exit animation. */
 interface DialogTarget {
   id: string;
   open: boolean;
-  /** Bumped on every open, so each opening starts from a fresh state. */
   session: number;
 }
 
@@ -75,7 +73,6 @@ function useDialogTarget(): [DialogTarget | null, (id: string) => void, () => vo
 
 const SEARCH_DEBOUNCE_MS = 250;
 
-/** The search text once the typing pauses; a cleared search counts at once. */
 function useSettledSearch(q: string | undefined): string | undefined {
   const [settled, setSettled] = useState(q);
   useEffect(() => {
@@ -85,7 +82,6 @@ function useSettledSearch(q: string | undefined): string | undefined {
   return q ? settled : undefined;
 }
 
-/** The list's shown, enabled select-all checkbox (the table header's or the cards' row), if any. */
 function shownSelectAll(root: HTMLElement | null): HTMLElement | null {
   const boxes = root?.querySelectorAll<HTMLElement>(
     '[data-slot="data-table"] thead [data-slot="checkbox"]:not([data-disabled]), [data-slot="data-table-select-all"] [data-slot="checkbox"]',
@@ -105,7 +101,6 @@ export function AccountsPage(): JSX.Element {
   const confirm = useConfirm();
   const phone = useMediaQuery("max-sm");
 
-  // Filter, sort and page all live in the URL, so a reload or a shared link keeps the view.
   const { q, status, plan, auth, region, enabled, tag, sort } = search;
   const filters = useMemo<AccountFilters>(
     () => ({ q, status, plan, auth, region, enabled, tag }),
@@ -113,7 +108,6 @@ export function AccountsPage(): JSX.Element {
   );
   const desc = search.order ? search.order === "desc" : sort ? defaultSortDesc(sort) : false;
   const pageSize = search.pageSize ?? DEFAULT_PAGE_SIZE;
-  // The search field follows every key at once; the server is asked once the typing pauses.
   const settledQ = useSettledSearch(q);
   const view = useMemo<AccountListParams>(
     () => ({
@@ -131,23 +125,17 @@ export function AccountsPage(): JSX.Element {
   );
   const query = useQuery(accountsPageQuery({ ...view, page: search.page, pageSize }));
   const data = query.data;
-  // A new array after each fetch, so every row reads the time again: a token that expired turns
-  // its pill and its time left on the next refetch.
   // biome-ignore lint/correctness/useExhaustiveDependencies: dataUpdatedAt marks each fetch; an unchanged answer keeps its object.
   const rows = useMemo(() => [...(data?.accounts ?? [])], [data, query.dataUpdatedAt]);
   const total = data?.total ?? 0;
   const allAccounts = data?.allAccounts ?? 0;
-  // The page asked for while its rows load, so Next twice goes two pages on.
   const page = query.isPlaceholderData ? (search.page ?? 1) : (data?.page ?? 1);
-  // The models sweep reads only the accounts in rotation (sweepModelsCache, GetEnabledAccounts).
   const nothingToRefresh = !data?.inRotation;
 
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  // The export dialog opens on every account (header Export) or on the selection (batch bar).
   const [exportState, setExportState] = useState<{ open: boolean; ids?: string[] }>({
     open: false,
   });
-  // The batch tag dialog keeps the ids it opened with, so its title holds through the close.
   const [tagState, setTagState] = useState<{ open: boolean; ids: string[] }>({
     open: false,
     ids: [],
@@ -157,18 +145,13 @@ export function AccountsPage(): JSX.Element {
   const [relogin, openRelogin, closeRelogin] = useDialogTarget();
   const listRef = useRef<HTMLDivElement | null>(null);
   const refreshAllRef = useRef<HTMLButtonElement | null>(null);
-  // The last failed action on the list (a row's, a batch's, Refresh models), said at the top of
-  // the accounts card; the next action clears it.
   const [failure, setFailure] = useState<AccountFailure | null>(null);
   const [refreshingAll, setRefreshingAll] = useState(false);
-  // Focus for a notice whose own control is gone: the list's select-all, else Refresh models.
   const fallbackFocus = useCallback(
     () => shownSelectAll(listRef.current) ?? refreshAllRef.current,
     [],
   );
 
-  // The batch bar unmounts with the selection, so focus in it (or already dropped to <body>)
-  // moves to the select-all checkbox first instead of falling to <body>.
   const clearSelection = () => {
     const active = document.activeElement;
     if (!active || active === document.body || active.closest('[data-slot="batch-bar"]')) {
@@ -185,7 +168,6 @@ export function AccountsPage(): JSX.Element {
     selectedIds,
     select: (ids) => (ids.length > 0 ? setSelected(new Set(ids)) : clearSelection()),
     report: setFailure,
-    // The action's button on the bar.
     target: (action: BatchAction) => {
       const bar = listRef.current?.querySelector('[data-slot="batch-bar"]');
       return (
@@ -195,16 +177,13 @@ export function AccountsPage(): JSX.Element {
     },
   });
 
-  // The selection and a failure reach past this page, so while there is one, every account's id
-  // is read with the list to notice those that are gone.
   const refs = useQuery({
     ...accountRefsQuery(),
     enabled: selected.size > 0 || failure !== null,
   });
-  // A copy from an earlier selection may lack a new account: only a finished read counts.
+  // A cached list may lack a new account, so only a finished fetch counts.
   const existing = refs.isFetching ? undefined : refs.data;
 
-  // Drop selected ids that are gone after a refetch. The selection survives filter changes.
   useEffect(() => {
     if (!existing) return;
     const ids = new Set(existing.map((account) => account.id));
@@ -214,8 +193,6 @@ export function AccountsPage(): JSX.Element {
     });
   }, [existing]);
 
-  // A row's failure goes with its account (deleted in its sheet, merged away), a batch's with the
-  // last of its accounts: Try again would only find them gone.
   useEffect(() => {
     if (!failure || !existing) return;
     const ids = failure.accountIds ?? (failure.accountId ? [failure.accountId] : []);
@@ -224,25 +201,19 @@ export function AccountsPage(): JSX.Element {
     }
   }, [failure, existing]);
 
-  // Stable callbacks (navigate is), so the memoised table and toolbar skip unrelated renders.
   const updateSearch = useCallback(
     (patch: Partial<AccountsSearch>, replace = true) => {
       void navigate({ search: (prev) => ({ ...prev, ...patch }), replace });
     },
     [navigate],
   );
-  // Any filter change starts over at page 1.
   const setFilters = useCallback(
     (patch: Partial<AccountFilters>) => updateSearch({ ...patch, page: undefined }),
     [updateSearch],
   );
   const clearFilters = useCallback(
     () =>
-      setFilters(
-        Object.fromEntries(
-          ["q", ...FILTER_DIMENSIONS].map((key) => [key, undefined]),
-        ) as Partial<AccountFilters>,
-      ),
+      setFilters(Object.fromEntries(["q", ...FILTER_DIMENSIONS].map((key) => [key, undefined]))),
     [setFilters],
   );
   const setSort = useCallback(
@@ -259,17 +230,12 @@ export function AccountsPage(): JSX.Element {
     [updateSearch],
   );
 
-  /*
-   * The sweep over every account: the header button spins ("Refreshing models…"); a clean run is
-   * read out, and failed accounts are named in the card, where Try again sweeps again.
-   */
   const runRefreshAll = async () => {
     setFailure(null);
     setRefreshingAll(true);
     const target = () => refreshAllRef.current;
     try {
       const result = await refreshAllModels();
-      // `refreshed` and `failed` count accounts; `models` is the cached model count.
       const failed = result.failed ?? 0;
       if (failed > 0) {
         const title = t("models.refreshAllPartial", { count: result.models ?? 0, failed });
@@ -303,7 +269,6 @@ export function AccountsPage(): JSX.Element {
   };
 
   const listEmpty = allAccounts === 0;
-  // The Export buttons show only once the list has accounts.
   const onExport = useCallback(
     (ids?: string[]) => {
       if (!listEmpty) setExportState({ open: true, ids });
@@ -355,7 +320,6 @@ export function AccountsPage(): JSX.Element {
 
   const testAccount = useAccount(test?.id);
   const reloginAccount = useAccount(relogin?.id);
-  // Loaded and empty: the card holds only the empty state, and there is nothing to refresh.
   const noAccounts = !query.isPending && !query.isError && listEmpty;
   const loadFailed = query.isError && !query.data;
 
@@ -368,10 +332,6 @@ export function AccountsPage(): JSX.Element {
     [updateSearch],
   );
 
-  // The header checkbox selects the page's rows; with them all selected, the line over the table
-  // offers the rest of what the filters match.
-  // Rows of the previous filters, still shown while the new ones load, offer nothing: the click
-  // would select what the new filters match.
   const pageSelected =
     !query.isPlaceholderData &&
     q === settledQ &&
@@ -386,7 +346,6 @@ export function AccountsPage(): JSX.Element {
     setSelectingAll(true);
     try {
       const matching = await queryClient.fetchQuery(accountRefsQuery(view));
-      // The line goes with the click, so focus moves to the checkbox that now stands for it.
       shownSelectAll(listRef.current)?.focus();
       setSelected((current) => new Set([...current, ...matching.map((account) => account.id)]));
     } catch (error) {
@@ -403,16 +362,12 @@ export function AccountsPage(): JSX.Element {
   const pending = query.isPending;
   const tabActions = useMemo(
     () =>
-      // A quiet action at the end of the tab row: no fill and no border, the label lighting up
-      // on hover; an icon button with a tooltip on phones. It waits for the list, so it never
-      // exports an empty fleet.
       phone ? (
         <Tooltip>
           <TooltipTrigger
             render={
               <Button
                 aria-label={t("actions.export")}
-                // The icon, not the invisible box, lines up with the card's content edge.
                 className={ICON_BUTTON_PULL["icon-sm"].end}
                 disabled={pending}
                 onClick={() => onExport()}
@@ -427,7 +382,6 @@ export function AccountsPage(): JSX.Element {
         </Tooltip>
       ) : (
         <Button
-          // The label, not the invisible box, lines up with the card's content edge.
           className="-me-2.5"
           disabled={pending}
           onClick={() => onExport()}
@@ -461,8 +415,6 @@ export function AccountsPage(): JSX.Element {
       />
     );
 
-  // The pager sits under the card; the page size is the "Rows" select at the end of the filter
-  // row, and a new size starts again at page 1.
   const pager =
     total > PAGE_SIZES[0] ? (
       <DataTablePagination
@@ -478,14 +430,9 @@ export function AccountsPage(): JSX.Element {
       <AccountFailureProvider fallbackFocus={fallbackFocus} report={setFailure}>
         <PageHeader
           actions={
-            // One refresh only: Refresh models, then Add account. The list itself refetches on
-            // focus and after every action, so it needs no refresh button of its own. Export sits
-            // at the end of the status tab row. An empty list shows neither: its empty state
-            // carries the one primary Add account, and the header text gets the full width.
             noAccounts ? undefined : (
               <>
                 <RefreshModelsReason show={nothingToRefresh}>
-                  {/* On a phone the icon alone, as every header action there (PageHeader). */}
                   <Button
                     disabled={nothingToRefresh}
                     loading={refreshingAll}
@@ -511,7 +458,6 @@ export function AccountsPage(): JSX.Element {
 
         <div className="flex min-w-0 flex-col gap-4" ref={listRef}>
           {noAccounts ? null : <DuplicatesNotice />}
-          {/* The accounts container lets the toolbar give the search its own row on narrow cards. */}
           <DataTableCard className="@container/accounts" toolbar={toolbar}>
             {loadFailed ? (
               <ErrorState
@@ -600,14 +546,12 @@ export function AccountsPage(): JSX.Element {
         />
         <BatchTagDialog
           ids={tagState.ids}
-          // Once a run clears the selection the Tags button that opened it is gone with the bar.
           finalFocus={() =>
             listRef.current?.querySelector('[data-slot="batch-bar"]')
               ? true
               : (shownSelectAll(listRef.current) ?? true)
           }
           onDone={(failedIds) => {
-            // Failed accounts stay selected, with the dialog on them for another try.
             if (failedIds.length > 0) {
               setSelected(new Set(failedIds));
               setTagState({ open: true, ids: failedIds });
@@ -636,7 +580,6 @@ export function AccountsPage(): JSX.Element {
   );
 }
 
-/** The reason Refresh models is off, on hover: a disabled button opens no tooltip itself. */
 function RefreshModelsReason({
   show,
   children,

@@ -13,7 +13,6 @@ export function getStatus(): Promise<StatusResponse> {
   return apiRequest("/status");
 }
 
-/** The old UI polled /status every 10 s while signed in and visible. */
 export function statusQuery() {
   return queryOptions({
     queryKey: queryKeys.status,
@@ -42,7 +41,6 @@ export function generateMachineId(): Promise<MachineIdResponse> {
 export const REMOTE_VERSION_URL =
   "https://raw.githubusercontent.com/tanu360/kiro-reverse-api/main/version.json";
 
-/** Plain fetch with ?t=Date.now(), cache 'no-store', no admin headers. */
 export async function fetchRemoteVersion(): Promise<RemoteVersionJson> {
   let response: Response;
   try {
@@ -73,19 +71,12 @@ export async function fetchRemoteVersion(): Promise<RemoteVersionJson> {
   };
 }
 
-/** The GitHub API's release of one tag (the bare version, such as 4.0.3). */
 export const RELEASE_API_URL =
   "https://api.github.com/repos/tanu360/kiro-reverse-api/releases/tags";
 
-/** The file the release workflow uploads with the archives, and the self-update checks them by. */
 const RELEASE_CHECKSUMS = "SHA256SUMS.txt";
 
-/**
- * Whether `version`'s GitHub release is out with its files. version.json on main names a new
- * version as soon as it is pushed, but the release workflow builds and uploads the archives
- * minutes later, all in one go with SHA256SUMS.txt. Until that file is on the release there is
- * nothing to install, so the release is not ready: a 404 (no release yet) or no checksums.
- */
+// version.json changes before release files upload; SHA256SUMS.txt marks the release ready.
 export async function fetchReleaseReady(version: string): Promise<boolean> {
   const tag = encodeURIComponent(version.trim().replace(/^v/i, ""));
   let response: Response;
@@ -120,7 +111,6 @@ function versionParts(value: string): number[] {
     });
 }
 
-/** Strips a leading v/V and compares numeric dotted parts: -1, 0 or 1. */
 export function compareVersions(a: string, b: string): number {
   const left = versionParts(a);
   const right = versionParts(b);

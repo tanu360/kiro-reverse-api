@@ -40,11 +40,6 @@ import { noSpaces } from "@/lib/input-filters";
 import { useMaskText } from "@/lib/privacy";
 import { endpointLabel } from "./requests-columns";
 
-/**
- * Runs a logged request again on an account and model the admin picks, without streaming, and
- * shows the answer. The replay is logged as a new request marked as a replay, and it spends that
- * account's credits, which the dialog says before it runs.
- */
 export function ReplayDialog({
   record,
   open,
@@ -72,9 +67,6 @@ function ReplayForm({ id, record }: { id: number; record: RequestRecord }): JSX.
   const [picked, setPicked] = useState(record.accountId);
   const [model, setModel] = useState(record.model);
 
-  // Only an account in rotation can answer: the replay goes through the pool, which holds no
-  // other (proxy/request_replay.go, config.GetEnabledAccounts), so a request whose account is now
-  // off, silenced, held or removed starts with none picked, and says why.
   const choices = (accounts.data ?? []).filter(inRotation);
   const accountId = choices.some((account) => account.id === picked) ? picked : "";
   let accountNote: string | undefined;
@@ -83,8 +75,6 @@ function ReplayForm({ id, record }: { id: number; record: RequestRecord }): JSX.
     const original = accounts.data.some((account) => account.id === record.accountId);
     accountNote = original ? t("replay.accountDisabled") : t("replay.accountRemoved");
   }
-  // The server reads the kept body again; until it has loaded here, whether there is one to
-  // replay is not known.
   const ready = accountId !== "" && model.trim() !== "" && body.data !== undefined;
 
   const models = useQuery({
@@ -166,16 +156,11 @@ function ReplayForm({ id, record }: { id: number; record: RequestRecord }): JSX.
             {body.isError && !body.data ? (
               errorMessage(body.error, t)
             ) : (
-              // skullet measures the line it will show (a sample size while it loads), so the
-              // bar has the text's own width, like every other loading line.
               <SkulletSkeleton label={t("replay.bodyLoading")} loading={body.isPending}>
                 <span>
                   {t("replay.bodyKept", {
                     size: formatBytes(body.data?.size ?? 12_345, lang),
-                    endpoint: endpointLabel(
-                      (body.data?.endpoint ?? "claude") as RequestRecord["endpoint"],
-                      t,
-                    ),
+                    endpoint: endpointLabel(body.data?.endpoint ?? "claude", t),
                   })}
                 </span>
               </SkulletSkeleton>
@@ -206,7 +191,6 @@ function ReplayForm({ id, record }: { id: number; record: RequestRecord }): JSX.
   );
 }
 
-/** The replay's status, time, tokens and credits, then the answer itself. */
 function ReplayOutcome({ result }: { result: ReplayResult }): JSX.Element {
   const { t, lang } = useT("requests");
   const ok = result.status >= 200 && result.status < 300;
@@ -217,7 +201,6 @@ function ReplayOutcome({ result }: { result: ReplayResult }): JSX.Element {
       : (result.responseText ?? "");
   return (
     <section aria-label={t("replay.result")} className="flex flex-col gap-3">
-      {/* Announced when a run finishes, as the error's alert is when one fails. */}
       <div className="flex flex-wrap items-center gap-2" role="status">
         <Badge dot size="sm" tone={ok ? "success" : "destructive"}>
           {t("replay.status", { status: result.status })}

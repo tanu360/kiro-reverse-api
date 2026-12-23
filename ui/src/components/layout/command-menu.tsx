@@ -57,17 +57,11 @@ interface CommandEntry {
   value: string;
   label: string;
   icon: IconSvgElement;
-  /** What the foot shows next to ↵ while this entry is highlighted. */
   verb: string;
-  /** Muted text at the row's end. */
   note?: string;
-  /** Label, group title and extra words, lower-cased, for the filter. */
   search: string;
-  /** Filtered by this instead of the label, when the label says a result for a while. */
   searchAs?: string;
-  /** A spinner in the icon's place while it runs. */
   busy?: boolean;
-  /** The palette stays open while it runs: the row says the outcome itself. */
   keepOpen?: boolean;
   run: () => void;
 }
@@ -78,13 +72,10 @@ interface CommandGroupEntry {
   items: CommandEntry[];
 }
 
-/** Space between the header trigger and the palette under it. */
 const PALETTE_GAP = 8;
 
 interface CommandMenuContextValue {
-  /** Makes each trigger a Dialog trigger, which gets focus back when the palette closes. */
   handle: ReturnType<typeof createCommandDialogHandle>;
-  /** Each trigger registers its button, so the palette can hang under the one on screen. */
   register: (trigger: HTMLButtonElement) => () => void;
 }
 
@@ -100,17 +91,11 @@ function isMac(): boolean {
   return typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform);
 }
 
-/** Every typed word must appear somewhere in the entry's label, group or keywords. */
 function matches(entry: CommandEntry, query: string): boolean {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   return terms.every((term) => entry.search.includes(term));
 }
 
-/**
- * The ⌘K palette, after the Raycast-style one in claude-guest-pass: centred, a search row, grouped
- * rows, and a foot naming what Enter does. Opens with ⌘K / Ctrl+K or a CommandMenuTrigger inside
- * the provider; picking an entry closes the menu and then runs it.
- */
 export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.Element {
   const { t } = useT();
   const navigate = useNavigate();
@@ -119,10 +104,6 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
   const [active, setActive] = useState<CommandEntry | undefined>();
   const triggers = useRef(new Set<HTMLButtonElement>());
   const [handle] = useState(createCommandDialogHandle);
-  /*
-   * Whether focus goes back on close, to the trigger that opened the palette or to what had focus
-   * when ⌘K opened it. Running an entry clears it, as the command may move focus.
-   */
   const returnFocus = useRef(true);
   const [anchor, setAnchor] = useState<CSSProperties>();
   const { toggle: togglePrivacy } = usePrivacy();
@@ -149,9 +130,6 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
     };
   }, []);
 
-  // The palette hangs 8 px under the visible trigger (the field from sm up, the icon below),
-  // centred on it, and follows it when the window resizes. No trigger with a box leaves the
-  // stylesheet's centred default.
   const place = useCallback(() => {
     const box = [...triggers.current]
       .map((trigger) => trigger.getBoundingClientRect())
@@ -170,7 +148,6 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
     return () => window.removeEventListener("resize", place);
   }, [open, place]);
 
-  // Each opening starts from an empty search and hands focus back when dismissed.
   useEffect(() => {
     if (!open) return;
     setQuery("");
@@ -227,7 +204,6 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
           searchAs: t("shell.update.check"),
           busy: checking,
           keepOpen: true,
-          // A newer release closes the palette and opens the update dialog.
           run: () => checkNow(() => setOpen(false)),
         },
         {
@@ -278,7 +254,7 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
     setLang,
   ]);
 
-  // Closing first hands focus back to the page, so a command can then move it.
+  // Close first so focus returns to the page before a command moves it.
   const select = (entry: CommandEntry) => {
     if (entry.keepOpen) {
       entry.run();
@@ -342,7 +318,6 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
             <CommandFooterPill className="w-10 justify-center">
               <AppIcon className="size-5 rounded-sm" size={20} />
             </CommandFooterPill>
-            {/* The keys only mean something while a row is highlighted. */}
             {active ? (
               <CommandFooterPill className="gap-4 ps-4 pe-3 font-medium text-meta text-muted-foreground">
                 <CommandHint className="text-foreground" keys={["↵"]} label={active.verb} />
@@ -356,10 +331,6 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
   );
 }
 
-/**
- * Opens the palette. `field`: the header's search field (sm and up), a rounded field with the
- * shortcut at its end. `icon`: a quiet icon button like its header neighbours (phones).
- */
 export function CommandMenuTrigger({
   variant = "field",
   className,

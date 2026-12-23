@@ -19,17 +19,11 @@ import { EMPTY } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/**
- * A detail sheet's facts as flush rows in a slim card: the label muted at the start, the value
- * at the end, a hairline between rows. Unlike KeyValueGrid's label-over-value cells, a row keeps
- * one line at every width, so a phone sheet stays as short as a desktop one.
- */
 export function PropertyList({
   className,
   children,
 }: {
   className?: string;
-  /** PropertyRow elements (or components that render one). */
   children: ReactNode;
 }): JSX.Element {
   return (
@@ -39,18 +33,10 @@ export function PropertyList({
 
 interface PropertyRowProps {
   label: string;
-  /** The label's id, for a control that names itself after the row (an Edit button). */
   labelId?: string;
-  /** A string or number; empty shows a dash. A node is shown as given. */
   value: ReactNode;
-  /** An ID, key or URL: mono 12 px, cut with an ellipsis (the full text as a tooltip). */
   mono?: boolean;
-  /**
-   * A copy button after the value. `true` copies the value itself (a string or number); a
-   * string copies that text instead.
-   */
   copy?: boolean | string;
-  /** A trailing control (an Edit button), after the value and any copy button. */
   action?: ReactNode;
 }
 
@@ -76,10 +62,6 @@ function Value({ value, mono }: { value: ReactNode; mono: boolean }): ReactNode 
   return <span className="min-w-0 truncate tabular-nums">{value}</span>;
 }
 
-/**
- * One row: 48 px tall whether or not it holds a control, so plain and editable rows keep one
- * rhythm. The label may wrap (a long translation); the value takes the rest and truncates.
- */
 export function PropertyRow({
   label,
   labelId,
@@ -111,70 +93,36 @@ export function PropertyRow({
   );
 }
 
-/**
- * A card's editable fields as InlineEditRow elements. The rows sit 8 px inside the card, so a
- * row's hover fill clears the card's edge while its text keeps the card's 16 px inset.
- */
 export function InlineEditList({
   className,
   children,
 }: {
   className?: string;
-  /** InlineEditRow elements (or components that render one). */
   children: ReactNode;
 }): JSX.Element {
   return <dl className={cn("flex min-w-0 flex-col px-2 py-1.5 text-sm", className)}>{children}</dl>;
 }
 
-/*
- * From sm up a 8.5rem label column, then the value right after it, never at the card's far end.
- * On phones the label sits over the value (12 px, as in KeyValueGrid), so an ID or URL gets the
- * row's whole width instead of what a label column would leave.
- */
 const ROW_GRID =
   "grid grid-cols-1 gap-x-4 rounded-lg px-2 sm:grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)]";
 const ROW_LABEL = "text-muted-foreground max-sm:text-meta";
 
 interface InlineEditRowProps {
   label: string;
-  /** The saved value. A string or number; empty shows `placeholder` (or a dash). */
   value: ReactNode;
-  /** Shown muted when the value is empty: what an empty field means ("Global proxy"). */
   placeholder?: string;
-  /** An ID or a URL: mono, at the body size of the values around it. */
   mono?: boolean;
-  /** Free text (notes): the read view keeps its line breaks and shows up to six lines. */
   multiline?: boolean;
-  /**
-   * The edit view gives the controls the whole row: the label above them at every width, and
-   * Save and Cancel under them on phones. For a value longer than the space beside the label
-   * (a machine ID), so it stays on one line.
-   */
   wide?: boolean;
-  /** Edit view (the controls) or read view (the value). */
   editing: boolean;
   onEdit: () => void;
   onCancel: () => void;
-  /** Called on Save, or Enter in a field, while no save is running. */
   onSubmit: () => void;
   saving: boolean;
-  /** The edit view's controls (a Field with its own hint and error). */
   children: ReactNode;
-  /**
-   * A line about the edit itself (a failed save), under the whole row: both columns, after Save
-   * and Cancel, at the row's inset.
-   */
   notice?: ReactNode;
 }
 
-/**
- * One field that is read and edited in the same place (Atlassian's inline edit, Linear's
- * properties). Read view: the label, the value right after it, and a pencil that shows on hover;
- * the whole row is the Edit button. Edit view: the controls take the value's place, with Save and
- * Cancel at the row's end where the pencil was; Enter saves and Escape cancels without closing
- * the sheet around it. Focus moves into the first field, caret at the end, and back to the row
- * once the edit closes.
- */
 export function InlineEditRow({
   label,
   value,
@@ -206,14 +154,10 @@ export function InlineEditRow({
       );
       if (field) {
         field.focus();
-        // Caret at the end, nothing selected: the value reads as text being edited, not as a
-        // highlighted block, and typing adds to it rather than replacing it.
         const end = field.value.length;
         field.setSelectionRange(end, end);
       }
     } else if (!editing && wasEditing.current) {
-      // The form is gone, so focus fell to the body: hand it back to the row. A click elsewhere
-      // that ended the edit keeps its own focus.
       const active = document.activeElement;
       if (active === null || active === document.body) editRef.current?.focus();
     }
@@ -227,20 +171,17 @@ export function InlineEditRow({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
-      // Escape ends the edit only; the sheet or dialog around the row stays open.
+      // Stop Escape here so the surrounding sheet or dialog stays open.
       event.preventDefault();
       event.stopPropagation();
       onCancel();
     };
     return (
-      // No fill behind the edit view: the control takes the value's place in the same row
-      // geometry, and its own border and focus ring mark the row being edited.
       <div
         className={cn(ROW_GRID, "items-start gap-y-1.5 py-1", wide && "sm:grid-cols-1")}
         data-slot="inline-edit-row"
         data-editing=""
       >
-        {/* Beside the control, 8 px down from sm so it sits on the 36 px control's text line. */}
         <dt className={cn(ROW_LABEL, !wide && "sm:pt-2")} id={labelId}>
           {label}
         </dt>
@@ -292,9 +233,6 @@ export function InlineEditRow({
         >
           {empty ? (placeholder ?? EMPTY) : value}
         </span>
-        {/* The row's one control, stretched over the whole row; the pencil is its visible part.
-            It covers the value, so it carries the cut-off value's tooltip: hovering the row
-            shows the whole value, only when the value is actually cut off. */}
         <Tooltip
           onOpenChange={(next) => {
             const element = valueRef.current;

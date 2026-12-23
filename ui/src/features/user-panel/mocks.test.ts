@@ -113,7 +113,6 @@ describe("user panel mock", () => {
       const breakdown = await getUserUsageBreakdown(range, 330);
       expect(breakdown.models).toEqual(adminModels.models);
       expect(breakdown.accounts).toEqual([]);
-      // Who called, from the same rows: the admin's request log's client and endpoint.
       const rows = mockDb.requests.filter(
         (row) => row.apiKeyId === stored.id && row.ts >= breakdown.from && row.ts < breakdown.to,
       );
@@ -145,10 +144,8 @@ describe("user panel mock", () => {
     const ok = await getUserRequests({ status: "success", pageSize: 100 });
     expect(ok.total + failed.total).toBe(mine.length);
     expect(new Set(ok.requests.map((row) => row.model)).size).toBeGreaterThan(1);
-    // Every tab's answer counts the key's whole log, as the server does.
     const counts = { all: mine.length, succeeded: ok.total, failed: failed.total };
     for (const page of [first, failed, ok]) expect(page.counts).toEqual(counts);
-    // The admin log keeps no try count: a stable one per row, none for a refusal.
     for (const row of first.requests) {
       expect(row.tries).toBe(row.model === "" ? 0 : Math.max(1, row.tries));
     }
@@ -164,7 +161,6 @@ function demoValue(id: DemoKeyId): string {
   return found.key;
 }
 
-/** Signs in with a demo key and returns its key view. */
 async function demo(id: DemoKeyId) {
   await signInWithKey(demoValue(id), false);
   return getUserKey();
@@ -193,7 +189,6 @@ describe("user panel mock demo keys", () => {
     expect(new Set(values).size).toBe(values.length);
     expect(values.every((value) => /^sk-demo-[a-z-]+$/.test(value))).toBe(true);
     expect(mockDb.apiKeys.some((key) => values.includes(key.key))).toBe(false);
-    // A near miss is a wrong guess like any other.
     const wrong = await rejection(signInWithKey("sk-demo-nope", false));
     expect([wrong.status, code(wrong)]).toEqual([401, "user_key_invalid"]);
   });
@@ -219,15 +214,12 @@ describe("user panel mock demo keys", () => {
       expect(ts).toEqual([...ts].sort((a, b) => b - a));
       expect(JSON.stringify(rows)).not.toMatch(/accountId|demo-account|email|message/);
       if (rows.total >= 40) {
-        // A busy key's requests come from Claude Code and the key's other callers, and some from
-        // no tool the server knows.
         const clients = new Set(rows.requests.map((row) => row.client));
         expect(clients).toContain("claude-code");
         expect(clients).toContain("");
         for (const client of clients) if (client) tools.add(client);
       }
     }
-    // Across the keys, every coding tool calls.
     expect([...tools].sort()).toEqual([...REQUEST_CLIENTS].sort());
   });
 
@@ -253,8 +245,6 @@ describe("user panel mock demo keys", () => {
         const requests = breakdown.clients.map((item) => item.requests);
         expect(requests).toEqual([...requests].sort((a, b) => b - a));
         const ids = breakdown.clients.map((item) => item.id);
-        // Rows from before the proxy kept the API and tool are older than a month: "other" in
-        // the lifetime of the keys that have them, never in the last 24 hours.
         if (range === "24h") expect(ids).not.toContain("other");
         if (range === "all" && (id === "active" || id === "heavy" || id === "expired")) {
           expect(ids).toContain("other");
@@ -332,7 +322,6 @@ describe("user panel mock demo keys", () => {
         await getUserRequests({ pageSize: 100, sort: "model", order: "asc" })
       ).requests.map((row) => row.model);
       expect(models).toEqual([...models].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
-      // An account sort is not a holder's: the answer is time, newest first.
       const account = await getUserRequests({ pageSize: 100, sort: "account" as "time" });
       expect(account.sort).toBe("time");
       expect(account.requests.map((row) => row.requestId)).toEqual(
@@ -380,11 +369,9 @@ describe("user panel mock demo keys", () => {
       await signInWithKey(key, false);
       const page = await getUserRequests({ pageSize: 100 });
       for (const row of page.requests) {
-        // A row without a model was refused by the key before any attempt.
         if (row.model === "") expect(row.tries).toBe(0);
         else expect(row.tries).toBeGreaterThanOrEqual(1);
         expect(row.tries).toBeLessThanOrEqual(5);
-        // A bad request or a client that left is never tried again.
         if (row.errorType === "invalid_request" || row.errorType === "client_closed") {
           expect(row.tries).toBe(1);
         }
@@ -393,7 +380,6 @@ describe("user panel mock demo keys", () => {
       }
       const tried = page.requests.filter((row) => row.tries > 0);
       if (tried.length >= 50) {
-        // Most requests take one try.
         expect(tried.filter((row) => row.tries === 1).length / tried.length).toBeGreaterThan(0.7);
       }
     }
@@ -407,8 +393,6 @@ describe("user panel mock demo keys", () => {
     expect(near.creditsUsed / near.creditLimit).toBeCloseTo(0.98, 2);
     expect(near.successfulCalls / near.callLimit).toBeCloseTo(0.9, 2);
 
-    // As on the real server, the reached token limit turned the key off: refused 401 since,
-    // after 429s for the requests that would have passed the limit.
     const over = await demo("overLimit");
     expect(over.tokensUsed).toBeGreaterThan(over.tokenLimit);
     expect(over.enabled).toBe(false);
@@ -521,7 +505,6 @@ describe("user panel mock demo keys", () => {
   it("open server: keysRequired is off for that key only", async () => {
     expect((await demo("openServer")).keysRequired).toBe(false);
     expect((await demo("active")).keysRequired).toBe(true);
-    // The admin keys still follow the server's setting.
     mockDb.settings.requireApiKey = false;
     await signInWithKey(mockDb.apiKeys[0].key, false);
     expect((await getUserKey()).keysRequired).toBe(false);
@@ -542,7 +525,6 @@ describe("user panel mock demo keys", () => {
     expect((await getUserKey()).name).toBe("Kiosk");
 
     vi.setSystemTime(Date.now() + 31_000);
-    // The server ends it too, whatever the browser kept.
     const server = await rejection(
       apiRequest("/key", { auth: false, base: USER_API_BASE, headers: { "X-User-Token": token } }),
     );

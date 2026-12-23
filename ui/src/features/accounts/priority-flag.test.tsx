@@ -13,7 +13,6 @@ async function renderFlags(mode: RoutingMode, showPriority = true) {
   mockDb.settings.routingMode = mode;
   const account = makeAccount({ weight: 3, priority: 7 });
   const view = renderWithProviders(<AccountFlags account={account} showPriority={showPriority} />);
-  // The mode comes from GET /settings: wait until it has landed.
   await waitFor(() => expect(view.queryClient.isFetching()).toBe(0));
   return view;
 }
@@ -23,7 +22,6 @@ describe("AccountFlags priority", () => {
     await renderFlags("priority");
     const label = await screen.findByText("Priority 7");
     expect(label).toHaveClass("sr-only");
-    // The number is the pill's visible text; the label is what a screen reader hears.
     expect(label.parentElement).toHaveTextContent("7Priority 7");
     expect(label.parentElement).not.toHaveAttribute("tabindex");
     expect(screen.queryByText("Weight 3")).not.toBeInTheDocument();

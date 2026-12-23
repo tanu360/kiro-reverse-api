@@ -36,21 +36,17 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useDialogTarget } from "./needs-attention";
 
-/** Rows the card lists; the footer link opens every account, busiest first. */
 const LIMIT = 5;
 
-// Module-level, so the table's row props stay the same from one render to the next.
 const topAccountId = (account: Account): string => account.id;
 const renderTopAccountSkeleton = () => <ListCardSkeleton action leading meter variant="row" />;
 
-/** The busiest accounts since the last statistics reset, most requests first. */
 export function topAccounts(accounts: readonly Account[], limit = LIMIT): Account[] {
   return [...accounts]
     .sort((a, b) => b.requestCount - a.requestCount || b.lastUsed - a.lastUsed)
     .slice(0, limit);
 }
 
-/** Share of the account's requests that succeeded, or null before its first request. */
 function successRate(account: Account): number | null {
   if (account.requestCount <= 0) return null;
   const failed = Math.min(account.errorCount, account.requestCount);
@@ -60,10 +56,6 @@ function successRate(account: Account): number | null {
 const RING_RADIUS = 15;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
-/**
- * The success rate as a ring: green from 95 %, orange from 85 %, red below, and an empty track
- * before the first request. The figure beside it carries the number, so the ring is decorative.
- */
 function SuccessRing({ rate }: { rate: number | null }): JSX.Element {
   const tone =
     rate === null
@@ -101,7 +93,6 @@ function SuccessRing({ rate }: { rate: number | null }): JSX.Element {
   );
 }
 
-/** "97% success" over "62/64 requests"; "No requests yet" before the first one. */
 function SuccessCell({ account }: { account: Account }): JSX.Element {
   const { t, lang } = useT("overview");
   const rate = successRate(account);
@@ -127,10 +118,6 @@ function SuccessCell({ account }: { account: Account }): JSX.Element {
   );
 }
 
-/**
- * The clock time of the last request (its date when not today) over how long ago it was; a dash
- * when never used.
- */
 function LastUsedCell({ account }: { account: Account }): JSX.Element {
   const { lang } = useT();
   if (!account.lastUsed) return <span className="text-muted-foreground">{EMPTY}</span>;
@@ -142,7 +129,6 @@ function LastUsedCell({ account }: { account: Account }): JSX.Element {
   );
 }
 
-/** The phone row: ring, name with its sign-in mark, status, requests and the credits meter. */
 function TopAccountCard({
   account,
   onTest,
@@ -163,11 +149,8 @@ function TopAccountCard({
       }
       leading={<SuccessRing rate={rate} />}
       meta={
-        // The status leads the meta line, as on the Accounts page cards, so the title keeps its
-        // one line and the pill never drops under it.
         <span className="flex min-w-0 items-center gap-1.5">
           <LiveStatusPill account={account} size="sm" />
-          {/* The rate the ring draws; the request counts are in the table and the sheet. */}
           <span className="truncate tabular-nums">
             {rate === null
               ? t("topAccounts.noRequests")
@@ -180,7 +163,6 @@ function TopAccountCard({
       onOpen={() => onDetails(account)}
       openLabel={ta("openDetails", { email: name.text })}
       title={
-        // pe-0.5: the AWS mark draws 2 px past its box, which the title's truncation clipped.
         <span className="flex min-w-0 items-center gap-2 pe-0.5">
           <TruncatedText className={cn(name.mono && "font-mono text-meta")}>
             {name.text}
@@ -190,7 +172,6 @@ function TopAccountCard({
       }
       variant="row"
     >
-      {/* No dash row for an account without a plan (an API key): the card stays two lines. */}
       {account.usageLimit > 0 || account.trialUsageLimit > 0 ? (
         <UsageMeter account={account} />
       ) : null}
@@ -202,8 +183,6 @@ function FooterLink({ focusRef }: { focusRef: RefObject<HTMLElement | null> }): 
   const { t } = useT("overview");
   return (
     <Button
-      // The arrow, not the invisible box, lines up with the card's content edge: the sm button's
-      // end inset less the arrow's 3 px pull, plus the empty margin inside the arrow's box.
       className="-me-2 sm:-me-2.5"
       ref={(element) => {
         focusRef.current = element;
@@ -218,12 +197,6 @@ function FooterLink({ focusRef }: { focusRef: RefObject<HTMLElement | null> }): 
   );
 }
 
-/**
- * The most active accounts since the last statistics reset: their success rate as a ring, the
- * account, when it last served a request, its plan credits, status and the row actions of the
- * Accounts table (test, refresh token, more). Cards on narrow cards; the footer opens them all.
- * A row action's failure (Refresh usage, Copy JSON, Delete) is one line above the rows.
- */
 export function TopAccounts(): JSX.Element {
   const { t, lang } = useT("overview");
   const { t: ta } = useT("accounts");
@@ -239,12 +212,9 @@ export function TopAccounts(): JSX.Element {
   const rows = useMemo(() => (accounts ? topAccounts(accounts) : []), [accounts]);
   const testAccount = test ? accounts?.find((account) => account.id === test.id) : undefined;
 
-  // The last failed row action, with Try again and close; the next action clears it.
   const [failure, setFailure] = useState<AccountFailure | null>(null);
-  // Focus for a notice whose own control is gone (a deleted row's menu).
   const footerLinkRef = useRef<HTMLElement>(null);
   const focusFooterLink = useCallback(() => footerLinkRef.current, []);
-  // It goes with its account once that leaves the card (deleted, or no longer among the busiest).
   useEffect(() => {
     const id = failure?.accountId;
     if (id && accounts && !rows.some((account) => account.id === id)) setFailure(null);
@@ -362,7 +332,6 @@ export function TopAccounts(): JSX.Element {
           loading={query.isPending}
           onRowClick={onDetails}
           pageSize={LIMIT}
-          // Each fetch renders the rows again, so their status reads the clock afresh.
           refreshKey={query.dataUpdatedAt}
           renderCard={renderCard}
           renderCardSkeleton={renderTopAccountSkeleton}

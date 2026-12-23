@@ -6,7 +6,7 @@ import { renderWithProviders } from "@/test/render";
 import { AutoContinueCard } from "./auto-continue-card";
 import { SECTION_ID } from "./sections";
 
-let bodies: Array<Promise<unknown>> = [];
+let bodies: Promise<unknown>[] = [];
 
 function onRequestStart({ request }: { request: Request }): void {
   if (request.method !== "GET") bodies.push(request.clone().json());

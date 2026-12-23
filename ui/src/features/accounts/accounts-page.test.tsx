@@ -9,8 +9,6 @@ import { mockServer } from "@/lib/mocks/node";
 import { maskEmailsInText } from "@/lib/privacy";
 import { renderApp } from "@/test/render";
 
-// The whole app renders per test, and DataTable renders the rows twice (table and cards, one
-// hidden by a container query), so a busy run needs more than the 5 s default.
 vi.setConfig({ testTimeout: 15_000 });
 
 const DANA = "dana.whitfield@northwind-labs.com";
@@ -26,7 +24,6 @@ const NO_ACCOUNTS_PAGE: AccountsPage = {
   filters: { status: [], plan: [], auth: [], region: [], enabled: [], tag: [] },
 };
 
-/** Records the JSON body of every matching request, then lets the feature mock answer it. */
 function captureBodies(method: "post" | "put" | "delete", path: string): unknown[] {
   const bodies: unknown[] = [];
   mockServer.use(
@@ -45,13 +42,11 @@ async function renderAccounts(path = "/accounts") {
   return { ...view, table };
 }
 
-/** A result read out by the app's hidden live region. */
 async function expectAnnounced(text: string | RegExp): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
 }
 
-/** The one-line failure at the top of the accounts card. */
 async function cardNotice(): Promise<HTMLElement> {
   const card = screen.getByRole("main").querySelector('[data-slot="data-table-card-body"]');
   return within(card as HTMLElement).findByRole("alert");
@@ -66,7 +61,6 @@ afterEach(() => {
   for (const spy of spies.splice(0)) spy.mockRestore();
 });
 
-/** Answers width media queries as a viewport of `width` px would (no pointer queries). */
 function mockViewport(width: number): void {
   spies.push(
     vi.spyOn(window, "matchMedia").mockImplementation((query: string) => {
@@ -102,7 +96,6 @@ describe("AccountsPage", () => {
     const { table } = await renderAccounts();
     expect(bodyRows(table)).toHaveLength(mockDb.accounts.length);
     expect(screen.queryByText(DANA)).not.toBeInTheDocument();
-    // Nickname, plan and sign-in method share one quiet line under the email.
     expect(within(table).getByText("Team primary · Pro · Enterprise")).toBeInTheDocument();
   });
 
@@ -111,7 +104,6 @@ describe("AccountsPage", () => {
     for (const row of bodyRows(table)) {
       expect(row.querySelectorAll("[data-status]")).toHaveLength(1);
     }
-    // Banned and out of credits: the ban wins.
     const banned = within(table).getByText("Banned").closest("tr") as HTMLElement;
     expect(within(banned).queryByText("Out of credits")).not.toBeInTheDocument();
     expect(within(table).getByText("Token expired")).toBeInTheDocument();
@@ -119,7 +111,6 @@ describe("AccountsPage", () => {
 
   it("filters by nickname as the user types", async () => {
     const { table, user } = await renderAccounts();
-    // A placeholder short enough for the search's narrowest width; the label names the fields.
     expect(
       screen.getByRole("searchbox", { name: "Search email, nickname, notes or tags" }),
     ).toHaveAttribute("placeholder", "Search accounts");
@@ -136,7 +127,6 @@ describe("AccountsPage", () => {
     const table = await screen.findByRole("table", { name: "Accounts" });
     await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
     expect(within(table).getByText("Banned")).toBeInTheDocument();
-    // The switch stays in its column, locked, so every row lines up.
     expect(within(table).getByRole("switch")).toHaveAttribute("aria-disabled", "true");
   });
 
@@ -180,7 +170,6 @@ describe("AccountsPage", () => {
     await user.click(await screen.findByRole("menuitemradio", { name: /^Power/ }));
     await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
     expect(router.state.location.search).toMatchObject({ plan: "power" });
-    // The first menu must finish closing, or its rows answer the next query.
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Plan: Power" }));
     await user.click(await screen.findByRole("menuitemradio", { name: /^All/ }));
@@ -212,8 +201,6 @@ describe("AccountsPage", () => {
     const { table, user } = await renderAccounts();
     const row = within(table).getByText(DANA_MASKED).closest("tr") as HTMLElement;
     await user.click(within(row).getAllByRole("cell")[2]);
-    // The sheet is titled with the clicked account's (masked) email, so this proves the row
-    // opened its own account's details, not another row's or another dialog.
     expect(await screen.findByRole("dialog", { name: DANA_MASKED })).toBeInTheDocument();
   });
 
@@ -303,7 +290,6 @@ describe("AccountsPage", () => {
     expect(
       await screen.findByRole("searchbox", { name: "Search email, nickname, notes or tags" }),
     ).toBeInTheDocument();
-    // The tabs hold their place, disabled and without counts, so the table does not shift.
     const tabs = screen.getByRole("tablist", { name: "Account status" });
     for (const tab of within(tabs).getAllByRole("tab")) {
       expect(tab).toHaveAttribute("aria-disabled", "true");
@@ -352,12 +338,10 @@ describe("AccountsPage", () => {
 describe("AccountsPage layout", () => {
   it("switches between the table and the cards on the table's own width", async () => {
     const { container } = await renderAccounts();
-    // jsdom has no container queries: check the classes that pick one view under 42rem.
     const cards = container.querySelector('[data-slot="data-table-cards"]') as HTMLElement;
     expect(cards).toHaveClass("@2xl/data-table:hidden");
     const view = container.querySelector('[data-slot="data-table-view"]') as HTMLElement;
     expect(view).toHaveClass("hidden", "@2xl/data-table:block");
-    // The cards are rows divided inside the one card, not cards in a card.
     expect(within(cards).getByRole("list", { name: "Accounts" })).toHaveClass("divide-y");
   });
 
@@ -401,7 +385,6 @@ describe("AccountsPage layout", () => {
     await user.click(checkboxes[checkboxes.length - 1]);
 
     const bar = await screen.findByRole("toolbar", { name: "Batch actions" });
-    // After the list in the DOM, so `sticky bottom-*` keeps it in view while the list scrolls.
     expect(list.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(bar).toHaveAttribute("data-slot", "batch-bar");
     expect(bar.className).toMatch(/(^|\s)sticky(\s|$)/);
@@ -439,8 +422,6 @@ describe("AccountsPage layout", () => {
   });
 
   it("refreshes the selection's models in one batch call and reports the result", async () => {
-    // The third account fails upstream: the card counts it and names it with the reason, and it
-    // alone stays selected; Try again runs the action on it.
     mockServer.use(
       http.post(apiUrl("/accounts/batch"), async ({ request }) => {
         const { ids } = (await request.clone().json()) as { ids: string[] };
@@ -517,10 +498,8 @@ describe("AccountsPage layout", () => {
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Disable" }),
     );
     await waitFor(() => expect(disable).toHaveAttribute("aria-busy", "true"));
-    // The count stays (the bar keeps its width); the run is named for screen readers.
     const count = within(bar).getByText("1 selected");
     expect(within(count).getByText("Processing…")).toHaveClass("sr-only");
-    // Out of sight and out of the tab order, in its own place.
     const clear = within(bar).getByRole("button", { name: "Clear selection", hidden: true });
     expect(clear).toHaveClass("invisible");
     expect(clear).toBeDisabled();
@@ -543,7 +522,6 @@ describe("AccountsPage layout", () => {
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Disable" }),
     );
     expect(await cardNotice()).toHaveTextContent("boom");
-    // Merged or deleted elsewhere: Try again would only post an id that is gone.
     mockDb.accounts.splice(
       mockDb.accounts.findIndex((account) => account.email === DANA),
       1,
@@ -623,7 +601,6 @@ describe("AccountsPage layout", () => {
     const row = within(table).getByText(DANA_MASKED).closest("tr") as HTMLElement;
     await user.click(within(row).getByRole("button", { name: "Refresh usage" }));
     expect(await cardNotice()).toHaveTextContent("boom");
-    // Deleted elsewhere (another tab, a merge): the next fetch no longer lists it.
     mockDb.accounts.splice(
       mockDb.accounts.findIndex((account) => account.email === DANA),
       1,
@@ -652,7 +629,6 @@ describe("AccountsPage layout", () => {
     await expectAnnounced("The usage was refreshed.");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    // The refresh went through: the card no longer says it failed.
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -724,15 +700,12 @@ describe("AccountsPage layout", () => {
     await renderCards();
     const main = screen.getByRole("main");
     const header = main.querySelector('[data-slot="page-header-actions"]') as HTMLElement;
-    // One refresh only (Refresh models); the list refetches on its own.
     const names = within(header)
       .getAllByRole("button")
       .map((button) => button.getAttribute("aria-label") ?? button.textContent);
     expect(names).toEqual(["Refresh models", "Add account"]);
-    //! On a phone every header action is an icon; its label stays its name.
     expect(within(header).getByText("Refresh models")).toHaveClass("sr-only");
     expect(within(header).getByText("Add account")).toHaveClass("sr-only");
-    // The cards have no headers to click; the Sort by select stands in.
     expect(within(main).getByRole("button", { name: "Sort by: Default" })).toBeInTheDocument();
     expect(within(main).getByRole("button", { name: "Export" })).toBeInTheDocument();
   });
@@ -747,7 +720,6 @@ describe("AccountsPage layout", () => {
     expect(names).toEqual(["Refresh models", "Add account"]);
     const toolbar = main.querySelector('[data-slot="accounts-toolbar"]') as HTMLElement;
     const exportButton = await within(toolbar).findByRole("button", { name: "Export" });
-    // Outside the tablist, so the tabs keep their arrow-key order.
     expect(within(screen.getByRole("tablist")).queryByRole("button")).not.toBeInTheDocument();
     expect(exportButton).toBeInTheDocument();
   });
@@ -763,7 +735,6 @@ describe("AccountsPage layout", () => {
 });
 
 describe("AccountsPage over many accounts", () => {
-  /** 60 accounts more, u00@example.com up, every third one off. */
   function manyAccounts() {
     for (let i = 0; i < 60; i++) {
       const n = String(i).padStart(2, "0");
@@ -801,7 +772,6 @@ describe("AccountsPage over many accounts", () => {
     await waitFor(() => expect(router.state.location.search).toMatchObject({ page: 2 }));
     await waitFor(() => expect(within(table).queryByText(DANA_MASKED)).not.toBeInTheDocument());
     expect(Object.fromEntries(pages.at(-1) ?? [])).toEqual({ page: "2", pageSize: "25" });
-    // The tabs count every account, not the page's.
     expect(screen.getByRole("tab", { name: new RegExp(`^All.*${total}`) })).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /^Disabled/ }));
@@ -942,7 +912,6 @@ describe("AccountsPage tags", () => {
     await waitFor(() => expect(bodyRows(table)).toHaveLength(2));
     const danaRow = bodyRows(table).find((row) => within(row).queryByText(DANA_MASKED));
     if (!danaRow) throw new Error("dana row missing");
-    // Two tags show, the third folds into +1.
     expect(within(danaRow).getByText("Team-A")).toBeInTheDocument();
     expect(within(danaRow).getByText("backup")).toBeInTheDocument();
     expect(within(danaRow).getByText("+1")).toBeInTheDocument();
@@ -963,10 +932,8 @@ describe("AccountsPage tags", () => {
     if (!card) throw new Error("dana card missing");
     const meta = card.querySelector('[data-slot="list-card-meta"]') as HTMLElement;
     const tags = card.querySelector('[data-slot="account-tags"]') as HTMLElement;
-    // The meta line keeps its text for the nickname, plan and sign-in method.
     expect(meta).not.toContainElement(tags);
     expect(meta.compareDocumentPosition(tags) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Room for all three tags on their own line.
     for (const tag of ["Team-A", "backup", "ci"]) {
       expect(within(tags).getByText(tag)).toBeInTheDocument();
     }
@@ -979,14 +946,12 @@ describe("AccountsPage tags", () => {
     const { table, user, router } = await renderAccounts();
     await user.click(screen.getByRole("button", { name: "Tag: All" }));
     const allRow = await screen.findByRole("menuitemradio", { name: /^All/ });
-    // The tag reads quoted in the menu, so the menu never shows two All rows.
     const tagRow = screen.getByRole("menuitemradio", { name: /^“All”/ });
     expect(allRow).toHaveAttribute("aria-checked", "true");
     expect(tagRow).toHaveAttribute("aria-checked", "false");
     await user.click(tagRow);
     await waitFor(() => expect(router.state.location.search).toMatchObject({ tag: "all" }));
     await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
-    // The picked tag is quoted, so the trigger never reads like the unfiltered state.
     expect(screen.getByRole("button", { name: "Tag: “All”" })).toBeInTheDocument();
   });
 

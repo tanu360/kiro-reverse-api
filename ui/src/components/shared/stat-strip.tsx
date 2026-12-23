@@ -6,10 +6,6 @@ export interface StatStripItem {
   value: ReactNode;
 }
 
-/*
- * Up to three numbers stay on one line at every width; four go two by two in a narrow card (a
- * phone sheet) and four across from a 28rem card. Cells are split by the subtle hairline.
- */
 const GRID: Record<number, string> = {
   1: "grid-cols-1",
   2: "grid-cols-2",
@@ -24,16 +20,11 @@ const CELL: Record<number, string> = {
   4: "even:border-s nth-[n+3]:border-t not-first:@md:border-s nth-[n+3]:@md:border-t-0",
 };
 
-/**
- * A detail sheet's headline numbers: a 12 px muted label over a 16 px semibold value, flush in
- * a card (put it inside a Card with `@container`). One to four items.
- */
 export function StatStrip({
   items,
   className,
 }: {
   items: StatStripItem[];
-  /** Layout classes (a top hairline under content above it). */
   className?: string;
 }): JSX.Element {
   const count = Math.min(Math.max(items.length, 1), 4);

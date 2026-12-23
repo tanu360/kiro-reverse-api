@@ -17,34 +17,23 @@ import { AuthHeader, AuthLayout } from "./auth-layout";
 import { showChangePasswordNotice } from "./change-password-notice";
 import { SignInForm } from "./sign-in-form";
 
-/** How long the password stays green after a copy (components/shared/copy-button.tsx). */
 const COPIED_MS = 2000;
 
-/** Stands in for the password while it loads, so the skeleton has its exact width. */
 const SAMPLE_PASSWORD = "00000000";
 
-/**
- * /setup: shows the generated first-run password from the public GET /first-run, as the old
- * login screen did, as a line of text above the same sign-in form, and fills it into the form's
- * password field, so signing in is one click. The page shows one input box, not two.
- */
 export function SetupPage(): JSX.Element {
   const { t } = useT("auth");
   const navigate = useNavigate();
   const { redirect } = useSearch({ from: "/setup" });
-  // staleTime 0: fetched again each time the page shows, so a claimed password never lingers.
   const firstRun = useQuery(firstRunQuery());
   const password = firstRun.data?.password;
 
   useEffect(() => {
-    // Someone signed in elsewhere since the route loaded: the password is gone.
     if (password === "" && !isAuthenticated()) {
       void navigate({ to: "/login", search: { redirect }, replace: true });
     }
   }, [password, navigate, redirect]);
 
-  // The page the sign-in leads to shows the hint to change the generated password, at its top
-  // (ChangePasswordNotice in the app shell).
   const onSignedIn = () => {
     showChangePasswordNotice();
     announce(t("changePasswordHint"));
@@ -57,7 +46,6 @@ export function SetupPage(): JSX.Element {
         <GeneratedPassword
           onRetry={() => void firstRun.refetch()}
           password={password}
-          // Only once nothing is loading: while "Try again" fetches, the skeleton shows instead.
           unavailable={firstRun.isError && !firstRun.isFetching}
         />
         <SignInForm
@@ -70,10 +58,6 @@ export function SetupPage(): JSX.Element {
   );
 }
 
-/**
- * The generated password, centred and set as text, not as a second input: a small label, then
- * the password large in mono with a copy button. The sign-in field below already holds it.
- */
 function GeneratedPassword({
   password,
   unavailable,
@@ -92,12 +76,6 @@ function GeneratedPassword({
       aria-label={t("firstRunPasswordLabel")}
       className="group/pw flex flex-col items-center gap-1 text-center"
     >
-      {/*
-       * The label doubles as the copy hint: "Generated password" at rest, "Click to copy" while
-       * the password is hovered or keyboard-focused, then "Copied to clipboard" in green (or
-       * "Could not copy" in red). They sit in one grid cell and cross-fade, so the line never
-       * changes height. With no password to show, the label goes too: the notice below says why.
-       */}
       {failed ? null : (
         <p className="grid text-meta [&>span]:col-start-1 [&>span]:row-start-1 [&>span]:transition-opacity [&>span]:duration-150">
           <span className="text-muted-foreground group-has-data-copied/pw:opacity-0 group-has-data-copy-failed/pw:opacity-0 group-has-[[data-copy-password]:focus-visible]/pw:opacity-0 group-has-[[data-copy-password]:hover]/pw:opacity-0">
@@ -124,7 +102,6 @@ function GeneratedPassword({
         </p>
       )}
       {failed ? (
-        // The sign-in form's own error notice, with "Try again" as its outline action.
         <Alert className="w-full text-start" variant="error">
           <AnimatedIcon icon={CircleXIcon} aria-hidden="true" playOnMount />
           <AlertDescription>{t("firstRunUnavailable")}</AlertDescription>
@@ -136,9 +113,6 @@ function GeneratedPassword({
           </AlertAction>
         </Alert>
       ) : (
-        // While it loads (first visit, or after "Try again"), skullet draws the row from a sample
-        // password: a bar where the password will be, the same size as the real row, so nothing
-        // moves when it arrives.
         <Skeleton data={password || null} label={tShared("state.loading")} sample={SAMPLE_PASSWORD}>
           {(value) => (
             <div className="flex min-h-10 items-center justify-center pointer-coarse:min-h-11">
@@ -151,14 +125,6 @@ function GeneratedPassword({
   );
 }
 
-/**
- * The password itself is the copy control: no separate copy icon, no box, just the digits in bold
- * mono. Hovering (or keyboard focus) turns them the accent text purple and the label
- * above reads "Click to copy"; a click or tap copies them and turns the digits and the label green
- * for two seconds (a failed copy: the label says so in red). No tooltip (it would cover the
- * label). Screen readers get the password plus "Copy password" as its name and a polite
- * "Password copied" status (a failure is read out at once).
- */
 function CopyablePassword({ value }: { value: string }): JSX.Element {
   const { t } = useT("auth");
   const { t: tShared } = useT();

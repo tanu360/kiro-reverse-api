@@ -3,11 +3,6 @@ import type React from "react";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-/**
- * A small status disc: live/healthy (success), degraded (warning), failing (destructive), idle
- * (muted) or selected/dirty (primary). Each tone uses its status ramp's disc colour (>= 3:1).
- * `ping` adds a soft pulse for something live; it is skipped under reduced motion.
- */
 const statusDotVariants = cva("relative inline-flex shrink-0 rounded-full", {
   defaultVariants: {
     size: "md",
@@ -30,12 +25,7 @@ const statusDotVariants = cva("relative inline-flex shrink-0 rounded-full", {
 
 type StatusDotProps = Omit<React.ComponentProps<"span">, "children"> &
   VariantProps<typeof statusDotVariants> & {
-    /** Pulse outward, for a live state. */
     ping?: boolean;
-    /**
-     * Names the state. With a label the dot is announced (role img) and shows the label in a
-     * tooltip on hover; without one it is decorative.
-     */
     label?: string;
   };
 

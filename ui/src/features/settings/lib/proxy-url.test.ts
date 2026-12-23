@@ -66,7 +66,6 @@ describe("applyHostInput", () => {
   it("keeps the port and credentials while a URL is typed one key at a time", () => {
     let model = filled;
     for (const key of "http://proxy.local") model = applyHostInput(model, `${model.host}${key}`);
-    // A bare "http://" stays as typed; the host after it switches the type and keeps the rest.
     expect(model).toEqual({
       type: "http",
       scheme: "http",

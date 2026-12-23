@@ -49,11 +49,6 @@ import { TagBadges } from "./account-tags";
 import { useAllowOverUsage } from "./use-allow-over-usage";
 import { useRoutingModeInUse } from "./use-routing-mode";
 
-/**
- * The one coloured pill of a row. Colour carries the meaning: red stops the account (a ban, no
- * token, no credits left), orange needs attention, grey is the admin's own switch, green is
- * healthy.
- */
 export const STATUS_PILL: Record<AccountStatus, { tone: BadgeTone; icon: IconSvgElement }> = {
   banned: { tone: "destructive", icon: CircleXIcon },
   suspended: { tone: "warning", icon: PauseCircleIcon },
@@ -69,11 +64,6 @@ function nowSec(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-/**
- * The row's status pill; a ban reason, when the server sent one, or a reached credit limit is its
- * tooltip. `plain` drops
- * the tooltip where the reason is already written next to the pill (the detail sheet).
- */
 export function StatusPill({
   account,
   plain = false,
@@ -81,16 +71,13 @@ export function StatusPill({
 }: {
   account: Account;
   plain?: boolean;
-  /** The Badge size; `sm` on the phone cards' meta line. */
   size?: BadgeProps["size"];
 }): JSX.Element {
   const { t, lang } = useT("accounts");
-  // Re-renders once a minute: a token that expires turns the pill without a refetch.
   useMinuteClock();
   const allowOverUsage = useAllowOverUsage();
   const status = accountStatus(account, nowSec(), allowOverUsage);
   const pill = STATUS_PILL[status];
-  // The pool also writes a reason when it switches an account off (banStatus DISABLED).
   const held = status === "banned" || status === "suspended" || status === "disabled";
   let reason = "";
   if (!plain && held && isHeld(account)) reason = serverDataText(account.banReason, t);
@@ -105,7 +92,6 @@ export function StatusPill({
   }
   return (
     <Tooltip>
-      {/* Not a tab stop: the reason is also in the detail sheet. */}
       <TooltipTrigger
         render={<Badge data-status={status} icon={pill.icon} size={size} tone={pill.tone} />}
       >
@@ -116,13 +102,8 @@ export function StatusPill({
   );
 }
 
-/**
- * The name a list shows for an account: the email (masked under privacy), or for an account
- * without one (an API key, an id) that id, set in mono like every other id.
- */
 export function useAccountName(): (account: Account) => { text: string; mono: boolean } {
   const displayEmail = useDisplayEmail();
-  // Stable while the privacy mode holds, so the lists' memoised row props stay equal.
   return useCallback(
     (account: Account) => ({
       text: displayEmail(account.email, account.id),
@@ -132,18 +113,15 @@ export function useAccountName(): (account: Account) => { text: string; mono: bo
   );
 }
 
-/** The account's name cut to its column, with the full text as a tooltip only when cut off. */
 function AccountName({ account }: { account: Account }): JSX.Element {
   const name = useAccountName()(account);
   return (
-    // The mono id keeps the email's 14 px line, so every row is the same height.
     <TruncatedText className={cn("font-medium", name.mono && "font-mono text-meta leading-3.5")}>
       {name.text}
     </TruncatedText>
   );
 }
 
-/** A small muted icon with its meaning as a tooltip and as screen reader text. */
 function Flag({
   icon: Icon,
   label,
@@ -151,7 +129,6 @@ function Flag({
 }: {
   icon: IconSvgElement;
   label: string;
-  /** The warning colour, for a flag that asks for attention (credits running out). */
   warning?: boolean;
 }): JSX.Element {
   return (
@@ -182,10 +159,6 @@ function trialHint(account: Account, t: ReturnType<typeof useT>["t"]): string | 
   return undefined;
 }
 
-/**
- * The account's rank in the priority routing mode: its number in a small outline pill, with
- * "Priority N" as a tooltip and as screen reader text.
- */
 function PriorityFlag({ priority, label }: { priority: number; label: string }): JSX.Element {
   return (
     <Tooltip>
@@ -198,12 +171,6 @@ function PriorityFlag({ priority, label }: { priority: number; label: string }):
   );
 }
 
-/**
- * Weight (with `showPriority`, the priority and the weight each while some routing over the
- * account reads it), an active trial and overage, as quiet marks after the email. Nothing when
- * plain. Only the Accounts page passes `showPriority`, so other lists (the Overview) neither
- * change nor fetch the routing modes.
- */
 export function AccountFlags({
   account,
   showPriority = false,
@@ -218,7 +185,6 @@ export function AccountFlags({
   );
 }
 
-/** The priority and the weight each show while some routing over the account reads it. */
 function RoutedAccountFlags({ account }: { account: Account }): JSX.Element | null {
   const priority = useRoutingModeInUse("priority", account);
   const weighted = useRoutingModeInUse("weighted", account);
@@ -232,11 +198,9 @@ function FlagList({
 }: {
   account: Account;
   priorityMode: boolean;
-  /** Off while no routing over the account is weighted: weight changes nothing then. */
   showWeight?: boolean;
 }): JSX.Element | null {
   const { t, lang } = useT("accounts");
-  // Re-renders once a minute, so the trial hint's days move on in a memoized row.
   useMinuteClock();
   const runsOut = forecastHint(useAccountForecast(account.id), t, lang);
   const flags: ReactNode[] = [];
@@ -274,10 +238,6 @@ function FlagList({
   return <span className="flex shrink-0 items-center gap-1.5">{flags}</span>;
 }
 
-/**
- * Plan and sign-in method as one muted line ("Team primary · Pro · Builder ID"). Pass
- * `withAuth: false` where an AuthIcon already names the method.
- */
 export function accountMeta(
   account: Account,
   t: ReturnType<typeof useT>["t"],
@@ -296,25 +256,15 @@ const AUTH_LOGOS: Readonly<Record<string, ComponentType<{ className?: string }>>
   microsoft: MicrosoftLogo,
 };
 
-/** Whether AuthIcon draws a mark for this account's sign-in method. */
 export function hasAuthIcon(account: Account): boolean {
   const key = authKey(account);
   return key === "apiKey" || key in AUTH_LOGOS;
 }
 
-/**
- * Whether the mark alone names the method, so the meta line can leave the word out. Builder ID
- * and Enterprise share the AWS mark, so they keep their word.
- */
 export function authIconNamesMethod(account: Account): boolean {
   return hasAuthIcon(account) && AUTH_LOGOS[authKey(account)] !== AwsLogo;
 }
 
-/**
- * The sign-in method's mark (Google, GitHub, AWS for Builder ID and Enterprise, Microsoft, a key
- * for API keys) after the email, with the method's name as a tooltip and as screen reader text.
- * Nothing for a method without a mark: the meta line names it in words instead.
- */
 export function AuthIcon({ account }: { account: Account }): JSX.Element | null {
   const { t } = useT("accounts");
   const key = authKey(account);
@@ -329,8 +279,6 @@ export function AuthIcon({ account }: { account: Account }): JSX.Element | null 
       />
     );
   } else if (Logo) {
-    // The AWS wordmark fills less of its square than a glyph does: drawn larger, the negative
-    // margin keeps its footprint at size-3.5.
     mark = <Logo className={Logo === AwsLogo ? "-m-0.5 size-4.5" : "size-3.5"} />;
   } else {
     return null;
@@ -347,17 +295,11 @@ export function AuthIcon({ account }: { account: Account }): JSX.Element | null 
   );
 }
 
-/**
- * The detail sheet's avatar: the sign-in method's mark, 20 px on a 40 px tile one step above the
- * sheet (the IconChip surface), or a person for a method without a mark. Decorative: the meta
- * line names the method.
- */
 export function AuthAvatar({
   account,
   className,
 }: {
   account: Account;
-  /** Layout only. */
   className?: string;
 }): JSX.Element {
   const key = authKey(account);
@@ -374,7 +316,6 @@ export function AuthAvatar({
       {key === "apiKey" ? (
         <HugeiconsIcon className="size-5" icon={KeyRoundIcon} />
       ) : Logo ? (
-        // The AWS wordmark fills less of its square than a glyph does, so it is drawn larger.
         <Logo className={Logo === AwsLogo ? "size-6.5" : "size-5"} />
       ) : (
         <HugeiconsIcon className="size-5" icon={UserIcon} />
@@ -383,10 +324,6 @@ export function AuthAvatar({
   );
 }
 
-/**
- * Email (masked under privacy), sign-in mark and flags, over a muted nickname and plan line.
- * With `showTags` (the accounts table) the first two tags follow that line.
- */
 export function AccountIdentity({
   account,
   showTags = false,
@@ -395,7 +332,6 @@ export function AccountIdentity({
 }: {
   account: Account;
   showTags?: boolean;
-  /** The priority mark in the priority routing mode (AccountFlags); the Accounts page only. */
   showPriority?: boolean;
   className?: string;
 }): JSX.Element {
@@ -420,23 +356,13 @@ export function AccountIdentity({
   );
 }
 
-/**
- * One usage meter: plan credits, or trial credits for an account with only a trial. The amount
- * leads, the percent sits at the end, and the bar turns orange over 70 % and red over 90 %. The
- * plan label is for screen readers only (the column header names it); a trial says so.
- */
 export function UsageMeter({
   account,
   labelled = false,
   className,
 }: {
   account: Account;
-  /**
-   * The detail sheet's meter: the label always shown and the line at 14 px, where no column
-   * header names it.
-   */
   labelled?: boolean;
-  /** Layout only: the meter fills its box (the table column, or a card row). */
   className?: string;
 }): JSX.Element {
   const { t, lang } = useT("accounts");
@@ -464,7 +390,6 @@ export function UsageMeter({
           >
             {hasPlan ? t("planCredits") : t("trialCredits")}
           </MeterLabel>
-          {/* The used figure in semibold over a muted limit, as the requests table's credits. */}
           <span className="truncate tabular-nums">
             <span className="font-semibold">{formatCreditAmount(current, lang)}</span>
             <span className="text-muted-foreground"> / {formatCreditAmount(limit, lang)}</span>
@@ -481,10 +406,8 @@ export function UsageMeter({
   );
 }
 
-/** Time left on the access token, muted: the status pill already flags an expired one. */
 export function TokenExpiryText({ account }: { account: Account }): JSX.Element {
   const { t, lang } = useT("accounts");
-  // Re-renders once a minute, so the time left counts down in a memoized row.
   useMinuteClock();
   const expiry = tokenExpiry(account.expiresAt, nowSec());
   return (
@@ -492,10 +415,6 @@ export function TokenExpiryText({ account }: { account: Account }): JSX.Element 
   );
 }
 
-/**
- * When the account last served a request: the shared RelativeTime ("5 minutes ago", or "5m ago"
- * narrow), with the full date as a tooltip; a dash when it was never used.
- */
 export function LastUsedText({
   account,
   style,

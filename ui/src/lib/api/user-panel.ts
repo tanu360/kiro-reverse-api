@@ -30,114 +30,65 @@ import {
   type RequestErrorType,
 } from "./types";
 
-// The API key holder's panel (/user/api, proxy/user_api.go): one key's status, limits, usage and
-// requests, signed in with the key itself. Every answer is normalised, so a missing or unknown
-// field reads as a safe default and nothing about accounts or other keys gets through.
-
 export const USER_API_BASE = "/user/api";
 
-/** GET /key: the signed-in key, the admin apiKeyView's fields a holder may see. */
 export interface UserKey {
   id: string;
-  /** "" when the key has no name. */
   name: string;
-  /** Never the secret: first 6 + "****" + last 4. */
   keyMasked: string;
   enabled: boolean;
-  /** `expiresAt` has passed: requests get 401. */
   expired: boolean;
-  /** unix s */
   createdAt: number;
-  /** unix s; 0 = never used. */
   lastUsedAt: number;
-  /** unix s; 0 = never expires. */
   expiresAt: number;
-  /** 0 = unlimited. */
   tokenLimit: number;
   tokensUsed: number;
-  /** 0 = unlimited. */
   creditLimit: number;
   creditsUsed: number;
-  /** 0 = unlimited. */
   callLimit: number;
-  /** Requests that finished OK: what `callLimit` counts. */
   successfulCalls: number;
   requestsCount: number;
-  /** Requests per minute; 0 = unlimited. */
   rpmLimit: number;
-  /** Empty = every model. */
   allowedModels: string[];
-  /**
-   * The server's "Require API key". Off, calls to its own address are not checked for a key and
-   * count for no key; calls through the public link always count. True when a server leaves it out.
-   */
   keysRequired: boolean;
 }
 
-/** GET /usage: the admin usage response, with only this key in `keys`. */
 export interface UserUsage extends ApiKeyUsageResponse {
-  /**
-   * The key's usage over the stretch before the range, as long as the part of the range that has
-   * passed: the 24 hours, 7 or 30 days before. Absent for the lifetime and from older servers.
-   */
   previous?: ApiKeyUsageTotals;
 }
-/**
- * Who called, as the Requests table names a request's caller: a coding tool (`REQUEST_CLIENTS`),
- * else the client API (`REQUEST_ENDPOINTS`), else "other": rows logged before either was kept,
- * and the days log retention folded into daily totals.
- */
 export type UserUsageClient = RequestClient | RequestEndpoint | "other";
 export const USER_USAGE_OTHER_CLIENT = "other";
 
-/** One caller's share of the key's usage; `id` is a UserUsageClient. */
 interface UserUsageClientItem extends ApiKeyUsageBreakdownItem {
   id: UserUsageClient;
 }
 
-/** GET /usage/breakdown: by model and by client; `accounts` is always empty. */
 export interface UserUsageBreakdown extends ApiKeyUsageBreakdown {
-  /** Busiest first. Empty from servers older than the client split. */
   clients: UserUsageClientItem[];
 }
 export type UserUsageRange = ApiKeyUsageRange;
 
 type UserRequestStatus = "all" | "success" | "error";
 
-/** One of the key's logged requests: no account, message, body or conversation. */
 export interface UserRequest {
-  /** unix s */
   ts: number;
-  /** "" for requests rejected before a model was read. */
   model: string;
-  /** "" on rows logged before endpoints were. */
   endpoint: RequestEndpoint | "";
-  /** The coding tool that sent it; "" when the server knew none (or this UI does not). */
   client: RequestClient | "";
   inTokens: number;
   outTokens: number;
-  /** in + out (cache is a subset of in) */
   totalTokens: number;
   cacheReadTokens: number;
   cacheWriteTokens: number;
   credits: number;
   success: boolean;
-  /** HTTP status the client got; 0 when unknown. */
   status: number;
-  /** 0 when not recorded. */
   durationMs: number;
-  /** "" on success, but "refusal" when the model refused; an unknown type reads as "unknown". */
   errorType: RequestErrorType | "";
-  /** "req_" + 24 hex, the {request_id} the client got; "" when absent. */
   requestId: string;
-  /**
-   * Upstream attempts the request took (failovers and retries included); 0 when it was refused
-   * before any, or was logged before attempts were. Never which accounts served them.
-   */
   tries: number;
 }
 
-/** The admin Requests sorts a key holder may use: no account or API key. */
 export const USER_REQUEST_SORTS = [
   "time",
   "status",
@@ -149,7 +100,6 @@ export const USER_REQUEST_SORTS = [
 export type UserRequestSort = (typeof USER_REQUEST_SORTS)[number];
 type UserRequestOrder = "asc" | "desc";
 
-/** The key's requests per status tab, whatever page and tab the answer is for. */
 interface UserRequestCounts {
   all: number;
   succeeded: number;
@@ -163,29 +113,19 @@ export interface UserRequestPage {
   pageSize: number;
   sort: UserRequestSort;
   order: UserRequestOrder;
-  /** Undefined from a server that sends none: the tabs then show no counts. */
   counts?: UserRequestCounts;
 }
 
 interface UserRequestsParams {
-  /** >= 1, default 1 */
   page?: number;
-  /** 1..100, default 25 */
   pageSize?: number;
-  /** default "all" */
   status?: UserRequestStatus;
-  /** default "time" */
   sort?: UserRequestSort;
-  /** default "desc" */
   order?: UserRequestOrder;
 }
 
 const USER_REQUESTS_PAGE_SIZE = 25;
 const USER_REQUESTS_MAX_PAGE_SIZE = 100;
-
-// ---------------------------------------------------------------------------
-// Normalisers
-// ---------------------------------------------------------------------------
 
 type Loose = Record<string, unknown>;
 
@@ -199,7 +139,6 @@ function num(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-/** A count or a time: whole and never negative. */
 function count(value: unknown): number {
   return Math.max(0, Math.round(num(value)));
 }
@@ -266,7 +205,6 @@ function optionalTotals(value: unknown): ApiKeyUsageTotals | undefined {
     : undefined;
 }
 
-/** One series entry per bucket, so a chart never indexes past either list. */
 function normalizeEntry(value: unknown, buckets: number): ApiKeyUsageEntry {
   const res = record(value);
   const series = list(res.series).slice(0, buckets).map(normalizeTotals);
@@ -290,7 +228,6 @@ export function normalizeUserUsage(value: unknown, range: UserUsageRange = "24h"
   const buckets = list(res.buckets).map(num);
   const earlier = optionalTotals(res.earlier);
   const shownRange = oneOf(res.range, API_KEY_USAGE_RANGES, range);
-  // The lifetime has nothing before it, whatever a server sends.
   const previous = shownRange === "all" ? undefined : optionalTotals(res.previous);
   return {
     range: shownRange,
@@ -327,10 +264,6 @@ function isUsageClient(id: string): id is RequestClient | RequestEndpoint {
   );
 }
 
-/**
- * The callers busiest first, as the server sorts them. An id this UI cannot name counts as
- * "other", so the list never shows two "Other" rows.
- */
 function normalizeClients(value: unknown): UserUsageClientItem[] {
   const byId = new Map<UserUsageClient, UserUsageClientItem>();
   for (const raw of list(value)) {
@@ -363,7 +296,6 @@ export function normalizeUserUsageBreakdown(
     from: count(res.from),
     to: count(res.to),
     models: list(res.models).map(normalizeBreakdownItem),
-    // Accounts are never shown to a key holder, whatever the server sends.
     accounts: [],
     clients: normalizeClients(res.clients),
   };
@@ -434,10 +366,6 @@ export function normalizeUserRequestPage(
   };
 }
 
-// ---------------------------------------------------------------------------
-// Requests
-// ---------------------------------------------------------------------------
-
 interface UserRequestOptions {
   method?: "GET" | "POST" | "DELETE";
   body?: unknown;
@@ -453,10 +381,7 @@ function expiredError(): ApiError {
   });
 }
 
-/**
- * A request with the stored token in X-User-Token. Without a token nothing is sent; a 401 for
- * the token this request carried ends the session ("expired"), but not one that replaced it.
- */
+// A 401 ends the session only if the request's token was not already replaced.
 async function userRequest<T>(path: string, options: UserRequestOptions = {}): Promise<T> {
   const token = getUserToken();
   if (!token) throw expiredError();
@@ -475,14 +400,13 @@ async function userRequest<T>(path: string, options: UserRequestOptions = {}): P
   }
 }
 
-/** Unix seconds as the contract has it; a ms epoch (like the admin session's) is taken as is. */
+// The contract sends seconds, but a ms epoch (as the admin session uses) is taken as is.
 function expiryMs(value: unknown): number {
   const at = num(value);
   if (at <= 0) return 0;
   return at > 1e12 ? at : at * 1000;
 }
 
-/** POST /session with the full key; stores the token like the admin sign-in. */
 export async function signInWithKey(key: string, staySignedIn: boolean): Promise<void> {
   const res = record(
     await apiRequest<unknown>("/session", {
@@ -497,7 +421,6 @@ export async function signInWithKey(key: string, staySignedIn: boolean): Promise
   setUserToken(token, staySignedIn, expiryMs(res.expiresAt));
 }
 
-/** Revokes the token server-side when possible; the local session ends either way. */
 export async function signOutUser(): Promise<void> {
   const token = getUserToken();
   try {
@@ -509,9 +432,7 @@ export async function signOutUser(): Promise<void> {
         headers: { "X-User-Token": token },
       });
     }
-  } catch {
-    // Already expired or unreachable: nothing left to revoke.
-  }
+  } catch {}
   clearUserToken("signed-out");
 }
 
@@ -537,7 +458,6 @@ export async function getUserUsageBreakdown(
   return normalizeUserUsageBreakdown(res, range);
 }
 
-/** Every parameter filled in and in range: the query string and the cache key. */
 function requestsParams(params: UserRequestsParams): Required<UserRequestsParams> {
   return {
     page: Math.max(1, Math.round(params.page ?? 1)),
@@ -557,12 +477,6 @@ export async function getUserRequests(
   return normalizeUserRequestPage(res, query);
 }
 
-// ---------------------------------------------------------------------------
-// Queries
-// ---------------------------------------------------------------------------
-
-// The panel has no event stream: it polls, like the admin usage sheet.
-
 export function userKeyQuery() {
   return queryOptions({
     queryKey: queryKeys.userPanel.key(),
@@ -572,7 +486,7 @@ export function userKeyQuery() {
   });
 }
 
-/** All time scans the whole log for bars of a day or more, so it polls every 5 minutes. */
+// All time scans the whole log server-side, so it polls only every 5 minutes.
 export function userUsageQuery(range: UserUsageRange, tzOffset = browserTzOffset()) {
   return queryOptions({
     queryKey: queryKeys.userPanel.usage(range, tzOffset),
@@ -601,7 +515,7 @@ export function userRequestsQuery(params: UserRequestsParams = {}) {
   });
 }
 
-// A sign-in, sign-out or expiry must not leave the previous key's data in the cache.
+// Security: the previous key's data must not survive in the cache.
 subscribeUserSession(() => {
   queryClient.removeQueries({ queryKey: queryKeys.userPanel.all });
 });

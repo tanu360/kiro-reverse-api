@@ -8,14 +8,9 @@ import { duplicatesQuery } from "@/lib/api/duplicates";
 import { useT } from "@/lib/i18n";
 import { DuplicatesDialog } from "./duplicates-dialog";
 
-/**
- * A warning above the accounts list while one Kiro user is stored more than once, with a Review
- * button that opens the merge dialog. Nothing shows without duplicates or when the check fails.
- */
 export function DuplicatesNotice(): JSX.Element | null {
   const { t } = useT("accounts");
   const query = useQuery(duplicatesQuery());
-  // Bumped on every open, so each review starts from the server's suggestions.
   const [dialog, setDialog] = useState({ open: false, session: 0 });
   const data = query.data;
 

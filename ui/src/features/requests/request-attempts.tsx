@@ -10,18 +10,8 @@ import { useMaskText } from "@/lib/privacy";
 import { ErrorTypeLabel } from "./error-type-badge";
 import { attemptProxyText } from "./proxy-failure";
 
-/** The endpoint an MCP web search attempt reports; it never reaches a Kiro chat endpoint. */
 const WEB_SEARCH = "web_search";
 
-/**
- * The request's upstream attempts as a short vertical timeline, oldest first: a green or red
- * dot on a hairline rail, then the account and the attempt's duration, then the Kiro endpoint,
- * when it started and its result. A failure adds its error text (emails masked under privacy
- * mode) and what came next: another account (failover), the same account again, or nothing
- * because output had already started. A failure at an outbound proxy is worded from its code,
- * in the viewer's language, never with Go's text. Rows logged before the chain existed have none,
- * and the card is not drawn.
- */
 export function AttemptsCard({ attempts }: { attempts?: RequestAttempt[] }): JSX.Element | null {
   const { t, lang } = useT("requests");
   if (!attempts?.length) return null;
@@ -41,7 +31,6 @@ export function AttemptsCard({ attempts }: { attempts?: RequestAttempt[] }): JSX
               index={index}
               // biome-ignore lint/suspicious/noArrayIndexKey: the chain never reorders; its position is its identity
               key={`attempt-${index + 1}`}
-              // The attempt that followed was dropped by the cap: what came next is unknown.
               next={index === attempts.length - 2 && skipped > 0 ? undefined : attempts[index + 1]}
             />
           );
@@ -104,7 +93,6 @@ function AttemptItem({
   );
 }
 
-/** Before the last attempt: how many attempts the 10-attempt cap left out between. */
 function SkippedItem({ count }: { count: number }): JSX.Element {
   const { t } = useT("requests");
   return (
@@ -117,7 +105,6 @@ function SkippedItem({ count }: { count: number }): JSX.Element {
   );
 }
 
-/** The dot on the first line, with a hairline down to the next item (none after the last). */
 function Rail({ tone }: { tone: "success" | "destructive" | "muted" }): JSX.Element {
   return (
     <span aria-hidden="true" className="flex shrink-0 flex-col items-center">
@@ -129,7 +116,6 @@ function Rail({ tone }: { tone: "success" | "destructive" | "muted" }): JSX.Elem
   );
 }
 
-/** "Succeeded", or the error's category and its HTTP status. */
 function AttemptResult({ attempt }: { attempt: RequestAttempt }): JSX.Element {
   const { t } = useT("requests");
   if (attempt.success) return <span>{t("ok")}</span>;
@@ -147,11 +133,6 @@ function attemptEndpoint(endpoint: string | undefined, t: TFunction): string {
   return endpoint || EMPTY;
 }
 
-/**
- * What a failed attempt led to. The server flags a failover; another try on the same account for
- * the same job reads as a retry, unless the job gave up and the next attempt is other work. Output
- * that had already started is said either way.
- */
 function attemptNotes(
   attempt: RequestAttempt,
   next: RequestAttempt | undefined,

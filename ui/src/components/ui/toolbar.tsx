@@ -1,9 +1,5 @@
 "use client";
 
-// coss ui toolbar (https://coss.com/ui/docs/components/toolbar), from the @coss registry.
-// Kiro patches: a `variant` on the bar, from theme tokens only. `default` is the card bar;
-// `inverted` is the purple batch bar (the main button's fill and finish, PRIMARY_FINISH), with a
-// light focus outline and separators in the label colour, so on-primary buttons read on it.
 import { Toolbar as ToolbarPrimitive } from "@base-ui/react/toolbar";
 import { cva, type VariantProps } from "class-variance-authority";
 import type React from "react";
@@ -62,7 +58,6 @@ export function ToolbarGroup({
   );
 }
 
-/** A hairline between groups: the border colour, or the label colour at 24 % on the inverted bar. */
 export function ToolbarSeparator({
   className,
   ...props

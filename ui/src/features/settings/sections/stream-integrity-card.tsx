@@ -20,10 +20,8 @@ export function StreamIntegrityCard(): JSX.Element {
 
 function StreamIntegrityForm({ settings }: { settings: Settings }): JSX.Element {
   const { t } = useT("settings");
-  // CreateResponse always ends a turn with a stop reason (proxy/kiro_responses_stream.go
-  // completed), which passes before this switch is read; Kiro API keys stay on the older runtime.
+  // CreateResponse turns always carry a stop reason, so this switch never applies to them.
   const chatOnResponses = useQuery(endpointQuery()).data?.chatApi === "responses";
-  // Missing means off.
   const lenientStreamIntegrity = useInstantSetting(
     "lenientStreamIntegrity",
     settings.lenientStreamIntegrity === true,

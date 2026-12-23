@@ -7,7 +7,6 @@ import { renderApp } from "@/test/render";
 
 const PASSWORD = "12345678";
 
-/** Two-factor sign-in on, with the mock's secret and two recovery codes. */
 function turnOn(): void {
   Object.assign(mockDb.twoFactor, {
     enabled: true,
@@ -57,7 +56,6 @@ describe("sign-in with two-factor on", () => {
       await screen.findByText("That code is not right. Check that your phone's clock is correct."),
     ).toBeInTheDocument();
 
-    // The code the next sign-in already used is refused.
     const code = await totpCodeAt(MOCK_TOTP_SECRET, totpStep());
     mockDb.twoFactor.lastStep = totpStep() + 1;
     await user.clear(field);
@@ -104,7 +102,6 @@ describe("sign-in with two-factor on", () => {
     await user.type(field, "000000");
     await user.click(screen.getByRole("button", { name: "Verify" }));
     await waitFor(() => expect(mockDb.failedLogins).toBe(5));
-    // The fifth wrong code used up this sign-in, and the shared budget too.
     await user.clear(field);
     await user.type(field, "000000");
     await user.click(screen.getByRole("button", { name: "Verify" }));

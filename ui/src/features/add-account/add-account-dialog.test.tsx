@@ -11,10 +11,9 @@ import { AddAccountDialog, type AddAccountMethod } from "./add-account-dialog";
 
 interface RequestLog {
   count: number;
-  bodies: Array<Record<string, unknown>>;
+  bodies: Record<string, unknown>[];
 }
 
-/** Records every POST to `path`, then lets the feature mock answer it. */
 function logRequests(path: string): RequestLog {
   const log: RequestLog = { count: 0, bodies: [] };
   mockServer.use(
@@ -25,13 +24,11 @@ function logRequests(path: string): RequestLog {
         .json()
         .catch(() => ({}));
       log.bodies.push(body as Record<string, unknown>);
-      // No response: MSW falls through to the add-account mock handler.
     }),
   );
   return log;
 }
 
-/** POST /accounts/:id/refresh belongs to the accounts feature mocks; this test brings its own. */
 function mockRefresh(): string[] {
   const refreshed: string[] = [];
   mockServer.use(
@@ -43,7 +40,6 @@ function mockRefresh(): string[] {
   return refreshed;
 }
 
-/** A handler that answers only when the test releases it. */
 function deferred(
   path: string,
   body: Parameters<typeof HttpResponse.json>[0],
@@ -83,37 +79,29 @@ function lastAccountId(): string {
   return mockDb.accounts[mockDb.accounts.length - 1].id;
 }
 
-/** Looks for the dialog popup itself, not any element with a dialog role. */
 async function expectClosed(): Promise<void> {
   await waitFor(() =>
     expect(document.querySelector('[data-slot="dialog-popup"]')).not.toBeInTheDocument(),
   );
 }
 
-/** Read out by the app's live region. */
 async function expectAnnounced(text: string | RegExp): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
 }
 
-/** The flow's one-line error at the end of the open dialog. */
 async function expectFlowError(text: string | RegExp): Promise<void> {
   const line = await screen.findByText(text, { selector: '[data-slot="alert-description"]' });
   expect(line.closest('[data-slot="action-error"]')).toHaveAttribute("role", "alert");
   expect(line.closest('[data-slot="dialog-popup"]')).not.toBeNull();
 }
 
-/** The buttons in the dialog's footer, in order. */
 function footerButtons(): HTMLElement[] {
   const footer = document.querySelector<HTMLElement>('[data-slot="dialog-footer"]');
   if (!footer) throw new Error("no dialog footer");
   return within(footer).getAllByRole("button");
 }
 
-/**
- * A login that went in with a warning: one amber line in the open dialog, and Close as the
- * footer's only button, with focus.
- */
 async function expectSavedWarning(text: string | RegExp): Promise<HTMLElement> {
   const line = await screen.findByText(text, { selector: '[data-slot="alert-description"]' });
   expect(line.closest('[data-slot="alert"]')).toHaveAttribute("role", "alert");
@@ -124,7 +112,6 @@ async function expectSavedWarning(text: string | RegExp): Promise<HTMLElement> {
   return buttons[0];
 }
 
-/** Waits until the checklist step with this title is the current one. */
 async function expectCurrentStep(title: string): Promise<void> {
   await waitFor(() =>
     expect(screen.getByText(title).closest("li")).toHaveAttribute("aria-current", "step"),
@@ -160,7 +147,6 @@ describe("AddAccountDialog", () => {
       "aria-current",
       "true",
     );
-    // The dialog keeps its name; only the pane changes.
     expect(screen.getByRole("dialog", { name: "Add account" })).toBeInTheDocument();
   });
 
@@ -179,16 +165,11 @@ describe("Builder ID", () => {
   });
 
   afterEach(() => {
-    // Fire the frames still queued on the fake clock first: Motion (the animated icons) waits
-    // for one, and would stall every later animation in this file without it.
+    // Flush queued fake frames first, or Motion stalls every later animation in this file.
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
   });
 
-  /**
-   * Advances fake time in small steps until the poll log reaches `count`. (waitFor cannot drive
-   * this: advancing the clock inside it would also fire its own timeout.)
-   */
   async function untilPolls(log: RequestLog, count: number): Promise<void> {
     for (let step = 0; step < 100 && log.count < count; step++) {
       await act(() => vi.advanceTimersByTimeAsync(200));
@@ -206,8 +187,6 @@ describe("Builder ID", () => {
     expect(await screen.findByText("ABCD-EFGH")).toBeInTheDocument();
     expect(screen.getByText("Waiting for authorization…")).toBeInTheDocument();
     expect(polls.count).toBe(0);
-    // The Verification URL row has its open icon before the copy icon; the footer keeps its
-    // labelled Open AWS page button.
     const verifyUrl = "https://view.awsapps.com/start/#/device?user_code=ABCD-EFGH";
     const open = screen.getByRole("link", { name: "Open link" });
     expect(open).toHaveAttribute("href", verifyUrl);
@@ -251,7 +230,6 @@ describe("Builder ID", () => {
     await screen.findByText("ABCD-EFGH");
     await untilPolls(polls, 1);
 
-    // Back on the first step, which says why.
     await expectFlowError("The sign-in timed out. Start again.");
     expect(await screen.findByRole("button", { name: "Start sign-in" })).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(5000));
@@ -298,14 +276,12 @@ describe("Microsoft SSO", () => {
 
     expect(await screen.findByText(/After each sign-in, paste the address/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Start sign-in" }));
-    // The idle guide repeats the step labels, so wait for the step's own field.
     const callback = await screen.findByRole("textbox", { name: "Callback URL" });
     await expectCurrentStep("Sign in to the Kiro portal");
     expect(screen.queryByText(/After each sign-in, paste the address/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
     expect(await screen.findByText("Paste the callback URL first.")).toBeInTheDocument();
-    // The paste instructions are a step note, so the error does not replace them.
     expect(screen.getByText(/fails to load\. That is expected/)).toBeInTheDocument();
 
     await user.type(callback, "http://localhost:3128/signin/callback?login_option=external_idp");
@@ -346,8 +322,6 @@ describe("Microsoft SSO", () => {
     await user.type(screen.getByRole("textbox", { name: "Callback URL" }), "http://x/?noprofile");
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
 
-    // One amber line after the result, translated from warningCode with the upstream reason as
-    // the detail, in place of the finished flow.
     const close = await expectSavedWarning(
       /^Added the account \S+ The account was added, but its Kiro profile could not be found yet\. It is looked up again on the next request\. \(Details: no available Kiro profile\)$/,
     );
@@ -392,7 +366,6 @@ describe("Microsoft SSO", () => {
     });
     await user.type(screen.getByRole("textbox", { name: "Callback URL" }), "http://x/leg1");
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
-    // While the request runs, the X is disabled and Escape is ignored; Cancel still closes.
     await waitFor(() => expect(screen.getByRole("button", { name: "Close" })).toBeDisabled());
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await expectClosed();
@@ -504,17 +477,14 @@ describe("SSO Token", () => {
       accounts: [{ id: "acc-sso-1", email: "" }],
       errors: null,
     });
-    // Registered last, so it sees each request before the deferred handler answers it.
     const imports = logRequests("/auth/sso-token");
     const { user } = renderWithProviders(<Harness initialMethod="sso" onAdded={onAdded} />);
 
     await user.type(await screen.findByRole("textbox", { name: "SSO tokens" }), "token-1");
     const busy = screen.getByRole("button", { name: "Add" });
     await user.click(busy);
-    // The label stays while busy (a Spinner joins it), so Cancel beside it does not jump.
     await waitFor(() => expect(busy).toHaveAttribute("aria-busy", "true"));
     expect(busy).toHaveAccessibleName("Add");
-    // aria-disabled, not disabled: focus stays on it instead of falling to <body>.
     expect(busy).toHaveAttribute("aria-disabled", "true");
     expect(busy).toBeEnabled();
     await waitFor(() => expect(busy).toHaveFocus());
@@ -544,13 +514,11 @@ describe("Kiro API Key", () => {
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     await expectFlowError("Added 1 account, 1 failed. This Kiro API key is already added.");
-    // The added key is listed at once and leaves the field; the one that failed stays.
     const id = lastAccountId();
     expect(onAdded).toHaveBeenCalledWith([id]);
     expect(keys).toHaveValue("ksk_duplicate|eu-central-1");
     await waitFor(() => expect(keys).toHaveFocus());
     expect(screen.getByRole("dialog", { name: "Add account" })).toBeInTheDocument();
-    // An account went in, so the footer's Cancel, which would undo nothing, reads Close.
     expect(footerButtons().map((button) => button.textContent)).toEqual(["Close", "Add"]);
     expect(imports.bodies).toEqual([
       { kiroApiKey: "ksk_duplicate", authMethod: "api_key", region: "us-east-1" },
@@ -678,8 +646,7 @@ describe("Focus after a failed submit or a step change", () => {
     await waitFor(() => expect(startUrl).toHaveFocus());
     expect(startUrl).toHaveAttribute("aria-invalid", "true");
 
-    // jsdom skips implicit (Enter) submission for a form with two text fields and its submit
-    // button outside, so these steps click the button; browsers submit on Enter.
+    // jsdom skips Enter submission for this form, so click the button.
     await user.type(startUrl, "https://acme.awsapps.com/start");
     await user.click(screen.getByRole("button", { name: "Start sign-in" }));
     const callback = await screen.findByRole("textbox", { name: "Callback URL" });
@@ -693,7 +660,6 @@ describe("Focus after a failed submit or a step change", () => {
   });
 
   it("on touch screens, a step change focuses the step, not its text field", async () => {
-    // A focused text field opens the on-screen keyboard over the dialog.
     const matchMedia = vi.spyOn(window, "matchMedia").mockImplementation(
       (query: string) =>
         ({
@@ -715,7 +681,6 @@ describe("Focus after a failed submit or a step change", () => {
       const callback = await screen.findByRole("textbox", { name: "Callback URL" });
       await waitFor(() => expect(callback.closest("form")).toHaveFocus());
 
-      // An error still focuses the field to fix.
       await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
       expect(await screen.findByText("Paste the callback URL first.")).toBeInTheDocument();
       await waitFor(() => expect(callback).toHaveFocus());
@@ -729,7 +694,6 @@ describe("Focus after a failed submit or a step change", () => {
     const tokens = await screen.findByRole("textbox", { name: "SSO tokens" });
     await user.type(tokens, "bad");
     await user.click(screen.getByRole("button", { name: "Add" }));
-    // The failed token's row is worded by its code, with AWS's reason after it.
     await expectFlowError(/AWS did not accept the SSO token\..*HTTP 401/);
     await waitFor(() => expect(tokens).toHaveFocus());
   });
@@ -743,15 +707,13 @@ describe("Focus after a failed submit or a step change", () => {
       await user.clear(region);
       await user.type(region, "eu-west-9{Enter}");
       const code = await screen.findByText("ABCD-EFGH", { selector: "kbd > span" });
-      // The code card (the copy button sits beside the code inside it) takes focus.
       await waitFor(() => expect(code.closest("[tabindex='-1']")).toHaveFocus());
 
-      // eu-west-9 makes the mock report an expired authorization on the first poll.
       await act(() => vi.advanceTimersByTimeAsync(6000));
       await expectFlowError("The sign-in timed out. Start again.");
       await waitFor(() => expect(screen.getByRole("textbox", { name: "Region" })).toHaveFocus());
     } finally {
-      vi.runOnlyPendingTimers(); // queued Motion frames, see the Builder ID block
+      vi.runOnlyPendingTimers();
       vi.useRealTimers();
     }
   });
@@ -811,7 +773,6 @@ describe("Focus after a failed submit or a step change", () => {
   it("Kiro local cache: shows the error under the textarea it is about and focuses it", async () => {
     const { user } = renderWithProviders(<Harness initialMethod="local" />);
     const token = await screen.findByRole("textbox", { name: /kiro-auth-token\.json/ });
-    // Instructions are helper text; the placeholder is an example value.
     expect(token).toHaveAttribute("placeholder", '{"refreshToken": "…"}');
     expect(token).toHaveAccessibleDescription(
       expect.stringContaining("Paste the file contents or upload the file."),
@@ -824,7 +785,6 @@ describe("Focus after a failed submit or a step change", () => {
       expect.stringContaining("Paste the contents of kiro-auth-token.json."),
     );
 
-    // A client-file problem goes under {hash}.json instead.
     await user.type(token, '{{"refreshToken": "r"}');
     await user.click(screen.getByRole("button", { name: "Add" }));
     const client = screen.getByRole("textbox", { name: /\{hash\}\.json/ });
@@ -848,13 +808,12 @@ describe("Focus after a failed submit or a step change", () => {
     await waitFor(() => expect(token).toHaveFocus());
     expect(token).toHaveAttribute("aria-invalid", "true");
     expect(token).toHaveAccessibleDescription(expect.stringContaining("Could not read the file."));
-    // Pasting instead clears it.
     await user.type(token, "x");
     expect(token).not.toHaveAttribute("aria-invalid", "true");
   });
 
   it("Credentials, cookie and API key: focus the field with the error", async () => {
-    const cases: Array<[AddAccountMethod, string]> = [
+    const cases: [AddAccountMethod, string][] = [
       ["credentials", "Credentials JSON"],
       ["cookie", "Refresh token"],
       ["apikey", "Kiro API keys"],

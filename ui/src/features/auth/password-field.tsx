@@ -3,11 +3,6 @@ import { PasswordInput } from "@/components/shared/password-input";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { useT } from "@/lib/i18n";
 
-/**
- * The admin password field of the sign-in form: the shared PasswordInput in its sign-in size
- * (lg, with the lock icon and the eye toggle) inside a Base UI field, which links the error text
- * to the input through aria-describedby.
- */
 export function PasswordField({
   value,
   onChange,
@@ -17,7 +12,6 @@ export function PasswordField({
   value: string;
   onChange: (value: string) => void;
   error?: string | null;
-  /** The input itself, so the form can focus and select it after a wrong password. */
   ref?: Ref<HTMLInputElement>;
 }): JSX.Element {
   const { t } = useT("auth");

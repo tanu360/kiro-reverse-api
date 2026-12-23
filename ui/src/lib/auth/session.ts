@@ -12,7 +12,6 @@ import { readStorage, writeStorage } from "@/lib/storage";
 
 export interface Session {
   token: string;
-  /** ms epoch; 0 = no expiry recorded */
   expiresAt: number;
   remember: boolean;
 }
@@ -31,8 +30,7 @@ export const REMEMBER_KEY = "kiro_remember";
 type Listener = (session: Session | null, reason: SessionChangeReason) => void;
 
 const listeners = new Set<Listener>();
-// The last value handed out, so repeated reads of unchanged storage return the same object
-// (useSyncExternalStore needs a stable snapshot).
+// useSyncExternalStore needs a stable snapshot while storage is unchanged.
 let snapshot: Session | null = null;
 
 function notify(session: Session | null, reason: SessionChangeReason): void {
@@ -44,7 +42,6 @@ function removeToken(area: "local" | "session"): void {
   writeStorage(TOKEN_EXP_KEY, null, area);
 }
 
-/** Reads sessionStorage first, then localStorage, like the old UI. Expired tokens are dropped. */
 function readStored(): Session | null {
   let dropped = false;
   let found: Session | null = null;
@@ -61,7 +58,7 @@ function readStored(): Session | null {
     break;
   }
   if (dropped && !found) {
-    // Reads can happen during render, so tell subscribers after the current task.
+    // This can run during render, so notify after the current task.
     queueMicrotask(() => notify(null, "expired"));
   }
   return found;
@@ -90,12 +87,10 @@ export function isAuthenticated(): boolean {
   return getSession() !== null;
 }
 
-/** The "Stay signed in" choice from the last sign-in. */
 export function getRememberPreference(): boolean {
   return readStorage(REMEMBER_KEY) === "1";
 }
 
-/** Stores the token in localStorage when `remember`, else sessionStorage, and clears the other. */
 export function setSession(session: Session, reason: SessionChangeReason = "signin"): void {
   const area = session.remember ? "local" : "session";
   removeToken(session.remember ? "session" : "local");
@@ -105,7 +100,6 @@ export function setSession(session: Session, reason: SessionChangeReason = "sign
   notify(getSession(), reason);
 }
 
-/** Drops the token from both storage areas. The remember preference stays. */
 export function clearSession(reason: SessionChangeReason): void {
   removeToken("session");
   removeToken("local");
@@ -120,11 +114,6 @@ export function subscribeSession(listener: Listener): () => void {
   };
 }
 
-/**
- * Another tab's sign-in or sign-out reaches this one only as a storage event, and only for the
- * shared "Stay signed in" token in localStorage. A tab with its own session-only token keeps it,
- * and a tab that never held the admin session (the user panel) hears nothing.
- */
 function onStorage(event: StorageEvent): void {
   if (event.key !== null && event.key !== TOKEN_KEY) return;
   const previous = snapshot;
@@ -143,7 +132,6 @@ export function useSession(): Session | null {
   return useSyncExternalStore(subscribeStore, getSession, () => null);
 }
 
-/** A sign-in either got its token, or waits for a two-factor code against `challenge`. */
 type SignInResult =
   | { kind: "signed-in" }
   | { kind: "two-factor"; challenge: string; expiresAt: number };
@@ -174,7 +162,6 @@ export function signIn(password: string, remember: boolean): Promise<SignInResul
   return startSession(password, remember, "signin");
 }
 
-/** The code step of a sign-in with two-factor on: stores the token like signIn. */
 export async function completeSignIn(
   challenge: string,
   factor: SecondFactor,
@@ -183,37 +170,24 @@ export async function completeSignIn(
   storeToken(await completeSession(challenge, factor, remember), remember, "signin");
 }
 
-/** Revokes the token server-side when possible; the local session ends either way. */
 export async function signOut(): Promise<void> {
   try {
     if (getToken()) await deleteSession();
-  } catch {
-    // Already expired or unreachable: nothing left to revoke.
-  }
+  } catch {}
   clearSession("signout");
 }
 
-/** The sign-in that follows a password change, while it runs (reauthenticate). */
 let renewal: Promise<void> | null = null;
 
-/**
- * Settles once the sign-in after a password change is done, at once when none is running. A
- * request that met a 401 waits for it (lib/api/client.ts): its token may be the one the change
- * revoked, and the new one is about to arrive.
- */
 export function sessionRenewal(): Promise<void> {
   return renewal ?? Promise.resolve();
 }
 
-/**
- * Signs in again after a password change, which revokes every session server-side. Keeps the
- * remember preference. On failure the stale session is cleared and the error rethrown.
- */
 export async function reauthenticate(password: string): Promise<void> {
   const work = (async () => {
     try {
       const result = await startSession(password, getRememberPreference(), "password-changed");
-      // With two-factor sign-in on, the server kept this session through the change instead.
+      // With two-factor on, the server keeps this session through the password change.
       if (result.kind === "two-factor") notify(getSession(), "password-changed");
     } catch (error) {
       clearSession("expired");

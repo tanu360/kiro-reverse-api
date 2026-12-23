@@ -55,13 +55,8 @@ import {
 } from "./backups-table";
 import { ScheduleCard } from "./schedule-card";
 
-/** Ten backups a page, so the saved list stays about a screen tall. */
 const PAGE_SIZE = 10;
 
-/**
- * Tracks which rows have a request in flight, and which action. A second action on a busy row
- * is ignored: the controls stay focusable while busy, so they can still be pressed.
- */
 function useBusyRows(): {
   busy: ReadonlyMap<string, BackupAction>;
   isBusy: (id: string) => boolean;
@@ -88,10 +83,7 @@ function useBusyRows(): {
   return { busy, isBusy, run };
 }
 
-/**
- * Focuses the first of `elements` that can take focus. The list renders both its table and its
- * cards and CSS shows one, so the hidden layout's copy of a control refuses focus.
- */
+// Table and cards are both rendered; the CSS-hidden copy refuses focus.
 function focusFirstShown(elements: readonly HTMLElement[]): void {
   for (const element of elements) {
     element.focus();
@@ -99,7 +91,6 @@ function focusFirstShown(elements: readonly HTMLElement[]): void {
   }
 }
 
-/** A row's first action, in the table and in the cards (CSS shows one). */
 function rowFocusTargets(container: HTMLElement | null, id: string): HTMLElement[] {
   if (!container) return [];
   return Array.from(container.querySelectorAll<HTMLElement>(`[${ROW_FOCUS_ATTR}]`)).filter(
@@ -107,23 +98,16 @@ function rowFocusTargets(container: HTMLElement | null, id: string): HTMLElement
   );
 }
 
-/** A deleted row, and where it was, until focus has moved on from it. */
 interface Refocus {
   id: string;
   index: number;
 }
 
-/** The last action that failed, said at the top of the list card. */
 type Failure =
   | { action: "create"; error: unknown }
   | { action: BackupAction; entry: BackupEntry; error: unknown }
-  /** `file` is left out when sending it again cannot help (too large, not a backup). */
   | { action: "upload"; file?: File; error: unknown };
 
-/**
- * After a download, one green line: it was downloaded, and the plain-text warning, which the
- * button shows only as a hover tooltip (so touch users see it here). Its alert role reads it out.
- */
 function DownloadedNotice({ onDismiss }: { onDismiss: () => void }): JSX.Element {
   const { t } = useT("backups");
   return (
@@ -153,16 +137,9 @@ export function BackupsPage(): JSX.Element {
   const createRef = useRef<HTMLButtonElement | null>(null);
   const [refocus, setRefocus] = useState<Refocus | null>(null);
   const [page, setPage] = useState(1);
-  /*
-   * The list shows a result itself (a row comes or goes, the busy button spins) and a screen
-   * reader hears it; a download leaves a green line with its warning, and a failure shows at the
-   * top of the list card. A restore signs out, so the sign-in page comes next.
-   */
   const [failure, setFailure] = useState<Failure | null>(null);
   const failureRef = useRef<HTMLDivElement | null>(null);
-  // The backup just downloaded, for its green line.
   const [downloaded, setDownloaded] = useState<string | null>(null);
-  /** A new action starts: the last one's notice goes. */
   const clearNotices = useCallback(() => {
     setFailure(null);
     setDownloaded(null);
@@ -174,15 +151,11 @@ export function BackupsPage(): JSX.Element {
   );
 
   const createPendingRef = useRef(false);
-  // The page shown when Create backup was pressed.
   const createPageRef = useRef(1);
   const create = useMutation({
     mutationFn: () => createBackup({ kind: "manual", note: manualNote(new Date()) }),
     onMutate: clearNotices,
     onSuccess: () => {
-      // The new backup is the newest, so it lands at the top of the first page: show it there,
-      // unless the user has moved on while it was made (to another page, or into the list).
-      // Turning the page then would take their place, and the focused row with it.
       if (!listRef.current?.contains(document.activeElement)) {
         setPage((current) => (current === createPageRef.current ? 1 : current));
       }
@@ -201,15 +174,10 @@ export function BackupsPage(): JSX.Element {
     create.mutate();
   };
 
-  // config/backup.go keeps the ADMIN_PASSWORD password over the backup's.
   const envPassword = useQuery(settingsQuery()).data?.adminPasswordFromEnv === true;
-  // proxy/backups_api.go applies the backup's public link settings once it has answered: a page
-  // that came through the link loses it when they differ.
+  // proxy/backups_api.go applies the backup's link settings after replying; the link may drop.
   const viaLink = useQuery(tunnelQuery()).data?.viaLink === true;
 
-  // The server revoked every admin session, this one included. The root route sends the
-  // browser to sign-in, which says the backup was restored (and with which password), once the
-  // session is cleared.
   const finishRestore = useCallback(() => {
     markSignInReason("admin", envPassword ? "restoredEnvPassword" : "restored");
     clearSession("restored");
@@ -232,7 +200,6 @@ export function BackupsPage(): JSX.Element {
     [confirm, t, viaLink],
   );
 
-  // Each row action runs without asking again from Try again: it was confirmed the first time.
   const download = useCallback(
     (entry: BackupEntry) =>
       run(entry.id, "download", async () => {
@@ -274,7 +241,6 @@ export function BackupsPage(): JSX.Element {
           return;
         }
         announce(t("deleted"));
-        // The list as it is now: it may have changed while the delete ran.
         const now = queryClient.getQueryData(backupsQuery().queryKey) ?? [];
         const index = now.findIndex((row) => row.id === entry.id);
         setRefocus({ id: entry.id, index: Math.max(0, index) });
@@ -313,8 +279,6 @@ export function BackupsPage(): JSX.Element {
   );
 
   const rows = list.data ?? [];
-  // PAGE_SIZE rows a page; the pager shows only past one page. A page that empties
-  // (its last backup deleted) falls back to the new last page.
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageRows = useMemo(
@@ -322,9 +286,6 @@ export function BackupsPage(): JSX.Element {
     [rows, currentPage],
   );
 
-  // After a delete, focus goes to the row that took the deleted one's place (or the one above
-  // it, or the card header's Create backup once the list is empty), not to <body> with the
-  // removed row.
   useLayoutEffect(() => {
     if (!refocus) return;
     if (rows.some((row) => row.id === refocus.id)) return;
@@ -340,8 +301,6 @@ export function BackupsPage(): JSX.Element {
     setRefocus(null);
   }, [refocus, rows]);
 
-  // A failed action on a backup that has since gone (deleted elsewhere, pruned by a schedule
-  // save) has nothing left to retry: its notice goes, and focus in it moves to Create backup.
   useLayoutEffect(() => {
     if (!failure || !("entry" in failure) || !list.data) return;
     if (list.data.some((row) => row.id === failure.entry.id)) return;
@@ -349,17 +308,12 @@ export function BackupsPage(): JSX.Element {
     setFailure(null);
   }, [failure, list.data]);
 
-  /** A row's first action; Create backup when the row is on another page or gone. */
   const focusRow = (id: string) =>
     focusFirstShown([
       ...rowFocusTargets(listRef.current, id),
       ...(createRef.current ? [createRef.current] : []),
     ]);
 
-  /**
-   * Where focus goes as a failure's notice closes or retries, so it never drops to <body>: the
-   * control that ran the action.
-   */
   const focusFailure = (current: Failure) => {
     if (current.action === "create") createRef.current?.focus();
     else if (current.action === "upload") uploadRef.current?.focus();
@@ -377,7 +331,6 @@ export function BackupsPage(): JSX.Element {
     try {
       await restoreBackupUpload(file);
     } catch (error) {
-      // A file that is not a backup fails the same way every time: no Try again.
       setFailure(
         isApiError(error) && isNotABackupError(error)
           ? {
@@ -395,7 +348,7 @@ export function BackupsPage(): JSX.Element {
 
   const onFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    // Reset right away so picking the same file again fires another change.
+    // Reset so picking the same file again fires another change.
     event.target.value = "";
     if (!file) return;
     if (file.size > MAX_UPLOAD_BYTES) {
@@ -410,7 +363,6 @@ export function BackupsPage(): JSX.Element {
     await upload(file);
   };
 
-  // Focus moves first, as the notice goes with the retry.
   const retry = (current: Failure) => {
     focusFailure(current);
     switch (current.action) {
@@ -470,7 +422,6 @@ export function BackupsPage(): JSX.Element {
       <ScheduleCard />
 
       <SectionCard
-        // Clips the last row's hover tint to the card's rounded corners (as the API keys card).
         className="overflow-hidden"
         actions={
           <>
@@ -479,7 +430,6 @@ export function BackupsPage(): JSX.Element {
               onRefresh={() => void invalidate()}
               variant="icon"
             />
-            {/* The page's primary action at the page's button size, as Add account. */}
             <Button loading={create.isPending} onClick={startCreate} ref={createRef}>
               <HugeiconsIcon icon={PlusIcon} aria-hidden="true" />
               {t("create")}
@@ -489,7 +439,6 @@ export function BackupsPage(): JSX.Element {
         description={t("list.description")}
         icon={ArchiveIcon}
         id="backup-list"
-        // Nothing to count with no backups: the empty state under it says so.
         meta={list.data && rows.length > 0 ? listMeta(rows, t, lang) : undefined}
         slim
         title={t("list.title")}
@@ -537,12 +486,10 @@ export function BackupsPage(): JSX.Element {
           </div>
         )}
       </SectionCard>
-      {/* The pager sits under the card, as on Accounts. */}
       {rows.length > PAGE_SIZE ? (
         <DataTablePagination
           onPageChange={(next) => {
             setPage(next);
-            // The next page starts at its first backup, not where the last one was scrolled.
             document.getElementById("backup-list")?.scrollIntoView({ block: "start" });
           }}
           page={currentPage}

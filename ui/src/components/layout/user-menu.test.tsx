@@ -44,13 +44,11 @@ vi.mock("@/lib/api/system", () => {
 const fetchRemote = vi.mocked(fetchRemoteVersion);
 const releaseReady = vi.mocked(fetchReleaseReady);
 
-/** Read out by the app's live region (lib/announce), not shown. */
 function announced(text: string | RegExp): HTMLElement | null {
   const region = document.querySelector<HTMLElement>('[data-slot="live-announcer"]');
   return region ? within(region).queryByText(text) : null;
 }
 
-/** Everything the live region holds now. */
 function announcerText(): string {
   return document.querySelector('[data-slot="live-announcer"]')?.textContent ?? "";
 }
@@ -227,7 +225,6 @@ describe("UserMenu manual check", () => {
     await user.click(screen.getByRole("button", { name: /^Admin menu/ }));
     const item = await screen.findByRole("menuitem", { name: "Check for updates" });
     await user.click(item);
-    // Still open, same label, marked busy, and a status says it is checking.
     expect(screen.getByRole("menuitem", { name: "Check for updates" })).toHaveAttribute(
       "aria-busy",
       "true",
@@ -259,7 +256,6 @@ describe("UserMenu manual check", () => {
     await screen.findByText("2.1.0");
     await user.click(screen.getByRole("button", { name: /^Admin menu/ }));
     await user.click(await screen.findByRole("menuitem", { name: "Check for updates" }));
-    // Signed out while it runs: the shell goes, then GitHub answers.
     unmount();
     await act(async () => {
       answer({ version: "2.1.0" });

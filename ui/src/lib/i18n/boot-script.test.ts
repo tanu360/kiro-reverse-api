@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import html from "../../../index.html?raw";
 import { getInitialLang, LANG_STORAGE_KEY, LANGS, PSEUDO_LANG } from "./index";
 
-// The pre-paint script in index.html sets <html lang> before React loads. It cannot import the
-// i18n module, so it repeats getInitialLang; these cases keep the two copies in step.
 const bootSource = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
 
 function runBootScript(): string {
@@ -13,7 +11,6 @@ function runBootScript(): string {
   return document.documentElement.lang;
 }
 
-/** The document language the app sets once React mounts. */
 function appDocumentLang(): string {
   const lang = getInitialLang();
   return lang === PSEUDO_LANG ? "en" : lang;
@@ -21,7 +18,6 @@ function appDocumentLang(): string {
 
 afterEach(() => {
   localStorage.clear();
-  // The script also applies the theme; undo that too.
   document.documentElement.lang = "en";
   document.documentElement.classList.remove("dark");
   document.documentElement.style.colorScheme = "";

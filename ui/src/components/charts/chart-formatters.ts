@@ -1,6 +1,5 @@
 import { dateTimeFormat, numberFormat } from "@/lib/format";
 
-// Formatters in the active UI language: each call resolves the cached Intl formatter for it.
 function dateFormatter(options: Intl.DateTimeFormatOptions): {
   format: (date: Date | number) => string;
 } {
@@ -19,11 +18,6 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-/**
- * Tooltip value for a `<Band>` row: `"low – high"` (ordered), the value itself
- * when both edges read the same key, or `null` when either edge is missing
- * (e.g. Bollinger warm-up rows).
- */
 export function formatBandRange(
   point: Record<string, unknown>,
   upperKey: string,

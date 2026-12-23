@@ -32,12 +32,6 @@ import {
   searchTerms,
 } from "./search";
 
-/**
- * The settings search: a field whose results, from all three pages, drop down under it, grouped
- * by page. Picking one runs `onSelect`; the field keeps the query, so focusing it again brings
- * the same list back. Escape closes the list, a second Escape clears the field. `variant`:
- * "field" sits at the end of the page tabs; "row" fills a phone's tab row, with Cancel after it.
- */
 export function SettingsSearch({
   query,
   onQueryChange,
@@ -66,8 +60,6 @@ export function SettingsSearch({
 
   return (
     <Autocomplete
-      // Always: a list reopened on a kept query (a click, "/", a page opened from a result) has
-      // its first result ready for Enter, as the command menu does.
       autoHighlight="always"
       filter={null}
       itemToStringValue={(item: SettingsResult) => item.title}
@@ -75,7 +67,6 @@ export function SettingsSearch({
       locale={lang}
       onOpenChange={setOpen}
       onValueChange={(value, details) => {
-        // Picking a result keeps the query in the field instead of the result's title.
         if (details.reason !== "item-press") onQueryChange(value);
       }}
       open={open && !blank}
@@ -83,9 +74,6 @@ export function SettingsSearch({
       value={query}
     >
       <div
-        // The wrapper reaches the row's hairline, so the list drops the same gap below it on both.
-        // In the tab row the field is stretched to the row's height, so while it has focus its
-        // purple underline lies on the hairline, as the selected tab's does.
         className={
           variant === "row"
             ? "flex w-full min-w-0 items-center gap-2 pb-2"
@@ -100,7 +88,6 @@ export function SettingsSearch({
           <AutocompleteInput
             aria-keyshortcuts="/"
             aria-label={t("search.label")}
-            // The phone row opens on a tap of the search button, to type right away.
             autoFocus={variant === "row"}
             onFocus={() => {
               if (!blank) setOpen(true);
@@ -112,7 +99,6 @@ export function SettingsSearch({
             }}
             placeholder={t("search.placeholder")}
             ref={inputRef}
-            // As tall as a tab in the tab row; the phone row keeps the full touch height.
             render={
               <InputGroupInput
                 nativeInput
@@ -191,17 +177,12 @@ export function SettingsSearch({
             <span className="ms-auto tabular-nums">{countText}</span>
           </AutocompleteFooter>
         ) : null}
-        {/* No results: the empty message is announced already. */}
         <AutocompleteStatus>{blank || count === 0 ? null : countText}</AutocompleteStatus>
       </AutocompletePopup>
     </Autocomplete>
   );
 }
 
-/**
- * The phone's search row: it takes the tab row's place while open, scrolled up under the header
- * so the results have the screen above the keyboard.
- */
 export function PhoneSettingsSearch(props: {
   query: string;
   onQueryChange: (query: string) => void;

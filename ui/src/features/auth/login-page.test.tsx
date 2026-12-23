@@ -22,7 +22,6 @@ function submitButton(): HTMLElement {
 }
 
 beforeEach(() => {
-  // First-run done, so /login renders instead of redirecting to /setup.
   mockDb.firstRunPending = false;
 });
 
@@ -49,12 +48,9 @@ describe("LoginPage", () => {
     expect(
       within(screen.getByRole("contentinfo")).getByText("Not affiliated with Amazon, AWS or Kiro."),
     ).toBeInTheDocument();
-    // Language and theme are separate controls at the top; the footer holds only text, and the
-    // app icon sits over the heading.
     expect(screen.getByRole("combobox", { name: "Language: English" })).toHaveTextContent(
       "English",
     );
-    // One theme button that steps through the modes.
     expect(screen.getByRole("button", { name: "Theme: System" })).toBeInTheDocument();
     expect(screen.queryByRole("radiogroup", { name: "Theme" })).not.toBeInTheDocument();
     expect(within(screen.getByRole("contentinfo")).queryByRole("button")).not.toBeInTheDocument();
@@ -81,7 +77,6 @@ describe("LoginPage", () => {
     expect(await screen.findByText("Enter the password.")).toBeInTheDocument();
     expect(passwordInput()).toHaveAttribute("aria-invalid", "true");
     expect(passwordInput()).toHaveAccessibleDescription("Enter the password.");
-    // Focus brings the field and its error to a screen reader (FieldError is no live region).
     expect(passwordInput()).toHaveFocus();
     expect(calls).toBe(0);
   });
@@ -115,7 +110,6 @@ describe("LoginPage", () => {
   });
 
   it("shows the connection error, not the status text, for a gateway error", async () => {
-    // A reverse proxy in front of Kiro Proxy answers 502 with only its status text.
     mockServer.use(
       http.post(apiUrl("/session"), () => new HttpResponse("Bad Gateway", { status: 502 })),
     );
@@ -156,9 +150,7 @@ describe("LoginPage", () => {
       });
       const live = notice.closest<HTMLElement>("[aria-live='polite']");
       expect(live).not.toBeNull();
-      // The ticking copy is hidden from the live region, so it is not re-read every second.
       expect(notice.closest("[aria-hidden='true']")).not.toBeNull();
-      // aria-disabled, not native disabled: the clicked button keeps focus while locked.
       expect(submitButton()).toHaveAttribute("aria-disabled", "true");
       expect(submitButton()).toHaveFocus();
 
@@ -166,7 +158,6 @@ describe("LoginPage", () => {
         vi.advanceTimersByTime(1_000);
       });
       expect(screen.getByText("Too many attempts. Try again in 2s.")).toBeInTheDocument();
-      // The region's own copy stays at the starting value.
       expect(
         within(live as HTMLElement).getByText("Too many attempts. Try again in 3s."),
       ).toHaveClass("sr-only");
@@ -199,7 +190,6 @@ describe("LoginPage", () => {
       const notice = await screen.findByText("Too many attempts. Try again in 1m 30s.", {
         selector: ".tabular-nums",
       });
-      // Tabular digits, so the line does not shift as the seconds count down.
       expect(notice).toHaveClass("tabular-nums");
     });
   });

@@ -30,12 +30,7 @@ import type { AccountFilterOption, AccountsPage } from "@/lib/api/types";
 import { formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { useMaskText } from "@/lib/privacy";
-import {
-  ACCOUNT_SORTS,
-  type AccountSort,
-  type AccountStatus,
-  type AccountStatusFilter,
-} from "@/routes/-search";
+import { ACCOUNT_SORTS, type AccountSort, type AccountStatus } from "@/routes/-search";
 import {
   type AccountFilters,
   defaultSortDesc,
@@ -48,7 +43,6 @@ import {
   statusGroup,
 } from "./account-model";
 
-/** The dimensions with a "Label: Value" select; status has the tabs (and the Issue select). */
 type FilterSelectDimension = Exclude<FilterDimension, "status">;
 const SELECT_DIMENSIONS: readonly FilterSelectDimension[] = [
   "plan",
@@ -58,20 +52,11 @@ const SELECT_DIMENSIONS: readonly FilterSelectDimension[] = [
   "tag",
 ];
 
-/** The radio value of "All" in a select, and of the All tab. */
 const ALL = "all";
 
-/**
- * A select's option values carry this prefix in the menu, so a value that reads "all" (a tag
- * named All) never collides with the All row.
- */
+// Prefix keeps a tag named "all" from colliding with the All row.
 const OPTION_PREFIX = "=";
 
-/**
- * One filter as "Label: Value ▾", with All and each value (and its count) in the menu. With
- * `masked` (tags, which an operator types freely), emails in the labels are masked under
- * privacy, as the tag badges are.
- */
 function FilterSelect({
   label,
   options,
@@ -82,9 +67,7 @@ function FilterSelect({
 }: {
   label: string;
   options: AccountFilterOption[];
-  /** The set value; undefined is All. */
   value: string | undefined;
-  /** The count next to All. */
   total: number;
   masked?: boolean;
   onValueChange: (value: string | undefined) => void;
@@ -92,8 +75,6 @@ function FilterSelect({
   const { t, lang } = useT("accounts");
   const mask = useMaskText();
   const allLabel = t("filter.all");
-  // A value that reads like All (a tag named "All") is quoted, in the menu and on the trigger,
-  // so it never looks like the unfiltered All row.
   const show = (text: string) => {
     const label = masked ? mask(text) : text;
     return label.trim().toLowerCase() === allLabel.toLowerCase()
@@ -104,7 +85,6 @@ function FilterSelect({
     value === undefined
       ? allLabel
       : show(options.find((option) => option.value === value)?.label ?? value);
-  // Each row shows its count; a pick closes the menu, as in a select.
   return (
     <Menu>
       <FilterTrigger label={label} value={current} />
@@ -138,49 +118,28 @@ function FilterSelect({
 type AccountTab = typeof ALL | StatusGroup;
 
 interface AccountsToolbarProps {
-  /** Every account, whatever the filters. */
   total: number;
-  /** The values each filter offers, with their counts over every account. */
   filterValues: AccountsPage["filters"] | undefined;
   filters: AccountFilters;
   onFiltersChange: (patch: Partial<AccountFilters>) => void;
   onClearFilters: () => void;
-  /** Rows after filtering, for the "12 of 48" count. */
   shown: number;
-  /**
-   * The list has not loaded yet: the search, the status tabs disabled with placeholder counts
-   * and a placeholder for the filter row, because zero counts and raw filter values (a URL's
-   * `plan=pro`) would read as an empty fleet.
-   */
   loading: boolean;
   sort: AccountSort | undefined;
   desc: boolean;
-  /** Mirrors a click on a column header; undefined goes back to the server order. */
   onSortChange: (sort: AccountSort | undefined, desc: boolean) => void;
-  /** List-wide actions (Export) at the right end of the status tab row. */
   tabActions?: ReactNode;
-  /** With `pageSizeOptions` and `onPageSizeChange`, a "Rows" select at the end of the filter row. */
   pageSize?: number;
   pageSizeOptions?: readonly number[];
   onPageSizeChange?: (size: number) => void;
 }
 
-/** Each status tab's icon, as the status pills draw them. */
 const STATUS_GROUP_ICON = {
   active: CircleCheckIcon,
   attention: TriangleAlertIcon,
   disabled: CircleSlashIcon,
 } as const;
 
-/**
- * Status tabs (All, Active, Needs attention, Disabled, with counts), then a wrapping row: search
- * (a row of its own below a 64rem card), the filter controls ("Sort by", a "Label: Value" select
- * per filter), Clear and the result count. Below a 32rem card the filter controls stay on one
- * row that scrolls sideways, like the tabs, instead of wrapping into a tall stack. It lives in
- * DataTableCard's toolbar slot. A filter is offered only when the list has two or more values of
- * it (or a filter on it is set). Needs attention groups the problem statuses; once it is picked,
- * an Issue select narrows it to one of them.
- */
 export const AccountsToolbar = memo(function AccountsToolbar({
   total,
   filterValues,
@@ -200,7 +159,6 @@ export const AccountsToolbar = memo(function AccountsToolbar({
   const { t, lang } = useT("accounts");
   const { t: tc } = useT();
   const searchRef = useRef<HTMLInputElement>(null);
-  // "/" jumps to the search, as on GitHub and in the docs sites the admins know.
   useKeyShortcut(["/"], (event) => {
     if (!searchRef.current) return;
     event.preventDefault();
@@ -244,17 +202,13 @@ export const AccountsToolbar = memo(function AccountsToolbar({
   const issueOptions = options.status.filter(
     (option) => statusGroup(option.value as AccountStatus) === "attention",
   );
-  // One problem status inside Needs attention ("active" and "disabled" are tabs, not issues).
   const issue = tab === "attention" && filters.status !== "attention" ? filters.status : undefined;
   const showIssue = tab === "attention" && (issueOptions.length > 1 || issue !== undefined);
 
-  // One tag is already a choice: it splits the tagged accounts from the rest.
   const selectDimensions = SELECT_DIMENSIONS.filter(
     (dimension) =>
       options[dimension].length > (dimension === "tag" ? 0 : 1) || filters[dimension] !== undefined,
   );
-  // A status tab on its own is not a refinement: its badge already gives the count, so Clear
-  // and "34 of 120" show only for a search, a select or an Issue.
   const refined =
     Boolean(filters.q) ||
     SELECT_DIMENSIONS.some((dimension) => filters[dimension] !== undefined) ||
@@ -273,16 +227,12 @@ export const AccountsToolbar = memo(function AccountsToolbar({
           end={tabActions}
           label={t("filter.status")}
           loading={loading}
-          onValueChange={(next) =>
-            onFiltersChange({ status: next === ALL ? undefined : (next as AccountStatusFilter) })
-          }
+          onValueChange={(next) => onFiltersChange({ status: next === ALL ? undefined : next })}
           tabs={tabs}
           value={tab}
         />
       ) : null}
 
-      {/* Below a 64rem bar the search and Rows share a line over the filters, which never wrap.
-          Clear and the count stay out of the scrolling filters, so a long row never hides them. */}
       <FilterBar
         end={
           !loading && refined ? (
@@ -318,7 +268,6 @@ export const AccountsToolbar = memo(function AccountsToolbar({
               aria-label={t("filter.search")}
               autoComplete="off"
               onChange={(event) => onFiltersChange({ q: event.target.value || undefined })}
-              // Short, so it fits a phone's row; the label names every field.
               placeholder={t("filter.searchPlaceholder")}
               ref={searchRef}
               type="search"
@@ -328,7 +277,6 @@ export const AccountsToolbar = memo(function AccountsToolbar({
         }
       >
         {loading ? (
-          // The filter row's height: a control's.
           <Skeleton className="h-8 w-40 sm:h-9 sm:pointer-coarse:h-10" />
         ) : (
           <>
@@ -365,7 +313,6 @@ export const AccountsToolbar = memo(function AccountsToolbar({
                 onValueChange={(value) => onFiltersChange({ [dimension]: value })}
                 options={options[dimension]}
                 total={total}
-                // Tag options are keyed in lowercase; a typed ?tag= may differ in case.
                 value={dimension === "tag" ? filters.tag?.toLowerCase() : filters[dimension]}
               />
             ))}

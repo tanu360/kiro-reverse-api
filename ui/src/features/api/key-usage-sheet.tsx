@@ -70,7 +70,6 @@ import {
 } from "./key-usage-model";
 import { SheetMark } from "./sheet-mark";
 
-// The Overview's traffic chart: the same hatched bars, axes and tooltip.
 const TrafficChart = lazy(() => import("@/features/overview/traffic-chart"));
 
 function isRange(value: unknown): value is ApiKeyUsageRange {
@@ -83,7 +82,6 @@ interface MetricSeries {
   values: (totals: ApiKeyUsageTotals) => [number, number?];
 }
 
-/** The two parts of each measure, in stack order: the legend dims the matching bars. */
 function metricSeries(metric: UsageMetric, t: TFunction): MetricSeries {
   if (metric === "tokens") {
     return {
@@ -108,14 +106,11 @@ function metricSeries(metric: UsageMetric, t: TFunction): MetricSeries {
 interface ApiKeyUsageSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The row to chart (key-usage-model entryRef). */
   entryRef: string;
-  /** Names the row while the data loads, or when the range has no traffic for it. */
   identity: UsageIdentity;
   initialRange?: ApiKeyUsageRange;
 }
 
-/** The 24h / 7d / 30d / Lifetime switch: a radio group, one tab stop, the arrow keys move it. */
 export function UsageRangeControl({
   value,
   onValueChange,
@@ -123,7 +118,6 @@ export function UsageRangeControl({
 }: {
   value: ApiKeyUsageRange;
   onValueChange: (range: ApiKeyUsageRange) => void;
-  /** Layout only. */
   className?: string;
 }): JSX.Element {
   const { t } = useT("api");
@@ -150,12 +144,6 @@ export function UsageRangeControl({
   );
 }
 
-/**
- * A range's headline numbers (requests, failed with its share, credits, tokens) as a StatStrip;
- * put it in a `@container` card. `totals` undefined while the range loads: each number is then
- * a skullet bar measured from a sample of its size. A range without the key's traffic passes
- * EMPTY_TOTALS.
- */
 function UsageTotalsStrip({
   totals,
   loading,
@@ -211,27 +199,16 @@ function UsageTotalsStrip({
 }
 
 interface UsageChartCardProps {
-  /** The range's usage; undefined while it loads. */
   data: ApiKeyUsageResponse | undefined;
-  /** The row to chart; undefined when the range has no traffic for it. */
   entry: ApiKeyUsageEntry | undefined;
   range: ApiKeyUsageRange;
-  /** The usage query failed (with or without data from an earlier fetch). */
   isError: boolean;
   error: unknown;
   retrying: boolean;
   onRetry: () => void;
-  /** Layout only. */
   className?: string;
 }
 
-/**
- * One row's usage as a chart card: requests (succeeded and failed), tokens (input and output) or
- * credits per hour, day, week, month or year, behind a measure switch, with the legend's totals
- * over the chart. The chart is the Overview's traffic chart (hatched stacked bars over their
- * tracks), at its height. The loading state is the Overview's grey columns; an empty range keeps
- * the bare axis under a notice.
- */
 export function UsageChartCard({
   data,
   entry,
@@ -247,12 +224,10 @@ export function UsageChartCard({
   const [metric, setMetric] = useState<UsageMetric>("requests");
   const series = metricSeries(metric, t);
   const totals = entry?.totals;
-  // All time: requests pruned before daily totals were kept count in the totals, not in a bar.
   const earlier = entry?.earlier?.requests ?? 0;
   const bucket = data?.bucket ?? (range === "24h" ? "hour" : "day");
   const bucketSeconds = data?.bucketSeconds ?? (range === "24h" ? 3600 : 86400);
   const tzOffset = data?.tzOffset ?? 0;
-  // Every range has the server's buckets (hours for 24h), labelled and titled by them.
   const period = useMemo(
     () => ({ bucket, bucketSeconds, tzOffset }),
     [bucket, bucketSeconds, tzOffset],
@@ -274,17 +249,13 @@ export function UsageChartCard({
         : [],
     [data, entry, metric],
   );
-  //! Empty follows the chosen measure's bars, not the request count: a key whose requests all
-  //! failed has no credits to chart, and all-zero bars drew a made-up 0 to 100 axis.
   const empty = !bars.some((bar) => bar.parts.some((value) => (value ?? 0) > 0));
-  // The legend may hide the only part with a value: the bare axis then, without the notice.
   const nothingShown = !bars.some((bar) =>
     bar.parts.some((value, index) => !stack[index]?.hidden && (value ?? 0) > 0),
   );
   const formatValue = (value: number) =>
     metric === "credits" ? formatCredits(value, 2, lang) : formatNumber(value, lang);
 
-  // Labels stay while a range loads (values follow the data), so switching moves nothing.
   const values = data ? series.values(totals ?? EMPTY_TOTALS) : [];
   const legendItems: LegendItemData[] = stack.map((part, index) => ({
     ...part,
@@ -299,8 +270,6 @@ export function UsageChartCard({
       </LegendItem>
     </Legend>
   );
-  // Until the chart code arrives, an empty box of the plot's height holds the layout.
-  // The Overview's loading columns, while the range loads and until the chart code arrives.
   const placeholder = <TrafficChartSkeleton />;
 
   const loading = !data;
@@ -318,14 +287,11 @@ export function UsageChartCard({
   if (!data && isError) {
     body = errorState;
   } else {
-    // One tree for loading and loaded: the legend stays put while a range loads.
     body = (
-      // relative: the empty notice centres on the whole body, legend and axis included.
       <div className="relative flex flex-col gap-3">
         {data && isError ? errorState : null}
         {legend}
         <div>
-          {/* Empty, the bare axis recedes, so the notice over it is what reads. */}
           <div aria-hidden="true" className={cn(showEmpty && "opacity-40")}>
             {loading ? (
               placeholder
@@ -388,14 +354,6 @@ export function UsageChartCard({
   );
 }
 
-/**
- * One key's usage over 24 hours (hourly bars), 7 or 30 days (daily bars) or the lifetime (bars of
- * a day, week, month or year, by the span of the log): its headline numbers, a chart of requests
- * (succeeded and failed), tokens (input and output) or credits, donuts of the models and accounts
- * it used, and for a configured key its state, limits and dates. The usage reads the same query
- * as the Usage by key card, so opening it from there sends no request for it. Mount it with a
- * fresh `key` per opening so the range and measure start over.
- */
 export function ApiKeyUsageSheet({
   open,
   onOpenChange,
@@ -412,14 +370,10 @@ export function ApiKeyUsageSheet({
   const keys = useQuery({ ...apiKeysQuery(), enabled: open });
   const data = query.data;
   const entry = findEntry(data, ref);
-  // The configured key behind a key row: its state, limits and dates.
   const apiKey = ref.startsWith("key:")
     ? keys.data?.find((candidate) => `key:${candidate.id}` === ref)
     : undefined;
-  // The latest name and masked key when the range has the row; what the opener knew otherwise.
   const shown = label(entry ?? identity);
-  // The picked accounts and the tags that pick more (each limits the key, as on the server);
-  // every account only when there are neither.
   const allowedAccounts = (key: ApiKey): string => {
     const bound = key.accountIds?.length ?? 0;
     const tags = key.accountTags ?? [];
@@ -460,7 +414,6 @@ export function ApiKeyUsageSheet({
       </ResponsiveSheetHeader>
       <ResponsiveSheetPanel className="flex flex-col gap-4">
         <UsageRangeControl className="self-end" onValueChange={setRange} value={range} />
-        {/* The range's headline numbers, as the account sheet's statistics. */}
         <Card className="@container min-w-0">
           <UsageTotalsStrip loading={!data} totals={entry?.totals} />
         </Card>
@@ -483,18 +436,15 @@ export function ApiKeyUsageSheet({
         />
         {apiKey ? (
           <SectionCard icon={KeyRoundIcon} slim title={t("usage.keyDetails")}>
-            {/* Label over value, two across: seven facts in four or five short rows. */}
             <div className="p-4">
               <KeyValueGrid
                 items={[
-                  // Its badges (state, label, routing) wrap less across the full width.
                   { label: t("keys.status"), value: <KeyStatus apiKey={apiKey} />, span: 2 },
                   {
                     label: t("form.allowedModels"),
                     value: apiKey.allowedModels?.length
                       ? formatItems(apiKey.allowedModels, lang)
                       : t("form.modelsAll"),
-                    // A list of models takes the full width; "Every model" pairs up.
                     span: apiKey.allowedModels?.length ? 2 : 1,
                   },
                   { label: t("usage.allowedAccounts"), value: allowedAccounts(apiKey) },

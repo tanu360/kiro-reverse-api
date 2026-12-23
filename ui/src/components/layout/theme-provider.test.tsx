@@ -20,7 +20,6 @@ function Probe() {
   );
 }
 
-/** A controllable prefers-color-scheme media query. */
 function mockColorScheme(initialDark: boolean) {
   const listeners = new Set<(event: MediaQueryListEvent) => void>();
   let dark = initialDark;
@@ -78,7 +77,6 @@ describe("ThemeProvider", () => {
 
   it("keeps one theme-color meta in the page colour of the theme on screen", async () => {
     mockColorScheme(false);
-    // index.html ships one meta per OS scheme.
     for (const scheme of ["light", "dark"]) {
       const meta = document.createElement("meta");
       meta.name = "theme-color";
@@ -100,7 +98,6 @@ describe("ThemeProvider", () => {
     expect(metas()[0]).not.toHaveAttribute("media");
     expect(metas()[0]).toHaveAttribute("content", THEME_COLORS.light);
 
-    // A forced dark theme on a light OS: the browser chrome follows the page, not the OS.
     await user.click(screen.getByRole("button", { name: "dark" }));
     expect(metas()).toHaveLength(1);
     expect(metas()[0]).toHaveAttribute("content", THEME_COLORS.dark);
@@ -155,7 +152,6 @@ describe("ThemeProvider", () => {
       </ThemeProvider>,
     );
 
-    // system (light) -> system: nothing on screen changes, so no transition.
     await user.click(screen.getByRole("button", { name: "system" }));
     expect(startViewTransition).not.toHaveBeenCalled();
 

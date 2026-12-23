@@ -12,10 +12,9 @@ import { AddAccountDialog, type AddAccountMethod } from "./add-account-dialog";
 
 interface RequestLog {
   count: number;
-  bodies: Array<Record<string, unknown>>;
+  bodies: Record<string, unknown>[];
 }
 
-/** Records every POST to `path`, then lets the feature mock answer it. */
 function logRequests(path: string): RequestLog {
   const log: RequestLog = { count: 0, bodies: [] };
   mockServer.use(
@@ -55,7 +54,6 @@ function Harness({
   );
 }
 
-/** The credentials re-login dialog with a Reopen button outside it. */
 function Reopenable({ account }: { account: Account }) {
   const [open, setOpen] = useState(true);
   return (
@@ -79,20 +77,17 @@ async function expectClosed(): Promise<void> {
   );
 }
 
-/** Read out by the app's live region. */
 async function expectAnnounced(text: string | RegExp): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
 }
 
-/** The flow's one-line error at the end of the open dialog. */
 async function expectFlowError(text: string | RegExp): Promise<void> {
   const line = await screen.findByText(text, { selector: '[data-slot="alert-description"]' });
   expect(line.closest('[data-slot="action-error"]')).toHaveAttribute("role", "alert");
   expect(line.closest('[data-slot="dialog-popup"]')).not.toBeNull();
 }
 
-/** Pastes `json` into the credentials field and submits it. */
 async function submitCredentials(user: UserEvent, json: string): Promise<void> {
   const field = await screen.findByRole("textbox", { name: "Credentials JSON" });
   await user.click(field);
@@ -136,7 +131,6 @@ describe("AddAccountDialog in re-login mode", () => {
     expect(await screen.findByRole("heading", { name: "Kiro API Key" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Region" })).toHaveTextContent("eu-central-1");
 
-    // One key, so the field says so: no "Kiro API keys" or "One per line".
     expect(screen.queryByRole("textbox", { name: "Kiro API keys" })).not.toBeInTheDocument();
     expect(screen.queryByText(/One per line/)).not.toBeInTheDocument();
     expect(screen.getByText("Sign in again with Kiro API Key.")).toBeInTheDocument();
@@ -165,7 +159,6 @@ describe("AddAccountDialog in re-login mode", () => {
     await waitFor(() => expect(region).toHaveFocus());
     expect(imports.count).toBe(0);
 
-    // A key that names a served region of its own does not use the field.
     await user.type(screen.getByRole("textbox", { name: "Kiro API Key" }), "|eu-central-1");
     await user.click(screen.getByRole("button", { name: "Sign in again" }));
     await waitFor(() => expect(imports.count).toBe(1));
@@ -248,7 +241,6 @@ describe("AddAccountDialog in re-login mode", () => {
     expect(imports.bodies[0]).toMatchObject({ reloginAccountId: account.id });
     expect(mockDb.accounts).toHaveLength(before);
     await expectAnnounced(/ is signed in again\.$/);
-    // The server checks the new login itself; the dialog does not refresh it.
     expect(refreshes.count).toBe(0);
   });
 
@@ -274,7 +266,6 @@ describe("AddAccountDialog in re-login mode", () => {
       JSON.stringify({ refreshToken: "fresh", clientId: "c", clientSecret: "s" }),
     );
 
-    // One amber line in place of the flow, read out by its alert role; Close takes focus.
     const line = await screen.findByText(
       `${account.email} is signed in again. Could not confirm that this sign-in is the same user.`,
       { selector: '[data-slot="alert-description"]' },
@@ -335,7 +326,6 @@ describe("AddAccountDialog in re-login mode", () => {
     await waitFor(() => expect(applies).toBe(1));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 
-    // Cancel still closes while the apply runs; the dialog opens again before it answers.
     const footer = document.querySelector<HTMLElement>('[data-slot="dialog-footer"]');
     if (!footer) throw new Error("no dialog footer");
     await user.click(within(footer).getByRole("button", { name: "Cancel" }));
@@ -344,7 +334,6 @@ describe("AddAccountDialog in re-login mode", () => {
     const dialog = await screen.findByRole("dialog", { name: "Sign in again" });
     answer();
 
-    // The late answer does not close the new dialog.
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(dialog).not.toHaveAttribute("data-closed");
     expect(dialog).toHaveAttribute("data-open");
@@ -374,7 +363,6 @@ describe("AddAccountDialog in re-login mode", () => {
     );
     await submitCredentials(user, OTHER_USER);
 
-    // One line in the dialog, which stays open for another try.
     await expectFlowError(
       /^This sign-in belongs to te\S+@\S+, another account in the pool\. This account was not changed\. te\S+@\S+ now uses the new sign-in\.$/,
     );
@@ -401,7 +389,6 @@ describe("AddAccountDialog in re-login mode", () => {
     await expectAnnounced("Nothing changed. The new sign-in was discarded.");
     expect(document.querySelector('[data-slot="action-error"]')).not.toBeInTheDocument();
     expect(mockDb.accounts.find((item) => item.id === account.id)?.email).toBe(account.email);
-    // The re-login dialog stays open for another try.
     expect(screen.getByRole("dialog", { name: "Sign in again" })).toBeInTheDocument();
   });
 });
@@ -483,7 +470,6 @@ describe("Builder ID re-login", () => {
     await user.click(within(ask).getByRole("button", { name: "Switch user" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 
-    // Back on the first step, but no second login can start while the apply runs.
     const submit = screen.getByRole("button", { name: "Start sign-in" });
     expect(submit).toHaveAttribute("aria-busy", "true");
     expect(screen.getByRole("textbox", { name: "Region" })).toBeDisabled();

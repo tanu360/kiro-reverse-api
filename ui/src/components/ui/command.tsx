@@ -9,15 +9,6 @@ import { KeepLabels } from "@/components/ui/compact-actions";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 
-/*
- * Kiro patch: a Raycast-style palette. A 640 px sheet hung under the header trigger (16 px from
- * the top on phones): the one solid popup sheet (index.css popup-surface) with the floating
- * shadow, not glass, so its hairline still shows on the dimmed page in dark mode. A 60 px search
- * row with Esc at its end, 40 px rows with 20 px icons, and a floating foot (the app mark, the
- * Enter verb and the arrow keys) that the list scrolls behind. It opens from 8 px up at 96 % and leaves faster than it came. Placement, sizes and the
- * foot fade live in index.css (command-palette, command-list-fade).
- */
-
 const OPEN_EASE = "ease-[cubic-bezier(0.2,0.8,0.2,1)]";
 
 export const CommandDialog: typeof CommandDialogPrimitive.Root = CommandDialogPrimitive.Root;
@@ -25,7 +16,6 @@ export const CommandDialog: typeof CommandDialogPrimitive.Root = CommandDialogPr
 export const CommandDialogTrigger: typeof CommandDialogPrimitive.Trigger =
   CommandDialogPrimitive.Trigger;
 
-/** Ties triggers outside the dialog to it, so Base UI knows which one opened it and how. */
 export const createCommandDialogHandle: typeof CommandDialogPrimitive.createHandle =
   CommandDialogPrimitive.createHandle;
 
@@ -107,11 +97,7 @@ export function Command({
   );
 }
 
-/**
- * The 60 px search row: a 20 px glass, the field at 16 px and Esc at the end. No autoFocus: the
- * dialog focuses the field when opened by mouse or keyboard, and the popup itself when opened by
- * touch, so a tap does not raise the on-screen keyboard over the list.
- */
+// No autoFocus: on touch it would raise the on-screen keyboard over the list.
 export function CommandInput({
   className,
   escapeLabel = "Esc",
@@ -139,10 +125,6 @@ export function CommandInput({
   );
 }
 
-/**
- * Native scroll, not ScrollArea: rows snap a slot at a time, scroll-padding keeps the highlighted
- * row clear of the foot, and the mask fades rows out behind it.
- */
 export function CommandList({
   className,
   ...props
@@ -188,7 +170,6 @@ export function CommandGroup({
   );
 }
 
-/** 32 px tall, so with the 8 px gap above it a title fills one slot. */
 export function CommandGroupLabel({
   className,
   ...props
@@ -205,7 +186,6 @@ export function CommandGroupLabel({
 export const CommandCollection: typeof AutocompletePrimitive.Collection =
   AutocompletePrimitive.Collection;
 
-/** A 40 px row: 20 px icon, 12 px gap, 14 px label, 8 px corners inside the 8 px list inset; the highlight takes the popup accent. */
 export function CommandItem({
   className,
   ...props
@@ -222,7 +202,6 @@ export function CommandItem({
   );
 }
 
-/** Muted text at a row's end: "Current", a count. */
 export function CommandItemNote({
   className,
   ...props
@@ -239,7 +218,6 @@ export function CommandItemNote({
   );
 }
 
-/** The floating foot: pills at both ends over the list's faded tail. Hidden on touch screens. */
 export function CommandFooter({
   className,
   ...props
@@ -257,7 +235,6 @@ export function CommandFooter({
   );
 }
 
-/** A 40 px frosted pill in the foot. */
 export function CommandFooterPill({
   className,
   ...props
@@ -274,7 +251,6 @@ export function CommandFooterPill({
   );
 }
 
-/** One key hint: a word, then its keys. */
 export function CommandHint({
   label,
   keys,

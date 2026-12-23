@@ -49,7 +49,6 @@ describe("noteText", () => {
   });
 
   it("describes a rollback point taken before a restore by the restored backup's time", () => {
-    // A server id starts with its UTC time; the note names that time instead of the long id.
     const id = "20261115-131200-123456789-abcd1234";
     const at = Date.UTC(2026, 10, 15, 13, 12, 0) / 1000;
     expect(
@@ -60,14 +59,12 @@ describe("noteText", () => {
         "en",
       ),
     ).toBe(`Before restoring the backup from ${formatDateTime(at, "en")}`);
-    // An id without that time keeps the id.
     expect(noteText(entry({ kind: "pre-restore", note: "auto before restore abc-123" }), t)).toBe(
       "Before restoring backup abc-123",
     );
   });
 
   it("keeps the id of a restored backup whose id holds an impossible date or time", () => {
-    // Date.UTC would read these as real times in the next month, day or hour.
     for (const id of [
       "20261315-131200-123456789-abcd1234",
       "20260231-131200-123456789-abcd1234",
@@ -84,14 +81,12 @@ describe("noteText", () => {
     const merge = entry({ kind: "auto", note: "before merging duplicate accounts" });
     expect(noteText(merge, t)).toBe("Duplicate accounts");
     expect(noteText(merge, tFor("zh"))).toBe("重复账号");
-    // The server now saves it with its own kind; the note reads the same.
     const current = entry({ kind: "pre-merge", note: "before merging duplicate accounts" });
     expect(noteText(current, t)).toBe("Duplicate accounts");
     expect(noteText(current, tFor("vi"))).not.toBe("before merging duplicate accounts");
   });
 
   it("labels the server note of a scheduled backup", () => {
-    // How often it runs, without repeating the Kind beside it.
     expect(noteText(entry({ kind: "scheduled", note: "auto-daily" }), t)).toBe("Every day");
     expect(noteText(entry({ kind: "scheduled", note: "auto-weekly" }), tFor("zh"))).toBe("每周");
   });
@@ -115,7 +110,6 @@ describe("noteText", () => {
     expect(noteText(entry({ kind: "manual", note: "manual backup 2026-11-03 09:05:07" }), t)).toBe(
       "—",
     );
-    // A note someone wrote stays, even on a manual backup.
     expect(noteText(entry({ kind: "manual", note: "manual backup before upgrade" }), t)).toBe(
       "manual backup before upgrade",
     );
@@ -135,14 +129,12 @@ describe("kindLabel and kindTone", () => {
   it("gives the backup a duplicate merge saves first its own kind, old rows too", () => {
     const merge = entry({ kind: "auto", note: "before merging duplicate accounts" });
     expect(backupKind(merge)).toBe("pre-merge");
-    // The server now saves it with that kind.
     const current = entry({ kind: "pre-merge", note: "before merging duplicate accounts" });
     expect(backupKind(current)).toBe("pre-merge");
     expect(kindLabel(backupKind(current), t)).toBe("Before merge");
     expect(kindLabel(backupKind(merge), t)).toBe("Before merge");
     expect(kindLabel(backupKind(merge), tFor("zh"))).toBe("合并前");
     expect(kindTone(backupKind(merge))).toBe("neutral");
-    // Any other automatic backup, and a manual one with that note, keep the server's kind.
     expect(backupKind(entry({ kind: "auto", note: "" }))).toBe("auto");
     expect(backupKind(entry({ kind: "auto" }))).toBe("auto");
     expect(backupKind(entry({ kind: "manual", note: "before merging duplicate accounts" }))).toBe(
@@ -309,7 +301,6 @@ describe("scheduleDirty", () => {
 
   it("is clean when nothing would change", () => {
     expect(scheduleDirty(initial, { ...initial })).toBe(false);
-    // 14.2 is saved as 14.
     expect(scheduleDirty(initial, { ...initial, keep: 14.2 })).toBe(false);
   });
 

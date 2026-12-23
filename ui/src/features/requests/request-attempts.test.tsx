@@ -40,7 +40,6 @@ const FAILOVER_CHAIN: RequestAttempt[] = [
   },
 ];
 
-/** The sheet's own duration text ("812 ms" in English), so the test follows the formatter. */
 function ms(value: number): string {
   return formatDurationMs(value, true, "en");
 }
@@ -86,7 +85,6 @@ describe("AttemptsCard", () => {
     ];
     renderWithProviders(<AttemptsCard attempts={capped} />);
 
-    // 2 kept plus 5 left out.
     expect(within(screen.getByRole("region", { name: "Attempts" })).getByText("7")).toBeVisible();
     expect(screen.getByText("5 earlier attempts not recorded")).toBeInTheDocument();
     const list = screen.getByRole("list");

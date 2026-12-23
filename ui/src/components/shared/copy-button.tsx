@@ -12,26 +12,13 @@ import { cn } from "@/lib/utils";
 
 const COPIED_MS = 2000;
 
-/**
- * Whether a successful copy is also read out to a screen reader. Android 13 and later shows its
- * own "Copied" overlay for every copy, so it would be said twice: never there. On another phone
- * the button's own tick and "Copied" label are enough as well. A failed copy is always read out.
- */
 function copyReadOut(): boolean {
-  // The OS's own clipboard overlay is a platform trait no media query reports.
+  // Android 13+ shows its own copy overlay; no media query reports it.
   if (typeof navigator !== "undefined" && /\bAndroid\b/i.test(navigator.userAgent)) return false;
   if (typeof window === "undefined" || !window.matchMedia) return true;
   return !window.matchMedia("(max-width: 39.99rem) and (pointer: coarse)").matches;
 }
 
-/**
- * Copies a value and says so on the button itself: a tick in place of the copy icon and "Copied"
- * as its tooltip for two seconds; a failed copy shows the alert icon and the reason the same way.
- * A screen reader hears it too, except on a phone, where the OS says it (Android shows its own
- * "Copied").
- * Icon-only by default, with `label` as its accessible name and tooltip; the touch sizes come
- * from the Button's icon sizes. `showLabel` makes it a small outline button with the label.
- */
 export function CopyButton({
   value,
   label,
@@ -44,14 +31,10 @@ export function CopyButton({
 }: {
   value: string | (() => Promise<string>);
   label: string;
-  /** What a screen reader hears; defaults to "Copied to the clipboard." */
   copiedMessage?: string;
-  /** Ghost by default when icon-only, secondary (soft fill) with a label. */
   variant?: "ghost" | "quiet" | "outline" | "secondary" | "tone-quiet";
-  /** The icon size; a labelled button is always `sm` (the value "sm" is kept for old callers). */
   size?: "icon" | "icon-sm" | "icon-xs" | "sm";
   showLabel?: boolean;
-  /** The resting icon (a link for a URL); the tick and the alert icon replace it as usual. */
   icon?: IconSvgElement;
   className?: string;
 }): JSX.Element {
@@ -69,7 +52,7 @@ export function CopyButton({
   );
 
   const onClick = async () => {
-    // A lazy value is passed on as a promise so Safari keeps the user activation for the write.
+    // A lazy value is passed as a promise so Safari keeps user activation for the write.
     const ok = await copyText(typeof value === "function" ? value() : value);
     if (!ok) announce(t("copy.failed"), { assertive: true });
     else if (copyReadOut()) announce(copiedMessage ?? t("copy.copiedToClipboard"));
@@ -81,7 +64,6 @@ export function CopyButton({
     }, COPIED_MS);
   };
 
-  // A labelled copy button keeps only its icon where actions show compact (a phone's headers).
   const compact = useCompactActions();
   const iconOnly = !showLabel || compact;
   const Icon = copied ? CheckIcon : failed ? AlertCircleIcon : icon;
@@ -100,7 +82,6 @@ export function CopyButton({
         icon={Icon}
         aria-hidden="true"
         className={cn(copied && "text-success-foreground", failed && "text-destructive-foreground")}
-        // The tick plays when it lands; the copy icon coming back two seconds later stays still.
         playOnSwap={copied || failed}
       />
       {iconOnly ? null : <span>{said}</span>}

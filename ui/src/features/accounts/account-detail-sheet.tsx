@@ -29,28 +29,15 @@ import { ReloginProvider } from "./relogin-context";
 import { TestAccountDialog } from "./test-account-dialog";
 import { useAccount } from "./use-account";
 
-// Opened where no page place is (none says failures or takes focus), the sheet's own actions keep
-// focus in it while it is open.
 const NO_FALLBACK = () => null;
 
-// "Sign in again" opens the add-account dialog over the sheet. Its code loads on first use, so the
-// pages that only open this sheet (Overview, Requests) do not carry it.
+// Lazy so pages that only open this sheet do not load the add-account code.
 const AddAccountDialog = lazy(() =>
   import("@/features/add-account/add-account-dialog").then((module) => ({
     default: module.AddAccountDialog,
   })),
 );
 
-/**
- * The account's detail sheet (a right sheet from `md` up, a full-height bottom sheet below it):
- * the sign-in mark beside the email (the title) over the status pill and the nickname, plan and
- * sign-in line, then the row's actions (Test, Refresh usage, the Enabled switch, More). Then the
- * credits, the last 24 hours and the lifetime numbers; the account's facts and its editable
- * fields in one card; overage, the Kiro profile (only for the sign-ins that have profiles) and the
- * models. Saves and refetches update the account in place (useAccount); each
- * editor keeps its own draft. Focus starts on the sheet itself (ResponsiveSheet), so no phone
- * keyboard opens over it.
- */
 export function AccountDetailSheet({
   accountId,
   open,
@@ -64,21 +51,13 @@ export function AccountDetailSheet({
   const displayEmail = useDisplayEmail();
   const account = useAccount(accountId);
   const meta = account ? accountMeta(account, t) : "";
-  // Each Test opens a fresh dialog (a new session key), over the sheet.
   const [test, setTest] = useState<{ open: boolean; session: number } | null>(null);
-  // "Sign in again" works the same way, on every page that opens the sheet.
   const [relogin, setRelogin] = useState<{ open: boolean; session: number } | null>(null);
   const openRelogin = useCallback(
     () => setRelogin((current) => ({ open: true, session: (current?.session ?? 0) + 1 })),
     [],
   );
-  // A failed action of the sheet's own (Refresh usage, the switch, Copy JSON, Delete), said under
-  // those actions.
   const [failure, setFailure] = useState<AccountFailure | null>(null);
-  // The sheet's actions are the page's next actions too: as one starts, the page's notice under
-  // the sheet goes as well (it may be this account's failure, out of date once this succeeds).
-  // Once the sheet has closed (its account deleted, or closed by hand while an action ran), an
-  // action's failure is said and its focus lands where the sheet was opened from.
   const parent = useAccountFailurePlace();
   const openRef = useRef(open);
   useEffect(() => {
@@ -109,14 +88,11 @@ export function AccountDetailSheet({
             {account ? (
               <>
                 <div className="flex items-start gap-3">
-                  {/* Centred on the title and meta lines (48 px), and stays there over a ban reason. */}
                   <AuthAvatar account={account} className="mt-1" />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    {/* A long address is cut to the sheet and shows in full in a tooltip. */}
                     <ResponsiveSheetTitle className="min-w-0">
                       <TruncatedText>{displayEmail(account.email, account.id)}</TruncatedText>
                     </ResponsiveSheetTitle>
-                    {/* The list's status pill leads the meta line, as on the phone cards. */}
                     <div className="flex min-w-0 items-center gap-2">
                       <LiveStatusPill account={account} plain size="sm" />
                       {meta ? (
@@ -125,7 +101,6 @@ export function AccountDetailSheet({
                         </ResponsiveSheetDescription>
                       ) : null}
                     </div>
-                    {/* The ban reason or the reached credit limit in words, where the list puts it in the pill's tooltip. */}
                     {account.banReason && isHeld(account) ? (
                       <p className="text-meta text-muted-foreground">
                         {serverDataText(account.banReason, t)}
@@ -137,10 +112,6 @@ export function AccountDetailSheet({
                     ) : null}
                   </div>
                 </div>
-                {/*
-                The header keeps 48 px at its end for the close button; the actions sit under it, so
-                they run out to the cards' 16 px edge instead (a phone's header keeps no room).
-              */}
                 <AccountSheetActions
                   account={account}
                   className="-me-8 max-sm:me-0"
@@ -149,7 +120,6 @@ export function AccountDetailSheet({
                   }
                 />
                 {failure ? (
-                  // Out to the cards' edge, as the actions above it.
                   <div className="-me-8 max-sm:me-0">
                     <AccountFailureNotice
                       failure={failure}

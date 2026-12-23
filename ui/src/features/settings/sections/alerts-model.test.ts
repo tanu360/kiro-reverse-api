@@ -83,7 +83,6 @@ describe("invalidRulesFields", () => {
       invalidRulesFields({ ...form, accountUsage: false, accountThresholds: "90, 80" }),
     ).toEqual([]);
     expect(invalidRulesFields({ ...form, poolUsage: false, poolThresholds: "" })).toEqual([]);
-    // The cooldown spaces both pool alerts: pool usage and no account available.
     expect(invalidRulesFields({ ...form, poolUsage: false, poolCooldownMinutes: null })).toEqual([
       "poolCooldownMinutes",
     ]);
@@ -270,7 +269,7 @@ describe("channel inputs", () => {
   it("puts an edited draft in place and adds a new one at the end", () => {
     const saved = [channel(), channel({ id: "ch_2", name: "Second" })];
     const edited = withDraft(saved, {
-      ...channelDraft(saved[1] as AlertChannel),
+      ...channelDraft(saved[1]),
       name: " Renamed ",
     });
     expect(edited.index).toBe(1);

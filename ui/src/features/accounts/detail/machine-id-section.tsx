@@ -13,13 +13,6 @@ import { hexChars } from "@/lib/input-filters";
 import { isValidMachineId } from "../account-model";
 import { EditableFieldRow, useSaveAccountField } from "./detail-section";
 
-/**
- * A UUID or 32 hex characters, or empty. The dice button at the field's end fills a random UUID
- * from the server; a spinner takes the dice's place while the server answers. The edit takes the
- * whole row (`wide`), so a UUID fits on one line in the desktop sheet; a phone's 16 px line
- * (no zoom on focus) is still narrower than one, and there the field scrolls rather than wraps.
- * A failed dice shows its reason under the field, as a failed save does; the dice is the retry.
- */
 export function MachineIdRow({ account }: { account: Account }): JSX.Element {
   const { t } = useT("accounts");
   const save = useSaveAccountField(account.id);
@@ -72,7 +65,6 @@ export function MachineIdRow({ account }: { account: Account }): JSX.Element {
     >
       <Field invalid={error !== null}>
         <FieldLabel className="sr-only">{t("detail.machineId")}</FieldLabel>
-        {/* One line at every width, never wrapped: the row gives the field its whole width. */}
         <InputGroup>
           <InputGroupInput
             maxLength={36}

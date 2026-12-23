@@ -2,17 +2,12 @@ import { cva, type VariantProps } from "class-variance-authority";
 import type React from "react";
 import { cn } from "@/lib/utils";
 
-/*
- * The icon tile of an empty or error state: a 36 px rounded tile on the card surface. The empty
- * state stacks two tilted copies behind it (coss's "pile"); the destructive tone (errors) is a
- * single red-tinted tile.
- */
 const emptyMediaVariants = cva("flex shrink-0 items-center justify-center icon-slot", {
   defaultVariants: {
     tone: "default",
     variant: "default",
   },
-  // `variant` before `tone`, so the tone's colours come last and win the merge.
+  // variant must come before tone so tone colours win the class merge.
   variants: {
     variant: {
       default: "bg-transparent",
@@ -60,7 +55,6 @@ export function EmptyMedia({
 }: React.ComponentProps<"div"> & VariantProps<typeof emptyMediaVariants>): React.ReactElement {
   const pile = variant === "icon" && tone !== "destructive";
   return (
-    // Only this wrapper takes className and props, so a margin passed in lands once.
     <div
       className={cn("relative mb-6", className)}
       data-slot="empty-media"

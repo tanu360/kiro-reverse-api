@@ -32,21 +32,15 @@ export interface BackupRowActions {
   onDownload: (entry: BackupEntry) => void;
   onRestore: (entry: BackupEntry) => void;
   onDelete: (entry: BackupEntry) => void;
-  /**
-   * Rows with a request in flight, and which action it is: that button shows the spinner, the
-   * row's other actions do nothing but stay focusable.
-   */
   busy: ReadonlyMap<string, BackupAction>;
 }
 
-/** Marks each row's first action; it takes focus when the row above it is deleted. */
 export const ROW_FOCUS_ATTR = "data-row-focus";
 
 function isoTime(unixSec: number): string {
   return new Date(unixSec * 1000).toISOString();
 }
 
-/** The date and time on the first line, how long ago on a muted second line. */
 function TimeCell({ entry }: { entry: BackupEntry }): JSX.Element {
   const { lang } = useT("backups");
   return (
@@ -78,7 +72,6 @@ function KindBadge({ kind, t }: { kind: string; t: TFunction }): JSX.Element {
   );
 }
 
-/** The account count; a rollback point's count opens what it saved before the restore. */
 function AccountsCell({ entry, t }: { entry: BackupEntry; t: TFunction }): JSX.Element {
   const { lang } = useT();
   const { text, hint } = accountsCell(entry, t, lang);
@@ -88,14 +81,12 @@ function AccountsCell({ entry, t }: { entry: BackupEntry; t: TFunction }): JSX.E
 
 type Mask = (text?: string) => string;
 
-/** The note, or a muted dash when there is none. */
 function NoteCell({ entry, t, mask }: { entry: BackupEntry; t: TFunction; mask: Mask }): ReactNode {
   const { lang } = useT();
   const note = noteText(entry, t, mask, lang);
   return note === EMPTY ? <span className="text-muted-foreground">{EMPTY}</span> : note;
 }
 
-/** The card's row menu: every action of the row, one tap away. */
 function RowMenu({
   entry,
   actions,
@@ -141,10 +132,6 @@ function RowMenu({
   );
 }
 
-/**
- * One quiet icon button with its name in a tooltip. While its row is busy it stays focusable:
- * the running action shows the spinner, the others are inert.
- */
 function RowIconButton({
   label,
   description,
@@ -157,7 +144,6 @@ function RowIconButton({
   onClick,
 }: {
   label: string;
-  /** The backup's time, read after the action (aria-description), so the rows are told apart. */
   description: string;
   hint?: string;
   icon: IconSvgElement;
@@ -200,7 +186,6 @@ function RowIconButton({
   );
 }
 
-/** Table row actions as three quiet icon buttons, quieter than bordered text buttons. */
 function RowActions({
   entry,
   actions,
@@ -245,10 +230,6 @@ function RowActions({
   );
 }
 
-/**
- * A backup as a row of the phone list: time and menu, how long ago and the size, the note, kind
- * and accounts.
- */
 function BackupCard({
   entry,
   actions,
@@ -264,8 +245,6 @@ function BackupCard({
     <ListCard
       action={<RowMenu actions={actions} entry={entry} label={t("rowActions", { time })} />}
       footer={
-        // One line: a long count wraps in its own column, so every card's badge sits bottom-left,
-        // on the baseline of the count's last line.
         <div className="flex items-baseline-last justify-between gap-3">
           <KindBadge kind={backupKind(entry)} t={t} />
           <span className="min-w-0 text-end text-meta text-muted-foreground">
@@ -304,7 +283,6 @@ export function BackupsTable({
 }: {
   rows: BackupEntry[];
   loading: boolean;
-  /** Rows a full page holds, for the loading placeholder. */
   pageSize?: number;
   emptyState: ReactNode;
   actions: BackupRowActions;
@@ -328,7 +306,6 @@ export function BackupsTable({
       },
       {
         id: "accounts",
-        // The short name until the table has room for the long one (with the size column).
         header: (
           <>
             <span className="@5xl/data-table:hidden">{t("accountsShort")}</span>
@@ -339,7 +316,6 @@ export function BackupsTable({
         cell: (entry) => <AccountsCell entry={entry} t={t} />,
       },
       {
-        // The card's meta has the total; the column joins the table once there is room.
         id: "size",
         header: t("size"),
         align: "end",
@@ -351,8 +327,6 @@ export function BackupsTable({
         id: "actions",
         header: <span className="sr-only">{t("common:table.actions")}</span>,
         align: "end",
-        // Pinned to the right edge, so the actions stay in view if a long note widens the
-        // table past its card.
         sticky: "end",
         className: "py-1",
         cell: (entry) => <RowActions actions={actions} entry={entry} />,
@@ -360,8 +334,6 @@ export function BackupsTable({
     ],
     [t, lang, mask, actions],
   );
-  // The same function while the actions stay the same, as the columns, so the table's rows can
-  // skip a render that changes nothing in them.
   const renderCard = useCallback(
     (entry: BackupEntry) => <BackupCard actions={actions} entry={entry} />,
     [actions],
@@ -371,9 +343,6 @@ export function BackupsTable({
     <DataTable
       caption={t("list.caption")}
       cardLayout="divided"
-      // Rows divided inside the card on a phone and a narrow tablet, the table from 48rem: the
-      // longer pt-BR and vi headers with the note's 8rem floor need that 768 px container for
-      // the five columns to fit unscrolled, so the pinned actions never cover the counts.
       cardsBelow="3xl"
       columns={columns}
       data={rows}

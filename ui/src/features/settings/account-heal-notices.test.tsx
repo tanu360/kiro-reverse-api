@@ -16,7 +16,7 @@ vi.mock("@/lib/api/session", async (importOriginal) => {
 
 class FakeEventSource implements EventSourceLike {
   static instances: FakeEventSource[] = [];
-  readonly listeners = new Map<string, Array<(event: MessageEvent) => void>>();
+  readonly listeners = new Map<string, ((event: MessageEvent) => void)[]>();
   onerror: ((event: Event) => void) | null = null;
   onopen: ((event: Event) => void) | null = null;
 
@@ -81,7 +81,6 @@ describe("AccountHealNotices", () => {
     ).closest("[role=alert]") as HTMLElement;
     expect(notice).not.toBeNull();
     expect(within(notice).getByRole("button", { name: "Open settings" })).toBeInTheDocument();
-    // Another halt keeps the one line.
     emit("halted:5");
     expect(screen.getAllByRole("alert")).toHaveLength(1);
 

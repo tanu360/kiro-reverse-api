@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { installWorkerRecovery, UNHANDLED_HEADER } from "./worker-recovery";
 
-/** A stand-in for navigator.serviceWorker whose worker answers MOCK_ACTIVATE like MSW's. */
 function fakeServiceWorker(options: { controller?: boolean; answers?: boolean } = {}) {
   const container = new EventTarget();
   const postMessage = vi.fn((message: unknown) => {

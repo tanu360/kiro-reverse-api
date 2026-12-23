@@ -10,8 +10,7 @@ import {
   withPreviousWindow,
 } from "./aggregate";
 
-/** Newest-first cells: `values[i]` is offset i. */
-function cells(values: Array<[reqs: number, failures: number]>): HeatmapCell[] {
+function cells(values: [reqs: number, failures: number][]): HeatmapCell[] {
   return values.map(([reqs, failures], offset) => ({ offset, reqs, failures }));
 }
 
@@ -36,7 +35,6 @@ describe("bucketGlobal", () => {
   const now = 1_700_000_000;
 
   it("returns oldest-first points with summed succeeded and failed counts", () => {
-    // offsets 0..9: two 5-minute buckets.
     const input = cells([
       [3, 1],
       [2, 0],
@@ -51,13 +49,11 @@ describe("bucketGlobal", () => {
     ]);
     const points = bucketGlobal(input, now, 5);
     expect(points).toHaveLength(2);
-    // Oldest bucket (offsets 5-9) first: 8 requests, 3 failed.
     expect(points[0]).toEqual({
       date: new Date((now - 9 * 60) * 1000),
       succeeded: 5,
       failed: 3,
     });
-    // Newest bucket (offsets 0-4): 10 requests, 2 failed.
     expect(points[1]).toEqual({
       date: new Date((now - 4 * 60) * 1000),
       succeeded: 8,
@@ -199,7 +195,6 @@ describe("modelSlices", () => {
   });
 
   it("ranks by requests when asked, even with credits", () => {
-    // An API key's model mix reads "by requests" whatever its credits.
     const result = modelSlices([model("m1", 50, 1), model("m2", 1, 9)], 4, "Other", "reqs");
     expect(result.metric).toBe("reqs");
     expect(result.total).toBe(10);
@@ -249,9 +244,7 @@ describe("withPreviousWindow", () => {
     ];
     const points = withPreviousWindow(input, now, 2, 60);
     expect(points).toHaveLength(30);
-    // Oldest bucket: offsets 58-59 now, 118-119 an hour earlier.
     expect(points[0]).toMatchObject({ succeeded: 4, failed: 0, previous: 5 });
-    // Newest bucket: offsets 0-1 now, 60-61 an hour earlier.
     expect(points[29]).toMatchObject({ succeeded: 2, failed: 1, previous: 4 });
     expect(points[0].date).toEqual(new Date((now - 59 * 60) * 1000));
   });

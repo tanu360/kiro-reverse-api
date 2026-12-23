@@ -71,7 +71,6 @@ describe("reloginKeepsOff", () => {
     expect(reloginKeepsOff({ ...on, enabled: false })).toBe(true);
     expect(reloginKeepsOff({ ...on, enabled: false, banStatus: "DISABLED" })).toBe(true);
     expect(reloginKeepsOff({ ...on, enabled: false, silent: true })).toBe(true);
-    // The sign-in lifts the ban but not the silence.
     expect(reloginKeepsOff({ ...on, enabled: false, silent: true, banStatus: "BANNED" })).toBe(
       true,
     );

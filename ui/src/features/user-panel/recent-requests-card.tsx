@@ -29,34 +29,19 @@ import { formatDateTime, formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** The Requests page's smallest page: the card stays short on a page of cards. */
 const DEFAULT_PAGE_SIZE = PAGE_SIZES[0];
 const DEFAULT_SORT: UserRequestSort = "time";
-/**
- * How deep the server pages (proxy/user_api.go maxUserRequestsRows): a deeper page comes back as
- * the last one within it, while the total stays uncapped. Every page size divides it.
- */
+// Matches maxUserRequestsRows in proxy/user_api.go; deeper pages return the last one within it.
 const MAX_PAGED_ROWS = 10_000;
 
-/** The Requests toolbar's status: undefined is All. */
 type Status = "success" | "failed" | undefined;
 
-/**
- * What a key holder sees, as the shared Requests pieces take it: no account, key or message, and
- * the detail columns (cache hit, speed, request ID), which their room allows. The detail sheet
- * reads the same options: no account, key, conversation, attempts chain or message, but the
- * caller, speed, tries and exact figures.
- */
 const HOLDER_VIEW = { accounts: false, messages: false, details: true } as const;
 
 function isUserSort(value: string): value is UserRequestSort {
   return (USER_REQUEST_SORTS as readonly string[]).includes(value);
 }
 
-/**
- * A holder's row in the admin row type; the fields a holder never gets are empty, and the
- * columns are told not to show them (HOLDER_VIEW).
- */
 function toRecord(row: UserRequest): RequestRecord {
   return {
     ts: row.ts,
@@ -84,20 +69,9 @@ function toRecord(row: UserRequest): RequestRecord {
 }
 
 function rowId(record: RequestRecord, index: number): string {
-  // The server sends no log row ID (its gaps would show other keys' traffic); the request ID,
-  // else the time and place, tells rows apart.
   return record.requestId ?? `${record.ts}-${index}`;
 }
 
-/**
- * The key's own requests, composed as the Requests page composes them: DataTableCard with the
- * Requests toolbar (status tabs with counts, sort, Rows; no search), the Requests columns
- * without Account, API key and error messages but with the detail columns (a row per request
- * below a 56rem card, where the ten columns stop fitting), and the pager under the card. A row
- * opens the Requests detail sheet as there, stepping through the page's rows, without the
- * admin's actions (Open account, Conversation, Replay, Copy as JSON): they read the admin API.
- * Memoised: the panel renders again on each key poll, which changes nothing here.
- */
 export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Element {
   const { t } = useT("user-panel");
   const { t: tr, lang } = useT("requests");
@@ -119,14 +93,12 @@ export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Elemen
     placeholderData: keepPreviousData,
   });
   const columns = useRequestColumns(HOLDER_VIEW);
-  // The sheet keeps the open row, so stepping through it never renders this card or its table.
   const sheet = useRef<RequestSheetHandle>(null);
   const sectionRef = useRef<HTMLElement>(null);
 
   const { data, error, isError } = query;
   const hasData = data !== undefined;
   const rows = useMemo(() => (data?.requests ?? []).map(toRecord), [data]);
-  // Stable, so the table's memoized rows and cards keep their render across this card's renders.
   const openRow = useCallback((row: RequestRecord) => sheet.current?.open(row), []);
   const renderCard = useCallback(
     (row: RequestRecord) => (
@@ -134,7 +106,6 @@ export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Elemen
     ),
     [openRow],
   );
-  // The server echoes the normalized paging values; they win over the local state.
   const shownPage = data?.page ?? page;
   const shownSize = data?.pageSize ?? pageSize;
   const total = data?.total ?? 0;
@@ -150,8 +121,6 @@ export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Elemen
     setDesc(nextDesc);
     setPage(1);
   };
-  // Clear filters and the out-of-range action remove themselves when pressed: focus moves to a
-  // status tab, which stays (All, the first, once the status is cleared), not the page.
   const focusStatusTab = (which: "first" | "selected") => {
     const tab = which === "first" ? '[role="tab"]' : '[role="tab"][aria-selected="true"]';
     sectionRef.current
@@ -195,7 +164,6 @@ export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Elemen
             {tr("common:actions.clearFilters")}
           </Button>
         }
-        // No "change the search" body: a holder has only the status tabs.
         icon={SearchXIcon}
         title={tr("common:state.noMatches")}
         variant="compact"
@@ -213,12 +181,7 @@ export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Elemen
   }
 
   const fatalError = isError && !hasData;
-  // The status filter can't narrow an empty log, so it waits for the first request; nor a log
-  // that did not load, so a failed first load is the error alone, as on Accounts.
-  // Kept while the previous filter's rows stand in, so clearing a filter that matched nothing
-  // does not drop the toolbar (and the focus moved to its tabs) until the new rows arrive.
   const showFilters = (!hasData && !fatalError) || total > 0 || filtered || query.isPlaceholderData;
-  // Nothing to page through when the list fits the smallest page, is out of range or failed.
   const showPager = hasData && total > PAGE_SIZES[0] && !outOfRange && !fatalError;
 
   return (
@@ -234,7 +197,6 @@ export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Elemen
         </h2>
         <p className="text-muted-foreground text-sm">{t("requests.description")}</p>
       </div>
-      {/* The container the toolbar and column widths respond to. */}
       <DataTableCard
         className="@container/requests"
         toolbar={
@@ -251,7 +213,6 @@ export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Elemen
               }}
               onSortChange={changeSort}
               onStatusChange={(next) => {
-                // This toolbar has no Refused tab (searchable is off).
                 if (next !== "refused") setStatus(next);
                 setPage(1);
               }}
@@ -276,7 +237,6 @@ export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Elemen
             <DataTable<RequestRecord>
               caption={t("requests.caption")}
               cardLayout="divided"
-              // Each fetch renders the rows again, so their ages read the clock afresh.
               refreshKey={query.dataUpdatedAt}
               cardsBelow="4xl"
               columns={columns}
@@ -297,7 +257,6 @@ export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Elemen
           </div>
         )}
       </DataTableCard>
-      {/* The pager sits under the card, as on Requests; the page size is the toolbar's Rows. */}
       {showPager ? (
         <div className="flex flex-col gap-2">
           <DataTablePagination
@@ -313,7 +272,6 @@ export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Elemen
           ) : null}
         </div>
       ) : null}
-      {/* A refetch keeps the open request by its key; one that left the page stays open, unstepped. */}
       <SteppedRequestSheet
         {...HOLDER_VIEW}
         actions={false}

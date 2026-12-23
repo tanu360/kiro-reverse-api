@@ -41,8 +41,6 @@ export function MeterTrack({
 }: MeterPrimitive.Track.Props): React.ReactElement {
   return (
     <MeterPrimitive.Track
-      // A thin rounded bar: 4 px, fully rounded, on the charts' empty step (index.css
-      // --chart-scale-01), the same grey as an empty heatmap cell.
       className={cn("block h-1 w-full overflow-hidden rounded-full bg-chart-scale-01", className)}
       data-slot="meter-track"
       {...props}
@@ -50,7 +48,6 @@ export function MeterTrack({
   );
 }
 
-/** The fill in the primary purple, or a status ramp colour (index.css) as it fills up. */
 const METER_TONE = {
   default: "bg-primary",
   warning: "bg-warning",
@@ -67,7 +64,6 @@ export function MeterIndicator({
   return (
     <MeterPrimitive.Indicator
       className={cn(
-        // Base UI sets the fill as an inline width; the tone swaps the background colour.
         "rounded-full transition-[width,background-color] duration-500",
         METER_TONE[tone],
         className,

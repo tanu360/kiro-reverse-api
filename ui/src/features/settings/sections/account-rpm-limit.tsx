@@ -15,28 +15,22 @@ import { type Draft, useDraft } from "../lib/dirty";
 import { useGeneralSettingsSave } from "./general-settings";
 import { Hint, type SaveFeedback, SaveFooter } from "./settings-section";
 
-/** config.MaxAccountRPMLimit */
 const MAX_ACCOUNT_RPM_LIMIT = 1000;
-/** The value the field offers when the limit is switched on for the first time. */
 const DEFAULT_ACCOUNT_RPM_LIMIT = 20;
 
-/**
- * The draft is the saved setting itself, so a save commits it as is. `on` is set only while the
- * field holds a typed 0, which is not "off": the switch stays on and Save marks the field.
- */
-type RpmLimitDraft = { accountRpmLimit: number | null; on?: true };
+interface RpmLimitDraft {
+  accountRpmLimit: number | null;
+  on?: true;
+}
 
 interface RpmLimitForm {
   draft: Draft<RpmLimitDraft>;
-  /** The draft's limit is on (anything but 0). */
   on: boolean;
-  /** The number the field shows: the draft's limit, or the one to restore when switched on. */
   shown: number | null;
   invalid: boolean;
   feedback: SaveFeedback;
   setOn: (on: boolean) => void;
   setValue: (value: number | null) => void;
-  /** Validates and saves; an invalid number marks the field instead. */
   submit: () => void;
   reload: () => void;
 }
@@ -45,11 +39,6 @@ function validLimit(value: number | null): value is number {
   return value !== null && Number.isInteger(value) && value >= 1 && value <= MAX_ACCOUNT_RPM_LIMIT;
 }
 
-/**
- * The per-account RPM limit as a draft of the Routing card: a switch and a number, saved
- * together with the card's Save as one accountRpmLimit (0 when off). Switching off keeps the
- * number, so switching back on restores it.
- */
 export function useRpmLimitForm(settings: Settings): RpmLimitForm {
   const saved = settings.accountRpmLimit ?? 0;
   const draft = useDraft<RpmLimitDraft>({ accountRpmLimit: saved });
@@ -71,7 +60,6 @@ export function useRpmLimitForm(settings: Settings): RpmLimitForm {
         draft.set({ accountRpmLimit: restore ?? DEFAULT_ACCOUNT_RPM_LIMIT });
         return;
       }
-      // A cleared or typed-0 field has nothing worth restoring; switching on offers the default.
       setRestore(current !== null && current > 0 ? current : null);
       draft.set({ accountRpmLimit: 0 });
     },
@@ -98,12 +86,11 @@ export function useRpmLimitForm(settings: Settings): RpmLimitForm {
   };
 }
 
-type AriaProps = { "aria-labelledby"?: string; "aria-describedby"?: string };
+interface AriaProps {
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+}
 
-/**
- * The requests-per-minute number field. The row's label and description (SettingsRow puts them
- * on its control) go to the input itself, not to the field's wrapper.
- */
 function PerMinuteField({
   id,
   value,
@@ -136,7 +123,6 @@ function PerMinuteField({
   );
 }
 
-/** The switch and the requests-per-minute row. */
 export function RpmLimitRows({ form }: { form: RpmLimitForm }): JSX.Element {
   const { t, lang } = useT("settings");
   const id = useId();
@@ -149,8 +135,6 @@ export function RpmLimitRows({ form }: { form: RpmLimitForm }): JSX.Element {
         onCheckedChange={form.setOn}
         title={t("rpmLimit")}
       />
-      {/* One Field round the row: it marks the input invalid and adds the error, under the
-          description, to the input's description. */}
       <Field className="items-stretch" disabled={!form.on} invalid={form.invalid}>
         <SettingsRow
           control={
@@ -173,7 +157,6 @@ export function RpmLimitRows({ form }: { form: RpmLimitForm }): JSX.Element {
   );
 }
 
-/** The Routing card's Save footer, for the limit (session affinity saves as it is flipped). */
 export function RpmLimitFooter({ form }: { form: RpmLimitForm }): JSX.Element {
   return (
     <SaveFooter

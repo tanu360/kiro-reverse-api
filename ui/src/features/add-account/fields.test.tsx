@@ -15,12 +15,10 @@ describe("UrlBox", () => {
     expect(open).toHaveAttribute("href", url);
     expect(open).toHaveAttribute("target", "_blank");
     expect(open).toHaveAttribute("rel", "noopener noreferrer");
-    // Icon-only: the name comes from aria-label, with no visible text beside the icon.
     expect(open).toHaveTextContent("");
 
     const copy = screen.getByRole("button", { name: "Copy link" });
     expect(open.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // One look for both: the same Button size and variant.
     expect(open.className).toBe(copy.className);
     expect(open.parentElement).toBe(copy.parentElement);
   });

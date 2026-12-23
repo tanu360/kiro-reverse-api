@@ -19,10 +19,8 @@ import { useDisplayEmail } from "@/lib/privacy";
 import { type AccountFailure, useAccountFailurePlace } from "./account-failure";
 import { buildCopyJson, isHeld } from "./account-model";
 
-/** The control an action came from, for focus when its failure notice goes. */
 type Target = () => HTMLElement | null | undefined;
 
-/** Refetches the accounts list, and the stat cards when `withStatus` is set. */
 export function useInvalidateAccounts(): (options?: { withStatus?: boolean }) => Promise<void> {
   const queryClient = useQueryClient();
   return useCallback(
@@ -38,11 +36,6 @@ export function useInvalidateAccounts(): (options?: { withStatus?: boolean }) =>
   );
 }
 
-/**
- * An action's failure goes to the place that shows them (the accounts card, the detail sheet,
- * the Overview's Needs attention and Accounts cards), cleared as the next action starts. Every
- * page with these actions puts them under such a place (AccountFailureProvider).
- */
 function useFailures() {
   const place = useAccountFailurePlace();
   return {
@@ -52,10 +45,6 @@ function useFailures() {
   };
 }
 
-/**
- * The row as the server leaves it after PUT {enabled} (apiUpdateAccount): turning an account on
- * also lifts its hold and its silence, so it is back in rotation.
- */
 function withEnabled(account: Account, enabled: boolean): Account {
   if (!enabled) return { ...account, enabled };
   return {
@@ -66,10 +55,6 @@ function withEnabled(account: Account, enabled: boolean): Account {
   };
 }
 
-/**
- * PUT {enabled} with an optimistic list update; an error puts the row back as it was and is said
- * in the card, where Try again sends the same state again.
- */
 export function useToggleEnabled(account: Account, target?: Target) {
   const queryClient = useQueryClient();
   const invalidate = useInvalidateAccounts();
@@ -100,11 +85,6 @@ export function useToggleEnabled(account: Account, target?: Target) {
   return mutation;
 }
 
-/**
- * Usage refresh: Kiro reports the account's plan, credits and status again (refreshAccountNow),
- * renewing the token first only when it is about to expire or Kiro rejects it. The answer may lack
- * `info` (suspended branch), so it only refetches. The refresh control spins meanwhile.
- */
 export function useRefreshAccount(accountId: string, target?: Target) {
   const { t } = useT("accounts");
   const invalidate = useInvalidateAccounts();
@@ -123,11 +103,7 @@ export function useRefreshAccount(accountId: string, target?: Target) {
   return mutation;
 }
 
-/**
- * Copies the account's credentials JSON. The /full answer holds secrets: it is never cached
- * and never logged. The promise goes to copyText so Safari keeps the click's user activation.
- * While it runs `copying` is set (the menu spins), then `copied` for two seconds (a tick).
- */
+// Holds secrets: never cache or log. Promise to copyText keeps Safari user activation.
 export function useCopyAccountJson(target?: Target): {
   copy: (accountId: string) => Promise<boolean>;
   copying: boolean;
@@ -156,7 +132,6 @@ export function useCopyAccountJson(target?: Target): {
       flash();
       announce(t("copyJsonSuccess"));
     } else {
-      // The server's reason when /full failed, else the browser refused the clipboard.
       failures.fail({
         error: failure,
         message: failure ? undefined : t("copyJsonFailed"),
@@ -171,18 +146,12 @@ export function useCopyAccountJson(target?: Target): {
   return { copy, copying, copied };
 }
 
-/** The menu of the row after this one (else before it), to take focus once the row is gone. */
 function neighbourMenu(trigger: HTMLElement | null | undefined): HTMLElement | null {
   const row = trigger?.closest("tr, li");
   const next = row?.nextElementSibling ?? row?.previousElementSibling;
   return next?.querySelector<HTMLElement>("[data-account-menu]") ?? null;
 }
 
-/**
- * Confirms (naming the account), deletes and refetches the list and the stat cards. `deleting`
- * spins the row's menu; the row going away is the result. Its menu, which had focus, goes with
- * it: focus moves to the next row's menu.
- */
 export function useDeleteAccount(target?: Target): {
   remove: (account: Account) => Promise<void>;
   deleting: boolean;
@@ -212,8 +181,7 @@ export function useDeleteAccount(target?: Target): {
       const next = neighbour.current;
       const fallback = failures.fallbackFocus;
       const own = target?.();
-      // A frame later the refetched list has drawn without the row. Focus is lost on <body>, in
-      // the confirm, or on the account's own menu while its detail sheet closes with it.
+      // Wait a frame so the refetched list has drawn without the row.
       requestAnimationFrame(() => {
         const active = document.activeElement;
         const lost =

@@ -8,9 +8,6 @@ import {
   validateRequestsSearch,
 } from "./-search";
 
-// TanStack Router merges a route's validated search over the raw URL search, so a validator
-// that omits an invalid key lets the raw value through. These tests load the real route tree.
-
 function leafSearch(router: Awaited<ReturnType<typeof renderApp>>["router"]) {
   return router.state.matches.at(-1)?.search as Record<string, unknown>;
 }

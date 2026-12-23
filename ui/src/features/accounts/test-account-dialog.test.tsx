@@ -37,21 +37,18 @@ async function openDialog(account: Account) {
   return { ...view, dialog };
 }
 
-/** The picked models' rows, in order. */
 function rowModels(dialog: HTMLElement): (string | null)[] {
   return [...dialog.querySelectorAll("button[data-model]")].map((row) =>
     row.getAttribute("data-model"),
   );
 }
 
-/** A picked model's row: a button that opens its response and steps. */
 function row(dialog: HTMLElement, model: string): HTMLElement {
   const found = dialog.querySelector<HTMLElement>(`button[data-model="${model}"]`);
   if (!found) throw new Error(`no row for ${model}`);
   return found;
 }
 
-/** Opens the model picker from the request bar and returns its popup. */
 async function openPicker(dialog: HTMLElement, user: UserEvent): Promise<HTMLElement> {
   await user.click(within(dialog).getByRole("button", { name: "Models to test" }));
   const search = await screen.findByRole("combobox", { name: "Search models, or type a name" });
@@ -60,21 +57,18 @@ async function openPicker(dialog: HTMLElement, user: UserEvent): Promise<HTMLEle
   return popup;
 }
 
-/** The picker's model options, in order. */
 function pickerModels(picker: HTMLElement): (string | null)[] {
   return [...picker.querySelectorAll("[role=option][data-model]")].map((option) =>
     option.getAttribute("data-model"),
   );
 }
 
-/** One model's option in the picker. */
 function pickerOption(picker: HTMLElement, model: string): HTMLElement {
   const found = picker.querySelector<HTMLElement>(`[role=option][data-model="${model}"]`);
   if (!found) throw new Error(`no option for ${model}`);
   return found;
 }
 
-/** The models the server was asked to test, in the order the requests arrived. */
 function recordTests(): string[] {
   const models: string[] = [];
   mockServer.use(
@@ -113,7 +107,6 @@ describe("TestAccountDialog", () => {
     const { dialog, user } = await openDialog(dana());
     const picker = await openPicker(dialog, user);
     expect(pickerModels(picker)).toEqual(CACHED);
-    // One maker: no maker chips, one group named after it.
     expect(within(picker).queryByRole("group", { name: "Model makers" })).not.toBeInTheDocument();
     expect(within(picker).getByRole("group", { name: "Claude" })).toBeInTheDocument();
     expect(pickerOption(picker, "claude-sonnet-4.6")).toHaveAttribute("aria-selected", "true");
@@ -176,7 +169,6 @@ describe("TestAccountDialog", () => {
     await within(dialog).findByText(/^4 models cached/);
     const picker = await openPicker(dialog, user);
     const groups = within(within(picker).getByRole("listbox")).getAllByRole("group");
-    // Unknown names go last.
     expect([...groups].map((group) => group.getAttribute("aria-label"))).toEqual([
       "Claude",
       "DeepSeek",
@@ -197,7 +189,6 @@ describe("TestAccountDialog", () => {
     expect(chips[2]).toHaveAttribute("aria-pressed", "true");
     expect(pickerModels(picker)).toEqual(["deepseek-3.2"]);
 
-    // Select all picks the models in view: here only the one maker's.
     const selectAll = within(picker).getByRole("button", { name: "Select all" });
     await user.click(selectAll);
     expect(rowModels(dialog)).toContain("deepseek-3.2");
@@ -221,7 +212,6 @@ describe("TestAccountDialog", () => {
     expect(tested).toEqual(["claude-sonnet-4.6"]);
     expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent(/\d+\.\ds/);
     expect(within(dialog).getByText("1 ok")).toBeInTheDocument();
-    // Nothing opens on its own.
     expect(dialog.querySelector("[data-slot=test-inspector]")).toBeNull();
 
     await user.click(row(dialog, "claude-sonnet-4.6"));
@@ -238,7 +228,6 @@ describe("TestAccountDialog", () => {
   });
 
   it("sums the median time in a comma-decimal language", async () => {
-    // Each test takes 1.5 s on the page's clock.
     const realNow = Date.now.bind(Date);
     let offset = 0;
     vi.spyOn(Date, "now").mockImplementation(() => realNow() + offset);
@@ -336,7 +325,6 @@ describe("TestAccountDialog", () => {
     await waitFor(() => expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent("Succeeded"));
 
     await user.click(row(dialog, "claude-sonnet-4.6"));
-    // The response flags it; the steps explain it.
     expect(within(inspector(dialog)).getByText("No stop reason")).toBeInTheDocument();
     await user.click(within(inspector(dialog)).getByRole("tab", { name: /Steps/ }));
     expect(stepLines(dialog)).toHaveLength(4);
@@ -347,7 +335,6 @@ describe("TestAccountDialog", () => {
     expect(details).toHaveTextContent("stop reason none | in/out 13/2");
     expect(warn).toHaveAttribute("data-type", "warn");
     expect(warn).toHaveTextContent("The stream carried no stop reason.");
-    // The model id stays on one line.
     const model = within(start).getByText("claude-sonnet-4.6");
     expect(model.tagName).toBe("SPAN");
     expect(model).toHaveClass("whitespace-nowrap");
@@ -369,18 +356,14 @@ describe("TestAccountDialog", () => {
   it(`keeps at most ${MAX_LOG_LINES} steps per model`, async () => {
     const { dialog, user } = await openDialog(dana());
     const run = within(dialog).getByRole("button", { name: "Test 1" });
-    // Three steps per successful run: 34 runs write 102 steps.
     for (let i = 0; i < 34; i++) {
       await user.click(run);
-      // The button stays focusable while it runs (loading), so wait for the busy state to end.
       await waitFor(() => expect(run).not.toHaveAttribute("aria-busy"));
     }
     await user.click(row(dialog, "claude-sonnet-4.6"));
     await user.click(within(inspector(dialog)).getByRole("tab", { name: /Steps/ }));
     await waitFor(() => expect(stepLines(dialog)).toHaveLength(MAX_LOG_LINES));
-    // The oldest steps are dropped: the list now starts with a details step of run 1.
     expect(stepLines(dialog)[0]).toHaveTextContent("stop reason end_turn");
-    // 34 full runs, each a click and a round trip: a busy machine needs more than the 5 s default.
   }, 15_000);
 
   it("adds a model that is not cached by its name, picked, and tests it as typed", async () => {

@@ -5,11 +5,6 @@ import { mockDb } from "./db";
 import { publishMockEvent } from "./events";
 import { apiUrl, jsonError, mockDelay, requireAuth } from "./http";
 
-/**
- * What the mock server runs as, for the update dialog: a Linux binary that can update itself
- * (the default in the browser), one in a Docker container, a Windows binary, a binary in a folder
- * it cannot write to, or a binary whose download fails its checksum. Unit tests seed `docker`.
- */
 export type MockServerKind = "binary" | "docker" | "windows" | "readonly" | "fail";
 export const MOCK_SERVER_KINDS: readonly MockServerKind[] = [
   "binary",
@@ -19,12 +14,9 @@ export const MOCK_SERVER_KINDS: readonly MockServerKind[] = [
   "fail",
 ];
 
-/** The self-update as the mock walks it: the download takes DOWNLOAD_MS, the restart RESTART_MS. */
 export interface MockUpdate {
   version: string;
-  /** ms epoch the download started; 0 while idle. */
   startedAt: number;
-  /** ms epoch the restart was asked for; 0 until then. */
   restartAt: number;
 }
 
@@ -35,12 +27,9 @@ export function freshMockUpdate(): MockUpdate {
 const DOWNLOAD_MS = 6000;
 const RESTART_MS = 4000;
 const ARCHIVE_BYTES = 9_437_184;
-/** The `fail` server's download stops here with a checksum error. */
 const FAIL_AT = 0.62;
-/** Where the browser mock remembers the version it "updated" to, so a reload runs on it. */
 const UPDATED_VERSION_KEY = "kiro_mock_updated_version";
 
-/** GET /version's answer for the mock server's kind. */
 export function mockServerInfo(): { os: string; arch: string; docker: boolean } {
   switch (mockDb.server) {
     case "docker":
@@ -60,7 +49,6 @@ function unsupported(): Pick<UpdateStatus, "supported" | "reason" | "path"> {
   return { supported: true };
 }
 
-/** GET /update, worked out from the clock like the tunnel mock. */
 function mockUpdateStatus(now = Date.now()): UpdateStatus {
   const base = { state: "idle" as const, ...unsupported() };
   const update = mockDb.update;
@@ -90,7 +78,6 @@ function mockUpdateStatus(now = Date.now()): UpdateStatus {
   return { ...base, state: "ready", version: update.version };
 }
 
-/** True while the mock server is "down" between the restart and the new version answering. */
 export function mockRestarting(now = Date.now()): boolean {
   const { restartAt } = mockDb.update;
   return restartAt > 0 && now - restartAt < RESTART_MS;
@@ -101,12 +88,9 @@ function finishRestart(version: string): void {
   mockDb.update = freshMockUpdate();
   try {
     sessionStorage.setItem(UPDATED_VERSION_KEY, version);
-  } catch {
-    // Not remembered: the next reload runs the old version again.
-  }
+  } catch {}
 }
 
-/** The browser mock starts on the version it updated to earlier in this tab, if newer. */
 export function applyUpdatedVersion(): void {
   let version: string | null = null;
   try {
@@ -146,7 +130,6 @@ export const updateHandlers: HttpHandler[] = [
     if (status.state === "ready" && status.version === version) return HttpResponse.json(status);
     mockDb.update = { version, startedAt: Date.now(), restartAt: 0 };
     publishMockEvent("update_changed");
-    // The real server publishes as the download moves; the page also polls while it moves.
     setTimeout(() => publishMockEvent("update_changed"), DOWNLOAD_MS + 50);
     return HttpResponse.json(mockUpdateStatus(), { status: 202 });
   }),

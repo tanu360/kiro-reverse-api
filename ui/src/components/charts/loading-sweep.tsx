@@ -9,22 +9,9 @@ import { chartCssVars, useChartStable } from "./chart-context";
 import { LINE_LOADING_PULSE_EASE, LOADING_LABEL_EXIT_S } from "./line-loading-timing";
 import { areaClosedD, LinePath, linePathD } from "./line-path";
 
-/**
- * Shared "sweep" loading visuals. A soft diagonal shimmer band travels across a
- * self-contained skeleton silhouette on a loop, painted via an SVG mask. The
- * silhouette re-randomizes between passes (held steady during a pass, re-rolled
- * once the band clears the right edge) so it reads as live and still loading,
- * without warping mid-sweep. Used as the `loadingStyle="sweep"` alternative to
- * the traveling pulse on `<Line>` and `<Area>`, and as the skeleton for
- * `<BarChart status="loading">`.
- */
-
-/** One shimmer sweep, in seconds. */
 const DEFAULT_SWEEP_DURATION_S = 2;
-/** Sweep travel in objectBoundingBox space: off the left edge to off the right. */
 const SWEEP_START_X = -1;
 const SWEEP_END_X = 2;
-/** Diagonal tilt of the shimmer band, in degrees. */
 const SWEEP_ANGLE_DEG = 25;
 const HEIGHT_MIN_PCT = 20;
 const HEIGHT_MAX_PCT = 80;
@@ -35,22 +22,15 @@ const DEFAULT_BAR_FILL_OPACITY = 0.45;
 const LINE_STROKE_OPACITY = 0.55;
 const AREA_FILL_TOP_OPACITY = 0.18;
 const AREA_FILL_BOTTOM_OPACITY = 0.02;
-/** Bar width as a fraction of its band (the rest is the inter-bar gap). */
 const DEFAULT_BAR_FRACTION = 0.7;
 
-// ─── Pure, SSR-safe helpers ──────────────────────────────────────────────
-// Heights come from a deterministic hash of (index, seed), never
-// `Math.random()`, so the first server render and first client render agree
-// (no Next.js hydration mismatch). Re-randomizing only bumps the numeric seed
-// on the client, after a sweep completes.
+// Seeded hash, not Math.random(): server and first client render must match.
 
-/** Cheap deterministic hash to a fractional part in [0, 1). */
 function hashFract(n: number): number {
   const x = Math.sin(n) * 43_758.5453;
   return x - Math.floor(x);
 }
 
-/** Deterministic heights (percentages of the available height) for a seed. */
 function getSkeletonHeights(
   count: number,
   seed = 0,
@@ -64,14 +44,12 @@ function getSkeletonHeights(
   );
 }
 
-/** Deterministic up/down (±1) per bar for the "center" baseline. */
 function getSkeletonSigns(count: number, seed = 0): number[] {
   return Array.from({ length: count }, (_, i) =>
     hashFract((i + 1) * 78.233 + seed) < 0.5 ? -1 : 1,
   );
 }
 
-/** Bell-curve opacity stops (sin squared) for the shimmer band's soft edges. */
 function generateEasedGradientStops(steps = 17, minOpacity = 0.05, maxOpacity = 0.9) {
   return Array.from({ length: steps }, (_, i) => {
     const t = i / (steps - 1);
@@ -83,8 +61,6 @@ function generateEasedGradientStops(steps = 17, minOpacity = 0.05, maxOpacity = 
     };
   });
 }
-
-// ─── Shared mask defs (`${chartId}-mask` is the mask id) ─────────────────────
 
 function LoadingSweepMask({
   chartId,
@@ -105,8 +81,6 @@ function LoadingSweepMask({
   const handleUpdate = useCallback(
     (latest: { x?: number }) => {
       const xValue = typeof latest.x === "number" ? latest.x : SWEEP_START_X;
-      // Re-roll once the band has cleared the visible area (crossed past 1),
-      // so the silhouette never changes shape under the user's eye.
       if (xValue >= 1 && lastXRef.current < 1) {
         onSweepComplete();
       }
@@ -155,19 +129,10 @@ function LoadingSweepMask({
   );
 }
 
-// ─── Line / Area loading sweep (its own re-randomizing silhouette) ───────────
-
 interface LineLoadingSweepProps {
-  /** Curve factory from the host `<Line>` / `<Area>`, so the silhouette matches
-   * the chart's interpolation (step, smooth, linear, …). */
   curve: CurveFactory;
-  /** Fill the silhouette as an area (for `<Area>`); otherwise stroke only. */
   withArea?: boolean;
-  /** Loading phase: `"loop"` (steady), `"exit"` (loading → ready), or `"enter"`
-   * (ready → loading). Exit/enter fade the silhouette and then signal the chart
-   * to continue its reveal. Default: `"loop"`. */
   mode?: "loop" | "exit" | "enter";
-  /** Fired when an exit/enter transition finishes, to advance the chart phase. */
   onTransitionComplete?: () => void;
   stroke?: string;
   strokeOpacity?: number;
@@ -176,11 +141,6 @@ interface LineLoadingSweepProps {
   durationSeconds?: number;
 }
 
-/**
- * Renders a placeholder line/area silhouette (its own, not the chart's skeleton)
- * with the shimmer sweeping across it. The silhouette re-randomizes between
- * passes. Reads inner dimensions from chart context.
- */
 function LineLoadingSweep({
   curve,
   withArea = false,
@@ -199,8 +159,6 @@ function LineLoadingSweep({
   const isLoop = mode === "loop";
 
   const [tick, setTick] = useState(0);
-  // Re-randomize only while looping; hold the silhouette steady through a
-  // transition so it fades out (or in) as one piece.
   const onSweepComplete = useCallback(() => {
     if (isLoop) {
       setTick((prev) => prev + 1);
@@ -208,8 +166,7 @@ function LineLoadingSweep({
   }, [isLoop]);
   const heights = useMemo(() => getSkeletonHeights(pointCount, tick), [pointCount, tick]);
 
-  // With reduced motion there is no fade to await, so signal the handoff
-  // immediately or the phase machine would stall mid-transition.
+  // No fade to await under reduced motion: signal at once or the phase machine stalls.
   useEffect(() => {
     if (reduceMotion && !isLoop) {
       onTransitionComplete?.();
@@ -286,8 +243,6 @@ function LineLoadingSweep({
     );
   }
 
-  // Transition: fade the swept silhouette out (exit) or in (enter), then hand
-  // off to the chart so it can reveal the real series.
   return (
     <>
       {defs}
@@ -308,8 +263,6 @@ function LineLoadingSweep({
 }
 
 LineLoadingSweep.displayName = "LineLoadingSweep";
-
-// ─── Bar loading skeleton (seeded bars under the sweep, inner coords) ─────────
 
 function SkeletonBars({
   heights,
@@ -365,25 +318,14 @@ function SkeletonBars({
 interface BarLoadingSkeletonProps {
   innerWidth: number;
   innerHeight: number;
-  /** Number of skeleton bars. Default: 12 */
   barCount?: number;
-  /** Bar fill color. Default: `var(--foreground)` */
   fill?: string;
-  /** Bar fill opacity. Default: 0.45 */
   fillOpacity?: number;
-  /** Bars rise from the bottom or diverge from the vertical center. Default: `"bottom"` */
   baseline?: "bottom" | "center";
-  /** Bar width as a fraction of its band (0–1). Default: 0.7 */
   barFraction?: number;
-  /** One shimmer sweep, in seconds. Default: 2 */
   durationSeconds?: number;
 }
 
-/**
- * Skeleton bars masked by the shimmer sweep, re-randomizing between passes.
- * Rendered in the chart's inner coordinate space (origin at the inner top-left),
- * so a `BarChart` drops it inside its margin-translated group.
- */
 export function BarLoadingSkeleton({
   innerWidth,
   innerHeight,

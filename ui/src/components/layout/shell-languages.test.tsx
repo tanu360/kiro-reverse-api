@@ -11,7 +11,6 @@ import { NAV_ITEMS } from "./nav-items";
 
 const COMMON: Record<SupportedLang, Record<string, string>> = { en, zh, ja, vi, "pt-BR": ptBR };
 
-// The shell (sidebar, header, document title) in each shipped language.
 describe.each(LANGUAGES.map((option) => option.code))("app shell in %s", (lang) => {
   const text = COMMON[lang];
 
@@ -29,7 +28,6 @@ describe.each(LANGUAGES.map((option) => option.code))("app shell in %s", (lang) 
       ),
     );
     if (lang !== "en") {
-      // Translated, not the English fallback.
       expect(text["nav.settings"]).not.toBe(en["nav.settings"]);
     }
   });

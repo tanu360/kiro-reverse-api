@@ -25,16 +25,10 @@ import { useT } from "@/lib/i18n";
 import { conversationSpan } from "./request-model";
 import { StatusBadge } from "./requests-columns";
 
-/** The short form of a conversation id the pages show: its first eight characters. */
 export function shortConversationId(id: string): string {
   return id.slice(0, 8);
 }
 
-/**
- * One conversation's turns in order, opened from a request's detail: the account each turn used,
- * its result and failovers, and the totals over all of them. "Show in the log" filters Requests
- * to this conversation.
- */
 export function ConversationSheet({
   conversationId,
   currentId,
@@ -43,7 +37,6 @@ export function ConversationSheet({
   onShowInLog,
 }: {
   conversationId: string;
-  /** The request the sheet was opened from, marked in the list. */
   currentId?: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -106,7 +99,6 @@ export function ConversationSheet({
           </Alert>
         ) : null}
         <SectionCard
-          // Clips the current turn's tint on the last row to the card's rounded corners.
           className="overflow-hidden"
           icon={ArrowDataTransferHorizontalIcon}
           slim
@@ -150,7 +142,6 @@ export function ConversationSheet({
   );
 }
 
-/** One turn: its number and time, the result, the model and account, tokens and time taken. */
 function TurnRow({
   turn,
   index,

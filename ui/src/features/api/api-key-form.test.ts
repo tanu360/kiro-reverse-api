@@ -16,7 +16,6 @@ import {
   wouldLockOutClients,
 } from "./api-key-form";
 
-/** What parse and the request builders give for the controls a plain form leaves alone. */
 const NO_CONTROLS = {
   accountTags: [],
   allowedModels: [],
@@ -217,7 +216,6 @@ describe("call limit and accounts", () => {
       callLimit: 3,
     });
 
-    // Picks kept from before a switch to every account are not sent.
     const all = parseApiKeyForm(values({ accountScope: "all", accountIds: ["a"] }));
     if (!all.ok) throw new Error("expected valid form");
     expect(buildUpdateRequest(all.value).accountIds).toEqual([]);
@@ -247,7 +245,6 @@ describe("limitReachedReason", () => {
 
 describe("flooredShare", () => {
   it("floors without losing a whole percent to float error", () => {
-    // 29 / 100 * 100 is 28.999999999999996 in floating point.
     expect(flooredShare(29, 100)).toBe(0.29);
     expect(flooredShare(57, 100)).toBe(0.57);
     expect(flooredShare(299, 1000, 1)).toBe(0.299);
@@ -353,7 +350,6 @@ describe("key controls", () => {
       expiresAt: endOfLocalDay(new Date(2031, 4, 6)),
       routingMode: "reset_first",
     });
-    // Tags kept from before a switch to every account are not sent.
     const all = parseApiKeyForm(values({ accountScope: "all", accountTags: ["team-eu"] }));
     expect(all.ok && all.value.accountTags).toEqual([]);
   });

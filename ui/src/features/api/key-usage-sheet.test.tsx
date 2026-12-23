@@ -55,7 +55,6 @@ beforeEach(() => {
   release = null;
 });
 
-/** `holdFirst` keeps the first response until the test calls `release`. */
 function serveUsage(holdFirst = false): void {
   let hold = holdFirst;
   mockServer.use(
@@ -76,7 +75,6 @@ function legend(sheet: HTMLElement): HTMLElement {
   return within(sheet).getByRole("list", { name: "Series" });
 }
 
-/** Starts closed; a button opens the no-key sheet. */
 function Harness() {
   const [open, setOpen] = useState(false);
   return (
@@ -107,11 +105,9 @@ describe("ApiKeyUsageSheet", () => {
     );
     const sheet = await screen.findByRole("dialog", { name: "alpha" });
     expect(within(sheet).getByText("sk-alp****0001")).toBeInTheDocument();
-    // Labels hold the layout while loading; the totals come with the data.
     await waitFor(() => expect(release).not.toBeNull());
     expect(within(legend(sheet)).getByText("Succeeded")).toBeInTheDocument();
     expect(within(legend(sheet)).queryByText("3")).toBeNull();
-    // The headline numbers are skullet skeletons meanwhile, busy for assistive tech.
     expect(sheet.querySelectorAll('[aria-busy="true"]').length).toBeGreaterThan(0);
 
     release?.();
@@ -153,16 +149,13 @@ describe("ApiKeyUsageSheet", () => {
     await user.click(item(/Succeeded/));
     expect(item(/Succeeded/)).toHaveAttribute("aria-pressed", "false");
     expect(item(/Failed/)).toHaveAttribute("aria-pressed", "true");
-    // The total stays: only the bars go.
     expect(within(legend(sheet)).getByText("3")).toBeInTheDocument();
 
-    // The last visible one brings every series back instead of a blank chart.
     item(/Failed/).focus();
     await user.keyboard("{Enter}");
     expect(item(/Succeeded/)).toHaveAttribute("aria-pressed", "true");
     expect(item(/Failed/)).toHaveAttribute("aria-pressed", "true");
 
-    // One series has nothing to compare with, so its legend is plain text.
     await user.click(within(sheet).getByRole("radio", { name: "Credits" }));
     expect(within(legend(sheet)).queryByRole("button")).toBeNull();
   });
@@ -209,7 +202,6 @@ describe("ApiKeyUsageSheet", () => {
 
     await user.click(within(sheet).getByRole("radio", { name: "Lifetime" }));
     expect(await within(sheet).findByText("Per month, lifetime")).toBeInTheDocument();
-    // The legend totals count every request; the bars leave out the 1,200 without a date.
     expect(within(legend(sheet)).getByText("1,203")).toBeInTheDocument();
     expect(
       within(sheet).getByText(
@@ -229,10 +221,8 @@ describe("ApiKeyUsageSheet", () => {
       />,
     );
     const sheet = await screen.findByRole("dialog", { name: "Unnamed key" });
-    // The chart and both breakdowns say so.
     expect(await within(sheet).findAllByText("No usage in this range")).not.toHaveLength(0);
     expect(within(sheet).getByText("sk-qui****0002")).toBeInTheDocument();
-    // Zero totals, not blanks: the range loaded, the key just has nothing in it.
     expect(within(legend(sheet)).getAllByText("0")).toHaveLength(2);
   });
 
@@ -269,7 +259,6 @@ describe("ApiKeyUsageSheet", () => {
     const before = within(sheet).queryAllByText("No usage in this range").length;
 
     await user.click(within(sheet).getByRole("radio", { name: "Credits" }));
-    // The two failed requests cost nothing: the chart says so instead of drawing zero bars.
     await waitFor(() =>
       expect(within(sheet).queryAllByText("No usage in this range")).toHaveLength(before + 1),
     );
@@ -307,7 +296,6 @@ describe("ApiKeyUsageSheet", () => {
     await user.click(within(row).getByRole("button", { name: "Actions for team-a" }));
     await user.click(await screen.findByRole("menuitem", { name: "View usage" }));
     const sheet = await screen.findByRole("dialog", { name: "team-a" });
-    // The seeded log has team-a traffic in the last 24 hours.
     expect(await within(legend(sheet)).findByText("Succeeded")).toBeInTheDocument();
     await waitFor(() => expect(within(sheet).queryByText("No usage in this range")).toBeNull());
   });
@@ -374,23 +362,19 @@ describe("ApiKeyUsageSheet", () => {
       />,
     );
     const sheet = await screen.findByRole("dialog", { name: "quiet key" });
-    // The Overview's model mix, by requests: the busiest model first, with its credits.
     const models = await within(sheet).findByRole("table", { name: "Models" });
     const [, first, second] = within(models).getAllByRole("row");
     expect(first).toHaveTextContent("claude-sonnet-4.5");
     expect(first).toHaveTextContent("1.00");
     expect(second).toHaveTextContent("claude-haiku-4.5");
     expect(within(sheet).getByRole("figure", { name: "Share of requests by model" })).toBeVisible();
-    // One card at a time: the switch swaps the models for the accounts.
     expect(within(sheet).queryByRole("list", { name: "Accounts" })).toBeNull();
     await user.click(within(sheet).getByRole("radio", { name: "Accounts" }));
     const accounts = within(sheet).getByRole("table", { name: "Accounts" });
     expect(within(accounts).getByRole("columnheader", { name: "Account" })).toBeInTheDocument();
-    // Emails follow privacy mode, which the tests start in: masked.
     expect(accounts.textContent).toContain("@ex");
     expect(accounts.textContent).not.toContain("one@example.com");
     expect(within(accounts).getByText("Deleted account")).toBeInTheDocument();
-    // A configured key also shows its state, account binding and limits.
     expect(await within(sheet).findByText("Key details")).toBeInTheDocument();
     expect(within(sheet).getByText("Accounts it can use")).toBeInTheDocument();
   });

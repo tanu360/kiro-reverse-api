@@ -7,7 +7,7 @@ import { renderWithProviders } from "@/test/render";
 import { EndpointCard } from "./endpoint-card";
 import { SECTION_ID } from "./sections";
 
-let saved: Array<Promise<unknown>> = [];
+let saved: Promise<unknown>[] = [];
 
 function onRequestStart({ request }: { request: Request }): void {
   if (request.method === "PUT" || request.method === "POST") {
@@ -65,7 +65,6 @@ describe("EndpointCard", () => {
     const fallback = within(card).getByRole("switch", { name: "Fall back to other endpoints" });
     expect(preferred).toHaveAttribute("data-disabled");
     expect(preferred).toHaveAccessibleDescription(ENDPOINT_UNUSED);
-    // Web search and account calls still follow it.
     expect(fallback).not.toHaveAttribute("data-disabled");
     expect(fallback).toHaveAccessibleDescription(FALLBACK_RESPONSES);
   });
@@ -98,13 +97,11 @@ describe("EndpointCard", () => {
     expect(preferred).not.toHaveAttribute("data-disabled");
 
     await user.click(within(card).getByRole("combobox", { name: "Chat API" }));
-    await user.click(await screen.findByRole("option", { name: "Newer API (CreateResponse) New" }));
+    await user.click(await screen.findByRole("option", { name: "Newer API New" }));
     expect(preferred).toHaveAttribute("data-disabled");
 
     await user.click(within(card).getByRole("combobox", { name: "Chat API" }));
-    await user.click(
-      await screen.findByRole("option", { name: "Older API (generateAssistantResponse)" }),
-    );
+    await user.click(await screen.findByRole("option", { name: "Older API" }));
     expect(preferred).not.toHaveAttribute("data-disabled");
   });
 
@@ -115,7 +112,7 @@ describe("EndpointCard", () => {
       chatApi: "auto",
     });
     await user.click(within(card).getByRole("combobox", { name: "Chat API" }));
-    await user.click(await screen.findByRole("option", { name: "Newer API (CreateResponse) New" }));
+    await user.click(await screen.findByRole("option", { name: "Newer API New" }));
     await user.click(within(card).getByRole("button", { name: "Save" }));
     await screen.findByText("Saved");
     expect(await Promise.all(saved)).toEqual([
@@ -130,11 +127,9 @@ describe("EndpointCard", () => {
       chatApi: "responses",
     });
     const trigger = within(card).getByRole("combobox", { name: "Chat API" });
-    expect(trigger).toHaveTextContent("Newer API (CreateResponse) New");
+    expect(trigger).toHaveTextContent("Newer API New");
     await user.click(trigger);
-    expect(
-      await screen.findByRole("option", { name: "Newer API (CreateResponse) New" }),
-    ).toBeVisible();
+    expect(await screen.findByRole("option", { name: "Newer API New" })).toBeVisible();
     expect(screen.getByRole("option", { name: "Automatic" })).toBeVisible();
   });
 });

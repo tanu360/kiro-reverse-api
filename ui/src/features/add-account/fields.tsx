@@ -14,11 +14,6 @@ import { useT } from "@/lib/i18n";
 import { regionChars } from "@/lib/input-filters";
 import { cn } from "@/lib/utils";
 
-/**
- * A sign-in link as one quiet line instead of a field (no box around it): the label, then the
- * URL in mono cut to a single line (Open and Copy carry the full address), with an open and a
- * copy icon at its end, as in a CopyField's addon. A long OAuth URL no longer fills the step.
- */
 export function UrlBox({ label, url }: { label: string; url: string }): JSX.Element {
   const { t } = useT("add-account");
   return (
@@ -37,10 +32,6 @@ export function UrlBox({ label, url }: { label: string; url: string }): JSX.Elem
   );
 }
 
-/**
- * A link out of the dialog as plain text: no fill, no border and no underline at rest or on
- * hover, where only the colour turns to the primary. Opens in a new tab.
- */
 function ExternalLink({
   href,
   children,
@@ -48,7 +39,6 @@ function ExternalLink({
 }: {
   href: string;
   children: ReactNode;
-  /** Layout only. */
   className?: string;
 }): JSX.Element {
   return (
@@ -66,23 +56,16 @@ function ExternalLink({
   );
 }
 
-/**
- * A page to visit inside a guide step: the site's logo, the address, and a small arrow that says
- * it opens elsewhere, as one plain link on the step's line.
- */
 export function GuideLink({
   href,
   logo,
   children,
 }: {
   href: string;
-  /** The site's brand mark (the Kiro or AWS logo), before the address. */
   logo: ReactNode;
   children: ReactNode;
 }): JSX.Element {
   return (
-    // gap-1: the 4 px between the logo and the address matches the word space before the
-    // logo, so the mark sits evenly between the step's text and the link's.
     <ExternalLink className="gap-1 align-bottom" href={href}>
       {logo}
       {children}
@@ -95,7 +78,6 @@ export function GuideLink({
   );
 }
 
-/** A sign-in provider's own logo, before its name in a picker. */
 export function ProviderLogo({ provider }: { provider: string }): JSX.Element | null {
   switch (provider) {
     case "BuilderId":
@@ -112,10 +94,6 @@ export function ProviderLogo({ provider }: { provider: string }): JSX.Element | 
   }
 }
 
-/**
- * Label, control, then the hint, wired together by Base UI Field. While the field is invalid its
- * error takes the hint's place, so the line under the control says what to fix.
- */
 export function FormField({
   label,
   hint,
@@ -127,7 +105,6 @@ export function FormField({
   hint?: ReactNode;
   error?: string | null;
   children: ReactNode;
-  /** Layout only. */
   className?: string;
 }): JSX.Element {
   const invalid = Boolean(error);
@@ -141,32 +118,20 @@ export function FormField({
   );
 }
 
-/**
- * A short note in the hint style (the FieldDescription look) that belongs to the step, not to one
- * field: an extra sentence about the method, or a summary of what an earlier step chose.
- */
 export function FlowNote({ children }: { children: ReactNode }): JSX.Element {
   return <p className={ROW_DESCRIPTION}>{children}</p>;
 }
 
-/** Numbered guide steps: each item starts with its number in a small ring (CSS counters). */
 const GUIDE_STEPS =
   "[counter-reset:flow-guide] *:relative *:ps-7 *:[counter-increment:flow-guide] *:before:absolute *:before:start-0 *:before:top-0.5 *:before:flex *:before:size-4.5 *:before:items-center *:before:justify-center *:before:rounded-full *:before:border *:before:border-border *:before:bg-card *:before:font-semibold *:before:text-2xs *:before:text-foreground *:before:content-[counter(flow-guide)]";
 
-/**
- * Where to find the value a flow asks for: a soft inset box with a heading in the form-label
- * style over numbered steps (or, with `list`, bullet points) in muted body text. Items carry host
- * and file names in Code.
- */
 export function FlowGuide({
   title,
   list = false,
   children,
 }: {
   title: ReactNode;
-  /** Bullet points instead of numbered steps. */
   list?: boolean;
-  /** The `<li>` items. */
   children: ReactNode;
 }): JSX.Element {
   const id = useId();
@@ -195,9 +160,7 @@ type FlowStepState = "done" | "current" | "todo";
 
 export interface FlowStepItem {
   state: FlowStepState;
-  /** Unique within the flow; it keys the step. */
   title: string;
-  /** What the step shows: a code, a link, a field. A step still to come usually has none. */
   children?: ReactNode;
 }
 
@@ -207,11 +170,6 @@ const STEP_MARK: Record<FlowStepState, string> = {
   todo: "border border-border text-muted-foreground",
 };
 
-/**
- * A sign-in as a short checklist: each step a numbered ring (a tick once done, filled while
- * current) joined by a hairline, its title, then whatever the step needs. The current step is
- * `aria-current="step"`; a done step says so to screen readers.
- */
 export function FlowSteps({ steps }: { steps: FlowStepItem[] }): JSX.Element {
   const { t } = useT("add-account");
   return (
@@ -259,7 +217,6 @@ export function FlowSteps({ steps }: { steps: FlowStepItem[] }): JSX.Element {
   );
 }
 
-/** Free-text region, us-east-1 by default. The flow validates it with parseRegion on submit. */
 export function RegionField({
   value,
   onChange,
@@ -293,29 +250,17 @@ export function RegionField({
   );
 }
 
-/** A failed request of a flow: the error, and the line itself when the flow words it. */
 export interface FlowFailure {
   error: unknown;
   message?: string;
 }
 
-/**
- * A failed request, as one line at the end of the flow, just above its buttons. The flow's main
- * button is the retry, so the line has no actions of its own; it goes on the next try. Brought
- * into view with a margin, clear of the panel's scroll fade.
- */
 export function FlowError({ failure }: { failure: FlowFailure | null }): JSX.Element | null {
   return failure ? (
     <ActionError className="scroll-my-6" error={failure.error} message={failure.message} />
   ) : null;
 }
 
-/**
- * The flow's submit button. While busy it is the Button's loading state (focusable, aria-busy,
- * clicks ignored) and takes focus from the fields that are disabled during the request, so
- * keyboard focus never falls to `<body>`. The flow's submit handler ignores a submit while busy.
- * The label stays while busy (a Spinner joins it), so the footer's Cancel does not jump.
- */
 export function SubmitButton({
   formId,
   busy,

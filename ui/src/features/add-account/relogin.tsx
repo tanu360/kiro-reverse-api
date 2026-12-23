@@ -20,29 +20,12 @@ interface FinishedLogin {
 }
 
 interface ReloginFlow {
-  /** The account being logged in again, or null when the dialog adds accounts. */
   target: Account | null;
-  /** Sent as reloginAccountId; undefined (left out of the body) when adding. */
   accountId: string | undefined;
-  /**
-   * Ends the flow on one finished login, in either mode: reads out the result and closes the
-   * dialog onto the row it added or signed in again. With something the admin should read (the
-   * flow's `note`, or a re-login whose user the server could not confirm) the dialog stays open
-   * on the result and that, as one amber line.
-   */
   finish: (res: FinishedLogin, note?: string) => void;
-  /**
-   * Handles a re-login that signed in as another user (409 relogin_identity_mismatch): asks to
-   * replace the identity, then applies the waiting login (and finishes the dialog) or discards
-   * it. A sign-in that is another stored account (409 relogin_other_account) only says so, through
-   * `fail`, as does a failed apply. True when it handled the error, so the flow shows nothing
-   * else. An apply that answers after the dialog closed or moved on is dropped, like any late
-   * response; the caller checks the session generation again before touching shared sessions.
-   */
   resolveMismatch: (error: unknown, fail: (failure: FlowFailure) => void) => Promise<boolean>;
 }
 
-/** What every flow needs for re-login mode. Outside it, the hook is inert. */
 export function useReloginFlow(): ReloginFlow {
   const { t } = useT("add-account");
   const display = useDisplayEmail();
@@ -52,7 +35,6 @@ export function useReloginFlow(): ReloginFlow {
   const finish = useCallback(
     (res: FinishedLogin, note?: string) => {
       const name = display(res.account.email, res.account.id);
-      // A login of an account already stored updates it instead of adding a copy.
       const result = relogin ? t("relogin.success", { name }) : savedText(t, res.account, name);
       const warnings = [
         note,
@@ -95,7 +77,6 @@ export function useReloginFlow(): ReloginFlow {
       const mismatch = reloginMismatch(error);
       if (!mismatch) return false;
       const generation = sessions.generation;
-      // Busy keeps the dialog open under the confirm: no outside press or Escape closes it.
       setBusy(true);
       try {
         const unknown = t("relogin.unknownUser");
@@ -109,21 +90,18 @@ export function useReloginFlow(): ReloginFlow {
           variant: "danger",
         });
         if (!replace) {
-          // The admin chose this in the confirm; the flow stays as it was.
           void discardRelogin(relogin.id, mismatch.pendingId);
           announce(t("relogin.mismatchDeclined"));
           return true;
         }
         try {
           const res = await confirmRelogin(relogin.id, mismatch.pendingId);
-          // Cancel still closes while the apply runs; a dialog opened since must not finish.
           if (sessions.isCurrent(generation)) finish(res);
         } catch (caught) {
           if (sessions.isCurrent(generation)) fail({ error: caught });
         }
         return true;
       } finally {
-        // A dialog opened since keeps its own busy state.
         if (sessions.isCurrent(generation)) setBusy(false);
       }
     },

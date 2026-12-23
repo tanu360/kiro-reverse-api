@@ -11,15 +11,11 @@ interface UserIconHandle {
 
 type UserIconProps = AnimatedIconProps;
 
-// The person hops, as in user-add-01: a small crouch, the head lifts off the
-// shoulders, lands with a squash, and settles. The shoulders stretch up and
-// squash with it on their fixed base, so the stroke keeps its width.
 const SHOULDERS = [
   "M19 20.5C19 16.634 15.866 13.5 12 13.5C8.13401 13.5 5 16.634 5 20.5",
   "M19 20.5C19 16.0817 15.866 12.5 12 12.5C8.13401 12.5 5 16.0817 5 20.5",
 ];
 
-// Height of the hop at each beat: up is positive.
 const HOP = [0, -0.4, 0.9, -0.45, 0.06, 0];
 const HOP_DURATION = 0.8;
 const HOP_TRANSITION: Transition = {

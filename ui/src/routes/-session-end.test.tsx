@@ -5,10 +5,8 @@ import { mockServer } from "@/lib/mocks/node";
 import { queryClient } from "@/lib/query-client";
 import { renderApp } from "@/test/render";
 
-// Endpoints that legitimately run without a session.
 const PUBLIC = new Set(["/admin/api/first-run", "/admin/api/session"]);
 
-/** Records every admin request sent without a token from now on. */
 function recordTokenless(): string[] {
   const tokenless: string[] = [];
   mockServer.events.on("request:start", ({ request }) => {
@@ -24,8 +22,6 @@ afterEach(() => {
   queryClient.clear();
 });
 
-// The app's own query client clears its cache when the session ends, and the page that is
-// still mounted re-renders before the redirect to /login lands.
 describe("ending the session on a mounted page", () => {
   it("sends no admin request without a token after a backup restore", async () => {
     const { router, user } = await renderApp("/backups", { queryClient });

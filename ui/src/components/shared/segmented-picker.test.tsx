@@ -43,7 +43,6 @@ describe("compact card actions", () => {
     await user.click(screen.getByRole("button", { name: "Range: 1h" }));
     await user.click(screen.getByRole("button", { name: "Range: 6h" }));
     await user.click(screen.getByRole("button", { name: "Range: 24h" }));
-    // The picker keeps its label: the current option is shown, not only an icon.
     expect(screen.getByRole("button", { name: "Range: 1h" })).toHaveTextContent("1h");
   });
 
@@ -51,7 +50,6 @@ describe("compact card actions", () => {
     renderWithProviders(<Picker compact />);
     const add = screen.getByRole("button", { name: "Add header" });
     expect(screen.getByText("Add header")).toHaveClass("sr-only");
-    // The icon size of an sm button.
     expect(add).toHaveClass("size-7");
   });
 

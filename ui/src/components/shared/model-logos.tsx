@@ -1,13 +1,7 @@
 import { type JSX, type SVGProps, useId } from "react";
 import { AwsLogo } from "./brand-logos";
 
-/*
- * AI model makers' marks, inlined so the app never hotlinks: they show which company a model
- * name belongs to (model mapping). Nominative use only. Source: LobeHub icons,
- * `@lobehub/icons-static-svg` 1.102.0, MIT (see THIRD_PARTY_NOTICES.md). Generated from the
- * SVG files: titles dropped, gradient ids made unique per instance with useId. Marks with
- * one colour use currentColor, so they follow the theme.
- */
+// Source: @lobehub/icons-static-svg 1.102.0, MIT (see THIRD_PARTY_NOTICES.md).
 
 type MarkProps = Omit<SVGProps<SVGSVGElement>, "children" | "viewBox">;
 
@@ -35,7 +29,6 @@ export type ModelMaker =
   | "yi"
   | "openrouter";
 
-/** Claude. LobeHub icons `claude-color.svg`. */
 function ClaudeMark(props: MarkProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -48,7 +41,6 @@ function ClaudeMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** OpenAI. LobeHub icons `openai.svg`. */
 function OpenAIMark(props: MarkProps): JSX.Element {
   return (
     <svg
@@ -64,7 +56,6 @@ function OpenAIMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Gemini. LobeHub icons `gemini-color.svg`. */
 function GeminiMark(props: MarkProps): JSX.Element {
   const id = useId();
   return (
@@ -124,7 +115,6 @@ function GeminiMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Gemma. LobeHub icons `gemma-color.svg`. */
 function GemmaMark(props: MarkProps): JSX.Element {
   const id = useId();
   return (
@@ -145,7 +135,6 @@ function GemmaMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** DeepSeek. LobeHub icons `deepseek-color.svg`. */
 function DeepSeekMark(props: MarkProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -157,7 +146,6 @@ function DeepSeekMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Grok. LobeHub icons `grok.svg`. */
 function GrokMark(props: MarkProps): JSX.Element {
   return (
     <svg
@@ -173,7 +161,6 @@ function GrokMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Meta Llama. LobeHub icons `meta-color.svg`. */
 function MetaMark(props: MarkProps): JSX.Element {
   const id = useId();
   return (
@@ -297,7 +284,6 @@ function MetaMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Mistral. LobeHub icons `mistral-color.svg`. */
 function MistralMark(props: MarkProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -316,7 +302,6 @@ function MistralMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Qwen. LobeHub icons `qwen-color.svg`. */
 function QwenMark(props: MarkProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -328,7 +313,6 @@ function QwenMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Kimi. LobeHub icons `kimi-color.svg`. */
 function KimiMark(props: MarkProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -344,7 +328,6 @@ function KimiMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Zhipu GLM. LobeHub icons `zhipu-color.svg`. */
 function ZhipuMark(props: MarkProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -357,7 +340,6 @@ function ZhipuMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Cohere. LobeHub icons `cohere-color.svg`. */
 function CohereMark(props: MarkProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -381,7 +363,6 @@ function CohereMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Perplexity. LobeHub icons `perplexity-color.svg`. */
 function PerplexityMark(props: MarkProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -394,7 +375,6 @@ function PerplexityMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** MiniMax. LobeHub icons `minimax-color.svg`. */
 function MiniMaxMark(props: MarkProps): JSX.Element {
   const id = useId();
   return (
@@ -414,7 +394,6 @@ function MiniMaxMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Microsoft. LobeHub icons `microsoft-color.svg`. */
 function MicrosoftMark(props: MarkProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -426,7 +405,6 @@ function MicrosoftMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Amazon Nova. LobeHub icons `nova-color.svg`. */
 function NovaMark(props: MarkProps): JSX.Element {
   const id = useId();
   return (
@@ -479,7 +457,6 @@ function NovaMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Doubao. LobeHub icons `doubao-color.svg`. */
 function DoubaoMark(props: MarkProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -503,7 +480,6 @@ function DoubaoMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Hunyuan. LobeHub icons `hunyuan-color.svg`. */
 function HunyuanMark(props: MarkProps): JSX.Element {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" {...props}>
@@ -528,7 +504,6 @@ function HunyuanMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** ERNIE. LobeHub icons `wenxin-color.svg`. */
 function WenxinMark(props: MarkProps): JSX.Element {
   const id = useId();
   return (
@@ -551,7 +526,6 @@ function WenxinMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Yi. LobeHub icons `yi-color.svg`. */
 function YiMark(props: MarkProps): JSX.Element {
   return (
     <svg
@@ -568,7 +542,6 @@ function YiMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** OpenRouter. LobeHub icons `openrouter.svg`. */
 function OpenRouterMark(props: MarkProps): JSX.Element {
   return (
     <svg
@@ -584,7 +557,6 @@ function OpenRouterMark(props: MarkProps): JSX.Element {
   );
 }
 
-/** Each maker's mark and its name (a brand name, not translated). */
 export const MODEL_MAKERS: Record<
   ModelMaker,
   { name: string; Mark: (props: MarkProps) => JSX.Element }
@@ -605,7 +577,6 @@ export const MODEL_MAKERS: Record<
   minimax: { name: "MiniMax", Mark: MiniMaxMark },
   microsoft: { name: "Microsoft", Mark: MicrosoftMark },
   nova: { name: "Amazon Nova", Mark: NovaMark },
-  // Amazon's other models (Ergo) have no mark of their own: the company's, AWS.
   amazon: { name: "Amazon", Mark: AwsLogo },
   doubao: { name: "Doubao", Mark: DoubaoMark },
   hunyuan: { name: "Hunyuan", Mark: HunyuanMark },

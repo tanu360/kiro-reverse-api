@@ -1,11 +1,3 @@
-// Vitest's own sharding (`--shard=i/n`) splits test files by count, so one shard can draw every
-// slow page test while another finishes early. TimedSequencer splits them by the run time each file
-// took last time it was recorded (src/test/test-timings.json), so CI's shards finish together, and
-// starts the slowest files first so no worker picks up a long file at the end.
-//
-// Refresh the timings after adding or reshaping slow tests: `pnpm test:timings` runs the suite and
-// rewrites the file through TimingsReporter below. Stale timings only make the shards less even.
-
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +13,6 @@ function readTimings(): TestTimings {
   return JSON.parse(readFileSync(timingsFile, "utf8")) as TestTimings;
 }
 
-/** The key a file has in the timings: its path from ui/, with `/` separators. */
 function timingKey(moduleId: string): string {
   return path.relative(rootDir, moduleId).split(path.sep).join("/");
 }
@@ -41,7 +32,6 @@ export class TimedSequencer extends BaseSequencer {
     return plan[shard.index - 1].flatMap((key) => byKey.get(key) ?? []);
   }
 
-  // Failed files first, as Vitest does, then the slowest recorded files.
   override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
     const weight = timingWeights(
       files.map((spec) => timingKey(spec.moduleId)),
@@ -59,11 +49,6 @@ export class TimedSequencer extends BaseSequencer {
   }
 }
 
-/**
- * Records how long each test file took, from environment setup to its last test, into
- * src/test/test-timings.json. Files this run did not cover keep their old time; files that no
- * longer exist are dropped.
- */
 export default class TimingsReporter implements Reporter {
   onTestRunEnd(testModules: ReadonlyArray<TestModule>): void {
     const timings: Record<string, number> = {};

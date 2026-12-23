@@ -11,7 +11,6 @@ const NOW = Date.UTC(2026, 10, 14, 12, 0, 0);
 const DAY = 86_400;
 const nowSec = NOW / 1000;
 
-/** Echoes the key and its params, so the tests see what was asked for. */
 const t: TFunction = (key, params) => `${key} ${JSON.stringify(params ?? {})}`;
 
 function forecast(overrides: Partial<AccountForecast>): AccountForecast {
@@ -43,7 +42,6 @@ describe("forecast copy", () => {
     expect(forecastSentence(forecast({}), 7, t, "en", NOW)).toBe(
       'forecast.lastsLeftOver {"rate":"10","left":"200"}',
     );
-    // Less than one credit left over reads as lasting, not as "0 left".
     expect(forecastSentence(forecast({ leftAtReset: 0.4 }), 7, t, "en", NOW)).toBe(
       'forecast.lasts {"rate":"10"}',
     );
@@ -60,7 +58,6 @@ describe("mock forecast", () => {
     const base = mockDb.accounts[0];
     if (!base) throw new Error("missing seeded account");
     const resetIn = (days: number) => ({ nextResetAt: nowSec + days * DAY });
-    // 400 used over the 20 days since the last reset: 20 a day, 100 left, 10 days to go.
     const short = accountForecast(
       { ...base, usageCurrent: 400, usageLimit: 500, lastUsed: nowSec, ...resetIn(10) },
       nowSec,

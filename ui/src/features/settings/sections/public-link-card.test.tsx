@@ -10,7 +10,6 @@ import { PublicLinkCard } from "./public-link-card";
 
 const LINK = "https://kiro-proxy.tail1234.ts.net";
 
-/** A line read out by the app's live region (announce()), not a visible notice. */
 async function expectAnnounced(text: string): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
@@ -46,7 +45,6 @@ describe("PublicLinkCard", () => {
     renderWithProviders(<PublicLinkCard />);
     const meter = await screen.findByRole("meter", { name: "Download progress" });
     expect(meter).toHaveAttribute("aria-valuenow", "40");
-    // formatBytes keeps each size on one line with a no-break space.
     expect(meter).toHaveAttribute("aria-valuetext", "3.0\u00a0MB of 7.6\u00a0MB · 40%");
     expect(screen.getByText("3.0 MB of 7.6 MB · 40%")).toBeVisible();
     const steps = within(screen.getByRole("list", { name: "Setup" })).getAllByRole("listitem");
@@ -161,7 +159,6 @@ describe("PublicLinkCard", () => {
       "https://login.tailscale.com/admin/machines/100.101.102.103",
     );
 
-    // Key expiry turned off at Tailscale: the line goes.
     mockDb.tunnel.pinned = { enabled: true, signedIn: true, state: "running", url: LINK };
     await queryClient.invalidateQueries({ queryKey: queryKeys.settings.tunnel() });
     await waitFor(() =>
@@ -188,7 +185,6 @@ describe("PublicLinkCard", () => {
     const field = await screen.findByRole("textbox", { name: "Device name" });
     await user.clear(field);
     await user.type(field, "-Kiro Home");
-    // Capitals are lowered and the space is dropped as typed.
     expect(field).toHaveValue("-kirohome");
     await user.tab();
     expect(
@@ -235,7 +231,6 @@ describe("PublicLinkCard", () => {
     expect(notice).toHaveTextContent(/^helper busy$/);
     expect(posts).toBe(1);
 
-    // The notice comes after the field: leaving the field for it is no new save.
     await user.tab();
     const retry = within(notice).getByRole("button", { name: "Try again" });
     expect(retry).toHaveFocus();
@@ -261,14 +256,12 @@ describe("PublicLinkCard", () => {
     await waitFor(() => expect(mockDb.tunnel.signedIn).toBe(false));
     expect(mockDb.tunnel.enabled).toBe(false);
     await expectAnnounced("Signed out of Tailscale.");
-    // The account row went with Sign out: focus is on the switch, not the page.
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "Sign out of Tailscale" })).toBeNull(),
     );
     await waitFor(() =>
       expect(screen.getByRole("switch", { name: "Public HTTPS link" })).toHaveFocus(),
     );
-    // It stays there once the confirm has closed.
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(screen.getByRole("switch", { name: "Public HTTPS link" })).toHaveFocus();
   });
@@ -374,7 +367,6 @@ describe("PublicLinkCard", () => {
     ).toBeVisible();
     await user.tab();
     await waitFor(() => expect(mockDb.tunnel.hostname).toBe("kiro-proxy"));
-    // The saved name fills the field.
     await waitFor(() =>
       expect(screen.getByRole("textbox", { name: "Device name" })).toHaveValue("kiro-proxy"),
     );

@@ -74,61 +74,28 @@ import {
 import { effortText, stopReasonText } from "./request-outcome";
 import { type RequestViewOptions, StatusBadge } from "./requests-columns";
 
-/** The footer's previous and next record keys (KeyboardEvent.key, letters lower case). */
 const PREVIOUS_KEYS = ["ArrowLeft", "k"] as const;
 const NEXT_KEYS = ["ArrowRight", "j"] as const;
 
-// The account's own sheet opens over this one; its code stays out of the Requests chunk until then.
 const AccountDetailSheet = lazy(() =>
   import("@/features/accounts/account-detail-sheet").then((module) => ({
     default: module.AccountDetailSheet,
   })),
 );
 
-/**
- * The table's view options, read by the sheet as: `accounts` (default true) the account, API key
- * and conversation the request was routed with, and the Attempts card that names each attempt's
- * account (without it, only how many tries the request took); `messages` (default true) the
- * message notice (without it, a failure's category is a pill among the facts); `details`
- * (default false) what the table's detail columns show: the caller, the output speed, the exact
- * credits and milliseconds, and the request ID by the column's name. The user panel turns all
- * three the table's way, and `actions` off.
- */
 interface RequestDetailSheetProps extends RequestViewOptions {
   record: RequestRecord | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** 1-based position of the record on the current page, or 0 when it left the page. */
   position: number;
   count: number;
   onPrevious?: () => void;
   onNext?: () => void;
-  /** Filters the log to one conversation (from the conversation sheet). */
   onShowConversation?: (conversationId: string) => void;
-  /**
-   * The header's actions (Open account, Conversation, Replay, Copy as JSON) and the sheets they
-   * open, each of which reads the admin API or the admin's whole row. Default true; off for a
-   * key holder, whose page makes no admin call.
-   */
   actions?: boolean;
-  /**
-   * The log came from the database (the list's `persistent`). Default true. Without it the list
-   * is the in-memory fallback, and Conversation and Replay are left out: both read the database
-   * (proxy/request_replay.go).
-   */
   persistent?: boolean;
 }
 
-/**
- * Row detail on the shared ResponsiveSheet (a right sheet from md up, a bottom sheet on phones),
- * laid out as the account sheet: the model's mark beside the model (the title) over the result
- * and the exact time, then the actions (open the account's sheet over this one, copy the row as
- * JSON). Then the numbers: duration, credits and tokens in one strip over the input and output
- * split with the cache counts; and one card with the request's facts and its IDs as label-over-
- * value grids, so no value sits a card's width away from its label. A failed request leads with
- * its error as a red notice (the sign-in form's soft tag); a message on a succeeded one comes
- * last, neutral.
- */
 export function RequestDetailSheet({
   record,
   open,
@@ -145,16 +112,13 @@ export function RequestDetailSheet({
   persistent = true,
 }: RequestDetailSheetProps): JSX.Element {
   const { t } = useT("requests");
-  // Stepping through an open sheet moves the footer's position at once and shows the record as
-  // soon as the main thread is free: a held arrow key then never queues up one full render per
-  // key repeat. A sheet that opens shows its record at once.
+  // Deferred so a held arrow key does not queue a full render per key repeat.
   const deferredOpen = useDeferredValue(open);
   const deferredRecord = useDeferredValue(record);
   const deferredPosition = useDeferredValue(position);
   const stepping = open && deferredOpen;
   const shown = stepping ? deferredRecord : record;
   const shownPosition = stepping ? deferredPosition : position;
-  // Each Open account mounts a fresh sheet (a new session key), kept mounted while it closes.
   const [accountSheet, setAccountSheet] = useState<{
     id: string;
     open: boolean;
@@ -162,9 +126,7 @@ export function RequestDetailSheet({
   } | null>(null);
   const [conversationOpen, setConversationOpen] = useState(false);
   const [replayOpen, setReplayOpen] = useState(false);
-  // Open account needs the account and the admin's actions; a key holder's sheet has neither.
   const accountId = accounts && actions ? (shown?.accountId ?? "") : "";
-  // Only to hide Open account for an account that has since been removed; shared with Accounts.
   const accountList = useQuery({ ...accountsQuery(), enabled: open && accountId !== "" });
   const accountGone =
     accountList.data !== undefined && !accountList.data.some((account) => account.id === accountId);
@@ -178,7 +140,6 @@ export function RequestDetailSheet({
       })),
     [accountId],
   );
-  // Conversation and Replay: admin actions that read the database.
   const history = actions && persistent;
   const openConversation = useCallback(() => setConversationOpen(true), []);
   const openReplay = useCallback(() => setReplayOpen(true), []);
@@ -186,8 +147,6 @@ export function RequestDetailSheet({
   return (
     <ResponsiveSheet
       onOpenChange={onOpenChange}
-      // The footer's chevrons from the keyboard: Left or K for the previous record, Right or J
-      // for the next, as their arrows point. Up and Down keep scrolling the sheet.
       onKeyDown={scopedShortcuts([
         { keys: PREVIOUS_KEYS, run: onPrevious },
         { keys: NEXT_KEYS, run: onNext },
@@ -207,7 +166,6 @@ export function RequestDetailSheet({
         <RequestDetailBody
           accounts={accounts}
           details={details}
-          // Keyed on the record so Previous and Next open each one scrolled to the top.
           key={rowKey(shown, shownPosition)}
           messages={messages}
           record={shown}
@@ -218,7 +176,6 @@ export function RequestDetailSheet({
           {position > 0 ? t("detail.position", { index: position, count }) : null}
         </span>
         <div className="flex items-center gap-2">
-          {/* The table pager's chevrons, so both pairs on the page look and dim alike. */}
           <PagerChevronButton
             direction="previous"
             disabled={!onPrevious}
@@ -260,7 +217,6 @@ export function RequestDetailSheet({
           record={shown}
         />
       ) : null}
-      {/* Rendered inside this sheet, so it opens as a nested sheet and Escape closes it first. */}
       {accountSheet ? (
         <Suspense fallback={null}>
           <AccountDetailSheet
@@ -277,7 +233,6 @@ export function RequestDetailSheet({
   );
 }
 
-/** Opens a row of the page in a SteppedRequestSheet; the page's rows call it. */
 export interface RequestSheetHandle {
   open: (record: RequestRecord) => void;
 }
@@ -287,12 +242,6 @@ interface Selection {
   record: RequestRecord;
 }
 
-/**
- * The detail sheet over a page of rows, stepping through them. The open row and the sheet's
- * state live here, not in the page, so a step renders the sheet and never the table; the page
- * opens a row through `ref`. A refetch keeps the open request by its key; one that left the page
- * stays open, unstepped.
- */
 export function SteppedRequestSheet({
   ref,
   rows,
@@ -302,17 +251,13 @@ export function SteppedRequestSheet({
 }: RequestViewOptions &
   Pick<RequestDetailSheetProps, "actions" | "persistent"> & {
     ref: Ref<RequestSheetHandle>;
-    /** The page's rows, in the table's order. */
     rows: RequestRecord[];
-    /** The table's row ID. */
     getKey: (record: RequestRecord, index: number) => string;
-    /** Closes the sheet and filters the log to one conversation (from the conversation sheet). */
     onShowConversation?: (conversationId: string) => void;
   }): JSX.Element {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [open, setOpen] = useState(false);
   const keys = useMemo(() => rows.map((row, index) => getKey(row, index)), [rows, getKey]);
-  // Each key's first position, as indexOf finds it, so a step is a lookup and not a scan.
   const positions = useMemo(() => {
     const map = new Map<string, number>();
     keys.forEach((key, index) => {
@@ -367,11 +312,6 @@ export function SteppedRequestSheet({
   );
 }
 
-/**
- * The sheet's header: the model's mark, the model, the result and the exact time, and the
- * actions. Memoized with the body, so a step that only moves the footer's position (the record
- * follows a moment later) does not render either again.
- */
 const RequestDetailHeader = memo(function RequestDetailHeader({
   record,
   actions,
@@ -384,7 +324,6 @@ const RequestDetailHeader = memo(function RequestDetailHeader({
   record: RequestRecord | null;
   actions: boolean;
   canOpenAccount: boolean;
-  /** Conversation and Replay can read the database. */
   history: boolean;
   onOpenAccount: () => void;
   onOpenConversation: () => void;
@@ -395,7 +334,6 @@ const RequestDetailHeader = memo(function RequestDetailHeader({
   return (
     <ResponsiveSheetHeader className={record ? "gap-4" : undefined}>
       <div className="flex items-start gap-3">
-        {/* The model maker's mark on the account sheet's avatar tile. Decorative. */}
         <span
           aria-hidden="true"
           className="mt-1 flex size-10 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface-2"
@@ -403,12 +341,9 @@ const RequestDetailHeader = memo(function RequestDetailHeader({
           <ModelLogo className="size-5" model={record?.model ?? ""} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          {/* The model names the request, as a log line's path does; an auth failure has none. */}
           <ResponsiveSheetTitle className="truncate">
             {record?.model || t("detail.title")}
           </ResponsiveSheetTitle>
-          {/* The result leads the time, as the status pill leads the account sheet's meta line. */}
-          {/* On a phone the time moves under the badge when both do not fit, never split. */}
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {record ? <StatusBadge record={record} size="sm" /> : null}
             <ResponsiveSheetDescription className="min-w-0 truncate text-nowrap">
@@ -418,12 +353,6 @@ const RequestDetailHeader = memo(function RequestDetailHeader({
         </div>
       </div>
       {record && actions ? (
-        /*
-          The header keeps 48 px at its end for the close button; the actions sit under it, so
-          they run out to the cards' 16 px edge instead (as on the account sheet). A phone's
-          header keeps no room; there the buttons keep their own widths and each line of them
-          is centred.
-        */
         <CompactOnPhone>
           <div className="flex flex-wrap items-center gap-2 -me-8 max-sm:me-0 max-sm:justify-center">
             {canOpenAccount ? (
@@ -457,7 +386,6 @@ const RequestDetailHeader = memo(function RequestDetailHeader({
   );
 });
 
-/** The sheet's panel: the numbers, the request's facts and IDs, the attempts and the message. */
 const RequestDetailBody = memo(function RequestDetailBody({
   record,
   accounts,
@@ -476,10 +404,7 @@ const RequestDetailBody = memo(function RequestDetailBody({
   const apiKey = normalizeApiKeyMask(record.apiKeyMasked);
   const message =
     maskText(record.message) || (failed ? t("noErrorMessage") : t("detail.noMessage"));
-  // A Proxy error reads as its Attempts word it; the client's own error stays behind Details,
-  // as the proxy pool keeps the server's text behind its Last error.
   const proxyText = requestProxyText(record, t);
-  // A failure that used no tokens has nothing to break down: the table shows a dash there too.
   const noUsage =
     failed &&
     record.inTokens + record.outTokens === 0 &&
@@ -488,10 +413,8 @@ const RequestDetailBody = memo(function RequestDetailBody({
 
   let credits: JSX.Element | string;
   if (failed && record.credits === 0) {
-    // Nothing was billed for a failure that used no credits: a dash, as in the table.
     credits = <span className="font-normal text-muted-foreground">{EMPTY}</span>;
   } else if (details) {
-    // The amount the table shows on hover, in full.
     credits = formatCreditsExact(record.credits, lang);
   } else {
     credits = <CreditAmount digits={4} value={record.credits} />;
@@ -514,8 +437,6 @@ const RequestDetailBody = memo(function RequestDetailBody({
     });
   }
 
-  // The message as a notice in the sign-in form's soft tag: red with the error's category as
-  // its title for a failure, amber for a refusal, neutral for a message on a request that succeeded.
   const type = record.errorType;
   const notice =
     failed || record.message ? (
@@ -524,7 +445,6 @@ const RequestDetailBody = memo(function RequestDetailBody({
           aria-hidden="true"
           icon={failed || refused ? AlertCircleIcon : Message01Icon}
         />
-        {/* The copy button on the title's line at every width, so a phone keeps it at the top. */}
         <AlertTitle className="flex items-center justify-between gap-2">
           <span className="min-w-0">
             {failed || refused
@@ -566,10 +486,6 @@ const RequestDetailBody = memo(function RequestDetailBody({
       </Alert>
     ) : null;
 
-  // Two across: a succeeded request pairs the endpoint with its status code (a failure's badge
-  // in the header already carries the code, so its account takes the full row instead).
-  // Without the message notice a failure keeps the code: its category leads the facts on a row
-  // of its own (the pill does not fit half a phone's card), and the pairs stay a success's.
   const showStatus = (!failed || !messages) && Boolean(record.status);
   const statusItem: KeyValueItem = {
     label: t("detail.statusCode"),
@@ -589,8 +505,6 @@ const RequestDetailBody = memo(function RequestDetailBody({
     ? { label: t("apiKey"), value: apiKey, mono: true }
     : { label: t("apiKey"), value: <span className="text-muted-foreground">{EMPTY}</span> };
   const facts: KeyValueItem[] = [];
-  // Without the message notice, a failure's category is the table's pill, without the code:
-  // the status code is a fact of its own here.
   if (failed && !messages) {
     facts.push({
       label: t("error"),
@@ -598,7 +512,6 @@ const RequestDetailBody = memo(function RequestDetailBody({
       span: 2,
     });
   }
-  // The path, not the API's name: the Client fact names the API when no known tool called.
   const path = endpointPath(record.endpoint);
   facts.push(
     path === EMPTY
@@ -619,7 +532,6 @@ const RequestDetailBody = memo(function RequestDetailBody({
   if (accounts) {
     facts.push(...(showStatus ? [account, apiKeyItem] : [apiKeyItem, account]));
   } else {
-    // The Attempts card names accounts, so only its count: none for a request refused first.
     const tries = requestTries(record);
     facts.push({
       label: t("attempts.title"),
@@ -644,9 +556,6 @@ const RequestDetailBody = memo(function RequestDetailBody({
   const effort = effortText(record, t);
   if (effort) facts.push({ label: t("effort"), value: effort });
 
-  // IDs run the card's full width: UUIDs in mono fit there and not in half of it. The request's
-  // own ID is a short number, so it sits in the card's header instead. The client's request ID
-  // is the trace ID; the table's detail column calls it the request ID.
   const requestIdItem = idItem(details ? t("requestId") : t("detail.traceId"), record.requestId);
   const ids: KeyValueItem[] = accounts
     ? [
@@ -659,7 +568,6 @@ const RequestDetailBody = memo(function RequestDetailBody({
 
   return (
     <ResponsiveSheetPanel className="flex flex-col gap-4">
-      {/* A failure leads with its error, above the numbers. */}
       {failed && messages ? notice : null}
 
       <NumbersCard record={record} speed={details} stats={stats} usage={!noUsage} />
@@ -667,8 +575,6 @@ const RequestDetailBody = memo(function RequestDetailBody({
       <SectionCard
         actions={
           record.id === undefined ? undefined : (
-            // Plain text, no copy button: a short number reads and types as it is, and Copy as
-            // JSON carries it too. Screen readers hear "Request ID 12140".
             <span className="font-mono text-muted-foreground tabular-nums">
               <span className="sr-only">{t("detail.requestId")} </span>
               <span aria-hidden="true">#</span>
@@ -677,7 +583,6 @@ const RequestDetailBody = memo(function RequestDetailBody({
           )
         }
         icon={ArrowDataTransferHorizontalIcon}
-        // A replay names its original beside the title, centred on the title's line.
         meta={
           record.replayOf ? (
             <Badge size="sm" tone="primary">
@@ -703,17 +608,12 @@ const RequestDetailBody = memo(function RequestDetailBody({
   );
 });
 
-/** An ID in mono with a copy button, or a muted dash when the row has none. */
 function idItem(label: string, value: string | undefined): KeyValueItem {
   return value
     ? { label, value, span: 2, mono: true, copy: true }
     : { label, value: <span className="text-muted-foreground">{EMPTY}</span>, span: 2 };
 }
 
-/**
- * The duration as the strip reads it, over the exact milliseconds the table shows on hover (left
- * out under a second, where the two are the same).
- */
 function ExactDuration({ record }: { record: RequestRecord }): JSX.Element {
   const { t, lang } = useT("requests");
   const text = formatDurationMs(record.durationMs, Boolean(record.endpoint), lang);
@@ -729,17 +629,12 @@ function ExactDuration({ record }: { record: RequestRecord }): JSX.Element {
   );
 }
 
-/** "Nov 11, 2026, 5:46:12 PM": a log line's time, to the second. */
 function exactTime(unixSec: number, lang: Lang): string {
   return dateTimeFormat(lang, { dateStyle: "medium", timeStyle: "medium" }).format(
     unixToDate(unixSec),
   );
 }
 
-/**
- * The row as the API sent it, for a bug report or a support ticket: the email and message pass
- * through privacy masking, as on screen, and the API key keeps its mask.
- */
 function recordJson(record: RequestRecord, maskText: (text?: string) => string): string {
   return JSON.stringify(
     {
@@ -758,14 +653,6 @@ function recordJson(record: RequestRecord, maskText: (text?: string) => string):
   );
 }
 
-/**
- * The sheet's opening card, as the account sheet's: duration, credits and tokens in one strip,
- * then the tokens split into input and output on one bar (input purple, output pink, the chart
- * palette's first two) over the four counts. Cache reads and writes are parts of the input, so
- * they have no colour of their own; a cache read also says what share of the input it was, and
- * with `speed` the output how fast it came. The section keeps a "Summary" name for screen
- * readers; the numbers carry their own labels.
- */
 function NumbersCard({
   record,
   stats,
@@ -774,12 +661,7 @@ function NumbersCard({
 }: {
   record: RequestRecord;
   stats: StatStripItem[];
-  /** False for a failure that used no tokens: the strip alone, with no breakdown. */
   usage: boolean;
-  /**
-   * The Speed column's figure beside the output, in its colour (the strip is too narrow for a
-   * fourth number in words); none for a failure or a reply with no output.
-   */
   speed?: boolean;
 }): JSX.Element {
   const { t, lang } = useT("requests");
@@ -809,7 +691,6 @@ function NumbersCard({
       <StatStrip items={stats} />
       {usage ? (
         <div className="border-border-subtle border-t p-4">
-          {/* Each part grows by its count; a 4 px floor keeps a small output visible. */}
           <div
             aria-hidden="true"
             className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-chart-grid"
@@ -819,7 +700,6 @@ function NumbersCard({
                 <span
                   className="h-full min-w-1 basis-0 rounded-full"
                   key={item.label}
-                  // The colour is series data, so it stays an inline style (as the chart legend).
                   style={{ flexGrow: item.value, backgroundColor: item.color }}
                 />
               ) : null,

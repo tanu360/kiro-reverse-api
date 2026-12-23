@@ -31,20 +31,13 @@ import { cn, keyByText } from "@/lib/utils";
 import type { SelfUpdate } from "./self-update";
 import { GITHUB_URL } from "./user-menu";
 
-/*
- * How a running proxy is updated. The Compose file builds from the clone, the image on ghcr.io is
- * rebuilt from main on every push (docker.yml), and a new version.json version on main publishes
- * release archives (release.yml, .github/scripts/build-release.sh): kiro-proxy-<platform>.tar.gz, .zip on Windows,
- * each holding one kiro-proxy-<platform> folder. /releases/latest/download/<file> follows the
- * newest release, so the command needs no version in it.
- */
+// Archive names and paths must match build-release.sh, release.yml and docker.yml.
 const COMPOSE_COMMAND = "git pull && docker compose up -d --build";
 const IMAGE_COMMAND = "docker pull ghcr.io/tanu360/kiro-reverse-api:latest";
 const RELEASE_DOWNLOAD = "https://github.com/tanu360/kiro-reverse-api/releases/latest/download";
 
 type UpdateMethod = "compose" | "image" | "binary";
 
-/** The platforms build-release.sh packages, by GOOS/GOARCH: the archive's platform part and the locale key of the name the steps show. */
 const RELEASE_TARGETS: Record<string, { name: string; label: string }> = {
   "linux/amd64": { name: "linux-x64", label: "shell.update.platformLinuxX64" },
   "linux/arm64": { name: "linux-arm64", label: "shell.update.platformLinuxArm64" },
@@ -55,32 +48,22 @@ const RELEASE_TARGETS: Record<string, { name: string; label: string }> = {
 };
 const FALLBACK_TARGET = "linux/amd64";
 
-/** "v2.1.0" and "2.1.0" both display as "2.1.0", the one format the shell shows. */
 export function stripV(version: string): string {
   return version.trim().replace(/^v/i, "");
 }
 
-/** A leading emoji (with its variation selector or ZWJ sequence), used as the line's marker. */
 const LEADING_EMOJI = /^(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)\s*/u;
-/** A markdown or typed bullet, dropped: the list draws its own marker. */
 const LEADING_BULLET = /^[-*•]\s+/;
-/** "New:", "Fixed:" and the like, set in medium weight. */
 const LEADING_TAG = /^((?:new|fixed|fix|changed|improved|removed|breaking|security)\s*:)\s*/i;
-/**
- * A plain lowercase first word ("the", "a", "self-heal"), capitalised once its "Fixed:" is gone.
- * A name such as max_tokens or deepseek-3.2 keeps its case.
- */
 const PLAIN_FIRST_WORD = /^\p{Ll}+(?:['’-]\p{Ll}+)*(?=[\s,.;:!?)]|$)/u;
 
 interface ChangelogLine {
-  /** The line's text, numbered when it repeats (keyByText). */
   key: string;
   marker: string | null;
   tag: string | null;
   text: string;
 }
 
-/** One list item per non-empty changelog line: its emoji marker, a "Fixed:" tag, the text. */
 export function parseChangelog(changelog: string): ChangelogLine[] {
   const lines = changelog
     .split(/\r?\n/)
@@ -99,16 +82,10 @@ export function parseChangelog(changelog: string): ChangelogLine[] {
   });
 }
 
-/** Capitalises a plain first word; names and code (max_tokens, deepseek-3.2, GET) stay as they are. */
 export function capitalizeFirst(text: string): string {
   return PLAIN_FIRST_WORD.test(text) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
-/**
- * The changelog as one plain list in its own order, without the "New:" or "Fixed:" tags (the
- * dialog does not sort changes into kinds); a tagged line starts with a capital once its tag is
- * gone.
- */
 export function plainChangelog(changelog: string | undefined): ChangelogLine[] {
   return parseChangelog(changelog ?? "").map((line) =>
     line.tag ? { ...line, tag: null, text: capitalizeFirst(line.text) } : line,
@@ -116,18 +93,13 @@ export function plainChangelog(changelog: string | undefined): ChangelogLine[] {
 }
 
 interface ReleaseArchive {
-  /** The archive's file name on the release. */
   file: string;
-  /** The one folder the archive holds (and the old install sits in). */
   folder: string;
   windows: boolean;
-  /** Locale key of the platform the archive is built for, shown as "macOS (Apple silicon)". */
   platformLabel: string;
-  /** False when the server did not say or no archive is built for it: then linux-x64. */
   known: boolean;
 }
 
-/** The release archive for the server's platform, or the linux-x64 one when there is none. */
 export function releaseArchive(server?: Pick<VersionResponse, "os" | "arch">): ReleaseArchive {
   const reported = `${server?.os ?? ""}/${server?.arch ?? ""}`;
   const known = Object.hasOwn(RELEASE_TARGETS, reported);
@@ -144,7 +116,6 @@ export function releaseArchive(server?: Pick<VersionResponse, "os" | "arch">): R
   };
 }
 
-/** Downloads the archive and unpacks it over the old folder: curl and tar, or PowerShell. */
 export function binaryCommand(archive: ReleaseArchive): string {
   const url = `${RELEASE_DOWNLOAD}/${archive.file}`;
   return archive.windows
@@ -152,12 +123,6 @@ export function binaryCommand(archive: ReleaseArchive): string {
     : `curl -fLO ${url} && tar -xzf ${archive.file}`;
 }
 
-/**
- * The method How to update recommends and opens on: Docker Compose in a container (the image
- * steps are one tap away), the binary outside one when a release archive is built for its
- * platform. None for a server that did not say (older than the runtime fields) or runs on a
- * platform with no archive (the updater's "platform" reason); How to update then opens on Compose.
- */
 export function preferredMethod(server?: VersionResponse): UpdateMethod | null {
   if (server?.docker) return "compose";
   return releaseArchive(server).known ? "binary" : null;
@@ -175,20 +140,15 @@ export function UpdateDialog({
   onOpenChange: (open: boolean) => void;
   current: string;
   latest: RemoteVersionJson | null;
-  /** GET /admin/api/version: the server's platform and whether it runs in a container. */
   server?: VersionResponse;
-  /** The download-and-restart flow, for a server that installs releases itself (self-update.tsx). */
   selfUpdate?: SelfUpdate;
 }): JSX.Element {
   const { t } = useT();
   const download = latest?.download ?? "";
-  // Only an https link from the remote file is followed; otherwise the repository.
+  // The URL comes from a remote file: follow only https.
   const projectUrl = download.startsWith("https://") ? download : GITHUB_URL;
   const next = latest?.version ? stripV(latest.version) : "";
   const changes = useMemo(() => plainChangelog(latest?.changelog), [latest?.changelog]);
-  // Phones: top-anchored, the dialog fills the 90dvh box whatever it shows. From sm up the body
-  // has one fixed height. Either way no method or download state changes the dialog's height:
-  // the body scrolls instead.
   const phone = useMediaQuery("max-sm");
 
   return (
@@ -211,15 +171,11 @@ export function UpdateDialog({
       panel={false}
       size="lg"
       title={
-        // The title, then a pill that reads the change: the running version, an arrow, the new
-        // one in purple. It wraps under the title when a translation is long.
         <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          {t("shell.update.title")}
-          {/* A space, so the heading's name reads "Version update 2.1.0 to 2.2.0". */}{" "}
+          {t("shell.update.title")}{" "}
           {current && next ? (
             <Badge>
-              {/* Each drawn piece is hidden on its own: aria-hidden on a display:contents
-                  wrapper does not hide its children from Chrome's accessible name. */}
+              {/* Chrome: aria-hidden on a display:contents wrapper does not hide its children. */}
               <span aria-hidden="true">{stripV(current)}</span>
               <HugeiconsIcon aria-hidden="true" data-badge-icon="line" icon={ArrowRight02Icon} />
               <span aria-hidden="true" className="font-semibold text-info-foreground">
@@ -244,27 +200,12 @@ export function UpdateDialog({
   );
 }
 
-/*
- * The body under the header: a hairline, then one scroll box of one fixed height from sm up
- * (544 px, room for the changes and the download without scrolling), so the dialog never grows
- * or shrinks with a method or the download's state; on phones it takes what the 90dvh dialog
- * leaves. On a screen too short for 544 px it shrinks (flex-initial) and scrolls, so the footer
- * stays on screen.
- */
 const BODY = "min-h-0 flex-1 border-border-subtle border-t sm:h-136 sm:flex-initial";
 
-/** How many changes the dialog lists, each at most two lines; the rest are on the release page. */
 const PREVIEW_LINES = 3;
 
-/** In a container only the Docker ways apply: the binary would be lost with the container. */
 const DOCKER_METHODS: readonly UpdateMethod[] = ["compose", "image"];
 
-/**
- * One simple page: a few of the release's changes with a link to all of them, then the update
- * itself. A server that installs releases itself gets the download and the restart, with the
- * steps by hand one link away; any other gets the steps: in a container only the Docker ways,
- * and for a binary that cannot write its own folder, a note that says so.
- */
 function UpdateBody({
   changes,
   latest,
@@ -273,9 +214,7 @@ function UpdateBody({
   selfUpdate,
 }: {
   changes: ChangelogLine[];
-  /** The new version, for the step that says what the sidebar shows after the update. */
   latest: string;
-  /** The release page on GitHub, where every change is listed. */
   releaseUrl: string;
   server?: VersionResponse;
   selfUpdate?: SelfUpdate;
@@ -306,7 +245,6 @@ function UpdateBody({
   );
 }
 
-/** The first few changes as they come, then a link to every change on the release page. */
 function ChangesPreview({
   changes,
   releaseUrl,
@@ -338,7 +276,6 @@ function ChangesPreview({
   );
 }
 
-/** Why a binary install updates by hand: its folder is read-only, or no archive fits it. */
 function UnsupportedNotice({ status }: { status?: UpdateStatus }): JSX.Element | null {
   const { t } = useT();
   if (status?.reason !== "not_writable" && status?.reason !== "platform") return null;
@@ -346,7 +283,6 @@ function UnsupportedNotice({ status }: { status?: UpdateStatus }): JSX.Element |
     <Alert role="note" variant="info">
       <HugeiconsIcon aria-hidden="true" icon={InformationCircleIcon} />
       <AlertDescription className="wrap-break-word">
-        {/* One paragraph, so the path runs inline: the description lays its children out as a column. */}
         <p>
           {status.reason === "not_writable" ? (
             <CodeText
@@ -362,11 +298,6 @@ function UnsupportedNotice({ status }: { status?: UpdateStatus }): JSX.Element |
   );
 }
 
-/**
- * The update on a server that installs releases itself: the release for this server's platform,
- * one button that downloads and checks it, its progress, then one button that restarts on it.
- * The steps by hand stay one link away.
- */
 function SelfUpdatePane({
   latest,
   server,
@@ -407,7 +338,6 @@ function SelfUpdatePane({
   );
 }
 
-/** The release to install, then what the update is doing and the one action that fits. */
 function SelfUpdateCard({
   latest,
   server,
@@ -490,8 +420,6 @@ function SelfUpdateCard({
             {t("shell.update.restarting")}
           </p>
           <p className="text-pretty text-muted-foreground text-sm leading-relaxed">
-            {/* updater.BeginRestart: the restart runs the release in place, which the status names
-                (as installed while a later download's failure shows, then as its version). */}
             {t("shell.update.restartingNote", {
               latest: update.status?.installed ?? update.status?.version ?? latest,
             })}
@@ -502,16 +430,12 @@ function SelfUpdateCard({
     case "error":
       body = (
         <div className="flex flex-col gap-3">
-          {/* One plain line: the reason (the card says it failed); the title only without one.
-              No alert role: the self-update reads the failure out once, wherever it shows. */}
           <Alert role="note" variant="error">
             <HugeiconsIcon aria-hidden="true" icon={AlertCircleIcon} />
             <AlertDescription className="wrap-break-word">
               {update.error ?? t("shell.update.failedTitle")}
             </AlertDescription>
           </Alert>
-          {/* A later download failed, but the release an earlier one put in place still runs on
-              a restart. */}
           {update.status?.installed ? (
             <Button className="w-full" onClick={update.restart}>
               <HugeiconsIcon aria-hidden="true" icon={ReloadIcon} />
@@ -557,19 +481,13 @@ function SelfUpdateCard({
   );
 }
 
-/**
- * A list, one change per line: the release's emoji as the marker (a dot when the line has none),
- * 14 px text with room between items, and a remaining tag such as "New:" in medium weight.
- */
 function ChangeList({
   lines,
   labelledBy,
   clamp = false,
 }: {
   lines: ChangelogLine[];
-  /** The heading the list sits under. */
   labelledBy?: string;
-  /** At most two lines a change (the dialog's short list; the release page has them whole). */
   clamp?: boolean;
 }): JSX.Element {
   return (
@@ -603,12 +521,6 @@ const UPDATE_METHODS = [
   { id: "binary", label: "shell.update.methodBinary", hint: null },
 ] as const satisfies readonly { id: UpdateMethod; label: string; hint: string | null }[];
 
-/**
- * The three ways to update as radio cards, opening on the one that fits this server
- * (preferredMethod, marked Recommended when one fits what the server said it runs on), then that
- * way's steps. The binary steps name the archive for the server's own platform, which may not be
- * the browser's; its card says which.
- */
 function HowToUpdate({
   latest,
   server,
@@ -618,11 +530,8 @@ function HowToUpdate({
 }: {
   latest: string;
   server?: VersionResponse;
-  /** The ways to offer; all three by default. */
   methods?: readonly UpdateMethod[];
-  /** A note over the cards (why this server does not update itself). */
   notice?: ReactNode;
-  /** After the steps (the link back to the automatic update). */
   footer?: ReactNode;
 }): JSX.Element {
   const { t } = useT();
@@ -728,14 +637,9 @@ function HowToUpdate({
 
 interface UpdateStep {
   key: string;
-  /** The step's sentence, and anything it needs (a command to copy). */
   body: ReactNode;
 }
 
-/**
- * Numbered steps, each a ring with its number joined to the next by a hairline (the add account
- * flow's steps), then the step's sentence and anything it needs.
- */
 function UpdateSteps({ steps }: { steps: UpdateStep[] }): JSX.Element {
   return (
     <ol className="flex flex-col">
@@ -764,7 +668,6 @@ function UpdateSteps({ steps }: { steps: UpdateStep[] }): JSX.Element {
   );
 }
 
-/** A step's sentence, then the command it names, as one highlighted line to copy. */
 function CommandStep({ text, command }: { text: ReactNode; command: string }): JSX.Element {
   const id = useId();
   return (

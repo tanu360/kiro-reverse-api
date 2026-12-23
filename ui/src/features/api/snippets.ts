@@ -1,37 +1,20 @@
-// Client setup snippets. They only ever name the KIRO_API_KEY env var: never a real key.
-// Checked against the current docs:
-// - Claude Code: ANTHROPIC_BASE_URL overrides the API endpoint; ANTHROPIC_AUTH_TOKEN is sent as
-//   "Authorization: Bearer <value>"; ANTHROPIC_MODEL is the main model, and
-//   ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL are what the opus, sonnet and haiku aliases (and
-//   the background tasks, on haiku) send (https://code.claude.com/docs/en/env-vars).
-// - Codex: [model_providers.<id>] with name, base_url, env_key and wire_api = "responses", picked
-//   by model_provider in ~/.codex/config.toml (https://developers.openai.com/codex/config-advanced).
-//   model_catalog_json is a path ("~" expands) to a model list in the /v1/codex/models format;
-//   Codex never fetches that list itself, and without it has no apply_patch tool.
-// - SDKs: the Anthropic clients take the bare origin (they add /v1/messages themselves); the
-//   OpenAI clients take the origin with /v1.
-
 import type { CodeLanguage } from "@/lib/highlight";
 
-// "auto" lets Kiro pick the model per task. Every account serves it, free tier included, and
-// /v1/models always lists it, so the snippets run as pasted whatever the accounts hold.
+// "auto" is served to every account, free tier included.
 export const SNIPPET_MODEL = "auto";
 export const SNIPPET_KEY_ENV = "KIRO_API_KEY";
 
-/** The APIs the request builder covers: Anthropic Messages, OpenAI Chat Completions and Responses. */
 export const SNIPPET_APIS = ["messages", "chat", "responses"] as const;
 export type SnippetApi = (typeof SNIPPET_APIS)[number];
 
 export const SNIPPET_LANGUAGES = ["curl", "python", "node", "go", "java", "php", "csharp"] as const;
 export type SnippetLanguage = (typeof SNIPPET_LANGUAGES)[number];
 
-/** The official SDK, or the language's plain HTTP client. */
 export type SnippetClient = "sdk" | "http";
 
 export interface RequestSnippetOptions {
   api: SnippetApi;
   language: SnippetLanguage;
-  /** Ignored for a language without an SDK snippet: those always use HTTP. */
   client: SnippetClient;
 }
 
@@ -42,10 +25,8 @@ export const SNIPPET_API_PATHS: Record<SnippetApi, string> = {
 };
 
 interface LanguageInfo {
-  /** The code block's title; curl has none (the caller shows "Shell"). */
   file?: string;
   highlight: CodeLanguage;
-  /** Whether the official Anthropic and OpenAI SDKs have a snippet in this language. */
   sdk: boolean;
 }
 
@@ -59,12 +40,10 @@ export const SNIPPET_LANGUAGE_INFO: Record<SnippetLanguage, LanguageInfo> = {
   csharp: { file: "Program.cs", highlight: "csharp", sdk: false },
 };
 
-/** Whose official SDK a snippet uses: Anthropic's for Messages, OpenAI's for the other two. */
 export function sdkProvider(api: SnippetApi): "Anthropic" | "OpenAI" {
   return api === "messages" ? "Anthropic" : "OpenAI";
 }
 
-/** Code lines, nested as the snippet builds them (a group() result, an optional block). */
 type Line = string | Line[];
 
 function lines(...parts: Line[]): string {
@@ -78,24 +57,17 @@ function lines(...parts: Line[]): string {
 }
 
 type Json = string | number | boolean | Json[] | { [key: string]: Json };
-type JsonObject = { [key: string]: Json };
+interface JsonObject {
+  [key: string]: Json;
+}
 
-/*
- * Snippets are written compact: a value goes on one line while that line stays within MAX_LINE
- * columns (about what the code block shows beside the Endpoints card), and only longer ones break
- * into one entry per line. The card stays close to the Endpoints card's height that way.
- */
 const MAX_LINE = 72;
 
-/** How one language writes a bracketed list of entries. */
 interface Brackets {
   open: string;
   close: string;
-  /** Inner indent of a broken list. */
   pad: string;
-  /** "{ a: 1 }" rather than "{a: 1}". */
   spaced: boolean;
-  /** A comma after the last entry of a broken list. */
   trailingComma: boolean;
 }
 
@@ -129,7 +101,6 @@ const PHP_ARRAY: Brackets = {
   trailingComma: true,
 };
 
-/** `head`, the bracketed entries and `tail`: on one line when it fits, else one entry per line. */
 function group(
   indent: string,
   head: string,
@@ -151,7 +122,6 @@ function group(
   ];
 }
 
-/** Literal syntaxes a request body is written in. */
 type Syntax = "json" | "python" | "js" | "php";
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
@@ -167,7 +137,6 @@ function fieldKey(key: string, syntax: Syntax): string {
   }
 }
 
-/** A value on one line, in the syntax's literal form. */
 function inline(value: Json, syntax: Syntax): string {
   if (Array.isArray(value)) return `[${value.map((item) => inline(item, syntax)).join(", ")}]`;
   if (typeof value === "object") {
@@ -181,12 +150,10 @@ function inline(value: Json, syntax: Syntax): string {
   return JSON.stringify(value);
 }
 
-/** An object's fields as entries for group(): `"key": value` in the syntax. */
 function fields(value: JsonObject, syntax: Syntax): string[] {
   return Object.entries(value).map(([key, item]) => fieldKey(key, syntax) + inline(item, syntax));
 }
 
-/** Python keyword arguments. */
 function kwargs(value: JsonObject): string[] {
   return Object.entries(value).map(([key, item]) => `${key}=${inline(item, "python")}`);
 }
@@ -204,7 +171,6 @@ function requestBody(api: SnippetApi, model: string): JsonObject {
   }
 }
 
-/** A request header; a `secret` one carries the key from the env var after `value` as a prefix. */
 interface Header {
   name: string;
   value: string;
@@ -222,7 +188,6 @@ function requestHeaders(api: SnippetApi): Header[] {
   return [...auth, { name: "content-type", value: "application/json" }];
 }
 
-/** A header value as an expression in the language, reading the key from the env var. */
 function headerValue(header: Header, language: "python" | "node" | "go" | "java"): string {
   if (!header.secret) return JSON.stringify(header.value);
   const env = SNIPPET_KEY_ENV;
@@ -248,7 +213,6 @@ interface Request {
 function curlSnippet({ url, headers, body }: Request): string {
   const header = ({ name, value, secret }: Header) =>
     `  -H "${name}: ${value}${secret ? `$${SNIPPET_KEY_ENV}` : ""}" \\`;
-  // The body's "{" stays on the -d line; a body too long for one line breaks below it.
   return lines(
     `curl "${url}" \\`,
     headers.map(header),
@@ -257,7 +221,6 @@ function curlSnippet({ url, headers, body }: Request): string {
 }
 
 function pythonHttpSnippet({ url, headers, body }: Request): string {
-  // requests sets content-type itself for json=.
   const headerEntries = headers
     .filter((header) => header.name !== "content-type")
     .map((header) => `"${header.name}": ${headerValue(header, "python")}`);
@@ -284,7 +247,6 @@ function nodeHttpSnippet({ url, headers, body }: Request): string {
     group("  ", "headers: ", headerEntries, JS_OBJECT, ","),
     group("  ", "body: JSON.stringify(", fields(body, "js"), JS_OBJECT, "),"),
     "});",
-    // text(), not json(): console.log would fold the nested reply into [Object].
     "console.log(await response.text());",
   );
 }
@@ -302,7 +264,6 @@ function goSnippet({ url, headers, body }: Request): string {
     "",
     "func main() {",
     `\turl := "${url}"`,
-    // The JSON sits in a raw string; a long one breaks with the code's tabs (JSON ignores them).
     group("\t", "body := `", fields(body, "json"), { ...JSON_OBJECT, pad: "\t" }, "`"),
     '\treq, _ := http.NewRequest("POST", url, strings.NewReader(body))',
     headers.map((header) => `\treq.Header.Set("${header.name}", ${headerValue(header, "go")})`),
@@ -350,14 +311,12 @@ function phpSnippet({ url, headers, body }: Request): string {
     group("    ", "CURLOPT_HTTPHEADER => ", headerEntries, PHP_ARRAY, ","),
     group("    ", "CURLOPT_POSTFIELDS => json_encode(", fields(body, "php"), PHP_ARRAY, "),"),
     "]);",
-    // Without CURLOPT_RETURNTRANSFER, curl_exec prints the response body itself.
     "curl_exec($ch);",
   );
 }
 
 function csharpSnippet({ url, headers, body }: Request): string {
   const headerLines = headers
-    // StringContent carries content-type.
     .filter((header) => header.name !== "content-type")
     .map((header) => {
       const value = !header.secret
@@ -375,7 +334,6 @@ function csharpSnippet({ url, headers, body }: Request): string {
     `var key = Environment.GetEnvironmentVariable("${SNIPPET_KEY_ENV}");`,
     "using var client = new HttpClient();",
     headerLines,
-    // A raw string on one line when it fits; a longer one needs its own lines.
     content.length <= MAX_LINE
       ? [content]
       : [
@@ -495,12 +453,10 @@ function nodeSdkSnippet(origin: string, api: SnippetApi, model: string): string 
   }
 }
 
-/** Whether the snippet for these options uses the SDK (only where the language has one). */
 export function usesSdk(options: Pick<RequestSnippetOptions, "client" | "language">): boolean {
   return options.client === "sdk" && SNIPPET_LANGUAGE_INFO[options.language].sdk;
 }
 
-/** A complete program (or curl command) that sends one request to the proxy at `origin`. */
 export function buildRequestSnippet(
   origin: string,
   options: RequestSnippetOptions,
@@ -535,13 +491,7 @@ export function buildRequestSnippet(
   }
 }
 
-/**
- * The models Claude Code is set to. Its own defaults (claude-*-5-5 in Claude Code 2.1) are not
- * served on free accounts, which answer them with a 404; these two are served on every account,
- * free tier included. They are environment variables, not a mapping rule on the server, so they
- * change only the client that copies them: a client that names its model keeps it, and Opus stays
- * Opus for every other client of an account that serves it.
- */
+// Claude Code's default models 404 on free accounts; these two are served on every account.
 const CLAUDE_CODE_MODELS = {
   main: "claude-sonnet-4.5",
   opus: "claude-sonnet-4.5",
@@ -549,14 +499,9 @@ const CLAUDE_CODE_MODELS = {
   haiku: "claude-haiku-4.5",
 } as const;
 
-/** Where the Codex setup saves the /v1/codex/models list ("~" expands in Codex's config). */
 export const CODEX_CATALOG_FILE = "~/.codex/kiro-models.json";
 
-/**
- * The Claude Code and Codex setups for a proxy reachable at `origin` (e.g. location.origin). A
- * given `model` (a key limited to models) is every Claude Code alias too: the key's other models
- * may not include CLAUDE_CODE_MODELS, and a model it may not call gets 403.
- */
+// A model-limited key gets 403 on other models, so `model` overrides every alias.
 export function buildToolSnippets(
   origin: string,
   model?: string,
@@ -575,7 +520,7 @@ export function buildToolSnippets(
       `export ANTHROPIC_DEFAULT_HAIKU_MODEL="${claudeModels.haiku}"`,
       "claude",
     ),
-    // -f: an error (a wrong key) writes no file; --create-dirs: a first Codex run has no ~/.codex.
+    // -f: a wrong key writes no file. --create-dirs: a first Codex run has no ~/.codex.
     codexModels: lines(
       `curl -fsS --create-dirs -o ${CODEX_CATALOG_FILE} \\`,
       `  -H "Authorization: Bearer $${env}" \\`,

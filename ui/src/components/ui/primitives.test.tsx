@@ -19,9 +19,6 @@ import { Sheet, SheetPopup, SheetTitle } from "./sheet";
 import { Switch } from "./switch";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./tabs";
 
-// jsdom has no layout, so touch targets and contrast are asserted through the classes that
-// produce them; the browser checks live in the QA report.
-
 describe("Tabs", () => {
   function renderTabs() {
     return renderWithProviders(
@@ -101,7 +98,6 @@ describe("Input", () => {
   });
 });
 
-/** A button that starts loading on its first click. */
 function SaveButton({ onSave }: { onSave: () => void }) {
   const [saving, setSaving] = useState(false);
   return (
@@ -128,7 +124,6 @@ describe("Button", () => {
     expect(button).toHaveAttribute("aria-busy", "true");
     expect(button).toHaveAttribute("aria-disabled", "true");
     expect(document.activeElement).toBe(button);
-    // The label stays beside the spinner.
     expect(button).toHaveTextContent("Save");
     await user.keyboard("{Enter}");
     expect(onSave).toHaveBeenCalledTimes(1);

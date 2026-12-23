@@ -158,7 +158,6 @@ describe("preferredMethod", () => {
   });
 });
 
-/** Makes `useMediaQuery("max-sm")` match, as on a phone, until the test ends. */
 function asPhone() {
   vi.spyOn(window, "matchMedia").mockImplementation(
     (query: string) =>
@@ -387,7 +386,6 @@ describe("UpdateDialog self-update", () => {
     expect(screen.getByText("Kiro Proxy 2.2.0")).toBeInTheDocument();
     expect(screen.getByText(/Linux \(x64\) · kiro-proxy-linux-x64\.tar\.gz/)).toBeInTheDocument();
     expect(screen.getByText(/downloads the Linux \(x64\) build/)).toBeInTheDocument();
-    // No steps by hand until asked for.
     expect(screen.queryByRole("radiogroup", { name: "Update method" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Download update" }));
@@ -434,8 +432,6 @@ describe("UpdateDialog self-update", () => {
     expect(screen.queryByRole("button", { name: "Update by hand instead" })).toBeNull();
   });
 
-  // updater.BeginRestart: after a later download failed, the restart runs the release still in
-  // place, and the status names it as its version (installed is gone).
   it("names the release it restarts into, not the newest", async () => {
     renderSelfUpdate(
       selfUpdate({
@@ -455,7 +451,6 @@ describe("UpdateDialog self-update", () => {
     });
     const { user } = renderSelfUpdate(update);
     const line = await screen.findByRole("note");
-    // One plain line: the reason only. Not an alert: the self-update reads it out once.
     expect(line).toHaveTextContent(/^The download does not match the release checksum\.$/);
     expect(screen.queryByRole("alert")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Try again" }));

@@ -12,12 +12,10 @@ import { resetUserPanelMock } from "./mocks";
 
 type StoredKey = (typeof mockDb.apiKeys)[number];
 
-/** Every /admin/api request the page sends: a key holder's page must send none. */
 let adminCalls: string[] = [];
 
 beforeEach(() => {
   resetUserPanelMock();
-  // Most tests read a server that checks keys everywhere; one turns it off for its notice.
   mockDb.settings.requireApiKey = true;
   adminCalls = [];
   mockServer.events.on("request:start", ({ request }) => {
@@ -31,7 +29,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Signs in to the mock with the small dataset's first key ("team-a"), changed by `patch`. */
 async function signIn(patch: Partial<StoredKey> = {}): Promise<StoredKey> {
   const stored = mockDb.apiKeys[0];
   Object.assign(stored, patch);
@@ -40,7 +37,6 @@ async function signIn(patch: Partial<StoredKey> = {}): Promise<StoredKey> {
 }
 
 async function renderPanel() {
-  // No admin session: the page must work on the key holder's token alone.
   const result = await renderApp("/user", { authed: false });
   await screen.findByRole("heading", { level: 1, name: "team-a" });
   return result;
@@ -61,7 +57,6 @@ function request(index: number): UserRequest {
     credits: failed ? 0 : 0.05,
     success: !failed,
     status: failed ? 429 : 200,
-    // 75 minutes on the newest row: "1h 15m".
     durationMs: index === 0 ? 4_500_000 : 2_000,
     errorType: failed ? "rate_limit" : "",
     requestId: `req_${index}`,
@@ -69,10 +64,6 @@ function request(index: number): UserRequest {
   };
 }
 
-/**
- * GET /user/api/requests over 23 requests (every fifth failed), sorted by time or model, with
- * the counts per status; records each query. `newest` changes the first row.
- */
 function serveRequests(newest: Partial<UserRequest> = {}): URLSearchParams[] {
   const seen: URLSearchParams[] = [];
   const all = Array.from({ length: 23 }, (_, index) => request(index));
@@ -121,7 +112,6 @@ function bodyRows(table: HTMLElement): HTMLElement[] {
   return within(table).getAllByRole("row").slice(1);
 }
 
-/** A key view with no limits, turned on and never expiring, changed by `patch`. */
 function userKey(patch: Partial<UserKey> = {}): UserKey {
   return {
     id: "key-1",
@@ -149,7 +139,6 @@ function userKey(patch: Partial<UserKey> = {}): UserKey {
 describe("userKeyStatus", () => {
   const now = 1_800_000_000;
   const status = (patch: Partial<UserKey>) => userKeyStatus(userKey(patch), now);
-  /** Off, as the proxy leaves a key that reached its token or credit limit. */
   const tokensOut = { enabled: false, tokenLimit: 100, tokensUsed: 100 };
   const creditsOut = { enabled: false, creditLimit: 5, creditsUsed: 5.2 };
   const callsOut = { callLimit: 10, successfulCalls: 10 };
@@ -167,16 +156,11 @@ describe("userKeyStatus", () => {
     expect(status(callsOut)).toBe("callLimit");
     expect(status({ ...tokensOut, ...creditsOut, ...callsOut })).toBe("tokenLimit");
     expect(status({ ...creditsOut, ...callsOut })).toBe("creditLimit");
-    // A call limit leaves the key on: off is the admin's doing.
     expect(status({ ...callsOut, enabled: false })).toBe("off");
-    // Turned off by its limit and expired too: the proxy refuses it as disabled first, and the
-    // admin's table shows Limit reached.
     expect(status({ ...tokensOut, expired: true, expiresAt: now - 1 })).toBe("tokenLimit");
     expect(status({ ...creditsOut, expiresAt: now - 1 })).toBe("creditLimit");
-    // On again past its limit: the proxy checks the expiry before the limit.
     expect(status({ ...tokensOut, enabled: true, expiresAt: now - 1 })).toBe("expired");
     expect(status({ ...callsOut, expiresAt: now - 1 })).toBe("expired");
-    // Short of a limit, or no limit at all.
     expect(status({ tokenLimit: 100, tokensUsed: 99, callLimit: 10, successfulCalls: 9 })).toBe(
       "active",
     );
@@ -200,7 +184,6 @@ describe("/user", () => {
     expect(screen.getByText(stored.keyMasked)).toBeInTheDocument();
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.queryByText(/The proxy refuses its requests/)).not.toBeInTheDocument();
-    // Every card has loaded before the check, so a late admin call would show.
     await requestsTable();
     await screen.findByRole("list", { name: "Models" });
     expect(adminCalls).toEqual([]);
@@ -242,14 +225,12 @@ describe("/user", () => {
     await signIn({ rpmLimit: 60, allowedModels: ["claude-sonnet-4.5", "claude-opus-4.8"] });
     await renderPanel();
     const usage = screen.getByRole("region", { name: "Usage" });
-    // Each limit sits under the card of its measure, amber past 75%.
     expect(
       within(usage).getByRole("meter", { name: "Tokens used: 1,874,210 of 2,000,000" }),
     ).toBeInTheDocument();
     expect(within(usage).getByText("1.9M of 2M")).toBeInTheDocument();
     expect(within(usage).getByText("94% of key limit")).toHaveClass("text-warning-foreground");
     expect(within(usage).getByText("46.20 of 50.00")).toBeInTheDocument();
-    // The range's figures load with their comparison to the 24 hours before.
     await waitFor(() =>
       expect(usage.querySelector('[data-slot="usage-kpis"]')).not.toHaveAttribute("aria-busy"),
     );
@@ -264,7 +245,6 @@ describe("/user", () => {
         .map((item) => item.textContent),
     ).toEqual(["claude-sonnet-4.5", "claude-opus-4.8"]);
     expect(within(details).getByText("Never")).toBeInTheDocument();
-    // A key limited to models asks for the first of them in the client setup request.
     const setup = screen.getByRole("region", { name: "Client setup" });
     const code = setup.querySelector("pre")?.textContent ?? "";
     expect(code).toContain('"model": "claude-sonnet-4.5"');
@@ -290,7 +270,6 @@ describe("/user", () => {
       `${origin}/v1/stats`,
       `${origin}/v1/requests/{id}`,
     ]);
-    // The hint speaks to the key holder: no "this page" keys, no admin password.
     expect(screen.getByTestId("endpoints-auth-hint")).toHaveTextContent(
       /^Send your API key as Authorization: Bearer <key> or X-Api-Key: <key>\.$/,
     );
@@ -308,8 +287,6 @@ describe("/user", () => {
     mockDb.settings.requireApiKey = false;
     await signIn();
     await renderPanel();
-    // The panel's own alert says keys are not required; the cards only say how to use the key,
-    // with none of the admin's "any value works" or "one of your API keys".
     expect(screen.getByTestId("endpoints-auth-hint")).toHaveTextContent(/^Send your API key as /);
     const setup = screen.getByRole("region", { name: "Client setup" });
     expect(within(setup).queryByRole("note")).not.toBeInTheDocument();
@@ -333,8 +310,6 @@ describe("/user", () => {
     const headers = within(table)
       .getAllByRole("columnheader")
       .map((header) => header.textContent);
-    // The status rides on the time rail and the caller under the model, as on Requests; the
-    // detail columns are the key holder's own.
     expect(headers).toEqual([
       "Time",
       "Model",
@@ -349,7 +324,6 @@ describe("/user", () => {
     const rows = bodyRows(table);
     expect(within(rows[0]).getByText("Claude Code")).toBeInTheDocument();
     expect(within(rows[1]).getByText("Anthropic API")).toBeInTheDocument();
-    // 300 output tokens in 2 s; no cache read of the 1,200 input; the ID to quote; no HTTP status.
     expect(rows[1].querySelector("[data-slot=output-speed]")).toHaveTextContent(/^150 tok\/s$/);
     expect(rows[1].querySelector("[data-slot=cache-hit]")).toHaveTextContent("0%");
     expect(rows[1].querySelector("[data-slot=request-id]")).toHaveTextContent("req_1");
@@ -360,7 +334,6 @@ describe("/user", () => {
     expect(tabs.getByRole("tab", { name: /^Succeeded/ })).toHaveTextContent("Succeeded19");
     expect(tabs.getByRole("tab", { name: /^Failed/ })).toHaveTextContent("Failed4");
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
-    // Rows open the detail sheet, by click or key, as on Requests.
     for (const row of bodyRows(table)) expect(row).toHaveAttribute("tabindex", "0");
   });
 
@@ -378,12 +351,10 @@ describe("/user", () => {
     await signIn();
     const { user } = await renderPanel();
     const table = await requestsTable();
-    /** The value under a label in the sheet's fact grids. */
     const fact = (dialog: HTMLElement, label: string) =>
       [...dialog.querySelectorAll("dt")].find((term) => term.textContent === label)
         ?.nextElementSibling;
 
-    // The fifth request failed: refused 429 after three tries, with 1,200 input tokens.
     await user.click(within(bodyRows(table)[4]).getByText("claude-failing"));
     let dialog = await screen.findByRole("dialog");
     expect(
@@ -398,7 +369,6 @@ describe("/user", () => {
     expect(fact(dialog, "Request ID")).toHaveTextContent(/^req_4/);
     expect(within(dialog).getByRole("button", { name: "Copy Request ID" })).toBeInTheDocument();
     expect(fact(dialog, "Duration")).toHaveTextContent("2.00s2,000 ms");
-    // None of the admin's: no account, key, message, attempts chain, conversation or replay.
     for (const name of ["Open account", "Conversation", "Replay", "Copy as JSON"]) {
       expect(within(dialog).queryByRole("button", { name })).not.toBeInTheDocument();
     }
@@ -408,7 +378,6 @@ describe("/user", () => {
     expect(within(dialog).queryByRole("region", { name: "Attempts" })).not.toBeInTheDocument();
     expect(within(dialog).queryByTestId("request-message")).not.toBeInTheDocument();
 
-    // Previous steps through the page's rows: the fourth succeeded through the Anthropic API.
     await user.click(within(dialog).getByRole("button", { name: "Previous request" }));
     expect(
       await within(dialog).findByRole("heading", { level: 2, name: "claude-model-3" }),
@@ -421,7 +390,6 @@ describe("/user", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-    // Enter on a focused row, as on Requests.
     bodyRows(table)[0].focus();
     await user.keyboard("{Enter}");
     dialog = await screen.findByRole("dialog");
@@ -432,7 +400,6 @@ describe("/user", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-    // A narrow row opens it too.
     const open = screen.getAllByRole("button", { name: /^Request details, / });
     expect(open).toHaveLength(10);
     await user.click(open[1]);
@@ -449,7 +416,6 @@ describe("/user", () => {
     const { user } = await renderPanel();
     const table = await requestsTable();
     expect(bodyRows(table)).toHaveLength(10);
-    // In the Duration column, and under the credits below a 64rem card.
     expect(within(table).getAllByText("1h 15m")).toHaveLength(2);
     expect(screen.getByText("1–10 of 23")).toBeInTheDocument();
     expect(seen.at(-1)?.get("status")).toBe("all");
@@ -458,21 +424,17 @@ describe("/user", () => {
     await waitFor(() => expect(screen.getByText("11–20 of 23")).toBeInTheDocument());
     expect(seen.at(-1)?.get("page")).toBe("2");
 
-    // A new filter starts on page 1.
     await user.click(screen.getByRole("tab", { name: /^Failed/ }));
     await waitFor(() => expect(bodyRows(table)).toHaveLength(4));
     expect(seen.at(-1)?.get("status")).toBe("error");
     expect(seen.at(-1)?.get("page")).toBe("1");
     for (const row of bodyRows(table)) {
       expect(within(row).getByText("Failed 429")).toHaveClass("sr-only");
-      // Under the time below a 72rem card, and in the Error column's pill above it with the
-      // status (there is no HTTP column); never a message.
       expect(within(row).getByText("Rate limited")).toBeInTheDocument();
       expect(within(row).getByText("Rate limited · 429")).toBeInTheDocument();
       expect(row.querySelector("[data-slot=http-status]")).toBeNull();
       expect(row.querySelector("[data-slot=error-message]")).toBeNull();
     }
-    // Four requests fit one page: no pager.
     expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /^Succeeded/ }));
@@ -488,7 +450,6 @@ describe("/user", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => expect(seen.at(-1)?.get("page")).toBe("2"));
 
-    // A new sort starts on page 1, ascending except by time.
     await user.click(within(table).getByRole("button", { name: "Model" }));
     await waitFor(() => expect(seen.at(-1)?.get("sort")).toBe("model"));
     expect(seen.at(-1)?.get("order")).toBe("asc");
@@ -553,7 +514,6 @@ describe("/user", () => {
     const navigate = vi.spyOn(router, "navigate");
     await user.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/user/login"));
-    // One navigation, replacing /user: Back must not return to the signed-out panel.
     const toLogin = navigate.mock.calls.filter(([options]) => options?.to === "/user/login");
     expect(toLogin).toHaveLength(1);
     expect(toLogin[0]?.[0]).toMatchObject({ replace: true });
@@ -565,7 +525,6 @@ describe("/user", () => {
   it("goes to the key sign-in page, which says the session expired, when it expires", async () => {
     await signIn();
     const { router, queryClient } = await renderPanel();
-    // The token stops working: every panel request now gets the 401.
     mockServer.use(
       http.get(`${USER_API_BASE}/*`, () =>
         jsonError(401, "Unauthorized", { code: "user_session_expired" }),

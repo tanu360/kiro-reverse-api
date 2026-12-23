@@ -26,21 +26,15 @@ import { type TFunction, useT } from "@/lib/i18n";
 import { modelOrigin } from "@/lib/model-maker";
 import { cn } from "@/lib/utils";
 
-/** What the picker shows of a model's latest run (the dialog's own run type fits it). */
 type PickerRun =
   | { kind: "queued" }
   | { kind: "running" }
   | { kind: "ok"; seconds: number }
   | { kind: "err" };
 
-/** The key the search row shows; a key name, the same in every language. */
 const ESCAPE_KEY = "Esc";
 
-/*
- * Clicks inside the picker never take the focus from the search field: the field holds the
- * keyboard (↑ ↓ Home End Enter), so after a click on an option, a chip or Clear the arrows still
- * move the highlight. The click itself still goes through.
- */
+// preventDefault keeps focus in the search field, which drives the arrow keys.
 function keepSearchFocus(event: MouseEvent): void {
   event.preventDefault();
 }
@@ -51,7 +45,6 @@ interface Family {
   models: string[];
 }
 
-/** The models by their maker, in the order the makers first appear; unknown names go last. */
 function familiesOf(models: readonly string[], t: TFunction): Family[] {
   const byKey = new Map<string, Family>();
   for (const model of models) {
@@ -76,7 +69,6 @@ function familiesOf(models: readonly string[], t: TFunction): Family[] {
   return families;
 }
 
-/** A model's latest run at the end of its option: the time, Failed, Running or Queued. */
 function RunHint({ run }: { run: PickerRun | undefined }): JSX.Element | null {
   const { t, lang } = useT("accounts");
   if (!run) return null;
@@ -107,15 +99,6 @@ function RunHint({ run }: { run: PickerRun | undefined }): JSX.Element | null {
   return <span className="text-muted-foreground">{t("test.status.queued")}</span>;
 }
 
-/**
- * The tester's model picker, a palette hung under the request bar: a search row that also takes
- * a model name that is not cached, chips that narrow the list to one maker, the models grouped by
- * maker (each with its mark, its latest result and a check when picked), and a foot with the pick
- * count, Select all (the models in view), Clear and the run button. Only the list scrolls, with no
- * scrollbar, so the search row and the foot stay in sight. The search field drives the list from
- * the keyboard (↑ ↓ move, Enter picks), as a combobox over a multi-select listbox; clicks keep the
- * focus in it.
- */
 export function TestModelPicker({
   models,
   picked,
@@ -132,11 +115,9 @@ export function TestModelPicker({
   picked: ReadonlySet<string>;
   runs: Readonly<Record<string, PickerRun>>;
   onToggle: (model: string, checked: boolean) => void;
-  /** Picks (or drops) several models at once: the models in view, or all of them. */
   onSet: (models: readonly string[], checked: boolean) => void;
   onAdd: (model: string) => void;
   onRun: () => void;
-  /** How many picked models a run tests (the Test button's number). */
   count: number;
   canRun: boolean;
   searchRef: RefObject<HTMLInputElement | null>;
@@ -164,12 +145,10 @@ export function TestModelPicker({
   const canAdd = typed !== "" && !models.includes(typed);
   const inView = shown.flatMap((group) => group.models);
   const allInViewPicked = inView.every((model) => picked.has(model));
-  // Every option in order, for the arrow keys: the shown models, then "Add" for a typed name.
   const options = [...inView, ...(canAdd ? [null] : [])];
   const activeIndex = Math.min(active, options.length - 1);
   const domId = (index: number) => `${optionId}-${index}`;
 
-  // A new search or maker starts the highlight at the top again.
   const search = (value: string) => {
     setQuery(value);
     setActive(0);
@@ -178,7 +157,6 @@ export function TestModelPicker({
     setFamily(key);
     setActive(0);
   };
-  /** Highlights an option from the keyboard and scrolls it into view (the pointer never scrolls). */
   const highlight = (next: number) => {
     setActive(next);
     document.getElementById(domId(next))?.scrollIntoView?.({ block: "nearest" });
@@ -205,7 +183,6 @@ export function TestModelPicker({
       const step = event.key === "ArrowDown" ? 1 : -1;
       highlight((activeIndex + step + options.length) % options.length);
     } else if ((event.key === "Home" || event.key === "End") && !query) {
-      // With text in the field, Home and End move the caret instead.
       event.preventDefault();
       if (last >= 0) highlight(event.key === "Home" ? 0 : last);
     } else if (event.key === "Enter") {
@@ -255,7 +232,6 @@ export function TestModelPicker({
   };
 
   return (
-    // As tall as the room under the bar allows: the list gives way, the rows around it never do.
     <div className="flex max-h-[min(var(--available-height),30rem)] w-full flex-col">
       <div className="flex h-12 shrink-0 items-center gap-2.5 border-border-subtle border-b ps-3.5 pe-3 text-muted-foreground">
         <HugeiconsIcon aria-hidden="true" className="size-4 shrink-0" icon={Search01Icon} />
@@ -280,7 +256,6 @@ export function TestModelPicker({
         </Kbd>
       </div>
 
-      {/* One maker at a time, once the list holds more than one. */}
       {families.length > 1 ? (
         <fieldset
           aria-label={t("test.familyFilter")}
@@ -326,7 +301,6 @@ export function TestModelPicker({
         role="listbox"
       >
         {shown.map((group) => (
-          // A fieldset is the group role: the one child, besides options, a listbox may own.
           <fieldset aria-label={group.name} className="m-0 min-w-0 border-0 p-0" key={group.key}>
             <div className="px-2 pt-2.5 pb-1 text-meta text-muted-foreground">
               <span className="font-medium text-foreground">{group.name}</span>
@@ -372,11 +346,9 @@ export function TestModelPicker({
       </div>
 
       <div className="flex h-12 shrink-0 items-center gap-3 border-border-subtle border-t ps-3.5 pe-2 text-meta text-muted-foreground max-sm:ps-2">
-        {/* Phones skip the count, which the Test button repeats, so the row fits in every language. */}
         <span className="shrink-0 tabular-nums max-sm:hidden">
           {t("test.pickedCount", { count })}
         </span>
-        {/* The models in view: all of them, or one maker's, or what the search matched. */}
         <Button
           disabled={allInViewPicked}
           onClick={() => onSet(inView, true)}
@@ -395,10 +367,6 @@ export function TestModelPicker({
         >
           {t("test.clearSelection")}
         </Button>
-        {/*
-          The key hints only while they fit (Portuguese and Vietnamese labels run long): after an
-          empty first item they wrap, as one, onto a second line the row's height hides.
-        */}
         <span className="flex h-5 min-w-0 flex-1 flex-wrap items-center justify-end overflow-hidden max-sm:hidden">
           <span aria-hidden="true" className="h-full" />
           <span className="flex shrink-0 items-center gap-3">

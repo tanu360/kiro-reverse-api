@@ -29,8 +29,7 @@ interface MethodMeta {
   Logo?: typeof AwsLogo;
 }
 
-/** Every method, in rail order: the browser sign-ins, then the imports. */
-const METHODS: ReadonlyArray<MethodMeta> = [
+const METHODS: readonly MethodMeta[] = [
   { id: "builderid", group: "signIn", Logo: AwsLogo },
   { id: "iam", group: "signIn", Logo: AwsLogo },
   { id: "microsoft", group: "signIn", Logo: MicrosoftLogo },
@@ -47,24 +46,17 @@ function meta(method: AddAccountMethod): MethodMeta {
   return METHODS.find((item) => item.id === method) ?? METHODS[0];
 }
 
-/** A method's mark: its brand logo, or its icon. */
 function Mark({ method, className }: { method: AddAccountMethod; className?: string }): ReactNode {
   const { Logo, icon } = meta(method);
   if (Logo) return <Logo className={className} />;
   return icon ? <HugeiconsIcon aria-hidden="true" className={className} icon={icon} /> : null;
 }
 
-/** The method's name in the rail and the select: IAM Identity Center without its long suffix. */
 function useMethodLabel(): (method: AddAccountMethod) => string {
   const { t } = useT("add-account");
   return (method) => (method === "iam" ? t("methods.iam.short") : t(`methods.${method}.title`));
 }
 
-/**
- * The methods as a side rail from sm up, grouped under Sign in and Import: each a row with its
- * mark and name, the open one filled. While a request runs only the open one stays enabled, like
- * the disabled close X.
- */
 export function MethodRail({
   method,
   busy,
@@ -128,7 +120,6 @@ export function MethodRail({
   );
 }
 
-/** The method picker on phones, where there is no room for the rail: a select over the pane. */
 export function MethodSelect({
   method,
   busy,
@@ -148,7 +139,7 @@ export function MethodSelect({
         disabled={busy}
         items={items}
         onValueChange={(value) => {
-          if (value && value !== method) onSelect(value as AddAccountMethod);
+          if (value && value !== method) onSelect(value);
         }}
         value={method}
       >
@@ -175,11 +166,6 @@ export function MethodSelect({
   );
 }
 
-/**
- * The open method's heading at the top of the pane: its mark in a chip, its name (Builder ID
- * with the Recommended badge) and what it adds (or, in re-login mode, that it signs the account
- * in again), over a hairline.
- */
 export function MethodHead({
   method,
   relogin = false,

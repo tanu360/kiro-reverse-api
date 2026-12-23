@@ -11,12 +11,7 @@ function selectViaLink(status: TunnelStatus): boolean {
   return status.viaLink;
 }
 
-/**
- * Whether a client calling this page's origin must send a key (proxy/auth.go authenticate):
- * Require an API key is on, or this page came through the public link, where every call needs
- * one. Undefined until both answers are in (a failed link status counts as not through it), and
- * while `enabled` is false: a key holder's page, which may not call /admin/api.
- */
+// Mirrors proxy/auth.go: a request through the public link always needs a key.
 export function useKeyRequiredHere(enabled: boolean): boolean | undefined {
   const required = useQuery({ ...settingsQuery(), enabled, select: selectRequireApiKey });
   const viaLink = useQuery({ ...tunnelQuery(), enabled, select: selectViaLink });

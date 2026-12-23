@@ -66,7 +66,6 @@ describe("validateAccountsSearch", () => {
 
   it("keeps a tag as text and drops an empty or non-text one", () => {
     expect(validateAccountsSearch({ tag: "Team-A" })).toEqual({ tag: "Team-A" });
-    // The default search parser JSON-decodes a numeric tag.
     expect(validateAccountsSearch({ tag: 2024 })).toEqual({ tag: "2024" });
     expect(validateAccountsSearch({ tag: "" })).toEqual({});
     expect(validateAccountsSearch({ tag: ["a"] })).toEqual({});
@@ -130,7 +129,6 @@ describe("redirectTarget", () => {
   });
 
   it("reads the router's own query back, quotes and all", () => {
-    // The Requests search "500": the router writes a text that reads as a number in quotes.
     const redirect = `/requests${defaultStringifySearch({ search: "500", page: 2 })}`;
     expect(redirect).toBe("/requests?search=%22500%22&page=2");
     expect(redirectTarget(redirect)).toEqual({

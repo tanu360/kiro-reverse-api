@@ -1,19 +1,8 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef } from "react";
 
-/*
- * Single-key shortcuts (J, K, an arrow, "/"), the kind a list or a detail sheet answers to.
- * A shortcut never fires while the reader types or works a control that owns those keys:
- *   - with Ctrl, Meta or Alt held (Shift is part of the key: "?" or "/"),
- *   - in a text field, a select or contenteditable text,
- *   - inside a widget that moves with arrows or letters (tabs, a radio group, a menu, a listbox,
- *     a slider, a grid, a combobox), so its own arrow keys keep working,
- *   - on a key already handled (defaultPrevented), or held down (repeat) for a page shortcut.
- */
-
 const TYPING_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 const KEY_WIDGETS =
   '[role="tablist"], [role="radiogroup"], [role="toolbar"], [role="slider"], [role="menu"], [role="menubar"], [role="listbox"], [role="grid"], [role="tree"], [role="combobox"], [role="spinbutton"]';
-/** Overlays that take the keyboard while open. */
 const OPEN_OVERLAY = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
 
 function ownsKeys(target: EventTarget | null): boolean {
@@ -40,11 +29,6 @@ function plain(event: {
   return !(event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented);
 }
 
-/**
- * A shortcut for a whole page ("/" to the search): a document listener that stays quiet while a
- * dialog, sheet, menu or list is open over the page, as well as in the cases above. `keys` are
- * KeyboardEvent.key values, letters in lower case.
- */
 export function useKeyShortcut(
   keys: readonly string[],
   handler: (event: KeyboardEvent) => void,
@@ -65,13 +49,9 @@ export function useKeyShortcut(
   }, [enabled]);
 }
 
-/**
- * Shortcuts scoped to one element, such as a sheet's popup: an onKeyDown for it that maps keys to
- * actions. Keys from a layer opened from inside it (a nested sheet or a menu, rendered in a
- * portal elsewhere in the page but still a React child) are not its own and pass through.
- */
+// React bubbles keys from portalled child layers here, so they must be ignored.
 export function scopedShortcuts(
-  bindings: ReadonlyArray<{ keys: readonly string[]; run: (() => void) | undefined }>,
+  bindings: readonly { keys: readonly string[]; run: (() => void) | undefined }[],
 ): (event: ReactKeyboardEvent<HTMLElement>) => void {
   return (event) => {
     if (!plain(event) || !(event.target instanceof Node)) return;

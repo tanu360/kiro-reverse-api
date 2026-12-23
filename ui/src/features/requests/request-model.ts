@@ -1,4 +1,3 @@
-// Pure helpers for the Requests page: URL state to API params, row keys, masking, badge tones.
 import {
   REQUEST_ENDPOINTS,
   REQUEST_ERROR_TYPES,
@@ -38,26 +37,16 @@ const WARNING_TYPES: ReadonlySet<string> = new Set([
   "unknown",
 ]);
 
-/** Three tiers, as in the old UI: anything not muted or warning (unmapped too) is destructive. */
 export function errorTypeTone(type: string | undefined): ErrorTone {
   if (type && MUTED_TYPES.has(type)) return "muted";
   if (type && WARNING_TYPES.has(type)) return "warning";
   return "destructive";
 }
 
-/**
- * A call the model refused: the account answered (HTTP 200, a success), but the client got a
- * refusal in place of an answer, so the log names it like a failure.
- */
 export function isRefused(record: RequestRecord): boolean {
   return record.success && record.errorType === "refusal";
 }
 
-/**
- * How many upstream attempts a request took: the count a key holder's row carries, else the
- * admin row's chain plus the attempts the 10-attempt cap dropped (`skipped`, on the last one).
- * 0 when nothing was tried (refused before routing) or the row predates the chain.
- */
 export function requestTries(record: RequestRecord): number {
   if (record.tries !== undefined) return record.tries;
   const attempts = record.attempts ?? [];
@@ -72,34 +61,27 @@ export function isKnownEndpoint(endpoint: string | undefined): endpoint is Reque
   return endpoint !== undefined && (ENDPOINTS as readonly string[]).includes(endpoint);
 }
 
-/** The path each client API is served on (the Endpoints card lists the same). */
 const ENDPOINT_PATHS: Record<RequestEndpoint, string> = {
   claude: "/v1/messages",
   openai: "/v1/chat/completions",
   responses: "/v1/responses",
 };
 
-/** A request's API as its path ("/v1/messages"), or the empty dash for an unknown one. */
 export function endpointPath(endpoint: string | undefined): string {
   return isKnownEndpoint(endpoint) ? ENDPOINT_PATHS[endpoint] : EMPTY;
 }
 
-/**
- * The server sends `first6****last4`; a value without `****` that is longer than 10 characters
- * is masked the same way here, so a raw key never shows. Shorter keys stay in full (server rule).
- */
+// Server rule: mask like first6****last4 above 10 chars so a raw key never shows.
 export function normalizeApiKeyMask(value: string | undefined): string {
   if (!value) return "";
   if (value.includes("****") || value.length <= 10) return value;
   return `${value.slice(0, 6)}****${value.slice(-4)}`;
 }
 
-/** In-memory rows (persistent: false) have no id, so they fall back to ts plus position. */
 export function rowKey(record: RequestRecord, index: number): string {
   return record.id === undefined ? `${record.ts}-${index}` : String(record.id);
 }
 
-/** URL search to API params: defaults applied, empty search and status left out. */
 export function toQueryParams(search: RequestsSearch, lang?: Lang): RecentRequestsParams {
   const params: RecentRequestsParams = {
     page: search.page ?? DEFAULT_PAGE,
@@ -116,11 +98,6 @@ export function toQueryParams(search: RequestsSearch, lang?: Lang): RecentReques
   return params;
 }
 
-/**
- * The error type a search names by the label the table shows ("Proxy error"), in the page's
- * language or in English. The server matches that type exactly; the raw name ("proxy") stays a
- * plain search, which also finds it in messages.
- */
 export function errorTypeForSearch(text: string, lang: Lang): RequestErrorType | undefined {
   const value = text.trim().toLocaleLowerCase();
   if (!value) return undefined;
@@ -133,7 +110,6 @@ export function errorTypeForSearch(text: string, lang: Lang): RequestErrorType |
   return undefined;
 }
 
-/** Drops default values so the URL only carries what the viewer changed. */
 export function cleanSearch(search: RequestsSearch): RequestsSearch {
   const out: RequestsSearch = {};
   if (search.page !== undefined && search.page !== DEFAULT_PAGE) out.page = search.page;
@@ -153,7 +129,6 @@ export function cleanSearch(search: RequestsSearch): RequestsSearch {
   return out;
 }
 
-/** A newly sorted column starts descending for time and ascending for everything else. */
 export function defaultSortDesc(columnId: string): boolean {
   return columnId === "time";
 }
@@ -169,16 +144,11 @@ function dateFormat(lang: Lang, withYear: boolean): Intl.DateTimeFormat {
   );
 }
 
-/** Date line of the Time column: "Nov 3" this year, "Nov 3, 2025" for older rows. */
 export function formatRowDate(unixSec: number, lang: Lang, now: Date = new Date()): string {
   const date = unixToDate(unixSec);
   return dateFormat(lang, date.getFullYear() !== now.getFullYear()).format(date);
 }
 
-/**
- * When a conversation ran: "From Nov 15, 2026, 1:05 PM to 1:40 PM". The end shows its date too
- * when it falls on another day, and a conversation within one minute is just its date and time.
- */
 export function conversationSpan(
   firstTs: number,
   lastTs: number,

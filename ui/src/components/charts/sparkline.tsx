@@ -45,17 +45,12 @@ import {
 } from "./sparkline-geometry";
 
 const DEFAULT_SPARKLINE_ANIMATION_DURATION_MS = 900;
-/** Matches the main charts' data-change tween (`DEFAULT_Y_DOMAIN_TWEEN_MS`). */
 const DEFAULT_SPARKLINE_DATA_TRANSITION_MS = 500;
 const DATA_TRANSITION_EASE = [0.85, 0, 0.15, 1] as const;
-/**
- * Same as the main charts' `SeriesHoverDim` / `HighlightSegment`. A class, not an inline
- * transition, so the global reduced-motion and theme-swap overrides win over it.
- */
+// Class, not inline transition, so reduced-motion and theme-swap CSS overrides win.
 const HOVER_FADE_CLASS = "[transition:opacity_400ms_ease-in-out]";
 const HIGHLIGHT_SPRING: SparklineSpringConfig = { stiffness: 180, damping: 28 };
 const DEFAULT_SPARKLINE_HEIGHT = 32;
-/** Inner padding when `padding` is omitted, so strokes and the hover dot are not clipped. */
 const DEFAULT_SPARKLINE_PADDING = 4;
 const REDUCED_MOTION_FADE_MS = 200;
 
@@ -66,10 +61,6 @@ interface SparklineSpringConfig {
   damping: number;
 }
 
-/**
- * Same feel as the main charts' tooltip crosshair (`tooltipSpring`). Inlined
- * so the sparkline install doesn't pull in the tooltip.
- */
 const DEFAULT_SPARKLINE_HOVER_SPRING: SparklineSpringConfig = {
   stiffness: 300,
   damping: 30,
@@ -77,49 +68,23 @@ const DEFAULT_SPARKLINE_HOVER_SPRING: SparklineSpringConfig = {
 
 interface SparklineBaseProps<T> {
   data: readonly T[];
-  /** Field (or accessor) holding the numeric value. */
   dataKey: SparklineDataKey<T>;
-  /** Fixed width in px. Omit to fill the parent width. */
   width?: number;
-  /** Height in px. Defaults to 32. */
   height?: number;
-  /** Series colour. Defaults to `var(--chart-line-primary)`. */
   color?: string;
-  /** Inner padding so strokes and the hover dot are not clipped. */
   padding?: number | Partial<SparklinePadding>;
-  /** Override the value domain; `undefined` entries fall back to the data. */
   yDomain?: [number?, number?];
-  /** Play the enter animation on mount. Respects `prefers-reduced-motion`. */
   animate?: boolean;
   animationDuration?: number;
-  /** Any CSS easing string. */
   animationEasing?: string;
-  /**
-   * Morph to new data instead of snapping, in ms. `0` snaps. Requires
-   * `animate`; snaps under `prefers-reduced-motion`.
-   */
   dataTransitionDuration?: number;
-  /** Hover guide line. Set `false` to hide. */
   crosshair?: SparklineCrosshair;
-  /** Show a dot on the hovered point. */
   dot?: boolean;
-  /**
-   * Spring the crosshair and dot between points, like the main charts'
-   * tooltip. Snaps under `prefers-reduced-motion`.
-   */
   hoverTransition?: boolean;
-  /**
-   * Hover spring for the crosshair and dot. Defaults to the main charts'
-   * tooltip spring (300 / 30); pass only what you want to change, e.g.
-   * `{ damping: 40 }`. Higher stiffness = snappier; lower damping = bouncier.
-   */
   springConfig?: Partial<SparklineSpringConfig>;
-  /** Disable pointer tracking entirely (no hover state, no listeners). */
   interactive?: boolean;
-  /** Controlled hovered index. Pass `null` for "not hovering". */
   hoverIndex?: number | null;
   onHoverChange?: (index: number | null, datum: T | null) => void;
-  /** Accessible summary. Generated from the data when omitted. */
   "aria-label"?: string;
   className?: string;
   style?: CSSProperties;
@@ -128,24 +93,16 @@ interface SparklineBaseProps<T> {
 interface LineSparklineProps<T> extends SparklineBaseProps<T> {
   curve?: SparklineCurve;
   strokeWidth?: number;
-  /** Keep a dot on the last point when not hovering. */
   endDot?: boolean;
-  /**
-   * On hover, fade the series and re-stroke the segment around the hovered
-   * point at full strength — the main charts' highlight. Default `true`.
-   */
   showHighlight?: boolean;
-  /** Series opacity while hovering (with `showHighlight`). Default `0.5`. */
   inactiveOpacity?: number;
 }
 
 interface AreaSparklineProps<T> extends LineSparklineProps<T> {
   fill?: "gradient" | "solid";
-  /** Opacity of the fill at its strongest point. */
   fillOpacity?: number;
 }
 
-// One ResizeObserver for every sparkline on the page.
 type SizeListener = (width: number) => void;
 let sharedObserver: ResizeObserver | null = null;
 const sizeListeners = new WeakMap<Element, SizeListener>();
@@ -183,11 +140,6 @@ function useSparklineWidth(
   return fixedWidth ?? measured;
 }
 
-/**
- * Plays the enter animation once, when the sparkline first has a size.
- * Uses WAAPI so there is no per-instance animation runtime; under reduced
- * motion the reveal becomes a short opacity fade.
- */
 function useEnterAnimation(
   ref: RefObject<SVGGElement | null>,
   ready: boolean,
@@ -220,7 +172,6 @@ function useEnterAnimation(
   }, [ref, ready, animate, duration, easing, keyframes]);
 }
 
-/** True when two layouts draw the same shape (e.g. a re-created `data` array). */
 function sameShape(a: SparklineLayout, b: SparklineLayout): boolean {
   if (a === b) {
     return true;
@@ -234,10 +185,6 @@ function sameShape(a: SparklineLayout, b: SparklineLayout): boolean {
   });
 }
 
-/**
- * Morphs the path(s) when the data changes, writing `d` straight to the DOM
- * each frame so React doesn't re-render. First paint and resizes snap.
- */
 function useDataTransition(
   layout: SparklineLayout,
   width: number,
@@ -305,7 +252,6 @@ function useHoverState<T>(
 
   const setHoverIndex = useCallback(
     (index: number | null) => {
-      // Pointer moves inside one slot are free: no state, no callback.
       if (index === current.current) {
         return;
       }
@@ -356,7 +302,6 @@ function SparklineFrame<T>({ config, children }: FrameProps<T>) {
   const values = useMemo(() => resolveSparklineValues(data, dataKey), [data, dataKey]);
   const resolvedPadding = resolveSparklinePadding(paddingProp, DEFAULT_SPARKLINE_PADDING);
   const { top, right, bottom, left } = resolvedPadding;
-  // Keyed on the four numbers so inline `padding={{ … }}` literals stay cheap.
   const padding = useMemo(() => ({ top, right, bottom, left }), [top, right, bottom, left]);
   const yMin = yDomain?.[0];
   const yMax = yDomain?.[1];
@@ -450,7 +395,7 @@ function SparklineCrosshairLine({
               <stop offset="1" stopColor={chartCssVars.crosshair} stopOpacity="0" />
             </linearGradient>
           </defs>
-          {/* Gradient strokes need a non-zero bbox width, so draw a 1px rect. */}
+          {/* Gradient strokes need a non-zero bbox width, hence the 1px rect. */}
           <rect fill={`url(#${id})`} height={height} width={1} x={-0.5} y={0} />
         </>
       ) : (
@@ -485,7 +430,6 @@ function SparklineDot({ x, y, color }: { x: AnimatedNumber; y: AnimatedNumber; c
 
 interface HoverMarksProps {
   point: SparklineLayout["points"][number];
-  /** Where the dot rests when the hovered value is missing. */
   fallbackY: number;
   height: number;
   padding: SparklinePadding;
@@ -526,11 +470,6 @@ function HoverMarksView({
   );
 }
 
-/**
- * Crosshair + dot follow the pointer on the same spring as the main charts'
- * tooltip. Only mounted while hovering, so idle sparklines create no springs;
- * the springs start at the first hovered point rather than sliding in.
- */
 function SpringHoverMarks({
   point,
   fallbackY,
@@ -560,11 +499,6 @@ function HoverMarks({
   return <HoverMarksView showDot={Number.isFinite(point.y)} x={point.x} y={point.y} {...rest} />;
 }
 
-/**
- * Re-strokes the series path clipped to a band from the previous to the next
- * point; the band springs as the hovered index moves. Only mounted while
- * hovering, so idle sparklines carry no springs.
- */
 function SparklineHighlight({
   layout,
   hoverIndex,
@@ -589,7 +523,6 @@ function SparklineHighlight({
   const width = useSpring(end - start, HIGHLIGHT_SPRING);
 
   useLayoutEffect(() => {
-    // Reuse the base stroke's `d` — it may be mid data-transition.
     highlightRef.current?.setAttribute("d", lineRef.current?.getAttribute("d") ?? "");
     if (prefersReducedMotion()) {
       x.jump(start);
@@ -604,7 +537,6 @@ function SparklineHighlight({
     <g aria-hidden pointerEvents="none">
       <defs>
         <clipPath id={clipId}>
-          {/* Bleed by strokeWidth so strokes at the min/max keep full width. */}
           <m.rect height={height + strokeWidth * 2} width={width} x={x} y={-strokeWidth} />
         </clipPath>
       </defs>
@@ -641,7 +573,6 @@ function HoverOverlay({
   return <HoverMarks fallbackY={layout.baselineY} point={point} spring={spring} {...rest} />;
 }
 
-/** Resolves the hover spring: `null` means snap. */
 function resolveHoverSpring(
   hoverTransition: boolean,
   springConfig: Partial<SparklineSpringConfig> | undefined,
@@ -779,7 +710,6 @@ function LineOrAreaPaths({
     );
   });
 
-  // Line draws in along its stroke; area wipes in left → right.
   useEnterAnimation(variant === "line" ? lineRef : groupRef, width > 0, {
     animate,
     duration: animationDuration,
@@ -870,5 +800,4 @@ function AreaSparklineImpl<T>(props: AreaSparklineProps<T>) {
   );
 }
 
-/** Tiny area chart — line over a gradient or solid fill. */
 export const AreaSparkline = memo(AreaSparklineImpl) as typeof AreaSparklineImpl;

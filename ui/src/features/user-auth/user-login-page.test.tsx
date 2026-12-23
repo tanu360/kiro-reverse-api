@@ -28,7 +28,6 @@ function submitButton(): HTMLElement {
   return screen.getByRole("button", { name: "Sign in" });
 }
 
-/** POST /user/api/session: a token for KEY, 401 user_key_invalid for any other key. */
 function serveSession(onBody?: (body: unknown) => void): void {
   mockServer.use(
     http.post(SESSION_URL, async ({ request }) => {
@@ -45,11 +44,8 @@ function serveSession(onBody?: (body: unknown) => void): void {
 }
 
 beforeEach(() => {
-  // The admin /login renders instead of redirecting to /setup.
   mockDb.firstRunPending = false;
   serveSession();
-  // The dashboard /user loads after sign-in; the user panel mock knows only the tokens it
-  // issued, and its 401 would send the page back here. Any token reads as signed in.
   mockServer.use(http.get(`${USER_API_BASE}/*`, () => HttpResponse.json({})));
 });
 
@@ -66,7 +62,6 @@ describe("UserLoginPage", () => {
     expect(keyInput()).toHaveAttribute("placeholder", "sk-…");
     expect(keyInput()).toHaveFocus();
     expect(screen.getByRole("checkbox", { name: "Stay signed in" })).not.toBeChecked();
-    // The same showcase and footer as the admin sign-in.
     expect(screen.getByRole("list", { name: "Works with" })).toBeInTheDocument();
     expect(
       within(screen.getByRole("contentinfo")).getByText("Not affiliated with Amazon, AWS or Kiro."),
@@ -170,7 +165,6 @@ describe("UserLoginPage", () => {
         selector: ".tabular-nums",
       });
       expect(notice.closest("[aria-live='polite']")).not.toBeNull();
-      // Read once: the region holds a fixed sr-only copy, the ticking one is hidden from it.
       expect(notice.closest("[aria-hidden='true']")).not.toBeNull();
       expect(notice).toHaveClass("tabular-nums");
       expect(submitButton()).toHaveAttribute("aria-disabled", "true");
@@ -232,7 +226,6 @@ describe("UserLoginPage", () => {
 
   it("keeps the admin session when the key holder signs out, and the other way round", async () => {
     mockServer.use(http.delete(SESSION_URL, () => new HttpResponse(null, { status: 204 })));
-    // An admin signed in in this browser too (renderApp's default session).
     const { user, router } = await renderApp("/user/login", { authed: true });
     await user.type(keyInput(), KEY);
     await user.keyboard("{Enter}");

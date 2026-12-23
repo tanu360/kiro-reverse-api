@@ -18,16 +18,13 @@ export const Route = createFileRoute("/setup")({
   loaderDeps: ({ search }) => ({ redirect: search.redirect }),
   loader: async ({ context, deps }) => {
     try {
-      // Fetched fresh on every visit: someone else may have signed in since.
+      // Fetch fresh, not from cache: someone else may have signed in since.
       const { password } = await context.queryClient.fetchQuery(firstRunQuery());
       if (!password) throw redirect({ to: "/login", search: { redirect: deps.redirect } });
     } catch (error) {
       if (isRedirect(error)) throw error;
-      // A network error still renders the page and its sign-in form.
     }
   },
-  // While a slow first-run check holds the loader, the page itself shows: it reads the same
-  // query, so its password row is the loading skeleton until the answer comes.
   pendingMs: 200,
   pendingComponent: SetupPageRoute,
   component: SetupPageRoute,

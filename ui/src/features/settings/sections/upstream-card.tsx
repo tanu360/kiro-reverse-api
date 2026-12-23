@@ -23,10 +23,9 @@ import {
   useSectionSave,
 } from "./settings-section";
 
-/** The API region select's value for "no override"; sent as ''. */
 const AUTO_REGION = "auto";
 
-/** config.NormalizeAWSRegion's pattern: the region ends up in the OIDC hostname. */
+// Matches config.NormalizeAWSRegion: the region ends up in the OIDC hostname.
 const AWS_REGION = /^[a-z]{2}(?:-[a-z0-9]+)+-[0-9]+$/;
 
 const DOMAIN_LABEL_KEYS: Record<ApiDomain, string> = {
@@ -34,7 +33,6 @@ const DOMAIN_LABEL_KEYS: Record<ApiDomain, string> = {
   amazonaws: "upstream.domainAmazonaws",
 };
 
-/** The AWS wordmark is pinned to the text colour, as in the endpoint card. */
 const DOMAIN_ICONS: Record<ApiDomain, ReactNode> = {
   amazonaws: <AwsLogo className="text-foreground" />,
   kiro: <KiroLogo />,
@@ -44,9 +42,7 @@ const DOMAINS = Object.keys(DOMAIN_LABEL_KEYS) as ApiDomain[];
 
 interface UpstreamDraft {
   apiDomain: ApiDomain;
-  /** AUTO_REGION or one of apiRegions */
   apiRegion: string;
-  /** as typed; '' = each account's own region */
   authRegion: string;
 }
 
@@ -58,10 +54,6 @@ function toDraft(config: Pick<UpstreamConfig, "apiDomain" | "apiRegion" | "authR
   } satisfies UpstreamDraft;
 }
 
-/**
- * The Kiro IDE endpoint's host the settings lead to; `<region>` when each account keeps its own.
- * CodeWhisperer in us-east-1 on AWS and API-key chat use other hosts, so the line names the endpoint.
- */
 function effectiveHost(domain: ApiDomain, region: string): string {
   const shown = region === AUTO_REGION ? "<region>" : region;
   return domain === "kiro" ? `runtime.${shown}.kiro.dev` : `q.${shown}.amazonaws.com`;
@@ -86,7 +78,7 @@ function UpstreamForm({ config }: { config: UpstreamConfig }): JSX.Element {
   const regions = config.apiRegions ?? [];
   const { save, feedback } = useSectionSave(updateUpstreamConfig, {
     onSaved: (sent) => {
-      const saved = { ...config, ...sent } as UpstreamConfig;
+      const saved = { ...config, ...sent };
       draft.commit(toDraft(saved));
       queryClient.setQueryData(queryKeys.settings.upstream(), saved);
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.upstream() });
@@ -99,7 +91,6 @@ function UpstreamForm({ config }: { config: UpstreamConfig }): JSX.Element {
       setAuthError(t("upstream.authRegionInvalid"));
       return;
     }
-    // Every field is sent, so the saved copy is exactly what the form shows.
     save({
       apiDomain: draft.value.apiDomain,
       apiRegion: draft.value.apiRegion === AUTO_REGION ? "" : draft.value.apiRegion,
@@ -108,8 +99,6 @@ function UpstreamForm({ config }: { config: UpstreamConfig }): JSX.Element {
   };
 
   const host = effectiveHost(draft.value.apiDomain, draft.value.apiRegion);
-  // With every account on CreateResponse, chat goes to runtime.<region>.kiro.dev whatever the
-  // domain (proxy/kiro_responses.go); the domain then only moves web search and account calls.
   const chatOnResponses = useQuery(endpointQuery()).data?.chatApi === "responses";
   const autoRegion = draft.value.apiRegion === AUTO_REGION;
   let hostLine = autoRegion ? "upstream.effectiveHostAuto" : "upstream.effectiveHost";

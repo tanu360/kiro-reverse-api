@@ -12,22 +12,16 @@ export interface TooltipRow {
 
 interface TooltipContentProps {
   title?: ReactNode;
-  /** Muted meta-size text after the title, e.g. the bucket size or the account. */
   meta?: ReactNode;
-  /** Set the title in the mono face (time ranges, IDs). Default: false */
   mono?: boolean;
   rows: TooltipRow[];
-  /** Optional additional content (e.g., markers) */
   children?: ReactNode;
 }
 
 interface TooltipHeaderProps {
   children: ReactNode;
-  /** Muted meta-size text after the title on the same baseline; truncates when long. */
   meta?: ReactNode;
-  /** Set the title in the mono face (time ranges, IDs). Default: false */
   mono?: boolean;
-  /** Layout classes only. */
   className?: string;
 }
 
@@ -35,11 +29,6 @@ function hasContent(node: ReactNode): boolean {
   return node !== undefined && node !== null && node !== false && node !== "";
 }
 
-/**
- * Popover-style header row: medium-weight label separated from the body by a
- * full-width border, with an optional muted `meta` after it. Use it at the top
- * of custom `ChartTooltip` `content`.
- */
 export function TooltipHeader({ children, meta, mono = false, className }: TooltipHeaderProps) {
   const withMeta = hasContent(meta);
   return (

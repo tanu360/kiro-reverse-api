@@ -17,18 +17,10 @@ const lower = (model: string) => model.toLowerCase();
 interface ModelPicksProps {
   selected: readonly string[];
   onSelectedChange: (models: string[]) => void;
-  /** "Only selected models" with nothing ticked, or too many. */
   invalid?: string;
-  /** Where focus goes when the picks are invalid. */
   searchRef?: Ref<HTMLInputElement>;
 }
 
-/**
- * Which models a key may call: every model, or the ticked ones. The list is what the server
- * offers (GET /models: the accounts' models, then auto); a ticked name it no longer offers stays
- * listed, ticked, until unticked, so editing a key never drops one silently. Names compare
- * case-insensitively, as the server's check does. At most MAX_KEY_MODELS can be ticked.
- */
 export function ModelPicks({
   selected,
   onSelectedChange,
@@ -120,7 +112,6 @@ export function ModelPicks({
           value={query}
         />
       </InputGroup>
-      {/* Under the search, which takes focus on the error, so it is in view on a phone. */}
       {invalid ? (
         <p className="text-destructive-foreground text-xs leading-normal" id={errorId} role="alert">
           {invalid}
@@ -138,7 +129,6 @@ export function ModelPicks({
               total: formatNumber(rows.length, lang),
             })}
           </p>
-          {/* The other models' boxes turn off at the cap. */}
           {selected.length >= MAX_KEY_MODELS ? (
             <p>{t("form.modelsAtMax", { max: MAX_KEY_MODELS })}</p>
           ) : null}

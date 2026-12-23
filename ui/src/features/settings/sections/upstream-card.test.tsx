@@ -9,7 +9,7 @@ import { renderWithProviders } from "@/test/render";
 import { SECTION_ID } from "./sections";
 import { UpstreamCard } from "./upstream-card";
 
-let posts: Array<Promise<unknown>> = [];
+let posts: Promise<unknown>[] = [];
 
 function onRequestStart({ request }: { request: Request }): void {
   if (request.method === "POST" && new URL(request.url).pathname.endsWith("/upstream")) {
@@ -26,7 +26,6 @@ afterEach(() => {
   mockServer.events.removeListener("request:start", onRequestStart);
 });
 
-/** A line read out by the app's live region (announce()), not a visible notice. */
 async function expectAnnounced(text: string): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
@@ -100,7 +99,6 @@ describe("UpstreamCard", () => {
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(posts).toHaveLength(0);
 
-    // Typing again clears the error.
     await user.type(input, "1");
     await waitFor(() =>
       expect(
@@ -124,7 +122,6 @@ describe("UpstreamCard", () => {
     await user.click(await screen.findByRole("option", { name: "AWS (amazonaws.com)" }));
     await user.click(within(card).getByRole("button", { name: "Save" }));
 
-    // The reason only, in the card over Save; the draft stays.
     expect(await within(card).findByRole("alert")).toHaveTextContent(
       /^Choose an API domain: amazonaws or kiro\.$/,
     );
@@ -153,7 +150,6 @@ describe("UpstreamCard", () => {
     const save = within(card).getByRole("button", { name: "Saved" });
     expect(save).toHaveFocus();
     expect(mockDb.upstream.authRegion).toBe("eu-west-1");
-    // Back to Save after a moment.
     expect(
       await within(card).findByRole("button", { name: "Save" }, { timeout: 3000 }),
     ).toBeInTheDocument();
@@ -174,7 +170,6 @@ describe("UpstreamCard", () => {
     await user.clear(region);
     expect(within(card).queryByRole("alert")).not.toBeInTheDocument();
 
-    // A new edit is a new draft: the old reason does not come back with it.
     await user.type(region, "eu-west-2");
     expect(within(card).getByText("Unsaved changes")).toBeInTheDocument();
     expect(within(card).queryByRole("alert")).not.toBeInTheDocument();

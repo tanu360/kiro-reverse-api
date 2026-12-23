@@ -11,16 +11,6 @@ import { mockDb } from "@/lib/mocks/db";
 import { makeAccount, makeAccountFull } from "@/lib/mocks/fixtures";
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
 
-// Add-account auth flows. Every success appends an account to mockDb, like the Go handlers.
-// Scenario switches live in the inputs, so mock mode can walk every branch by hand:
-// - Builder ID: region eu-west-9 expires on the first poll.
-// - Microsoft: a callback with `dup` is a duplicate; on the second leg `profiles=2` offers two
-//   Kiro profiles, `noprofile` completes with a warning.
-// - SSO token: a line `bad` fails; only bad lines fail the whole request.
-// - Credentials: a Kiro API key already added is a 409.
-// - Re-login (reloginAccountId): an unknown account is a 404 before anything starts; an imported
-//   credential containing `other-user` signs in as someone else (409, then confirm or discard).
-
 const REGION_RE = /^[a-z]{2}(?:-[a-z0-9]+)+-[0-9]+$/;
 const API_KEY_REGIONS = ["us-east-1", "eu-central-1"];
 const BUILDER_ID_EXPIRED_REGION = "eu-west-9";
@@ -51,7 +41,6 @@ interface StashedLogin {
 }
 
 const RELOGIN_MISMATCH_MARK = "other-user";
-/** Logins that signed in as another user, waiting for confirm or discard. */
 const reloginStash = new Map<string, StashedLogin>();
 
 let sequence = 0;
@@ -60,7 +49,6 @@ function newId(): string {
   return crypto.randomUUID();
 }
 
-/** Region rules of config/region.go: trimmed, lowercased, empty means us-east-1. */
 function normalizeRegion(raw: unknown): string | null {
   const region = typeof raw === "string" ? raw.trim().toLowerCase() : "";
   if (!region) return "us-east-1";
@@ -83,13 +71,11 @@ function addAccount(
   return { id: account.id, email: account.email };
 }
 
-/** 404 for a re-login of an account that does not exist; null for a plain add or a real one. */
 function missingTarget(accountId: string): Response | null {
   if (!accountId || mockDb.accounts.some((account) => account.id === accountId)) return null;
   return jsonError(404, "Account not found", { code: "account_not_found" });
 }
 
-/** Replaces an account's login in place, like proxy/account_relogin.go's merge. */
 function replaceLogin(
   accountId: string,
   overrides: Partial<Account>,
@@ -109,10 +95,6 @@ function replaceLogin(
   return { id: account.id, email: account.email };
 }
 
-/**
- * Adds the login, or with a re-login target replaces that account's login in place. `extra` is
- * the flow's own success fields (Builder ID's `completed`, Microsoft's `stage`).
- */
 function saveLogin(
   reloginAccountId: string,
   overrides: Partial<Account>,
@@ -147,7 +129,6 @@ function saveLogin(
     relogin: true,
     identityVerified: true,
     identityReplaced: false,
-    // The same user signed in again, so the account keeps its email.
     account: replaceLogin(target.id, { ...overrides, email: target.email }, secrets),
   });
 }
@@ -261,7 +242,6 @@ function importRefreshToken(body: CredentialsImportRequest): Response {
 }
 
 export const handlers: HttpHandler[] = [
-  // IAM Identity Center
   http.post(apiUrl("/auth/iam-sso/start"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -310,7 +290,6 @@ export const handlers: HttpHandler[] = [
     });
   }),
 
-  // Microsoft SSO
   http.post(apiUrl("/auth/microsoft-sso/start"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -434,7 +413,6 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ success: true });
   }),
 
-  // AWS Builder ID device code
   http.post(apiUrl("/auth/builderid/start"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -493,7 +471,6 @@ export const handlers: HttpHandler[] = [
     );
   }),
 
-  // SSO token (bulk)
   http.post(apiUrl("/auth/sso-token"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -546,7 +523,6 @@ export const handlers: HttpHandler[] = [
     });
   }),
 
-  // Re-login that signed in as another user: "Switch user" or discard
   http.post(apiUrl("/accounts/:id/relogin/confirm"), async ({ request, params }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -582,7 +558,6 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ success: true });
   }),
 
-  // Credentials (local cache, credentials JSON, web cookie, Kiro API keys)
   http.post(apiUrl("/auth/credentials"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;

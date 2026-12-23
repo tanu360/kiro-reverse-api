@@ -58,7 +58,6 @@ describe("FilterBar", () => {
 
   it("drops the Rows label below a 64rem bar by container query, its name still saying Rows", () => {
     renderBar();
-    // jsdom runs no container queries: the class decides, so the first paint is already right.
     expect(screen.getByText("Rows")).toHaveClass("@max-5xl/filter-bar:hidden");
     const rows = screen.getByRole("button", { name: "Rows: 25" });
     expect(rows).toHaveTextContent(/^25$/);

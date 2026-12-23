@@ -46,9 +46,7 @@ const EVENT_TYPES: readonly AdminEventType[] = [
 ];
 
 const OBSERVE_DEBOUNCE_MS = 1200;
-/** Failed reconnects back off (5 s, 10 s, 20 s) up to this; an open stream starts over. */
 export const MAX_RECONNECT_DELAY_MS = 30_000;
-/** A batch action or a background sweep sends one change event per row; refetch once. */
 export const CHANGE_DEBOUNCE_MS = 300;
 
 type ChangeEventType =
@@ -59,27 +57,20 @@ type ChangeEventType =
   | "stats_reset"
   | "update_changed";
 
-/**
- * What each change event refetches. Account events refresh the list only: the detail queries
- * under accounts.all call AWS, and a background sweep changes every account. The overview's
- * enabled and available counts come from the accounts and allowOverUsage, so account and
- * settings events refresh it too, at once, without waiting for the server's next observe_tick.
- */
-const CHANGE_INVALIDATIONS: Record<ChangeEventType, ReadonlyArray<readonly unknown[]>> = {
+// Do not invalidate accounts.all: detail queries call AWS and sweeps change every account.
+const CHANGE_INVALIDATIONS: Record<ChangeEventType, readonly (readonly unknown[])[]> = {
   accounts_changed: [
     queryKeys.accounts.list(),
     queryKeys.accounts.duplicates(),
     queryKeys.status,
     queryKeys.observe.overview(),
   ],
-  // The public link's status says whether a key is enabled (proxy/tunnel_api.go apiKeys).
   api_keys_changed: [queryKeys.apiKeys.all, queryKeys.settings.tunnel()],
   settings_changed: [
     queryKeys.settings.all,
     queryKeys.accounts.list(),
     queryKeys.observe.overview(),
   ],
-  // The self-update's download progress and state (proxy/update_api.go).
   update_changed: [queryKeys.update],
   stats_reset: [
     queryKeys.status,
@@ -111,9 +102,7 @@ function parsePayload(event: MessageEvent): string | undefined {
       const payload = (data as { payload?: unknown }).payload;
       return typeof payload === "string" && payload ? payload : undefined;
     }
-  } catch {
-    // Not JSON: no payload.
-  }
+  } catch {}
   return undefined;
 }
 
@@ -122,12 +111,7 @@ function defaultEventSource(): ((url: string) => EventSourceLike) | null {
   return (url) => new EventSource(url);
 }
 
-/**
- * Opens /admin/api/events once per session and turns server events into query invalidations.
- * EventSource cannot send headers, so every (re)connect first fetches a single-use ticket. On
- * error the source is closed (the browser's own reconnect would reuse the dead ticket) and a
- * fresh ticket is requested after `reconnectDelayMs`.
- */
+// EventSource cannot send headers, and each (re)connect needs a fresh single-use ticket.
 export function AdminEventsProvider(props: {
   children: ReactNode;
   createEventSource?: (url: string) => EventSourceLike;
@@ -152,9 +136,7 @@ export function AdminEventsProvider(props: {
     let source: EventSourceLike | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let observeTimer: ReturnType<typeof setTimeout> | null = null;
-    // Reconnects in a row without the stream opening, for the backoff.
     let failures = 0;
-    // The observe store's change counter from the last observe_tick on this connection.
     let observeSeq: string | undefined;
     const changeTimers = new Map<ChangeEventType, ReturnType<typeof setTimeout>>();
 
@@ -172,8 +154,6 @@ export function AdminEventsProvider(props: {
         );
       }
       if (event.type === "observe_tick" && event.payload !== undefined) {
-        // The payload is the store's change counter: a repeat carries no new data. Every new
-        // one refetches, whether traffic, a minute ending or an account count moved it.
         if (event.payload === observeSeq) return;
         observeSeq = event.payload;
       }
@@ -183,8 +163,6 @@ export function AdminEventsProvider(props: {
           setStatus("open");
           break;
         case "observe_tick":
-          // One pending timer: a burst of ticks refetches once. Only mounted observe queries
-          // refetch, and windows marked liveRefresh:false poll on their own instead.
           if (observeTimer) break;
           observeTimer = setTimeout(() => {
             observeTimer = null;
@@ -202,7 +180,6 @@ export function AdminEventsProvider(props: {
           });
           break;
         case "backup_restored":
-          // The server also revoked every session, so the next call 401s anyway.
           for (const queryKey of [
             queryKeys.accounts.all,
             queryKeys.settings.all,
@@ -218,7 +195,6 @@ export function AdminEventsProvider(props: {
 
     const scheduleReconnect = () => {
       if (disposed || reconnectTimer) return;
-      // A server that stays down is asked for a ticket less and less often, not every 5 s.
       const delay = Math.min(reconnectDelayMs * 2 ** failures, MAX_RECONNECT_DELAY_MS);
       failures += 1;
       reconnectTimer = setTimeout(() => {
@@ -234,7 +210,6 @@ export function AdminEventsProvider(props: {
       try {
         ticket = (await createTicket()).ticket;
       } catch {
-        // A 401 here clears the session and this effect re-runs without a token.
         if (!disposed) {
           setStatus("closed");
           scheduleReconnect();
@@ -266,7 +241,6 @@ export function AdminEventsProvider(props: {
 
     void connect();
 
-    // Back on the tab or the network: try again at once instead of sitting out a long backoff.
     const retryNow = () => {
       if (disposed || !reconnectTimer || document.visibilityState === "hidden") return;
       clearTimeout(reconnectTimer);
@@ -301,7 +275,6 @@ export function useAdminEventsStatus(): AdminEventsStatus {
   return useContext(StatusContext);
 }
 
-/** Runs `handler` for every `type` event, after the provider's own query invalidations. */
 export function useAdminEvent(type: AdminEventType, handler: (event: AdminEvent) => void): void {
   const registry = useContext(RegistryContext);
   const handlerRef = useRef(handler);

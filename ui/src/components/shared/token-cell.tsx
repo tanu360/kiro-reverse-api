@@ -6,14 +6,6 @@ import { EMPTY, formatCompact, formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/**
- * Token use in two fixed lines, so every row of a table is the same height: the total, then
- * "input → output" (as OpenRouter's activity log reads) with a database mark and the cached
- * count after it when the request read from the cache (a database-plus mark and the written
- * count when it only wrote). The mark keeps the line short enough for the Requests column; the
- * tooltip names every count, and screen readers hear "N cached" / "N to cache". The second line
- * is always there and never wraps; it truncates.
- */
 export function TokenCell({
   inTokens,
   outTokens,
@@ -26,9 +18,7 @@ export function TokenCell({
   outTokens: number;
   cacheReadTokens?: number;
   cacheWriteTokens?: number;
-  /** A muted dash instead of "0" when nothing was used (a failed request). */
   muteZero?: boolean;
-  /** Merged into the cell, e.g. a width floor (`min-w-48`) for a crowded table column. */
   detailClassName?: string;
 }): JSX.Element {
   const { t, lang } = useT();
@@ -52,8 +42,6 @@ export function TokenCell({
     <Tooltip>
       <TooltipTrigger
         render={
-          // Not a tab stop: the total and breakdown are visible text, the tooltip only adds exact
-          // counts, and rows (Requests) already open a detail view with every number.
           <span
             className={cn(
               "inline-flex min-w-0 max-w-full flex-col items-start gap-1 text-left tabular-nums",

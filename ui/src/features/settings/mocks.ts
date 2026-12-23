@@ -22,12 +22,8 @@ import {
   RESPONSE_HEADER_VARIABLES,
 } from "./lib/response-headers";
 
-// Mirrors the Go admin API (proxy/handler.go, config/model_mapping_validation.go): the same
-// validation order, error strings and patch semantics.
-
 const OK = { success: true } as const;
 
-/** A saved settings write: other tabs refetch on settings_changed, as Go sends it. */
 function saved(): Response {
   publishMockEvent("settings_changed");
   return HttpResponse.json(OK);
@@ -46,9 +42,7 @@ const CHAT_APIS: readonly ChatApi[] = ["auto", "responses", "legacy"];
 const PROXY_SCHEMES = ["http://", "https://", "socks5://", "socks5h://"];
 
 const API_DOMAINS: readonly ApiDomain[] = ["kiro", "amazonaws"];
-/** config.KiroServiceRegions */
 const API_REGIONS = ["us-east-1", "eu-central-1"];
-/** config.NormalizeAWSRegion */
 const AWS_REGION = /^[a-z]{2}(?:-[a-z0-9]+)+-[0-9]+$/;
 
 const ROUTING_MODES: readonly string[] = [
@@ -65,7 +59,6 @@ function isRecord(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The JSON object body, or null when Go's decoder would answer 400 Invalid JSON. */
 async function readObject(request: Request): Promise<Json | null> {
   const body: unknown = await request.json().catch(() => undefined);
   return isRecord(body) ? body : null;
@@ -75,14 +68,13 @@ function invalidJson(): Response {
   return jsonError(400, "Invalid JSON", { code: "invalid_json" });
 }
 
-/** Optional typed field: undefined when absent, null when the type would fail Go's decoder. */
 function optional<T>(
   body: Json,
   key: string,
   check: (value: unknown) => value is T,
 ): T | undefined | null {
   if (!(key in body) || body[key] === null) return undefined;
-  return check(body[key]) ? (body[key] as T) : null;
+  return check(body[key]) ? body[key] : null;
 }
 
 const isBool = (value: unknown): value is boolean => typeof value === "boolean";
@@ -115,7 +107,6 @@ function readSettingsPatch(body: Json): SettingsPatch | null {
   const refresh = optional(body, "usageRefreshIntervalMinutes", isInteger);
   if (refresh === null) return null;
   if (refresh !== undefined) patch.usageRefreshIntervalMinutes = refresh;
-  // Any string decodes; the handler then rejects an unknown mode with routing_mode_invalid.
   const routingMode = optional(body, "routingMode", isString);
   if (routingMode === null) return null;
   if (routingMode !== undefined) patch.routingMode = routingMode as RoutingMode;
@@ -131,14 +122,12 @@ function readSettingsPatch(body: Json): SettingsPatch | null {
   const password = optional(body, "password", isString);
   if (password === null) return null;
   if (password !== undefined) patch.password = password;
-  // Any string decodes; the handler then rejects an unknown level with log_level_invalid.
   const logLevel = optional(body, "logLevel", isString);
   if (logLevel === null) return null;
   if (logLevel !== undefined) patch.logLevel = logLevel as LogLevel;
   return patch;
 }
 
-/** Go's validateImageResizePatch (proxy/admin_image_resize.go): dimension first, then size. */
 function imageResizeRangeError(patch: SettingsPatch): Response | null {
   const dim = patch.imageResizeMaxDimension;
   if (dim !== undefined && (dim < IMAGE_RESIZE_DIMENSION.min || dim > IMAGE_RESIZE_DIMENSION.max)) {
@@ -166,7 +155,6 @@ function validateModelId(id: string): { error: string; code: string } | null {
       code: "model_id_too_long",
     };
   }
-  // Go: unicode.IsSpace || unicode.IsControl
   if (/[\s\p{Cc}]/u.test(id)) {
     return {
       error: `model ID ${JSON.stringify(id)} contains whitespace or control characters`,
@@ -176,14 +164,17 @@ function validateModelId(id: string): { error: string; code: string } | null {
   return null;
 }
 
-/** The error body fields besides `error`: the code and its placeholders (config.ModelMappingError). */
-type MappingFields = { index: number; code: string; model?: string; max?: number };
+interface MappingFields {
+  index: number;
+  code: string;
+  model?: string;
+  max?: number;
+}
 
 type MappingResult =
   | { ok: true; rules: ModelMappingRule[] }
   | ({ ok: false; error: string } & MappingFields);
 
-/** config.normalizeModelMappings: keys trimmed and lowercased, values trimmed. */
 function normalizeMappings(input: ModelMappingRule[]): MappingResult {
   if (input.length > MAX_MAPPINGS) {
     return {
@@ -287,14 +278,12 @@ function readRules(value: unknown): PromptFilterRule[] | null {
       match: isString(item.match) ? item.match : "",
       enabled: item.enabled === true,
     };
-    // Go: `replace,omitempty`
     if (isString(item.replace) && item.replace) rule.replace = item.replace;
     rules.push(rule);
   }
   return rules;
 }
 
-/** Go's decode of {"headers":[...]}: absent or null is an empty list; a wrong type is null. */
 function readResponseHeaders(value: unknown): ResponseHeaderRule[] | null {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) return null;
@@ -311,7 +300,6 @@ function readResponseHeaders(value: unknown): ResponseHeaderRule[] | null {
   return rules;
 }
 
-/** config/response_headers.go's English reason for a refused list. */
 function responseHeaderReason(code: string, index: number, name: string, variable: string): string {
   const quoted = JSON.stringify(name);
   switch (code) {
@@ -338,24 +326,12 @@ function responseHeaderReason(code: string, index: number, name: string, variabl
   }
 }
 
-/** Tailscale's sign-in page in the walked flow: a fake one, opened in a new tab. */
 const MOCK_TAILSCALE_AUTH_URL = "https://login.tailscale.com/a/1a2b3c4d5e6f";
-/** The page that turns on HTTPS and Funnel for the tailnet, in the walked flow. */
 const MOCK_TAILSCALE_FUNNEL_URL = "https://login.tailscale.com/f/funnel?node=n1a2b3c4d5e6f";
-/** The compressed helper's size, as the release serves it. */
 const MOCK_HELPER_BYTES = 7_940_033;
-/** The mock device's page in the Tailscale admin console. */
 const MOCK_TAILSCALE_MACHINE_URL = "https://login.tailscale.com/admin/machines/100.101.102.103";
-/** Tailscale's default key expiry. */
 const KEY_EXPIRY_MS = 180 * 86_400_000;
 
-/**
- * GET /tunnel. A pinned status (tests) shows as is; otherwise the link walks the real first-time
- * flow by time: download 6 s, connect 1.5 s, Tailscale's sign-in until 20 s (the mock "signs in"
- * on its own), connect again 1 s, Funnel's switch for 8 s, the certificate for 3 s, the link going
- * online for 5 s, then live. A device already signed in connects for 1.5 s, waits 3 s for the link
- * to go online and goes live.
- */
 function tunnelStatus(): TunnelStatus {
   const tunnel = mockDb.tunnel;
   const elapsed = Date.now() - tunnel.since;
@@ -473,7 +449,6 @@ export const handlers: HttpHandler[] = [
         code: "password_too_short",
       });
     }
-    // Turning the requirement on with no enabled key would lock every client out.
     if (
       patch.requireApiKey === true &&
       !mockDb.settings.requireApiKey &&
@@ -482,8 +457,6 @@ export const handlers: HttpHandler[] = [
       return jsonError(409, "would lock out every client", { code: "api_key_lockout" });
     }
     const { password, ...rest } = patch;
-    // An empty password is ignored, like Go. A real one would also revoke every admin session;
-    // mock tokens stay valid, so only the next POST /session sees the new password.
     if (password) {
       claimMockPassword(password);
     }
@@ -496,7 +469,6 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     await mockDelay();
     const { suffix, openaiFormat, claudeFormat } = mockDb.thinking;
-    // Empty stored values read back as their defaults.
     return HttpResponse.json({
       suffix: suffix || "-thinking",
       openaiFormat: openaiFormat || "reasoning_content",
@@ -529,7 +501,6 @@ export const handlers: HttpHandler[] = [
         { code: "thinking_format_invalid" },
       );
     }
-    // Not a patch: all three fields are written, an omitted one as "".
     mockDb.thinking = {
       suffix: suffix ?? "",
       openaiFormat: (openaiFormat ?? "") as ThinkingFormat,
@@ -613,7 +584,6 @@ export const handlers: HttpHandler[] = [
     const apiRegion = optional(body, "apiRegion", isString);
     const authRegion = optional(body, "authRegion", isString);
     if (domain === null || apiRegion === null || authRegion === null) return invalidJson();
-    // Patch: an omitted field keeps its value, '' clears a region (or resets the domain).
     const next = { ...mockDb.upstream };
     if (domain !== undefined) {
       const value = domain.trim().toLowerCase() || "kiro";
@@ -651,7 +621,6 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json(mockDb.accountHealth);
   }),
 
-  // A patch, as proxy/account_health_api.go: every value is checked before any is written.
   http.post(apiUrl("/account-health"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -701,7 +670,6 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ ...mockDb.metrics, path: "/metrics" });
   }),
 
-  // proxy/metrics.go apiMetricsSettings: turning on without a token makes one.
   http.post(apiUrl("/metrics"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -724,7 +692,6 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json(tunnelStatus());
   }),
 
-  // proxy/tunnel_api.go: a new device name restarts a running link.
   http.post(apiUrl("/tunnel"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -806,7 +773,6 @@ export const handlers: HttpHandler[] = [
       if (value === null) return invalidJson();
       if (value !== undefined) next[key] = value;
     }
-    // Omitted or null rules keep the current list; [] clears it.
     if (body.rules !== undefined && body.rules !== null) {
       const rules = readRules(body.rules);
       if (!rules) return invalidJson();
@@ -820,7 +786,6 @@ export const handlers: HttpHandler[] = [
     const denied = requireAuth(request);
     if (denied) return denied;
     await mockDelay();
-    // A loop, not Math.min(...ts): spreading 200k timestamps overflows the call stack.
     let oldest = 0;
     for (const r of mockDb.requests) if (oldest === 0 || r.ts < oldest) oldest = r.ts;
     return HttpResponse.json({ ...mockDb.logRetention, oldestRequestTs: oldest });
@@ -838,7 +803,6 @@ export const handlers: HttpHandler[] = [
         code: "log_retention_range",
       });
     }
-    // Go also starts a prune at once; the mock keeps its rows.
     mockDb.logRetention.days = days;
     return saved();
   }),
@@ -854,7 +818,6 @@ export const handlers: HttpHandler[] = [
     });
   }),
 
-  // Replaces the whole list; a refused entry answers 400 with its code, index and params.
   http.post(apiUrl("/response-headers"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;

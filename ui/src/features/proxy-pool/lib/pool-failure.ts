@@ -1,6 +1,5 @@
 import type { TFunction } from "@/lib/i18n";
 
-/** Failure kinds the server names, each with its own sentence. */
 const FAILURE_KEYS: Record<string, string> = {
   connect: "proxy-pool:failure.connect",
   timeout: "proxy-pool:failure.timeout",
@@ -12,11 +11,6 @@ const FAILURE_KEYS: Record<string, string> = {
   socks: "proxy-pool:failure.socks",
 };
 
-/**
- * One short sentence for how a connection through a proxy failed, from the server's failure kind
- * and the proxy's answer to CONNECT. A refused CONNECT names its HTTP status; an unknown or
- * missing kind reads as the generic sentence.
- */
 export function proxyFailureSentence(
   code: string | undefined,
   status: number | undefined,

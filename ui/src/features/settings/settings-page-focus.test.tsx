@@ -49,7 +49,6 @@ function nav(): HTMLElement {
   return screen.getByRole("navigation", { name: "Settings sections" });
 }
 
-/** A line read out by the app's live region (announce()), not a visible notice. */
 async function expectAnnounced(text: string): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
@@ -72,7 +71,6 @@ describe("settings focus", () => {
     expect(save).not.toBeDisabled();
     expect(save).toHaveFocus();
 
-    // A blocked Save sends nothing, by click or by the form's implicit Enter submission.
     writes = [];
     await user.click(save);
     const suffix = within(section(SECTION_ID.thinking)).getByLabelText("Trigger suffix");
@@ -169,7 +167,6 @@ describe("settings focus", () => {
       await user.click(within(card).getByRole("button", { name: "Save" }));
 
       await expectAnnounced("Your settings were saved.");
-      // The server lowercases keys; the refetched copy replaces the clean draft in place.
       await waitFor(() =>
         expect(within(card).getAllByRole("listitem")[0]).toHaveTextContent("gpt-x"),
       );
@@ -206,7 +203,6 @@ describe("settings focus", () => {
         return { top, bottom: top + 380, left: 0, right: 0, width: 0, height: 380 } as DOMRect;
       });
 
-      // Card 4 (index 3) is at -100, card 5 at 300: Auto-continue is in view.
       await act(async () => {
         window.dispatchEvent(new Event("scroll"));
         await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -221,8 +217,6 @@ describe("settings focus", () => {
 
     it("keeps a section opened from the nav marked at the page end until the reader scrolls", async () => {
       const { user } = await renderPage("security");
-      // The page end on a phone: Log retention sits at the top, Danger zone under it, and the
-      // page cannot scroll further, where the spy alone marks the last card.
       const sections = pageSections("security");
       const last = sections.length - 1;
       const tops = new Map<string, number>(
@@ -245,7 +239,6 @@ describe("settings focus", () => {
         act(async () => {
           await new Promise((resolve) => requestAnimationFrame(resolve));
         });
-      // The name, and "(unsaved changes)" after it should a key below edit the card.
       const current = (name: string) =>
         expect(within(nav()).getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute(
           "aria-current",
@@ -255,8 +248,6 @@ describe("settings focus", () => {
         await user.click(within(nav()).getByRole("link", { name: "Log retention" }));
         current("Log retention");
 
-        // A later scroll that the reader did not start keeps it (the cards above it can still
-        // be loading), and so does a key that scrolls nothing (Space in the card's days field).
         await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
         window.dispatchEvent(new Event("scroll"));
         await frame();
@@ -267,7 +258,6 @@ describe("settings focus", () => {
         await frame();
         current("Log retention");
 
-        // The reader scrolls the page: the spy takes over and marks the last card.
         await act(async () => {
           window.dispatchEvent(new WheelEvent("wheel", { deltaY: 40 }));
           window.dispatchEvent(new Event("scroll"));
@@ -294,8 +284,6 @@ describe("settings focus", () => {
 
   it("gives touch-size targets to section chips and rule inputs", async () => {
     const { user } = await renderPage("security");
-    // Below xl (and in tests, which match no media query) the nav is the chip row: 32 px chips
-    // on a phone (the default button there), 40 px on a touch tablet.
     const chip = within(nav()).getByRole("link", { name: "Admin password" });
     expect(chip).toHaveClass("min-h-8");
     expect(chip).toHaveClass("sm:pointer-coarse:min-h-10");
@@ -305,7 +293,6 @@ describe("settings focus", () => {
     const editor = await screen.findByRole("dialog", { name: "Add rule" });
     await user.click(within(editor).getByRole("combobox", { name: "Type" }));
     await user.click(await screen.findByRole("option", { name: "Regex" }));
-    // The Input sizes itself for a touch tablet (40 px with its border); no call site adds a class.
     for (const input of within(editor).getAllByRole("textbox")) {
       const control = input.closest('[data-slot="input-control"]');
       expect(control).toHaveAttribute("data-size", "default");
@@ -326,7 +313,6 @@ describe("settings focus", () => {
     expect(screen.queryByText("Could not load this data")).not.toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: "Allow overage" })).not.toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
-    // The hidden anchors keep the nav working: it goes to the error instead.
     expect(section(SECTION_ID.usage)).not.toBeVisible();
   });
 });
@@ -386,8 +372,6 @@ describe("settings deep link", () => {
     const { router } = await renderApp(`/settings#${SECTION_ID.alerts}`);
     expect(router.state.location.pathname).toBe("/settings/security");
     expect(router.state.location.hash).toBe(SECTION_ID.alerts);
-    // Memory history leaves window.location alone, so the card's mark is the browser's to show;
-    // here the Security page with its Alerts link is enough.
     expect(
       await screen.findByRole("tab", { name: "Security", selected: true }),
     ).toBeInTheDocument();
@@ -414,7 +398,6 @@ describe("settings deep link", () => {
       const link = within(nav()).getByRole("link", { name: "Alerts" });
       expect(link).toHaveAttribute("aria-current", "true");
 
-      // The On pills have loaded and pushed the chip past the row's right edge.
       const viewport = nav().querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
       const row = link.closest("ul")?.parentElement?.parentElement;
       if (!viewport || !row) throw new Error("chip row not rendered");
@@ -429,7 +412,6 @@ describe("settings deep link", () => {
       const scrollY = window.scrollY;
       act(() => callbacks.get(row)?.());
 
-      // 990 - 390, plus 32 px so the chip clears the row's edge fade; the page does not move.
       expect(viewport.scrollLeft).toBe(632);
       expect(window.scrollY).toBe(scrollY);
     } finally {
@@ -455,7 +437,6 @@ describe("settings deep link", () => {
       const card = section(SECTION_ID.adminPassword);
       const column = observed.find((target) => target.contains(card));
       expect(column).toBeDefined();
-      // The column, not the card's form: every card of the page grows inside it.
       expect(column?.contains(section(SECTION_ID.dangerZone))).toBe(true);
     } finally {
       vi.unstubAllGlobals();

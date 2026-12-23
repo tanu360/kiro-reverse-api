@@ -59,7 +59,6 @@ import {
   useSectionSave,
 } from "./settings-section";
 
-/** What the editor offers: SOCKS5, or HTTP CONNECT spoken in plain HTTP or over TLS. */
 type ProxyKind = "socks5" | "http" | "https";
 
 const KINDS: readonly { value: ProxyKind; labelKey: string; hint: string }[] = [
@@ -73,7 +72,6 @@ function kindOf(model: ProxyModel): ProxyKind {
   return model.scheme === "https" ? "https" : "http";
 }
 
-/** Keeps socks5h when SOCKS5 is picked again; HTTP and HTTPS set the scheme outright. */
 function withKind(model: ProxyModel, kind: ProxyKind): ProxyModel {
   if (kind === "socks5") {
     return { ...model, type: "socks5", scheme: schemeForType("socks5", model.scheme) };
@@ -82,13 +80,9 @@ function withKind(model: ProxyModel, kind: ProxyKind): ProxyModel {
 }
 
 const PASTE_EXAMPLE = "socks5://user:pass@host:1080";
-/**
- * The longest host name DNS allows. Checked, not a maxLength: the Host field also takes a pasted
- * full URL, which the browser would cut before parseProxyUrl sees it.
- */
+// No maxLength: the browser would cut a pasted full proxy URL before it is parsed.
 const HOST_MAX = 253;
 
-/** `host:port`, an IPv6 host in brackets. */
 function address(model: ProxyModel): string {
   const host = model.host.includes(":") ? `[${model.host}]` : model.host;
   return model.port ? `${host}:${model.port}` : host;
@@ -104,30 +98,19 @@ export function OutboundProxyCard(): JSX.Element {
   );
 }
 
-/**
- * The saved route as one settings row (Direct, or the proxy's address and sign-in) with its
- * actions; the form lives in a dialog. A proxy change applies at once on the server, so the
- * dialog's Save sends it straight away, and Remove asks first.
- */
 function OutboundProxyPanel({ config }: { config: ProxyConfig }): JSX.Element {
   const { t } = useT("settings");
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const server = useMemo(() => parseProxyUrl(config.proxyURL ?? ""), [config.proxyURL]);
   const direct = server.type === "none";
-  // With the pool in use, Kiro traffic of accounts without their own proxy goes through the
-  // pool, not this route: say so, or "Direct" reads as this server's IP talking to Kiro. This
-  // proxy then carries requests only as the pool's fallback (proxypool/manager.go Resolve).
   const pool = useQuery(proxyPoolQuery()).data;
   const poolInUse = pool?.mode === "on" && pool.proxies.length > 0;
   let hint = t("proxyHint");
   if (poolInUse) hint = pool.directFallback ? t("proxyHintPoolOn") : t("proxyHintPoolOnNoFallback");
-  // `session` remounts the form on each open, so it starts from the saved proxy.
   const [editor, setEditor] = useState({ open: false, session: 0 });
   const editRef = useRef<HTMLButtonElement>(null);
   const removeRef = useRef<HTMLButtonElement>(null);
-  // The dialog's Save reads "Saved", then the dialog closes on the new route; Remove changes
-  // the row. A failure shows in the dialog, or under the row for Remove.
   const savedClose = useSavedThenClose(() => setEditor((prev) => ({ ...prev, open: false })));
   const { save, saving, feedback } = useSectionSave(
     (proxyURL: string) => updateProxyConfig({ proxyURL }),
@@ -136,19 +119,15 @@ function OutboundProxyPanel({ config }: { config: ProxyConfig }): JSX.Element {
         queryClient.setQueryData(queryKeys.settings.proxy(), { proxyURL });
         void queryClient.invalidateQueries({ queryKey: queryKeys.settings.proxy() });
         if (proxyURL !== "") savedClose.done();
-        // Remove goes with the route: focus moves on to Set up, not to the page.
         else editRef.current?.focus();
       },
     },
   );
-  // Remove sends "" (the form never does): its failure shows under the row, not in the dialog.
   const [removing, setRemoving] = useState(false);
   const send = (proxyURL: string) => {
     setRemoving(proxyURL === "");
     save(proxyURL);
   };
-  // A save still on its way keeps its state (Save or Remove stays busy), even with the dialog
-  // closed: only a failure is cleared.
   const openEditor = () => {
     if (!saving) feedback.dismiss();
     savedClose.reset();
@@ -190,8 +169,6 @@ function OutboundProxyPanel({ config }: { config: ProxyConfig }): JSX.Element {
     >
       <SettingsRow
         control={
-          // A group named by the row: the route, then its actions. Under the route on a narrow
-          // row, so a long host keeps the row's width; at the row's end on a wide one.
           <fieldset className="flex min-w-0 flex-wrap items-center gap-2 @xl/settings-row:justify-end">
             <Button onClick={openEditor} ref={editRef} size="sm" variant="secondary">
               <HugeiconsIcon icon={direct ? PlusSignIcon : PencilEdit01Icon} aria-hidden="true" />
@@ -217,8 +194,6 @@ function OutboundProxyPanel({ config }: { config: ProxyConfig }): JSX.Element {
           direct ? t("proxyNoneHint") : user ? t("proxyAuthAs", { user }) : t("proxyAuthNone")
         }
         notice={
-          // Try again removes at once: the removal was already confirmed. A route already gone
-          // (removed in another tab) leaves nothing to remove.
           removing && feedback.error != null && !direct ? (
             <RowActionError
               error={feedback.error}
@@ -232,7 +207,6 @@ function OutboundProxyPanel({ config }: { config: ProxyConfig }): JSX.Element {
           direct ? (
             t("proxyDirectTitle")
           ) : (
-            // A long host wraps at its dots and colon first, mid-label only when it must.
             <span className="wrap-anywhere font-mono text-meta" translate="no">
               {address(server)}
             </span>
@@ -260,10 +234,6 @@ function OutboundProxyPanel({ config }: { config: ProxyConfig }): JSX.Element {
   );
 }
 
-/**
- * The proxy form: type, host and port on one line, the optional sign-in under them and the URL
- * it saves. A full proxy URL pasted into Host fills every field.
- */
 function ProxyEditor({
   initial,
   saving,
@@ -274,9 +244,7 @@ function ProxyEditor({
 }: {
   initial: ProxyModel;
   saving: boolean;
-  /** Saved: Save reads "Saved" while the dialog closes. */
   saved: boolean;
-  /** The server's refusal of the last Save, over the buttons until the form changes. */
   error: unknown;
   onSave: (proxyURL: string) => void;
   onDismissError: () => void;
@@ -295,12 +263,10 @@ function ProxyEditor({
     setModel(next);
   };
 
-  /** A full proxy URL fills the fields it carries; anything else is the host as typed. */
   const onHostChange = (value: string) => update(applyHostInput(model, value));
 
   const kind = kindOf(model);
   const kindHint = KINDS.find((item) => item.value === kind)?.hint ?? "proxySocks5Hint";
-  // The server's checks (proxy-url.ts): a host without a port or a space, a port in range.
   const hostProblem =
     model.host.trim().length > HOST_MAX ? "invalid" : proxyHostProblem(model.host);
   const portValid = isValidProxyPort(model.port.trim());
@@ -329,8 +295,6 @@ function ProxyEditor({
           <DialogDescription>{t("proxyApplyNote")}</DialogDescription>
         </DialogHeader>
         <DialogPanel className="grid gap-4">
-          {/* Type, host and port on one line from sm up; stacked on phones. Each field's error
-              sits under it. */}
           <div className="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)_6rem] sm:gap-3">
             <div className="flex min-w-0 flex-col gap-2">
               <Label id={`${id}-type`}>{t("proxyType")}</Label>
@@ -389,7 +353,6 @@ function ProxyEditor({
               </Field>
               <Field className="min-w-0 items-stretch">
                 <FieldLabel>{t("proxyPassword")}</FieldLabel>
-                {/* A proxy URL carries no password without a username (buildProxyUrl drops it). */}
                 <PasswordInput
                   maxLength={255}
                   autoComplete="new-password"
@@ -404,7 +367,6 @@ function ProxyEditor({
             </div>
           </Fieldset>
 
-          {/* Notes under the form: what the chosen type does, and the paste shortcut. */}
           <ul className="flex flex-col gap-2 text-muted-foreground text-xs leading-normal">
             <li className="flex gap-2">
               <HugeiconsIcon
@@ -425,7 +387,6 @@ function ProxyEditor({
               </span>
             </li>
           </ul>
-          {/* Over the buttons; Try again saves the form again. */}
           {error != null ? (
             <FooterSaveError error={error} onDismiss={onDismissError} saveRef={saveRef} />
           ) : null}

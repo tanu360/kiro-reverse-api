@@ -1,11 +1,5 @@
 "use client";
 
-// Vendored from bklit @bklit/y-axis (ui.bklit.com/r/y-axis.json). Kiro changes: `side`
-// instead of `orientation`, explicit `tickValues`, chart-tick labels (mono, tabular,
-// chart-label grey) and the UI-language number format.
-// The labels are HTML portalled into the chart container, and the component is named
-// `YAxis`, so the chart shells keep it outside the series reveal clip with no extra wiring.
-
 import { AnimatePresence, m, type Variants } from "motion/react";
 import { memo, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -19,21 +13,14 @@ import {
 import { normalizeYAxisId } from "./y-axis-scales";
 import { resolveYAxisTickCount, tickLabels, Y_AXIS_DEFAULT_TICK_COUNT } from "./y-axis-ticks";
 
-/** Vertical drift (px) of labels fading in / out on a y-domain change. */
 const Y_AXIS_LABEL_SHIFT_PX = 8;
 const Y_AXIS_LABEL_EASE_OUT = [0.23, 1, 0.32, 1] as const;
 const Y_AXIS_LABEL_ENTER_S = 0.4;
 const Y_AXIS_LABEL_EXIT_S = 0.25;
 const Y_AXIS_LABEL_CLIP_BLEED_PX = 12;
-/** Delay between consecutive entering labels (cascade). */
 const Y_AXIS_LABEL_STAGGER_S = 0.05;
-/** Space between the plot edge and a label. */
 const Y_AXIS_LABEL_GAP_PX = 8;
 
-/**
- * Direction labels travel while the y-domain tweens: `-1` (up) when the
- * domain shrinks — values grow apart and rise — `1` (down) when it grows.
- */
 type LabelDrift = -1 | 1;
 
 interface LabelMotion {
@@ -58,27 +45,14 @@ const labelVariants: Variants = {
 };
 
 interface YAxisProps {
-  /** Scale group id (Recharts `yAxisId`). Default: `"left"`. */
   yAxisId?: string | number;
-  /** Which side of the plot the labels sit on, inside that chart margin. Default: `"left"`. */
   side?: "left" | "right";
-  /**
-   * Explicit tick values (shared with `<Grid rowTickValues>`). Default: the
-   * settled scale's d3 ticks.
-   */
   tickValues?: readonly number[];
-  /**
-   * Approximate tick count hint for `scale.ticks()` when `tickValues` is not
-   * set. Clamped to 1–10. Default: 5.
-   */
   numTicks?: number;
-  /** Compact large numbers (1,500 as "1.5K"). Default: true */
   formatLargeNumbers?: boolean;
-  /** Custom label formatter. Overrides `formatLargeNumbers`. */
   formatValue?: (value: number) => string;
 }
 
-/** Inclusive data range of a reference band, for axis label highlighting. */
 function resolveReferenceDataRange(
   y1: number | undefined,
   y2: number | undefined,
@@ -120,7 +94,6 @@ function resolveTickLabelColor(
   return undefined;
 }
 
-/** Value labels beside the plot, in the left or right chart margin. */
 export function YAxis(props: YAxisProps) {
   const { containerRef } = useChartStable();
 
@@ -143,9 +116,7 @@ const YAxisInner = memo(function YAxisInner({
 }: YAxisProps & { container: HTMLDivElement }) {
   const { margin, referenceAreas } = useChartStable();
   const yScale = useYScale(yAxisId);
-  // Tick values come from the settled (target) domain so a y-domain tween
-  // swaps one label set for the next once, instead of churning through every
-  // intermediate tick set; positions still follow the live scale each frame.
+  // Ticks use the target domain so a y-domain tween swaps labels once, not every frame.
   const settledYScale = useSettledYScale(yAxisId);
   const reducedMotion = usePrefersReducedMotion();
   const isLeft = side === "left";
@@ -160,7 +131,6 @@ const YAxisInner = memo(function YAxisInner({
     setDrift(settledSpan < prevSettledSpan ? -1 : 1);
   }
 
-  // Keyed on the values, so an inline `tickValues={[…]}` literal stays cheap.
   const tickValuesKey = tickValuesProp?.join(",");
   const tickValues = useMemo(
     () =>
@@ -188,8 +158,6 @@ const YAxisInner = memo(function YAxisInner({
       <div
         className="absolute overflow-hidden"
         style={{
-          // Clip labels tweening in from far off-scale, with room for a
-          // half-height edge label when the chart margin is tight.
           top: -Y_AXIS_LABEL_CLIP_BLEED_PX,
           bottom: -Y_AXIS_LABEL_CLIP_BLEED_PX,
           ...(isLeft ? { left: 0, width: margin.left } : { right: 0, width: margin.right }),
@@ -197,8 +165,6 @@ const YAxisInner = memo(function YAxisInner({
       >
         <AnimatePresence custom={{ drift, reducedMotion } satisfies LabelMotion} initial={false}>
           {ticks.map((tick, index) => {
-            // Cascade in the direction of travel: bottom-up while labels
-            // rise, top-down while they fall.
             const cascadeIndex = drift < 0 ? index : ticks.length - 1 - index;
             return (
               <m.div

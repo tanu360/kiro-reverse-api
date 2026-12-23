@@ -37,20 +37,12 @@ import { cn } from "@/lib/utils";
 
 type Metric = "requests" | "failed" | "credits" | "tokens";
 
-/** A limit used past this share turns amber; a spent one red (as the admin's limits card). */
-
-/** Each trend's colour: requests in the series purple, credits teal, tokens blue. */
 const TREND_COLOR: Partial<Record<Metric, string>> = {
   credits: MODEL_COLORS[3],
   tokens: MODEL_COLORS[2],
 };
 
-/** At most this many failure pills: longer series are summed in runs, newest run last. */
 const MAX_PILLS = 24;
-
-// ---------------------------------------------------------------------------
-// Figures
-// ---------------------------------------------------------------------------
 
 function formatMetric(metric: Metric, value: number, lang: Lang): string {
   if (metric === "credits") return formatCredits(value, 2, lang);
@@ -58,10 +50,6 @@ function formatMetric(metric: Metric, value: number, lang: Lang): string {
   return formatNumber(value, lang);
 }
 
-/**
- * Sums `values` in runs of equal length, counted from the newest, so a long range still fits
- * MAX_PILLS pills and the last pill is the latest stretch.
- */
 export function pillValues(values: readonly number[], max = MAX_PILLS): number[] {
   if (values.length <= max) return [...values];
   const run = Math.ceil(values.length / max);
@@ -72,10 +60,6 @@ export function pillValues(values: readonly number[], max = MAX_PILLS): number[]
   return pills;
 }
 
-/**
- * The muted line under a figure: the change against the stretch before the range (the
- * Overview's delta), or why there is none.
- */
 function Comparison({
   metric,
   range,
@@ -97,7 +81,6 @@ function Comparison({
       <Delta
         goodWhen={metric === "failed" ? "down" : "up"}
         lang={lang}
-        // Left as a template: Delta fills its {delta} with the coloured change.
         template={t(`kpi.vs.${range}`)}
         value={(now - before) / before}
       />
@@ -112,7 +95,6 @@ function Comparison({
   return previous.requests === 0 ? t(`kpi.noneBefore.${range}`) : t(`kpi.zeroBefore.${range}`);
 }
 
-/** The card's trend: KpiSparkline, whose empty track says "No traffic" in an idle range. */
 function Trend({
   data,
   color,
@@ -120,11 +102,9 @@ function Trend({
 }: {
   data: readonly { value: number }[];
   color?: string;
-  /** No requests at all in the range: the floor says so. */
   idle: boolean;
 }): JSX.Element {
   const { t } = useT("user-panel");
-  // A lifetime of one bucket still draws a line.
   return (
     <KpiSparkline
       color={color}
@@ -133,10 +113,6 @@ function Trend({
     />
   );
 }
-
-// ---------------------------------------------------------------------------
-// Footers
-// ---------------------------------------------------------------------------
 
 type LimitKind = "calls" | "credits" | "tokens";
 
@@ -151,10 +127,6 @@ function FooterSkeleton(): JSX.Element {
   );
 }
 
-/**
- * A limit's share: whole percents from 10%, one decimal under it, and "<0.1%" for a sliver. One
- * with some left never reads 100% (99.7% shows 99%); a spent one shows its real share (104%).
- */
 export function limitShare(share: number, reached: boolean, lang: Lang): string {
   const percent = (fraction: number, digits: number) =>
     numberFormat(lang, { style: "percent", maximumFractionDigits: digits }).format(fraction);
@@ -165,11 +137,6 @@ export function limitShare(share: number, reached: boolean, lang: Lang): string 
   return percent(Math.min(Math.round(share * step) / step, 0.99), digits);
 }
 
-/**
- * The key's own limit for a card's measure, counted since the key was created: a meter in the
- * limit's tone (amber from 75%, red once spent), "used of limit" and the share; or the same
- * meter's empty track (so every footer lines up), what was used and "No key limit".
- */
 function LimitFooter({ apiKey, kind }: { apiKey: UserKey | undefined; kind: LimitKind }) {
   const { t, lang } = useT("user-panel");
   const { t: ta } = useT("api");
@@ -187,7 +154,6 @@ function LimitFooter({ apiKey, kind }: { apiKey: UserKey | undefined; kind: Limi
   if (limit <= 0) {
     return (
       <CardFooter className={FOOTER_CLASS} data-limit="none">
-        {/* Decorative: "No key limit" below says it. */}
         <Meter aria-hidden="true" max={1} min={0} value={0}>
           <MeterTrack className="h-1.5">
             <MeterIndicator />
@@ -197,8 +163,6 @@ function LimitFooter({ apiKey, kind }: { apiKey: UserKey | undefined; kind: Limi
           <span className="min-w-0 tabular-nums">
             {t("kpi.usedSinceCreated", { n: short(used) })}
           </span>
-          {/* The words carry the baseline, the sign is centred on them: led by an items-center icon,
-              the span's baseline was the icon's bottom edge and the words rose 3 px. */}
           <span className="inline-flex shrink-0 items-baseline gap-1.5">
             <HugeiconsIcon
               aria-hidden="true"
@@ -215,7 +179,6 @@ function LimitFooter({ apiKey, kind }: { apiKey: UserKey | undefined; kind: Limi
   const reached = used >= limit;
   const share = used / limit;
   const tone: MeterTone = limitTone(used, limit);
-  // The short forms, unless they would read the same ("2M of 2M" with some left).
   const exact = used !== limit && short(used) === short(limit);
   const shown = (value: number) => (exact ? full(value) : short(value));
   return (
@@ -251,7 +214,6 @@ function LimitFooter({ apiKey, kind }: { apiKey: UserKey | undefined; kind: Limi
   );
 }
 
-/** The Failed card's footer: succeeded beside failed on one bar, and the success rate. */
 function OutcomeFooter({
   totals,
   loading,
@@ -298,16 +260,6 @@ function OutcomeFooter({
   );
 }
 
-// ---------------------------------------------------------------------------
-// The row
-// ---------------------------------------------------------------------------
-
-/**
- * The key's usage for the range as the Overview's KPI cards: requests, failed, credits and
- * tokens, each with the change against the stretch before the range (the server's `previous`)
- * and its trend, and in the footer the key's own limit for that measure. The figures stay bars
- * until the range loads; a failed load shows dashes (the chart card below has the error).
- */
 export function UsageKpis({
   apiKey,
   range,
@@ -318,7 +270,6 @@ export function UsageKpis({
   apiKey: UserKey | undefined;
   range: UserUsageRange;
   usage: UserUsage | undefined;
-  /** This key's row of `usage`. */
   entry: ApiKeyUsageEntry | undefined;
   isError: boolean;
 }): JSX.Element {
@@ -353,7 +304,6 @@ export function UsageKpis({
       ),
       visual:
         metric === "failed" ? (
-          // A week's seven pills stay as thin as a day's 24, spread over the card.
           <FailurePills
             className="justify-between *:max-w-3"
             emptyLabel={idle ? t("kpi.noTraffic") : undefined}

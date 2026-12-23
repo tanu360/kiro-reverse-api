@@ -75,12 +75,10 @@ async function card(): Promise<HTMLElement> {
   return screen.findByRole("region", { name: "Usage by key" });
 }
 
-/** The table (a phone's cards render too, hidden by a container query jsdom does not apply). */
 async function usageTable(region: HTMLElement): Promise<HTMLElement> {
   return within(region).findByRole("table", { name: "API keys by usage" });
 }
 
-/** The row names in table order (each row says "View usage for …"; the folded row "Show all …"). */
 async function rowNames(region: HTMLElement): Promise<string[]> {
   const table = await usageTable(region);
   return within(table)
@@ -123,7 +121,6 @@ describe("KeyUsageCard", () => {
       "View usage for alpha",
     ]);
     expect(within(table).getByText("3.25")).toBeInTheDocument();
-    // alpha failed 2 of 12; beta and gamma failed none.
     expect(within(table).getByText("16.7%")).toBeInTheDocument();
     expect(within(table).getAllByText("0%")).toHaveLength(2);
   });
@@ -164,10 +161,8 @@ describe("KeyUsageCard", () => {
       "View usage for No API key",
       "View usage for Invalid keys",
       "View usage for Deleted key",
-      // An unnamed key goes by its masked value.
       "View usage for sk-unn****5678",
     ]);
-    // Two deleted keys differ only in their masked values: the name is cut, never the key.
     const table = await usageTable(region);
     const deletedKey = within(table).getByText("sk-del****1234");
     expect(deletedKey).toHaveClass("shrink-0");
@@ -218,7 +213,6 @@ describe("KeyUsageCard", () => {
     served = usage([entry("a", "key", { requests: 40 }, { name: "alpha" })], "7d");
     await user.click(within(region).getByRole("radio", { name: "7d" }));
     await waitFor(() => expect(ranges).toEqual(["24h", "7d"]));
-    // The total and the only row's screen-reader value say the same.
     expect(await within(region).findAllByText("40 requests")).not.toHaveLength(0);
     expect(within(region).getByText("Last 7 days, from the request log")).toBeInTheDocument();
   });
@@ -235,7 +229,6 @@ describe("KeyUsageCard", () => {
         .map((radio) => radio.textContent),
     ).toEqual(["24h", "7d", "30d", "Lifetime"]);
 
-    // All time counts the totals of pruned rows too, so it is never below 30 days.
     served = {
       ...usage([entry("a", "key", { requests: 1234, failed: 4 }, { name: "alpha" })], "all"),
       bucket: "week",
@@ -243,7 +236,6 @@ describe("KeyUsageCard", () => {
     };
     await user.click(within(group).getByRole("radio", { name: "Lifetime" }));
     await waitFor(() => expect(ranges).toEqual(["24h", "all"]));
-    // The total and the only row's screen-reader value say the same.
     expect(await within(region).findAllByText("1,234 requests")).not.toHaveLength(0);
     expect(within(region).getByText("Lifetime, from the request log")).toBeInTheDocument();
     expect(within(group).getByRole("radio", { name: "Lifetime" })).toBeChecked();

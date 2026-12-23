@@ -12,7 +12,6 @@ import { renderApp } from "@/test/render";
 import { attentionFix, attentionRows } from "./needs-attention";
 import { topAccounts } from "./top-accounts";
 
-/** One of the four KPI cards, found by its label in the "Key figures" row. */
 async function kpiCard(label: string): Promise<HTMLElement> {
   const row = await screen.findByRole("region", { name: "Key figures" });
   const title = await within(row).findByText(label);
@@ -21,7 +20,6 @@ async function kpiCard(label: string): Promise<HTMLElement> {
   return card;
 }
 
-/** The accounts the fixture counts as active, as the Accounts card does. */
 function activeCount(): number {
   const now = Date.now() / 1000;
   return mockDb.accounts.filter((account) => accountStatus(account, now) === "active").length;
@@ -29,18 +27,15 @@ function activeCount(): number {
 
 const BANNER = "Could not load the totals and live traffic";
 
-/** The fix button's name for each kind of fix. */
 const FIX_LABEL = {
   refreshToken: "Refresh token",
   checkAgain: "Check again",
   relogin: "Sign in again",
   details: "Details",
 };
-/** The Needs attention fixes that call the usage refresh. */
 const REFRESH_FIXES = new Set(["refreshToken", "checkAgain"]);
 
 describe("OverviewPage", () => {
-  // The first test renders the whole app cold; on a loaded machine that can pass 5 s.
   it("shows account health and plan credits on the KPI cards", { timeout: 20_000 }, async () => {
     await renderApp("/");
     const status = buildStatus(mockDb);
@@ -49,7 +44,6 @@ describe("OverviewPage", () => {
     expect(
       await within(accounts).findByText(`/ ${mockDb.accounts.length} available`),
     ).toBeInTheDocument();
-    // The bar's key: each health group with its count.
     const legendValue = (label: string) =>
       within(accounts).getByText(label, { selector: "dt" }).closest("div")?.querySelector("dd")
         ?.textContent;
@@ -64,7 +58,6 @@ describe("OverviewPage", () => {
         formatPercent(status.accountCreditsUsed, status.accountCreditsLimit, "en"),
       ),
     ).toBeInTheDocument();
-    // Used over limit as the Accounts meters write it: a whole limit has no ".0".
     expect(
       within(credits).getByText(
         `${formatCreditAmount(status.accountCreditsUsed, "en")} / ${formatCreditAmount(status.accountCreditsLimit, "en")}`,
@@ -145,7 +138,6 @@ describe("OverviewPage", () => {
 
   it("shows the SSE state in the live badge", async () => {
     await renderApp("/");
-    // Vitest has no EventSource, so the events provider stays closed.
     expect(await screen.findByText("Offline")).toBeInTheDocument();
   });
 
@@ -166,10 +158,8 @@ describe("OverviewPage", () => {
       scope: url.searchParams.get("scope"),
       top: url.searchParams.get("top"),
     }));
-    // The KPI cards and the 1 h chart share one global-only two-hour request.
     expect(shapes).toContainEqual({ windowMin: "120", scope: "global", top: null });
     expect(shapes).toContainEqual({ windowMin: "60", scope: null, top: "5" });
-    // Nothing asks for every account's row any more.
     expect(shapes.filter((shape) => shape.scope === null && shape.top === null)).toEqual([]);
   });
 
@@ -179,7 +169,6 @@ describe("OverviewPage", () => {
     const list = await within(heatmap).findByRole("list", {
       name: "Accounts in the last hour",
     });
-    // The five busiest accounts and the rest as one more row.
     const items = within(list).getAllByRole("listitem");
     expect(items.length).toBeGreaterThan(1);
     expect(items.length).toBeLessThanOrEqual(6);
@@ -191,7 +180,6 @@ describe("OverviewPage", () => {
     );
     expect(within(list).queryAllByText(/^\d[\d,]* requests?$/)).toHaveLength(0);
     await user.click(within(measure).getByRole("radio", { name: "Credits" }));
-    // In credits each row shows its credits, with its request count under them.
     await waitFor(() => {
       expect(within(list).getAllByText(/^\d[\d,]* requests?$/)).toHaveLength(items.length);
     });
@@ -222,7 +210,6 @@ describe("OverviewPage", () => {
     );
     await renderApp("/");
     const heatmap = await screen.findByRole("region", { name: "Traffic by account" });
-    // One subtitle, not a separate meta run beside the description.
     expect(await within(heatmap).findByText("Top 5 of 8 · last hour")).toBeInTheDocument();
     expect(heatmap.querySelector('[data-slot="card-meta"]')).toBeNull();
   });
@@ -231,8 +218,6 @@ describe("OverviewPage", () => {
     const cell = (reqs: number, retries = 0) => [
       { offset: 1, reqs, failures: 0, ...(retries > 0 ? { retries } : {}) },
     ];
-    // The server ranks by requests plus failed attempts: busy 12, failing-over 10, mid 4, a 3, b 3
-    // and c 2 come back as the top five plus one more.
     const accounts = [
       { accountId: "busy", email: "busy@example.com", cells: cell(12) },
       { accountId: "failing-over", email: "failover@example.com", cells: cell(0, 10) },
@@ -260,7 +245,6 @@ describe("OverviewPage", () => {
     await renderApp("/", { privacy: false });
     const heatmap = await screen.findByRole("region", { name: "Traffic by account" });
     expect(await within(heatmap).findByText("Top 5 of 6 · last hour")).toBeInTheDocument();
-    // It keeps its row (with no successful requests) instead of dropping out.
     const list = await within(heatmap).findByRole("list", {
       name: "Accounts in the last hour",
     });
@@ -291,7 +275,6 @@ describe("OverviewPage", () => {
     const list = await within(heatmap).findByRole("list", {
       name: "Accounts in the last hour",
     });
-    // No busy accounts: the whole hour never reached an account, with its failures beside it.
     const other = () => within(list).getByText("No account").closest("li")?.textContent;
     expect(other()).toBe("No account1072 failed");
 
@@ -327,7 +310,6 @@ describe("OverviewPage", () => {
     await waitFor(() => {
       expect(router.state.location.search).toEqual({ range: "6h" });
     });
-    // No-break spaces keep "5 min" and "6 hours" on one line when the header wraps on a phone.
     expect((await screen.findByText("Requests per 5 min, last 6 hours")).textContent).toBe(
       "Requests per 5\u00a0min, last 6\u00a0hours",
     );
@@ -405,7 +387,6 @@ describe("OverviewPage", () => {
         "26 older requests have no date, so the chart leaves them out. The totals include them.",
       ),
     ).toBeInTheDocument();
-    // The legend's totals include them.
     expect(
       within(traffic).getByText("47 succeeded and 0 failed requests in this range."),
     ).toBeInTheDocument();
@@ -433,16 +414,13 @@ describe("OverviewPage", () => {
           accounts: null,
         });
       });
-    // Offsets 60-119 are the previous hour: the dashed line has something to draw.
     mockServer.use(heatmap([{ offset: 75, reqs: 4, failures: 0 }]));
     const { unmount } = await renderApp("/");
     const traffic = await screen.findByRole("region", { name: "Traffic" });
-    // The summary means the data arrived, so a missing empty state is not just still loading.
     await within(traffic).findByText("0 succeeded and 0 failed requests in this range.");
     expect(within(traffic).queryByText("No traffic yet")).toBeNull();
     unmount();
 
-    // Neither hour had a request: the empty state replaces it.
     mockServer.use(heatmap([]));
     await renderApp("/");
     const quiet = await screen.findByRole("region", { name: "Traffic" });
@@ -465,7 +443,6 @@ describe("OverviewPage", () => {
         within(item).getByRole("button", { name: FIX_LABEL[attentionFix(row)] }),
       ).toBeInTheDocument();
     });
-    // The visible text is the name (label in name); the longer line is its description.
     const viewAll = within(card).getByRole("link", { name: "View all" });
     expect(viewAll).toHaveAttribute("href", "/accounts?status=attention");
     expect(viewAll).toHaveAttribute("aria-description", "View all accounts that need attention");
@@ -502,7 +479,6 @@ describe("OverviewPage", () => {
         refreshed = true;
         return undefined;
       }),
-      // Once refreshed, the account is healthy and drops out of the list.
       http.get(apiUrl("/accounts"), () =>
         HttpResponse.json(
           refreshed ? mockDb.accounts.filter((account) => account.id !== fixed) : mockDb.accounts,
@@ -540,7 +516,6 @@ describe("OverviewPage", () => {
     const card = await screen.findByRole("region", { name: "Accounts" });
     const table = await within(card).findByRole("table", { name: "Accounts" });
     await waitFor(() => {
-      // The header row plus one row per account.
       expect(within(table).getAllByRole("row")).toHaveLength(busiest.length + 1);
     });
     const rows = within(table).getAllByRole("row").slice(1);
@@ -560,7 +535,6 @@ describe("OverviewPage", () => {
   });
 
   it("reloads the account list on Refresh, so the busiest accounts show new requests", async () => {
-    // Per-request counters publish no accounts_changed event: Refresh is what brings them in.
     let listCalls = 0;
     mockServer.use(
       http.get(apiUrl("/accounts"), () => {
@@ -597,7 +571,6 @@ describe("OverviewPage", () => {
     const heatmap = screen.getByRole("region", { name: "Traffic by account" });
     await within(heatmap).findByRole("list", { name: "Accounts in the last hour" });
     const html = document.body.innerHTML;
-    // API-key accounts carry a label instead of an address; privacy mode masks only addresses.
     const emails = mockDb.accounts.map((a) => a.email).filter((email) => email.includes("@"));
     expect(emails.length).toBeGreaterThan(0);
     for (const email of emails) {
@@ -653,7 +626,6 @@ describe("OverviewPage", () => {
     const title = await screen.findByText(BANNER);
     const banner = title.closest<HTMLElement>('[role="alert"]');
     if (!banner) throw new Error("the banner is not an alert");
-    // The cards keep their titles and show a dash instead of an untitled error block.
     const credits = await kpiCard("Plan credits");
     expect(within(credits).getByText("—")).toBeInTheDocument();
 
@@ -712,8 +684,6 @@ describe("OverviewPage", () => {
   });
 
   it("counts the available accounts from the account list only, never the pool's /status count", async () => {
-    // The pool's count leaves out cooling accounts and keeps expired tokens: a different
-    // measure from the bar's health groups, so the figure waits for the list instead.
     let release: () => void = () => {};
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -745,7 +715,6 @@ describe("OverviewPage", () => {
   });
 
   it("keeps the KPI cards loading while the heatmap is pending", async () => {
-    // The heatmap never answers: the hour cards wait without inventing a figure.
     mockServer.use(
       http.get(apiUrl("/observe/account-heatmap"), async () => {
         await delay("infinite");
@@ -755,7 +724,6 @@ describe("OverviewPage", () => {
     await renderApp("/");
     const row = await screen.findByRole("region", { name: "Key figures" });
     expect(row).toHaveAttribute("aria-busy", "true");
-    // /status still fills the plan credits.
     const status = buildStatus(mockDb);
     const credits = await kpiCard("Plan credits");
     expect(

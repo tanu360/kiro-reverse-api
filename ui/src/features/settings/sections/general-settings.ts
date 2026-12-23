@@ -6,11 +6,7 @@ import type { Settings, SettingsPatch } from "@/lib/api/types";
 import type { Draft } from "../lib/dirty";
 import { type SaveFeedback, useSectionSave } from "./settings-section";
 
-/**
- * Saves one card's slice of GET /settings. POST /settings is a non-atomic patch, so the card
- * sends only its own fields. On success the slice is written into the cached settings before
- * the refetch, so the other cards and this one agree at once.
- */
+// POST /settings is a non-atomic patch, so each card sends only its own fields.
 export function useGeneralSettingsSave<D>(draft: Draft<D>): {
   save: (patch: D & SettingsPatch) => void;
   feedback: SaveFeedback;
@@ -24,7 +20,6 @@ export function useGeneralSettingsSave<D>(draft: Draft<D>): {
   });
 }
 
-/** Writes a saved slice into the cached settings, then refetches them. */
 function writeSettingsCache(
   queryClient: ReturnType<typeof useQueryClient>,
   patch: SettingsPatch,
@@ -39,20 +34,12 @@ type SwitchSetting = {
   [K in keyof SettingsPatch]-?: NonNullable<SettingsPatch[K]> extends boolean ? K : never;
 }[keyof SettingsPatch];
 
-/** A failed instant save, for RowActionError: Try again sends the same pick again. */
 interface InstantFailure {
   error: unknown;
   retry: () => void;
   dismiss: () => void;
 }
 
-/**
- * A setting that saves as it is set (a switch, a select, a segmented choice), the way a system
- * setting does: no draft and no Save footer, so nothing is ever unsaved. The control takes the
- * new value at once and a screen reader hears it saved; a failed save puts the saved value back
- * and `failure` says why under the row. A change while a save is in flight is ignored, so two
- * patches never race, and focus stays on the control throughout.
- */
 export function useInstantValue<T extends boolean | number | string>(
   saved: T,
   toPatch: (value: T) => SettingsPatch,
@@ -71,8 +58,6 @@ export function useInstantValue<T extends boolean | number | string>(
     },
   );
   const value = pending ?? saved;
-  // A new saved value from the server (another tab, a refetch) makes a failed pick moot: its
-  // notice goes, so Try again never resends a stale pick or does nothing.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the saved value changes.
   useEffect(() => {
     if (feedback.error != null) feedback.dismiss();
@@ -93,7 +78,6 @@ export function useInstantValue<T extends boolean | number | string>(
   };
 }
 
-/** A one-switch setting that saves as it is flipped (useInstantValue). */
 export function useInstantSetting(
   key: SwitchSetting,
   saved: boolean,

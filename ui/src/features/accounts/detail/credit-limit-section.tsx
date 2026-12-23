@@ -12,13 +12,8 @@ import { useT } from "@/lib/i18n";
 import { formatCreditAmount } from "../account-model";
 import { EditableFieldRow, useSaveAccountField } from "./detail-section";
 
-/** Two decimals, as the API keys' credit limits. */
 const CREDIT_FORMAT: Intl.NumberFormatOptions = { maximumFractionDigits: 2 };
 
-/**
- * The admin's own cap on the plan credits used in one quota period; empty or 0 is no limit. Past
- * it the account gets no requests until its credits reset or the limit changes (pool/credit_limit.go).
- */
 export function CreditLimitRow({ account }: { account: Account }): JSX.Element {
   const { t, lang } = useT("accounts");
   const save = useSaveAccountField(account.id);

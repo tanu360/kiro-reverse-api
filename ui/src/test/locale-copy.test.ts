@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalog, namespaces } from "./locale-catalog";
 
-// Rules from the copy style guide that a machine can check. English is the source language;
-// Chinese and Japanese follow their glossary and spacing rules. vi and pt-BR have their own
-// reviewers.
-
 const HAN = /\p{Script=Han}/u;
 
 function entries(lang: string): [string, string][] {
@@ -16,7 +12,6 @@ function entries(lang: string): [string, string][] {
   );
 }
 
-/** Places where a Hanzi touches an ASCII letter, digit or {placeholder} with no space between. */
 function missingSpaces(text: string): string[] {
   const chars = [...text];
   const found: string[] = [];

@@ -7,7 +7,6 @@ import { AccountDetailSheet } from "./account-detail-sheet";
 import { AccountRowActions, AccountSheetActions } from "./account-row-actions";
 import { ReloginProvider } from "./relogin-context";
 
-// One test renders the whole app.
 vi.setConfig({ testTimeout: 15_000 });
 
 const DANA = "dana.whitfield@northwind-labs.com";
@@ -81,7 +80,6 @@ describe("Sign in again", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Sign in again" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Sign in again" });
-    // Dana signs in through IAM Identity Center; privacy masks her address here too.
     expect(
       within(dialog).getByRole("heading", { name: "IAM Identity Center (Enterprise SSO)" }),
     ).toBeVisible();

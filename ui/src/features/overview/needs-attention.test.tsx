@@ -8,11 +8,9 @@ import { mockServer } from "@/lib/mocks/node";
 import { renderWithProviders } from "@/test/render";
 import { NeedsAttention } from "./needs-attention";
 
-/** The ban reasons the proxy writes (proxy/account_failover.go). */
 const AUTH_FAILED = "Authentication failed - token invalid or expired";
 const SUSPENDED = "AWS temporarily suspended - unusual user activity detected";
 
-/** A healthy signed-in account from the fixture, changed by `patch`. */
 function account(id: string, patch: Partial<Account>): Account {
   const base = mockDb.accounts.find(
     (item) => item.enabled && item.hasToken && item.authMethod !== "api_key",
@@ -39,7 +37,6 @@ const banned = (reason: string): Partial<Account> => ({
   banReason: reason,
 });
 
-/** One account per fix: banned three ways, without a token, on an expired token. */
 const ACCOUNTS: Account[] = [
   account("auth-ban", { ...banned(AUTH_FAILED), lastUsed: 3 }),
   account("suspension", { ...banned(SUSPENDED), lastUsed: 2 }),
@@ -65,7 +62,6 @@ async function renderCard() {
   return { ...view, card };
 }
 
-/** The list row of the account with this id. */
 function row(card: HTMLElement, id: string): HTMLElement {
   const item = within(card).getByText(`${id}@example.com`).closest("li");
   if (!item) throw new Error(`no row for ${id}`);
@@ -78,10 +74,8 @@ describe("NeedsAttention", () => {
     const { card } = await renderCard();
     const fix = (id: string) => within(row(card, id)).getByRole("button");
     expect(fix("auth-ban")).toHaveAccessibleName("Sign in again");
-    // The usage refresh asks Kiro about a suspended account again.
     expect(fix("suspension")).toHaveAccessibleName("Check again");
     expect(fix("other-ban")).toHaveAccessibleName("Details");
-    // With no token there is nothing to refresh.
     expect(fix("no-token")).toHaveAccessibleName("Sign in again");
     expect(fix("expired")).toHaveAccessibleName("Refresh token");
   });
@@ -107,7 +101,6 @@ describe("NeedsAttention", () => {
           : HttpResponse.json({ success: true });
       }),
     );
-    // Once refreshed, the account is healthy and drops out of the list.
     serveAccounts(() => (fail ? ACCOUNTS : ACCOUNTS.filter((item) => item.id !== "expired")));
     const { card, user } = await renderCard();
     const item = row(card, "expired");
@@ -116,7 +109,6 @@ describe("NeedsAttention", () => {
     const notice = await within(card).findByRole("alert");
     expect(notice).toHaveTextContent("boom");
 
-    // Close comes back to the row's fix.
     await user.click(within(notice).getByRole("button", { name: "Close" }));
     expect(within(card).queryByRole("alert")).not.toBeInTheDocument();
     expect(fix).toHaveFocus();
@@ -127,7 +119,6 @@ describe("NeedsAttention", () => {
     await user.click(within(again).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(calls).toEqual(["expired", "expired", "expired"]));
     expect(within(card).queryByRole("alert")).not.toBeInTheDocument();
-    // The refreshed row leaves the list; focus stays in it, as after a click.
     await waitFor(() => expect(item.isConnected).toBe(false));
     await waitFor(() => expect(card.querySelector("[data-fix]:focus")).not.toBeNull());
   });

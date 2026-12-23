@@ -11,8 +11,6 @@ interface Clock01IconHandle {
 
 type Clock01IconProps = AnimatedIconProps;
 
-// a playful fast-forward: the long hand completes two circuits while the short
-// hand completes one, both winding up and settling back into the source shape
 const CLOCK_REST = "M12 8L12 12L14 14";
 
 const handsVariants: Variants = {

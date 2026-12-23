@@ -1,10 +1,6 @@
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
-/**
- * A key cap. `outline`: the card's fill and hairline, for a cap with no fill behind it (a ghost
- * field), where the default tint would read as a stray character.
- */
 export function Kbd({
   className,
   variant = "default",

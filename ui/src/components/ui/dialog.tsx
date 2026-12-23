@@ -18,7 +18,6 @@ function DialogRoot({ open, ...props }: DialogPrimitive.Root.Props): React.React
   return <DialogPrimitive.Root open={useOpenAfterMount(open)} {...props} />;
 }
 
-/** A dialog that mounts open still fades and scales in (hooks/use-open-after-mount.ts). */
 export const Dialog = DialogRoot as typeof DialogPrimitive.Root;
 
 const DialogPortal: typeof DialogPrimitive.Portal = DialogPrimitive.Portal;
@@ -40,11 +39,6 @@ function DialogBackdrop({
   );
 }
 
-/**
- * Dialog widths, named after the Tailwind max-w step they use (sm 384, md 448, lg 512, xl 576,
- * 2xl 672, 3xl 768 px). ResponsiveDialog takes the same names, so `size="xl"` is 576 px
- * everywhere. 3xl is for a dialog with a side rail (add account).
- */
 export type DialogSize = "sm" | "md" | "lg" | "xl" | "2xl" | "3xl";
 
 const DIALOG_SIZE_CLASS: Record<DialogSize, string> = {
@@ -56,13 +50,6 @@ const DIALOG_SIZE_CLASS: Record<DialogSize, string> = {
   "3xl": "max-w-3xl",
 };
 
-/**
- * Where the popup rests: `center` in the middle of the screen, `top` hung a fixed distance below
- * the top from sm up (at least 48 px, 8 % of the screen), so a dialog whose height changes (a
- * wizard, a log that fills) keeps its title in place. On phones a `top` dialog instead fills the
- * whole 90dvh box, 5dvh above and below like every other modal: the title stays put as steps
- * change height and the gaps stay even (a short step leaves room above its footer).
- */
 export type DialogAnchor = "center" | "top";
 
 function DialogViewport({
@@ -73,11 +60,7 @@ function DialogViewport({
   return (
     <DialogPrimitive.Viewport
       className={cn(
-        // Phones (below sm): a floating panel, centred, at most 90vw by 90dvh (the modal gaps
-        // in index.css), with its four rounded corners and full border.
         "fixed inset-0 z-50 grid grid-rows-[1fr_auto_1fr] justify-items-center p-4 max-sm:px-(--modal-gap-x) max-sm:py-(--modal-gap-y)",
-        // Top-anchored (the tall pickers): a 6dvh lead, at least 48 px, so an eight-row list
-        // still fits a 768 px laptop screen. On phones it fills the 90dvh box (DialogPopup).
         anchor === "top" &&
           "max-sm:grid-rows-[0_1fr_0] sm:grid-rows-[minmax(--spacing(12),6dvh)_auto_1fr]",
         className,
@@ -89,22 +72,9 @@ function DialogViewport({
   );
 }
 
-/**
- * The close X: a ghost icon button in the top corner, its centre on the title's line (the header
- * is padded 24 px and the 18 px title is 25 px tall, so the line's centre sits 36 px down).
- */
-/**
- * The dialog panel, shared with the alert dialog: frosted glass (index.css dialog-glass), lifted
- * and dimmed a step per nested dialog (t3code dialog-styles.ts DIALOG_POPUP_CLASS).
- */
 export const DIALOG_POPUP_CLASS =
   "dialog-glass relative row-start-2 flex max-h-full min-h-0 w-full min-w-0 translate-y-[calc(-1.25rem*var(--nested-dialogs))] scale-[calc(1-0.1*var(--nested-dialogs))] flex-col rounded-2xl border text-popover-foreground opacity-[calc(1-0.1*var(--nested-dialogs))] outline-none transition-[scale,opacity,translate] duration-200 ease-in-out will-change-transform data-nested:data-ending-style:translate-y-8 data-nested:data-starting-style:translate-y-8 data-nested-dialog-open:origin-top data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0";
 
-/**
- * The close X of a dialog or sheet: centred on the 24 px title line under the 16 px top
- * padding, its glyph on the 16 px content edge (the 32 px phone button 12 px down and 8 px in;
- * 36 px from sm up, 10 and 6; 40 px on a coarse pointer, 8 and 4).
- */
 export const OVERLAY_CLOSE_CLASS =
   "absolute inset-e-2 top-3 z-1 sm:inset-e-1.5 sm:top-2.5 sm:pointer-coarse:inset-e-1 sm:pointer-coarse:top-2";
 
@@ -120,7 +90,6 @@ export function DialogPopup({
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
-  /** Width (DIALOG_SIZE_CLASS); on phones it is also at most 90vw. */
   size?: DialogSize;
   anchor?: DialogAnchor;
   closeProps?: DialogPrimitive.Close.Props;
@@ -130,18 +99,13 @@ export function DialogPopup({
   return (
     <DialogPortal {...portalProps}>
       <KeepLabels>
-        {/*
-        forceRender: a dialog opened from inside another dialog or a sheet (Base UI nesting) draws
-        its own backdrop too, so the parent dims behind it instead of staying at full brightness.
-      */}
+        {/* forceRender: a nested dialog draws its own backdrop so the parent dims. */}
         <DialogBackdrop forceRender />
         <DialogViewport anchor={anchor}>
           <DialogPrimitive.Popup
             className={cn(
               DIALOG_POPUP_CLASS,
               DIALOG_SIZE_CLASS[size],
-              // A `top` dialog on phones fills its 90dvh row (the grid stretches it); the footer
-              // keeps to the bottom edge when a step is short.
               anchor === "top" && "max-sm:*:data-[slot=dialog-footer]:mt-auto",
               className,
             )}
@@ -179,8 +143,6 @@ export function DialogHeader({
 }: useRender.ComponentProps<"div">): React.ReactElement {
   const defaultProps = {
     className: cn(
-      // 16 px round, 12 px above a panel; clear of the close X. On a phone only the title
-      // keeps clear of it (DialogTitle), so the description and actions use the full width.
       "flex flex-col gap-2 p-4 in-[[data-slot=dialog-popup]:has([data-slot=dialog-panel])]:pb-3 sm:in-[[data-slot=dialog-popup]:has(>[data-slot=dialog-dismiss])]:pe-12",
       className,
     ),
@@ -204,8 +166,6 @@ export function DialogFooter({
 }): React.ReactElement {
   const defaultProps = {
     className: cn(
-      // Phones: Cancel and the main action share one row of two; a lone (or odd last) button
-      // takes the whole row. From sm up they sit at the end.
       "grid grid-cols-2 gap-2 rounded-b-[calc(var(--radius-2xl)-1px)] px-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2 sm:flex sm:flex-row sm:justify-end",
       variant === "default" && "border-t border-border-subtle bg-surface-inset py-4",
       variant === "bare" &&

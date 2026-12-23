@@ -13,7 +13,6 @@ import { useInstantValue } from "./general-settings";
 import { SECTION_ID } from "./sections";
 import { Hint, RowActionError, SectionQuery, SettingsSection } from "./settings-section";
 
-/** The select's value for no fallback model; the server stores an empty name. */
 const OFF = "off";
 
 export function RefusalFallbackCard(): JSX.Element {
@@ -32,7 +31,6 @@ function RefusalFallbackForm({ settings }: { settings: Settings }): JSX.Element 
     refusalFallbackModel,
   }));
   const offered = useQuery(keyModelsQuery()).data ?? [];
-  // A saved model stays listed while the list loads, and when no account offers it any more.
   const models =
     !model.value || offered.includes(model.value) ? offered : [model.value, ...offered];
   return (

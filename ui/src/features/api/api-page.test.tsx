@@ -30,7 +30,6 @@ interface LoggedRequest {
 let requests: LoggedRequest[] = [];
 let settingsPosts: SettingsPatch[] = [];
 
-// GET/POST /settings belong to the settings feature, so this test serves them itself.
 function useSettingsHandlers(): void {
   mockServer.use(
     http.get(apiUrl("/settings"), () => HttpResponse.json(mockDb.settings)),
@@ -67,7 +66,6 @@ function sent(method: string, path: string): LoggedRequest[] {
   return requests.filter((r) => r.method === method && r.path === `/admin/api${path}`);
 }
 
-// The keys render as a table and as cards (CSS shows one), so row queries go through the table.
 function keysTable(): HTMLElement {
   return screen.getByRole("table", { name: "API keys" });
 }
@@ -87,7 +85,6 @@ async function renderPage() {
 
 type User = Awaited<ReturnType<typeof renderPage>>["user"];
 
-/** A request that waits until `release()`, then falls through to the mock's own handler. */
 function gate(): { wait: () => Promise<void>; release: () => void } {
   let release = () => {};
   const opened = new Promise<void>((resolve) => {
@@ -96,7 +93,6 @@ function gate(): { wait: () => Promise<void>; release: () => void } {
   return { wait: () => opened, release: () => release() };
 }
 
-/** The notice for a failed action (one plain line with the server's reason). */
 async function actionError(): Promise<HTMLElement> {
   return waitFor(() => {
     const notice = document.querySelector<HTMLElement>('[data-slot="action-error"]');
@@ -109,20 +105,17 @@ function noActionError(): void {
   expect(document.querySelector('[data-slot="action-error"]')).toBeNull();
 }
 
-/** Said to a screen reader through the app's live region. */
 async function expectAnnounced(text: string): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
 }
 
-/** A create row's All / Only selected switch (a radio group named by the row's title). */
 function scopeRadio(dialog: HTMLElement, group: string, name: string): HTMLElement {
   return within(within(dialog).getByRole("radiogroup", { name: group })).getByRole("radio", {
     name,
   });
 }
 
-/** Next from the create wizard's first step to its last one (Access). */
 async function toAccessStep(user: User, dialog: HTMLElement): Promise<void> {
   await user.click(within(dialog).getByRole("button", { name: "Next" }));
   expect(within(dialog).getByText("Step 2 of 2 · Access")).toBeInTheDocument();
@@ -134,7 +127,6 @@ describe("ApiPage", () => {
     const table = keysTable();
     for (const apiKey of mockDb.apiKeys) {
       expect(within(table).getByText(apiKey.keyMasked)).toBeInTheDocument();
-      // Keys up to 10 characters are their own mask (Go MaskApiKey).
       if (apiKey.key !== apiKey.keyMasked) {
         expect(screen.queryByText(apiKey.key, { exact: false })).not.toBeInTheDocument();
       }
@@ -143,12 +135,10 @@ describe("ApiPage", () => {
     expect(within(row("team-a")).queryByText("Limit reached")).not.toBeInTheDocument();
     expect(within(table).getAllByText("Limit reached")).toHaveLength(1);
     expect(within(table).getByText("Unnamed key")).toBeInTheDocument();
-    // The card's description is one line; the usage page link lives in the new key's panel.
     expect(screen.queryByText(/Key holders can check their own usage at/)).not.toBeInTheDocument();
   });
 
   it("points key holders at the public link while it is live", async () => {
-    // The admin is on localhost; key holders can only open the public link.
     mockDb.tunnel.pinned = { enabled: true, state: "running", url: "https://kiro.tail1234.ts.net" };
     const { user } = await renderPage();
     await user.click(screen.getByRole("button", { name: "Create API key" }));
@@ -156,7 +146,6 @@ describe("ApiPage", () => {
     await toAccessStep(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Create API key" }));
     const panel = await screen.findByTestId("created-key-panel");
-    // The link copies once the public link's status is in.
     await waitFor(async () => {
       await user.click(within(panel).getByRole("button", { name: "Copy usage page link" }));
       expect(copyTextMock).toHaveBeenLastCalledWith("https://kiro.tail1234.ts.net/user");
@@ -167,12 +156,8 @@ describe("ApiPage", () => {
     const { user } = await renderPage();
     await user.click(screen.getByRole("button", { name: "Create API key" }));
     const dialog = await screen.findByRole("dialog");
-    // Two steps; the first has no Back.
     expect(within(dialog).getByText("Step 1 of 2 · Basics")).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
-    // Enter in a field moves on, and focus lands on the next step's first field. user-event
-    // only presses a submit button inside the form, and Next sits in the footer, so the test
-    // sends the browser's implicit submit itself.
     const name = within(dialog).getByRole("textbox", { name: "Name" });
     await user.type(name, "  laptop  ");
     const form = name.closest("form");
@@ -180,7 +165,6 @@ describe("ApiPage", () => {
     fireEvent.submit(form);
     expect(within(dialog).getByText("Step 2 of 2 · Access")).toBeInTheDocument();
     expect(within(dialog).getByRole("combobox", { name: "Routing mode" })).toHaveFocus();
-    // Back keeps what was typed.
     await user.click(within(dialog).getByRole("button", { name: "Back" }));
     expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveValue("  laptop  ");
     expect(within(dialog).getByRole("button", { name: "Next" })).toHaveFocus();
@@ -192,7 +176,6 @@ describe("ApiPage", () => {
     const created = mockDb.apiKeys.at(-1);
     expect(created?.name).toBe("laptop");
     expect(created?.key).toMatch(/^sk-[0-9a-f]{64}$/);
-    // One line: the key masked as the table masks it; the copy button copies all of it.
     const key = created?.key ?? "";
     expect(within(panel).getByText(`${key.slice(0, 6)}****${key.slice(-4)}`)).toBeInTheDocument();
     expect(within(panel).queryByText(key)).not.toBeInTheDocument();
@@ -212,13 +195,11 @@ describe("ApiPage", () => {
 
     await user.click(within(panel).getByRole("button", { name: "Copy new API key" }));
     expect(copyTextMock).toHaveBeenCalledWith(created?.key);
-    // The key also signs in to the usage page; its link copies from the panel.
     await user.click(within(panel).getByRole("button", { name: "Copy usage page link" }));
     expect(copyTextMock).toHaveBeenCalledWith(`${window.location.origin}/user`);
 
     await user.click(within(panel).getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByTestId("created-key-panel")).not.toBeInTheDocument();
-    // Dismiss went with the panel; focus lands on Create, not the page.
     expect(screen.getByRole("button", { name: "Create API key" })).toHaveFocus();
   });
 
@@ -229,20 +210,15 @@ describe("ApiPage", () => {
     expect(within(dialog).queryByRole("tab")).not.toBeInTheDocument();
     const tokenLimit = within(dialog).getByRole("textbox", { name: "Token limit" });
     await user.clear(tokenLimit);
-    // A whole-number field refuses the decimal mark as it is typed...
     await user.type(tokenLimit, "1.5");
     expect(tokenLimit).toHaveValue("15");
-    // ...and a pasted fraction is still caught on submit.
     await user.clear(tokenLimit);
     await user.click(tokenLimit);
     await user.paste("1.5");
-    // Next checks the step's fields and stays on it.
     await user.click(within(dialog).getByRole("button", { name: "Next" }));
     const error = await within(dialog).findByText("Token limit must be a whole number, 0 or more.");
     expect(within(dialog).getByText("Step 1 of 2 · Basics")).toBeInTheDocument();
-    // Only the failing field is marked and described; the credit limit stays untouched.
     expect(tokenLimit).toHaveAttribute("aria-invalid", "true");
-    // Focus moves to the bad field.
     expect(tokenLimit).toHaveFocus();
     expect(tokenLimit.getAttribute("aria-describedby")?.split(" ")).toContain(error.id);
     const creditLimit = within(dialog).getByRole("textbox", { name: "Credit limit" });
@@ -265,7 +241,6 @@ describe("ApiPage", () => {
     await user.click(within(dialog).getByRole("button", { name: "Create API key" }));
     expect(await within(dialog).findByText("This API key already exists.")).toBeInTheDocument();
     expect(screen.queryByTestId("created-key-panel")).not.toBeInTheDocument();
-    // At the end of a scrolling form: the error is brought into view.
     expect(scrolled.mock.contexts).toContain(within(dialog).getByRole("alert"));
     scrolled.mockRestore();
   });
@@ -324,7 +299,6 @@ describe("ApiPage", () => {
     await waitFor(() => expect(sent("PUT", `/api-keys/${teamA?.id}`)).toHaveLength(2));
     expect(await within(row("team-a")).findByText("Disabled")).toBeInTheDocument();
     noActionError();
-    // The notice is gone; focus is on the key's row menu, not the page.
     expect(document.activeElement).toHaveAccessibleName("Actions for team-a");
   });
 
@@ -422,7 +396,6 @@ describe("ApiPage", () => {
     expect(
       within(panel).getByText(`${newKey.slice(0, 6)}****${newKey.slice(-4)}`),
     ).toBeInTheDocument();
-    // Same key: id, name and usage stay.
     expect(mockDb.apiKeys[0]).toMatchObject({
       id: teamA?.id,
       name: "team-a",
@@ -445,7 +418,6 @@ describe("ApiPage", () => {
     await toAccessStep(user, dialog);
     await user.click(scopeRadio(dialog, "Accounts", "Only selected"));
 
-    // "Only selected" with nothing picked would mean every account: the form refuses it.
     await user.click(within(dialog).getByRole("button", { name: "Create API key" }));
     expect(
       await within(dialog).findByText("Pick at least one account or tag, or choose All accounts."),
@@ -454,7 +426,6 @@ describe("ApiPage", () => {
     expect(search).toHaveFocus();
     expect(sent("POST", "/api-keys")).toHaveLength(0);
 
-    // Privacy mode hides the address, and the search cannot find the hidden part.
     await user.type(search, "whitfield");
     expect(within(dialog).getByText("No matches")).toBeInTheDocument();
     await user.clear(search);
@@ -481,7 +452,6 @@ describe("ApiPage", () => {
     await user.click(screen.getByRole("button", { name: "Create API key" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "scoped");
-    // The expiry presets count from today, each to the end of its day.
     await user.click(within(dialog).getByRole("button", { name: /^Expires/ }));
     await user.click(await screen.findByRole("button", { name: "In 7 days" }));
     expect(within(dialog).getByRole("button", { name: /^Expires/ })).not.toHaveTextContent(
@@ -492,12 +462,10 @@ describe("ApiPage", () => {
     await user.type(rpm, "30");
     await user.click(within(dialog).getByRole("button", { name: "Next" }));
     await user.click(scopeRadio(dialog, "Accounts", "Only selected"));
-    // The tag picks accounts on its own: both spellings count, and the count says so.
     await user.click(within(dialog).getByRole("checkbox", { name: /team-eu/ }));
     expect(
       within(dialog).getByText(`2 of ${mockDb.accounts.length} accounts in scope`),
     ).toBeInTheDocument();
-    // "Only selected models" with none ticked is refused, like accounts.
     await user.click(scopeRadio(dialog, "Allowed models", "Only selected"));
     await user.click(within(dialog).getByRole("button", { name: "Create API key" }));
     expect(
@@ -526,7 +494,6 @@ describe("ApiPage", () => {
     expect(within(created).getByText("30/min")).toBeInTheDocument();
     expect(within(created).getByText("Reset first")).toBeInTheDocument();
     expect(within(created).getByText("Enabled")).toBeInTheDocument();
-    // Fills six fields; on a loaded runner the whole run can pass the 5 s default.
   }, 15_000);
 
   it("shows Expired for a key past its expiry and warns before saving a past time", async () => {
@@ -545,7 +512,6 @@ describe("ApiPage", () => {
     expect(
       within(dialog).getByText("This time has passed: clients get 401 as soon as you save."),
     ).toBeInTheDocument();
-    // Never lets the key work again.
     await user.click(within(dialog).getByRole("button", { name: /^Expires/ }));
     await user.click(await screen.findByRole("button", { name: "Never" }));
     expect(within(dialog).getByRole("button", { name: /^Expires/ })).toHaveTextContent(
@@ -554,7 +520,6 @@ describe("ApiPage", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(sent("PUT", `/api-keys/${local.id}`)).toHaveLength(1));
     expect(sent("PUT", `/api-keys/${local.id}`)[0]?.body).toMatchObject({ expiresAt: 0 });
-    // Save reads "Saved" for a moment, then the sheet closes on the updated row.
     expect(await within(dialog).findByRole("button", { name: "Saved" })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(await within(row("local-dev")).findByText("Enabled")).toBeInTheDocument();
@@ -584,7 +549,6 @@ describe("ApiPage", () => {
     await user.click(within(keysTable()).getByRole("button", { name: "Actions for team-a" }));
     await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
     const sheet = await screen.findByRole("dialog");
-    // Every section at once, under its heading: no tabs in the sheet.
     expect(within(sheet).queryByRole("tab")).not.toBeInTheDocument();
     for (const heading of ["General", "Limits", "Access"]) {
       expect(within(sheet).getByRole("heading", { name: heading })).toBeInTheDocument();
@@ -615,7 +579,6 @@ describe("ApiPage", () => {
     const first = await screen.findByRole("dialog");
     await user.click(within(first).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(sent("PUT", `/api-keys/${teamA.id}`)).toHaveLength(1));
-    // Closed while it saves, then another key's sheet opens.
     await user.click(within(first).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.click(within(keysTable()).getByRole("button", { name: "Actions for ci-runner" }));
@@ -623,7 +586,6 @@ describe("ApiPage", () => {
     const second = await screen.findByRole("dialog");
     const listReads = sent("GET", "/api-keys").length;
     put.release();
-    // The first save lands (the list is read again) and its "Saved" pause passes.
     await waitFor(() => expect(sent("GET", "/api-keys").length).toBeGreaterThan(listReads));
     await new Promise((resolve) => setTimeout(resolve, 900));
     expect(screen.getByRole("dialog")).toBe(second);
@@ -661,10 +623,8 @@ describe("ApiPage", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog");
 
-    // Unknown until the list loads: the picks must not look like deleted accounts.
     expect(await within(dialog).findByText("Could not load accounts")).toBeInTheDocument();
     expect(within(dialog).queryByText("Deleted account")).not.toBeInTheDocument();
-    // The count line ("2 of 7 selected"), not the Only selected switches.
     expect(within(dialog).queryByText(/ of \d+ selected$/)).not.toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -689,7 +649,6 @@ describe("ApiPage", () => {
     expect(calls(teamRow)).toHaveTextContent(/^20 \/ 20 100%$/);
     expect(calls(row("local-dev"))).toHaveTextContent(/^2 \/ 5 40%$/);
 
-    // A used-up call limit flags the key, with its own hint: the key stays enabled.
     const badge = within(teamRow).getByRole("button", { name: "Limit reached" });
     await user.click(badge);
     expect(
@@ -697,7 +656,6 @@ describe("ApiPage", () => {
         "The key reached its call limit, so clients get a 429 error. Raise the call limit or reset usage.",
       ),
     ).toBeInTheDocument();
-    // The table shows the one pill: Limit reached stands in for Enabled, never Disabled.
     expect(within(teamRow).queryByText("Disabled")).not.toBeInTheDocument();
   });
 
@@ -705,11 +663,9 @@ describe("ApiPage", () => {
     const teamA = mockDb.apiKeys[0];
     const localDev = mockDb.apiKeys[3];
     if (!teamA || !localDev) throw new Error("missing seeded keys");
-    // Switched off by the admin with its call limit used up: the switch blocks it first.
     teamA.enabled = false;
     teamA.callLimit = 20;
     teamA.successfulCalls = 20;
-    // Past its expiry with its call limit used up: clients get 401 before any limit check.
     localDev.expiresAt = Math.floor(Date.now() / 1000) - 60;
     localDev.callLimit = 5;
     localDev.successfulCalls = 5;
@@ -721,7 +677,6 @@ describe("ApiPage", () => {
     const localRow = row("local-dev");
     expect(within(localRow).getByText("Expired")).toBeInTheDocument();
     expect(within(localRow).queryByText("Limit reached")).not.toBeInTheDocument();
-    // A token limit that turned the key off still says so.
     expect(within(row("ci-runner")).getByText("Limit reached")).toBeInTheDocument();
   });
 
@@ -749,7 +704,6 @@ describe("ApiPage", () => {
     const { user } = await renderPage();
     await screen.findByText("Clients must send an API key");
     await user.click(within(keysTable()).getByRole("button", { name: "Actions for team-a" }));
-    // The server refuses both (409 api_key_lockout), so the menu does not offer them.
     const reason = "The last enabled key, while API keys are required";
     const disable = await screen.findByRole("menuitem", { name: new RegExp(`^Disable ${reason}`) });
     const remove = screen.getByRole("menuitem", { name: new RegExp(`^Delete ${reason}`) });
@@ -758,7 +712,6 @@ describe("ApiPage", () => {
   });
 
   it("turns Require an API key off while no key is enabled, and says why", async () => {
-    // The server refuses it (409 api_key_lockout): the switch does not offer it.
     for (const apiKey of mockDb.apiKeys) apiKey.enabled = false;
     await renderPage();
     const toggle = screen.getByRole("switch", { name: "Require an API key" });
@@ -805,7 +758,6 @@ describe("ApiPage", () => {
   it("notes that a key with one account has no routing to pick, keeping the select", async () => {
     const [first, second] = mockDb.accounts;
     if (!first || !second) throw new Error("missing seeded data");
-    // Privacy off, so the accounts go by their addresses.
     const { user } = renderWithProviders(<ApiPage />, { privacy: false });
     await screen.findAllByText("team-a");
     await user.click(screen.getByRole("button", { name: "Create API key" }));
@@ -901,7 +853,6 @@ describe("ApiPage", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(settingsPosts).toEqual([{ requireApiKey: true }]));
     expect(await screen.findByText("Clients must send an API key")).toBeInTheDocument();
-    // Save reads "Saved" for a moment.
     expect(await screen.findByRole("button", { name: "Saved" })).toBeInTheDocument();
     await expectAnnounced("Your settings were saved.");
   });
@@ -935,15 +886,12 @@ describe("ApiPage", () => {
       if (!found) throw new Error(`no card for ${name}`);
       return found;
     };
-    // No limits: the card names the infinity sign; the table shows each amount over it, under
-    // its Tokens, Credits or Calls header.
     const limits = card("local-dev").querySelector('[data-slot="key-usage-unlimited"]');
     expect(limits).toHaveTextContent("Limits Unlimited");
     expect(card("local-dev")).toHaveTextContent("Never used");
     expect(row("local-dev").querySelector('[data-measure="tokens"]')).toHaveTextContent(
       /^0 \/ Unlimited$/,
     );
-    // The relative time is a <time>, which keeps itself current and has the date as a tooltip.
     const lastUsed = within(card("team-a")).getByText("5 minutes ago");
     expect(lastUsed.tagName).toBe("TIME");
     expect(lastUsed).toHaveAttribute("datetime");
@@ -976,7 +924,6 @@ describe("ApiPage", () => {
     const request = () =>
       screen.getByRole("tabpanel", { name: "API request" }).querySelector("pre");
     expect(request()).toHaveTextContent(`curl "${origin}/v1/messages"`);
-    // Curl has no SDK, so no switch.
     expect(screen.queryByRole("switch", { name: /SDK/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("radio", { name: /Responses/ }));
@@ -1018,12 +965,9 @@ describe("ApiPage", () => {
     const card = screen.getByRole("region", { name: "Client setup" });
     const panels = [...card.querySelectorAll<HTMLElement>("[role=tabpanel]")];
     expect(panels).toHaveLength(3);
-    // From xl the panels share one cell (no jump beside Endpoints); below it a closed one takes
-    // no room.
     for (const panel of panels) {
       expect(panel).toHaveClass("[grid-area:1/1]", "max-xl:data-inactive:hidden");
     }
-    // The panel it left closes once its exit transition ends.
     await waitFor(() =>
       expect(panels.filter((panel) => !panel.hasAttribute("data-inactive"))).toHaveLength(1),
     );
@@ -1100,8 +1044,6 @@ describe("Endpoints and Client setup given Require API key (the key holder's pag
     expect(screen.getByTestId("endpoints-auth-hint")).toHaveTextContent(
       /^Send your API key as Authorization: Bearer <key> or X-Api-Key: <key>\.$/,
     );
-    // The key holder's panel says keys are not required in its own alert; the card speaks of
-    // their one key, without the admin's "any value works".
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Client setup" })).toHaveTextContent(
       "Set KIRO_API_KEY to your API key first.",
@@ -1112,7 +1054,6 @@ describe("Endpoints and Client setup given Require API key (the key holder's pag
     expect(screen.getByRole("tabpanel", { name: "Codex" })).toHaveTextContent(
       'model = "claude-haiku-4.5"',
     );
-    // Claude Code sends the given model for every alias, so a key limited to it is not refused.
     await user.click(screen.getByRole("tab", { name: "Claude Code" }));
     const claudeCode = screen.getByRole("tabpanel", { name: "Claude Code" });
     expect(claudeCode).toHaveTextContent('ANTHROPIC_DEFAULT_HAIKU_MODEL="claude-haiku-4.5"');
@@ -1122,7 +1063,6 @@ describe("Endpoints and Client setup given Require API key (the key holder's pag
   });
 });
 
-/** The account picks with their tags in state, as the key form holds them. */
 function TagPicks({ initial }: { initial: string[] }): JSX.Element {
   const [tags, setTags] = useState(initial);
   return (
@@ -1136,7 +1076,6 @@ function TagPicks({ initial }: { initial: string[] }): JSX.Element {
   );
 }
 
-/** The model picks with their models in state, as the key form holds them. */
 function Models({ initial }: { initial: string[] }): JSX.Element {
   const [models, setModels] = useState(initial);
   return <ModelPicks onSelectedChange={setModels} selected={models} />;

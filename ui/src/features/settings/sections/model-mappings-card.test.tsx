@@ -22,7 +22,6 @@ describe("ModelMappingsCard", () => {
     const { user } = renderWithProviders(<ModelMappingsCard />);
     const filter = await screen.findByRole("searchbox", { name: "Filter mappings" });
 
-    // The next row on screen, not the hidden one after it in the full list.
     await user.type(filter, "opus");
     await user.click(screen.getByRole("button", { name: "Mapping 4 actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete mapping" }));
@@ -30,7 +29,6 @@ describe("ModelMappingsCard", () => {
       expect(screen.getByRole("button", { name: "Mapping 6 actions" })).toHaveFocus(),
     );
 
-    // No row left on screen: the filter field.
     await user.clear(filter);
     await user.type(filter, "extra");
     await user.click(screen.getByRole("button", { name: "Mapping 9 actions" }));

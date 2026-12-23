@@ -44,7 +44,6 @@ function prepare(options: RenderOptions): { queryClient: QueryClient; lang: Lang
   return { queryClient, lang: options.lang ?? "en" };
 }
 
-/** The app's provider tree (main.tsx) without the router. */
 function Providers({
   children,
   queryClient,
@@ -72,11 +71,6 @@ function Providers({
   );
 }
 
-/**
- * Renders `ui` inside every app provider and a memory router whose only route renders it,
- * so Link and useNavigate work. The router context is provided directly, so the first render
- * is synchronous (RouterProvider would render the matched route only after it loads).
- */
 export function renderWithProviders(
   ui: ReactElement,
   options: RenderOptions = {},
@@ -96,10 +90,6 @@ export function renderWithProviders(
   return { ...result, user, queryClient };
 }
 
-/**
- * Renders the real route tree at `path` in memory history and waits until the
- * router settles (guards and redirects included).
- */
 export async function renderApp(
   path: string,
   options: RenderOptions = {},

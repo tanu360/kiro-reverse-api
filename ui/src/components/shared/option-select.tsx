@@ -10,13 +10,11 @@ import {
 export interface SelectOption<T extends string | number> {
   value: T;
   label: string;
-  /** Shown instead of `label` on phones. */
   shortLabel?: string;
   icon?: ReactNode;
   badge?: ReactNode;
 }
 
-/** A plain string where it can be: SelectItem scrolls a bare text child that does not fit. */
 function optionLabel({ label, shortLabel }: { label: string; shortLabel?: string }): ReactNode {
   if (!shortLabel) return label;
   return (
@@ -27,7 +25,6 @@ function optionLabel({ label, shortLabel }: { label: string; shortLabel?: string
   );
 }
 
-/** The space keeps the badge a word of its own in the option's accessible name. */
 function optionBadge(badge: ReactNode): ReactNode {
   return badge ? <> {badge}</> : null;
 }

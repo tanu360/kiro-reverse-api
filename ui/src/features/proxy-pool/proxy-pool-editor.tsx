@@ -54,7 +54,6 @@ import {
   poolErrorMessage,
 } from "./lib/pool-model";
 
-/** What the editor offers: SOCKS5, or HTTP CONNECT spoken in plain HTTP or over TLS. */
 type ProxyKind = "socks5" | "http" | "https";
 
 const KINDS: readonly { value: ProxyKind; labelKey: string; hint: string }[] = [
@@ -68,7 +67,6 @@ function kindOf(model: ProxyModel): ProxyKind {
   return model.scheme === "https" ? "https" : "http";
 }
 
-/** Keeps socks5h when SOCKS5 is picked again; HTTP and HTTPS set the scheme outright. */
 function withKind(model: ProxyModel, kind: ProxyKind): ProxyModel {
   if (kind === "socks5") {
     return { ...model, type: "socks5", scheme: schemeForType("socks5", model.scheme) };
@@ -78,18 +76,8 @@ function withKind(model: ProxyModel, kind: ProxyKind): ProxyModel {
 
 const PASTE_EXAMPLE = "socks5://user:pass@host:1080";
 
-/** How long Save reads "Saved" before the dialog closes, as in the API key edit sheet. */
 const SAVED_CLOSE_MS = 700;
 
-/**
- * Adds a pool proxy, or edits one. The saved password is never shown: on an edit the password
- * field starts empty, an empty field keeps it, and Remove the saved password drops it. A full
- * proxy URL pasted into Host fills every field.
- *
- * Save spins, reads "Saved" for a moment (`onSaved` meanwhile updates the list behind it), then
- * the dialog closes (`onClose`) and a screen reader hears it. A server error shows in the dialog,
- * over its buttons; Save is the retry.
- */
 export function ProxyEditor({
   proxy,
   onSaved,
@@ -108,7 +96,6 @@ export function ProxyEditor({
   const errors = editorErrors(model);
   const update = (proxyModel: ProxyModel) => setModel((prev) => ({ ...prev, proxy: proxyModel }));
   const [saved, setSaved] = useState(false);
-  // False once this form is gone: closed during its save and opened again, a new form.
   const live = useRef(false);
   useEffect(() => {
     live.current = true;
@@ -122,7 +109,7 @@ export function ProxyEditor({
       const body = editorRequest(model, editing);
       return proxy ? updatePoolProxy(proxy.id, body) : addPoolProxy(body);
     },
-    // It runs even once the form is gone: then it only says so, and never closes the new form.
+    // Runs even after this form is gone, so it must not close a newly opened one.
     onSuccess: () => {
       onSaved();
       const done = editing ? t("editor.saved") : t("editor.added");
@@ -138,7 +125,6 @@ export function ProxyEditor({
     },
   });
 
-  /** A full proxy URL fills the fields it carries; anything else is the host as typed. */
   const onHostChange = (value: string) => update(applyHostInput(model.proxy, value));
 
   const kind = kindOf(model.proxy);
@@ -188,14 +174,13 @@ export function ProxyEditor({
             ) : null}
           </Field>
 
-          {/* Type, host and port on one line from sm up; stacked on phones. */}
           <div className="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)_6rem] sm:gap-3">
             <div className="flex min-w-0 flex-col gap-2">
               <Label id={`${id}-type`}>{t("settings:proxyType")}</Label>
               <Select
                 items={KINDS.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
                 onValueChange={(next) => {
-                  if (next) update(withKind(model.proxy, next as ProxyKind));
+                  if (next) update(withKind(model.proxy, next));
                 }}
                 value={kind}
               >
@@ -262,8 +247,6 @@ export function ProxyEditor({
               </Field>
               <Field className="min-w-0 items-stretch">
                 <FieldLabel>{t("settings:proxyPassword")}</FieldLabel>
-                {/* proxypool/url.go refuses a password without a username, and editorRequest drops
-                    one: the field waits for a username. */}
                 <PasswordInput
                   maxLength={255}
                   autoComplete="new-password"
@@ -295,7 +278,6 @@ export function ProxyEditor({
             ) : null}
           </Fieldset>
 
-          {/* Notes under the form: what the chosen type does, and the paste shortcut. */}
           <ul className="flex flex-col gap-2 text-muted-foreground text-xs leading-normal">
             <li className="flex gap-2">
               <HugeiconsIcon
@@ -325,7 +307,6 @@ export function ProxyEditor({
             {t("common:actions.cancel")}
           </DialogClose>
           <Button
-            // Saved: the dialog closes in a moment; Save keeps focus and full strength meanwhile.
             aria-disabled={saved || undefined}
             className={cn(saved && "aria-disabled:not-aria-busy:opacity-100")}
             loading={save.isPending}

@@ -20,7 +20,6 @@ import { SECTION_ID } from "./sections";
 import { fillNodes, Hint, SaveFooter, SectionQuery, SettingsSection } from "./settings-section";
 
 const MAX_CONTINUATIONS = 10;
-/** Where Kiro cuts a single answer off, in output tokens. */
 const KIRO_ANSWER_TOKENS = 8192;
 const DEFAULT_CONTINUATIONS = 3;
 
@@ -34,12 +33,11 @@ export function AutoContinueCard(): JSX.Element {
   );
 }
 
-type AriaProps = { "aria-labelledby"?: string; "aria-describedby"?: string };
+interface AriaProps {
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+}
 
-/**
- * The continuations number field. The row's label and description (SettingsRow puts them on its
- * control) go to the input itself, not to the field's wrapper.
- */
 function ContinuationsField({
   id,
   value,
@@ -91,8 +89,6 @@ function AutoContinueForm({ settings }: { settings: Settings }): JSX.Element {
       autoContinueMax >= 1 &&
       autoContinueMax <= MAX_CONTINUATIONS;
     if (!autoContinue) {
-      // Nothing reads the limit while auto-continue is off, and its field cannot be fixed then:
-      // a value it cannot take keeps the saved one.
       setMaxInvalid(false);
       save({
         autoContinue,
@@ -134,14 +130,11 @@ function AutoContinueForm({ settings }: { settings: Settings }): JSX.Element {
           </Hint>
         }
         onCheckedChange={(autoContinue) => {
-          // Off, the field cannot be fixed: its error goes with it.
           if (!autoContinue) setMaxInvalid(false);
           draft.set((prev) => ({ ...prev, autoContinue }));
         }}
         title={t("autoContinueEnable")}
       />
-      {/* One Field round the row: it marks the input invalid and adds the error, which sits
-          under the description, to the input's description. */}
       <Field className="items-stretch" disabled={!draft.value.autoContinue} invalid={maxInvalid}>
         <SettingsRow
           control={

@@ -6,7 +6,6 @@ import { numberFormat } from "@/lib/format";
 import { intlLocale, type Lang, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** Subset of `Intl.NumberFormatOptions` supported by NumberFlow */
 export interface ChartStatFlowFormat {
   notation?: "standard" | "compact";
   compactDisplay?: "short" | "long";
@@ -72,10 +71,6 @@ interface ChartStatFlowProps {
   icon?: ReactNode;
 }
 
-/**
- * Shared value + label stack using NumberFlow (same layout as pie / ring centers).
- * Parent should provide flex alignment and sizing when needed.
- */
 export function ChartStatFlow({
   value,
   label,
@@ -88,7 +83,6 @@ export function ChartStatFlow({
 }: ChartStatFlowProps) {
   const numberFlowReady = useNumberFlowElementReady();
   const { lang } = useT();
-  // The static value is formatted in the UI language.
   const staticValue = useMemo(
     () => formatStatValue(value, formatOptions, lang, prefix, suffix),
     [value, formatOptions, lang, prefix, suffix],

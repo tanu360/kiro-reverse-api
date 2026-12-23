@@ -12,7 +12,6 @@ function AlertDialogRoot({ open, ...props }: AlertDialogPrimitive.Root.Props): R
   return <AlertDialogPrimitive.Root open={useOpenAfterMount(open)} {...props} />;
 }
 
-/** An alert dialog that mounts open still fades and scales in (hooks/use-open-after-mount.ts). */
 export const AlertDialog = AlertDialogRoot as typeof AlertDialogPrimitive.Root;
 
 const AlertDialogPortal: typeof AlertDialogPrimitive.Portal = AlertDialogPrimitive.Portal;
@@ -37,7 +36,6 @@ function AlertDialogViewport({
   return (
     <AlertDialogPrimitive.Viewport
       className={cn(
-        // Phones: centred and floating, at most 90vw by 90dvh, as dialogs (dialog.tsx).
         "fixed inset-0 z-50 grid grid-rows-[1fr_auto_1fr] justify-items-center p-4 max-sm:px-(--modal-gap-x) max-sm:py-(--modal-gap-y)",
         className,
       )}
@@ -58,7 +56,7 @@ export function AlertDialogPopup({
   return (
     <AlertDialogPortal {...portalProps}>
       <KeepLabels>
-        {/* forceRender: nested in a dialog or sheet, it still dims its parent (dialog.tsx). */}
+        {/* forceRender: a nested dialog still dims its parent. */}
         <AlertDialogBackdrop forceRender />
         <AlertDialogViewport>
           <AlertDialogPrimitive.Popup
@@ -82,11 +80,7 @@ export function AlertDialogHeader({
 }: React.ComponentProps<"div">): React.ReactElement {
   return (
     <div
-      className={cn(
-        // Start-aligned at every width, as the dialogs and sheets.
-        "flex min-h-0 flex-col gap-2 p-4 text-start",
-        className,
-      )}
+      className={cn("flex min-h-0 flex-col gap-2 p-4 text-start", className)}
       data-slot="alert-dialog-header"
       {...props}
     />
@@ -103,7 +97,6 @@ export function AlertDialogFooter({
   return (
     <div
       className={cn(
-        // Phones: Cancel and the action share one row of two (dialog.tsx DialogFooter).
         "grid grid-cols-2 gap-2 rounded-b-[calc(var(--radius-2xl)-1px)] px-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2 sm:flex sm:flex-row sm:justify-end",
         variant === "default" && "border-t border-border-subtle bg-surface-inset py-4",
         variant === "bare" && "pb-4",

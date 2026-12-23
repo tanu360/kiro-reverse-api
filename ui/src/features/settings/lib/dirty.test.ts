@@ -34,7 +34,6 @@ describe("receiveServer", () => {
   });
 
   it("lets a saved draft take the server copy that follows the save", () => {
-    // After commit(7): base and draft are 7, seen is still the old copy.
     const saved = { base: 7, draft: 7, seen: 1, serverChanged: false };
     expect(receiveServer(saved, 7, equal)).toEqual(initialDraftState(7));
   });

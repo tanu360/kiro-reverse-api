@@ -26,16 +26,10 @@ import { cn } from "@/lib/utils";
 import { STATUS_PILL } from "./account-cells";
 import { authLabel, isApiKeyAccount, isBanned, isHeld, isSuspended } from "./account-model";
 
-/** A group's identity across refetches: its account ids, in order. */
 function groupKey(group: DuplicateGroup): string {
   return group.accounts.map((account) => account.id).join(",");
 }
 
-/**
- * Why the server does not count a copy as healthy (config.IsHealthyAccount), as the status the
- * Accounts list shows for it: banned or suspended by Kiro, switched off, or holding no token or
- * key. Null for a healthy copy. Such a copy is never suggested over a healthy one.
- */
 export function unusableStatus(
   account: DuplicateAccount,
 ): "banned" | "suspended" | "disabled" | "noToken" | null {
@@ -45,7 +39,6 @@ export function unusableStatus(
   return "noToken";
 }
 
-/** "Matched by: same refresh token and same user ID", the list joined the language's way. */
 function matchLine(group: DuplicateGroup, t: TFunction, lang: Lang): string {
   const reasons = formatList(
     group.reasons.map((reason) => t(`duplicates.reason.${reason}`)),
@@ -54,10 +47,6 @@ function matchLine(group: DuplicateGroup, t: TFunction, lang: Lang): string {
   return t("duplicates.matchedBy", { reasons });
 }
 
-/**
- * Why the copies matter, what to choose (and what a user left out keeps), what Merge does, and
- * what restoring the backup it saves first brings back, as four points.
- */
 const POINTS = [
   { icon: Coins01Icon, key: "duplicates.pointCredits" },
   { icon: UserCheck01Icon, key: "duplicates.pointChoose" },
@@ -122,7 +111,6 @@ function DuplicateChoice({
               {t("duplicates.suggested")}
             </Badge>
           ) : null}
-          {/* The Accounts list's own pill for that status: its word, colour and icon. */}
           {unusable ? (
             <Badge
               data-status={unusable}
@@ -141,13 +129,6 @@ function DuplicateChoice({
   );
 }
 
-/**
- * Lists every duplicate group with the account each keeps, the server's suggestion until the
- * operator picks another, and merges the groups left switched on, one after another. A group the
- * operator switched off (a false match) is left as it is. A group that fails stays listed after
- * the refetch, its reason said under the groups (Try again merges what is left); the dialog closes
- * once every merge went through, and a screen reader hears how many copies went.
- */
 export function DuplicatesDialog({
   open,
   onOpenChange,
@@ -163,14 +144,11 @@ export function DuplicatesDialog({
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [skipped, setSkipped] = useState<Record<string, boolean>>({});
   const [merging, setMerging] = useState(false);
-  // The last merge that failed, said in the dialog.
   const [failure, setFailure] = useState<unknown>(null);
   const mergeRef = useRef<HTMLButtonElement | null>(null);
   const included = groups.filter((group) => !skipped[groupKey(group)]);
-  // Every group switched on merges at once, each down to the one account it keeps.
   const removing = included.reduce((sum, group) => sum + group.accounts.length - 1, 0);
 
-  // The operator's pick while it is still in the group, else the server's suggestion.
   const keeperOf = (group: DuplicateGroup): string => {
     const chosen = choices[groupKey(group)];
     return chosen && group.accounts.some((account) => account.id === chosen)
@@ -199,7 +177,6 @@ export function DuplicatesDialog({
         }
       }
     } finally {
-      // The kept account's requests today and live RPM now include the removed copies'.
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.observe.accountActivity() }),

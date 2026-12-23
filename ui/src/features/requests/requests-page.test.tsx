@@ -8,17 +8,11 @@ import { mockServer } from "@/lib/mocks/node";
 import { maskEmail, maskEmailsInText } from "@/lib/privacy";
 import { renderApp } from "@/test/render";
 import { inMemoryRequestsHandler } from "./mocks";
-// The request sheet loads the account's sheet lazily. Loading it here, before any test, lets that
-// lazy import resolve from the module cache: a cold import of the account sheet's whole module tree
-// took over 5 s on a busy CI runner and failed the test that opens it.
+// Preload the lazy account sheet: a cold import took over 5s on CI and failed the test.
 import "@/features/accounts/account-detail-sheet";
 
 const RECENT_REQUESTS = apiUrl("/observe/recent-requests");
 
-/**
- * Records every list request, then falls through to the feature mock. The tab counts' one-row
- * pages (requestCountsQuery) are left out: the list never asks for a page of one.
- */
 function recordRequests(): URLSearchParams[] {
   const seen: URLSearchParams[] = [];
   mockServer.use(
@@ -48,8 +42,7 @@ async function waitForRows(count = 25): Promise<void> {
   await waitFor(() => expect(bodyRows()).toHaveLength(count));
 }
 
-// jsdom has no window.scrollTo; the router calls it on every navigation. restoreMocks undoes
-// the spy after each test, so it is set per test.
+// jsdom lacks window.scrollTo, which the router calls; restoreMocks undoes this per test.
 beforeEach(() => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 });
@@ -129,8 +122,6 @@ describe("RequestsPage", () => {
     });
     const historyBefore = window.history.length;
 
-    // A custom key with no sk- prefix, 24 characters, one every 600 ms: each prefix outlives
-    // the 250 ms debounce and is searched on its own.
     const key = "teamalphasecretvalue2026";
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     for (let length = 1; length <= key.length; length += 1) {
@@ -158,7 +149,6 @@ describe("RequestsPage", () => {
     const seen = recordRequests();
     const { router } = await renderApp("/requests?search=teamalphasecret&status=failed");
     await waitFor(() => expect(last(seen).get("search")).toBe("teamalphasecret"));
-    // The first request already searches: the unfiltered list never loads in between.
     expect(seen.every((params) => params.get("search") === "teamalphasecret")).toBe(true);
     await waitFor(() => expect(router.state.location.search).toEqual({ status: "failed" }));
     expect(router.state.location.href).not.toContain("teamalpha");
@@ -304,9 +294,7 @@ describe("RequestsPage", () => {
     );
     if (!row) throw new Error("auth failure row missing");
     const cells = within(row).getAllByRole("cell");
-    // The status is the node on the time rail, in words for screen readers.
     expect(within(cells[0]).getByText("Failed 401")).toHaveClass("sr-only");
-    // The model cell's first line; the caller rides under it as a meta line (ModelCell).
     expect(cells[1]).toHaveTextContent(/^—/);
     expect(cells[2]).toHaveTextContent(/^—$/);
     expect(within(cells[7]).getByText("Authentication · 401")).toBeInTheDocument();
@@ -327,7 +315,6 @@ describe("RequestsPage", () => {
       "Duration",
       "Error",
     ]);
-    // Every row says its status to screen readers, beside its time.
     for (const [index, row] of bodyRows().entries()) {
       const node = row.querySelector("[data-slot=request-status]");
       const { success, errorType } = mockDb.requests[index];
@@ -342,8 +329,6 @@ describe("RequestsPage", () => {
   it("folds the API key and the narrow columns into their neighbours on narrower lists", async () => {
     await renderApp("/requests");
     await waitForRows();
-    // Eight columns overflowed a 1440 px desktop: the key moves under the account below a 68rem
-    // container, and Duration and Error fold under Credits and the time below a 4xl one.
     const header = (name: string) => screen.getByRole("columnheader", { name: new RegExp(name) });
     expect(header("API key")).toHaveClass("hidden", "@[68rem]/requests:table-cell");
     expect(header("Duration")).toHaveClass("hidden", "@4xl/requests:table-cell");
@@ -382,7 +367,6 @@ describe("RequestsPage", () => {
     const card = within(list).getAllByRole("listitem")[success];
     expect(card.querySelector("[data-slot=token-bar]")).not.toBeNull();
     expect(within(card).getByText("Cache write")).toHaveClass("sr-only");
-    // The credits as plain text with a muted unit, not a labelled chip.
     expect(within(card).getByText("cr")).toHaveClass("text-muted-foreground");
     expect(within(card).queryByText("Credits")).not.toBeInTheDocument();
     expect(within(card).getByText("Succeeded")).toHaveClass("sr-only");
@@ -403,7 +387,6 @@ describe("RequestsPage", () => {
     await user.click(row);
 
     const dialog = await screen.findByRole("dialog");
-    // The model names the request, as a log line's path does.
     expect(
       within(dialog).getByRole("heading", { level: 2, name: failed.model || "Request details" }),
     ).toBeInTheDocument();
@@ -417,21 +400,16 @@ describe("RequestsPage", () => {
     await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0));
     await user.click(within(bodyRows()[0]).getAllByRole("cell")[4]);
     const dialog = await screen.findByRole("dialog");
-    // The sheet title is the dialog's own heading (first); each card is an h2 under it, the
-    // numbers card under a screen-reader-only name.
     const headings = within(dialog)
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent)
       .slice(1);
     expect(headings).toEqual(["Summary", "Request"]);
-    // The first failure used no tokens, so there is no token breakdown (a dash in the table).
     expect(within(dialog).queryByText("Cache read")).not.toBeInTheDocument();
-    // The error is the notice at the head of the panel, before the numbers and the cards.
     const panel = dialog.querySelector('[data-slot="sheet-panel"]');
     expect(panel?.firstElementChild).toHaveAttribute("data-slot", "alert");
     expect(within(dialog).getByRole("button", { name: "Copy message" })).toBeInTheDocument();
     expect(within(dialog).queryByText("Status code")).not.toBeInTheDocument();
-    // The request's ID heads its card as plain text, with no copy button.
     const request = within(dialog).getByRole("region", { name: "Request" });
     expect(within(request).getByText(/^Request ID/).parentElement).toHaveTextContent(/#\d+$/);
     expect(within(dialog).queryByRole("button", { name: "Copy Request ID" })).toBeNull();
@@ -446,7 +424,6 @@ describe("RequestsPage", () => {
     for (const label of ["Duration", "Credits", "Tokens", "Input", "Output", "Cache read"]) {
       expect(within(summary).getByText(label)).toBeInTheDocument();
     }
-    // Facts and IDs read label over value, with copy buttons on the account and key IDs.
     const request = within(dialog).getByRole("region", { name: "Request" });
     expect(within(request).getByText("Status code")).toBeInTheDocument();
     expect(within(request).getByRole("button", { name: "Copy Account ID" })).toBeInTheDocument();
@@ -458,7 +435,6 @@ describe("RequestsPage", () => {
     await user.click(within(bodyRows()[0]).getAllByRole("cell")[4]);
     const dialog = await screen.findByRole("dialog");
     await user.click(await within(dialog).findByRole("button", { name: "Open account" }));
-    // The account sheet loads lazily; while it is open the request sheet under it is inert.
     expect(
       await screen.findByRole("button", { name: "Refresh usage" }, { timeout: 5000 }),
     ).toBeInTheDocument();
@@ -469,7 +445,6 @@ describe("RequestsPage", () => {
       expect(screen.queryByRole("button", { name: "Refresh usage" })).not.toBeInTheDocument(),
     );
     expect(screen.getByRole("dialog")).toBe(dialog);
-    // The lazy sheet alone may take 5 s on a loaded CI runner, so the test needs more than the 5 s default.
   }, 15_000);
 
   it("offers no account to open for an auth failure", async () => {
@@ -511,7 +486,6 @@ describe("RequestsPage", () => {
     row.focus();
     await user.keyboard("{Enter}");
     const dialog = await screen.findByRole("dialog");
-    // The first tabbable control is a copy button with a tooltip; it must not take focus.
     await waitFor(() => expect(dialog).toHaveFocus());
     expect(within(dialog).getByRole("button", { name: "Copy Account ID" })).not.toHaveFocus();
     expect(document.querySelector("[data-slot=tooltip-popup]")).toBeNull();
@@ -542,7 +516,6 @@ describe("RequestsPage", () => {
     await waitForRows();
     const record = mockDb.requests[0];
     const timeCell = within(bodyRows()[0]).getAllByRole("cell")[0];
-    // The age as the narrow relative time reads it ("5s ago"), from a clock that moves on.
     const age = timeCell.querySelector("time");
     expect(age?.textContent).toMatch(/^(now|\d+[smhd] ago)$/);
     expect(formatRelativeTime(record.ts, "en", Date.now(), "narrow")).toMatch(/ago|now/);
@@ -597,17 +570,14 @@ describe("RequestsPage", () => {
   it("shows No matches with a Clear filters action", async () => {
     const { user, router } = await renderApp("/requests?search=no-such-request&status=failed");
     expect(await screen.findByText("No matches")).toBeInTheDocument();
-    // Nothing to page through, so no "0–0 of 0" footer and no disabled Previous/Next.
     expect(screen.queryByText("0–0 of 0")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
-    // The empty state's action; the toolbar's Clear does the same.
     await user.click(
       screen.getAllByRole("button", { name: "Clear filters" }).at(-1) as HTMLElement,
     );
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     await waitForRows();
     expect(screen.getByRole("searchbox", { name: "Search requests" })).toHaveValue("");
-    // The pressed button is gone; focus is on the All tab, not the page.
     expect(screen.getByRole("tab", { selected: true })).toHaveFocus();
   });
 
@@ -620,7 +590,6 @@ describe("RequestsPage", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("0–0 of 0")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Previous" })).not.toBeInTheDocument();
-    // Search and the status filter have nothing to narrow yet.
     expect(screen.queryByRole("searchbox", { name: "Search requests" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
   });
@@ -738,7 +707,6 @@ describe("RequestsPage", () => {
     const notice = (await screen.findByText("database is locked")).closest(
       '[data-slot="action-error"]',
     ) as HTMLElement;
-    // No status tabs on an empty log: focus goes to Refresh, not the body.
     await user.click(within(notice).getByRole("button", { name: "Close" }));
     expect(screen.queryByText("database is locked")).toBeNull();
     expect(refresh).toHaveFocus();

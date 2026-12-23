@@ -20,7 +20,6 @@ export function ToolHistoryCard(): JSX.Element {
 
 function ToolHistoryForm({ settings }: { settings: Settings }): JSX.Element {
   const { t } = useT("settings");
-  // Missing means on.
   const structuredToolHistory = useInstantSetting(
     "structuredToolHistory",
     settings.structuredToolHistory !== false,

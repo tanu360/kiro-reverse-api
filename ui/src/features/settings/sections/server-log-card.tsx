@@ -9,7 +9,6 @@ import { useInstantValue } from "./general-settings";
 import { SECTION_ID } from "./sections";
 import { EnvBadge, Hint, RowActionError, SectionQuery, SettingsSection } from "./settings-section";
 
-/** Most detail first, as the server ranks them. */
 const LOG_LEVELS: readonly LogLevel[] = ["debug", "info", "warn", "error"];
 
 export function ServerLogCard(): JSX.Element {
@@ -24,8 +23,6 @@ export function ServerLogCard(): JSX.Element {
 
 function ServerLogForm({ settings }: { settings: Settings }): JSX.Element {
   const { t } = useT("settings");
-  // Missing (an older server) means the default, info. It saves as it is picked, like the usage
-  // refresh interval (useInstantValue).
   const level = useInstantValue<LogLevel>(settings.logLevel ?? "info", (logLevel) => ({
     logLevel,
   }));
@@ -40,7 +37,6 @@ function ServerLogForm({ settings }: { settings: Settings }): JSX.Element {
           />
         }
         description={
-          // LOG_LEVEL picks the level again at each start: a change is not kept then.
           <Hint more={t("serverLog.more")}>
             {settings.logLevelFromEnv
               ? t("common:text.joinSentences", {

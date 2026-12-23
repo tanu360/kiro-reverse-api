@@ -27,11 +27,6 @@ export function Tabs({ className, ...props }: TabsPrimitive.Root.Props): React.R
   );
 }
 
-/**
- * `default`: the segmented control (the sign-in theme toggle), the same sizes and sliding
- * indicator. `underline`: page-level tabs over a full-width hairline, the active one underlined
- * in purple; the strip scrolls sideways on its own, fading at an edge it can still scroll past.
- */
 export function TabsList({
   variant = "default",
   size = "default",
@@ -48,10 +43,8 @@ export function TabsList({
         "relative z-0 flex w-fit items-center justify-center gap-x-0.5 text-muted-foreground",
         "data-[orientation=vertical]:flex-col",
         variant === "default"
-          ? // The segmented control's frame (the sign-in theme toggle): 6 px tabs in an 8 px track.
-            cn(segmentedControlTrackClassName, "*:data-[slot=tabs-tab]:rounded-md")
-          : // Page-level tabs: left-aligned over a full-width hairline, the active one underlined.
-            "w-max min-w-full justify-start gap-x-1 data-[orientation=horizontal]:border-b data-[orientation=vertical]:px-1 data-[orientation=horizontal]:py-1 *:data-[slot=tabs-tab]:grow-0 *:data-[slot=tabs-tab]:hover:bg-accent",
+          ? cn(segmentedControlTrackClassName, "*:data-[slot=tabs-tab]:rounded-md")
+          : "w-max min-w-full justify-start gap-x-1 data-[orientation=horizontal]:border-b data-[orientation=vertical]:px-1 data-[orientation=horizontal]:py-1 *:data-[slot=tabs-tab]:grow-0 *:data-[slot=tabs-tab]:hover:bg-accent",
         className,
       )}
       data-size={size}
@@ -101,10 +94,7 @@ export function TabsTab({
         "relative flex shrink-0 grow cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-transparent font-medium text-sm transition-[color,background-color,box-shadow] hover:text-foreground focus-outline-inner data-disabled:pointer-events-none data-[orientation=vertical]:w-full data-[orientation=vertical]:justify-start data-active:text-foreground data-disabled:opacity-64",
         segmentedControlItemLayoutClassName,
         segmentedControlItemSizeClassNames[resolvedSize],
-        // Phones: a little less side padding on a default tab, so three or four fit at 360 px
-        // (an sm tab is already narrower, an icon tab square).
         resolvedSize === "default" && "max-sm:px-2.5",
-        // A count badge in a tab (coss p-tabs-10) goes muted while its tab is not the active one.
         "not-data-active:**:data-[slot=badge]:text-muted-foreground",
         className,
       )}
@@ -118,8 +108,6 @@ export function TabsTab({
 export function TabsPanel({ className, ...props }: TabsPrimitive.Panel.Props): React.ReactElement {
   return (
     <TabsPrimitive.Panel
-      // The panel is a tab stop (Base UI sets tabIndex 0). Its outline sits on the inner edge, so
-      // a flush panel's ring stays inside the card instead of painting over the card's border.
       className={cn("flex-1 rounded-lg focus-outline-inset", className)}
       data-slot="tabs-content"
       {...props}

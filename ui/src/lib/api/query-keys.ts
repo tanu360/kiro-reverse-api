@@ -4,12 +4,10 @@ export const queryKeys = {
   status: ["status"] as const,
   version: ["version"] as const,
   remoteVersion: ["remote-version"] as const,
-  /** GET /update: the self-update (proxy/update_api.go). */
   update: ["update"] as const,
   firstRun: ["first-run"] as const,
   accounts: {
     all: ["accounts"] as const,
-    /** Every account; also the prefix of the three below, so a change refetches them all. */
     list: () => ["accounts", "list"] as const,
     pages: () => ["accounts", "list", "page"] as const,
     page: (p: AccountsPageParams) => ["accounts", "list", "page", p] as const,
@@ -25,7 +23,6 @@ export const queryKeys = {
   observe: {
     all: ["observe"] as const,
     overview: () => ["observe", "overview"] as const,
-    /** The default shape keeps the original 3-part key; shaped requests add their params. */
     heatmap: (
       windowMin: number,
       params?: { scope?: "global" | "all"; top?: number; bucketMin?: number },
@@ -53,7 +50,6 @@ export const queryKeys = {
   apiKeys: {
     all: ["api-keys"] as const,
     list: () => ["api-keys", "list"] as const,
-    /** GET /models: the names a key's model list can hold (proxy/handler.go apiListModels). */
     models: () => ["api-keys", "models"] as const,
   },
   settings: {
@@ -72,7 +68,6 @@ export const queryKeys = {
     metrics: () => ["settings", "metrics"] as const,
     tunnel: () => ["settings", "tunnel"] as const,
   },
-  /** The API key holder's panel (/user/api); never mixed with the admin keys above. */
   userPanel: {
     all: ["user-panel"] as const,
     key: () => ["user-panel", "key"] as const,

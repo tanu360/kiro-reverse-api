@@ -4,16 +4,13 @@ import { domAnimation, LazyMotion, type MotionValue, m, useSpring } from "motion
 import { memo, type RefObject, useLayoutEffect, useMemo, useRef } from "react";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 
-/** One ticker row: `h-4`, inside the `h-5` pill's `py-0.5`. */
+// Must match the h-4 ticker row inside the h-5 pill.
 const TICKER_ITEM_HEIGHT = 16;
-/** The x-axis pill: small mono tabular figures on the inverse surface. */
 const TICKER_PILL_CLASS_NAME =
   "h-5 overflow-hidden rounded-md bg-inverse px-2 py-0.5 font-medium font-mono text-2xs text-inverse-foreground tabular-nums floating-shadow";
 const TICKER_SPRING = { stiffness: 400, damping: 35 };
-/** Full scroll stacks are skipped above this count — single label + instant updates. */
 const COMPACT_TICKER_THRESHOLD = 60;
 
-/** Retarget a spring, or snap it when motion should be instant. */
 function driveSpring(value: MotionValue<number>, target: number, instant: boolean) {
   if (instant) {
     value.jump(target);
@@ -28,7 +25,6 @@ interface TickerSegment {
   startIndex: number;
 }
 
-/** One entry per consecutive run of equal values, keyed by its start index. */
 function toSegments(values: readonly string[]): TickerSegment[] {
   const segments: TickerSegment[] = [];
   values.forEach((value, index) => {
@@ -39,7 +35,6 @@ function toSegments(values: readonly string[]): TickerSegment[] {
   return segments;
 }
 
-/** Index of the segment containing label `index` (0 when out of range). */
 function segmentIndexAt(segments: readonly TickerSegment[], index: number, total: number) {
   if (index < 0 || index >= total) {
     return 0;
@@ -53,16 +48,6 @@ function segmentIndexAt(segments: readonly TickerSegment[], index: number, total
   return 0;
 }
 
-/**
- * Widths of a stack's `[data-ticker-item]` children, re-measured when the
- * items or loaded fonts change. Drives `width` toward the active item so the
- * pill hugs the current label instead of the longest one (e.g. when switching
- * between Persian and Latin labels).
- *
- * `cacheKey` (compact ticker: the label text) reuses widths already measured
- * for that key instead of forcing layout on every label change. The cache is
- * dropped whenever a font finishes loading, since widths depend on it.
- */
 function useActiveItemWidth(
   stackRef: RefObject<HTMLElement | null>,
   items: readonly unknown[],
@@ -77,9 +62,7 @@ function useActiveItemWidth(
   const cacheKeyRef = useRef(cacheKey);
   const fontsPendingRef = useRef(false);
   const mountedRef = useRef(true);
-  // The latest measure, so a font load that lands later measures the current items.
   const measureRef = useRef<((snap: boolean) => void) | null>(null);
-  // Synced before the measure effect below (layout effects run in order).
   useLayoutEffect(() => {
     activeIndexRef.current = activeIndex;
     cacheKeyRef.current = cacheKey;
@@ -92,14 +75,12 @@ function useActiveItemWidth(
     };
   }, []);
 
-  // New items change the rendered stack, so re-measure.
   useLayoutEffect(() => {
     const measure = (snap: boolean) => {
       const stack = stackRef.current;
       if (!(mountedRef.current && stack)) {
         return;
       }
-      // The stack renders one `[data-ticker-item]` per item, in order.
       const nodes = stack.querySelectorAll<HTMLElement>("[data-ticker-item]");
       widthsRef.current = items.map((_, index) => nodes[index]?.getBoundingClientRect().width ?? 0);
       const key = cacheKeyRef.current;
@@ -111,7 +92,6 @@ function useActiveItemWidth(
       if (next === undefined) {
         return;
       }
-      // First measure snaps so the pill never grows in from zero.
       driveSpring(width, next, snap || reduceMotion);
     };
     measureRef.current = measure;
@@ -127,8 +107,7 @@ function useActiveItemWidth(
       measure(widthsRef.current.length === 0);
     }
 
-    // Measuring can start a web-font load (e.g. a `unicode-range` face for a
-    // new script). Re-measure once it lands; one registration at a time.
+    // Measuring can start a web-font load (unicode-range face): re-measure once it lands.
     const fonts = typeof document === "undefined" ? undefined : document.fonts;
     if (fonts && fonts.status === "loading" && !fontsPendingRef.current) {
       fontsPendingRef.current = true;
@@ -140,8 +119,6 @@ function useActiveItemWidth(
     }
   }, [stackRef, items, width, reduceMotion, cacheKey]);
 
-  // Follow the active item. A layout effect (not render) so the spring
-  // retargets before paint without reading refs / mutating during render.
   useLayoutEffect(() => {
     const target = widthsRef.current[activeIndex];
     if (target !== undefined) {
@@ -190,7 +167,6 @@ const DateTickerInner = memo(function DateTickerInner({
 }: Omit<DateTickerProps, "visible">) {
   const reduceMotion = usePrefersReducedMotion();
 
-  // Parse labels into month and second-part (day or year) values
   const parsedLabels = useMemo(() => {
     return labels.map((label) => {
       const parts = label.split(" ");
@@ -198,9 +174,6 @@ const DateTickerInner = memo(function DateTickerInner({
     });
   }, [labels]);
 
-  // One segment per consecutive run (Jan → Feb → …). The second part (day for
-  // daily data, year for monthly data) is segmented the same way, so it stays
-  // still until it actually changes instead of scrolling through repeats.
   const monthSegments = useMemo(
     () => toSegments(parsedLabels.map((label) => label.month)),
     [parsedLabels],
@@ -213,11 +186,9 @@ const DateTickerInner = memo(function DateTickerInner({
   const currentMonthIndex = segmentIndexAt(monthSegments, currentIndex, parsedLabels.length);
   const currentDayIndex = segmentIndexAt(daySegments, currentIndex, parsedLabels.length);
 
-  // Animated Y offsets
   const dayY = useSpring(0, TICKER_SPRING);
   const monthY = useSpring(0, TICKER_SPRING);
 
-  // Each stack's width follows its active item, so the pill resizes per label.
   const monthStackRef = useRef<HTMLDivElement>(null);
   const dayStackRef = useRef<HTMLDivElement>(null);
   const monthWidth = useSpring(0, TICKER_SPRING);
@@ -225,7 +196,6 @@ const DateTickerInner = memo(function DateTickerInner({
   useActiveItemWidth(monthStackRef, monthSegments, currentMonthIndex, monthWidth, reduceMotion);
   useActiveItemWidth(dayStackRef, daySegments, currentDayIndex, dayWidth, reduceMotion);
 
-  // Scroll the stacks to the active day / month before paint.
   useLayoutEffect(() => {
     driveSpring(dayY, -currentDayIndex * TICKER_ITEM_HEIGHT, reduceMotion);
   }, [currentDayIndex, dayY, reduceMotion]);
@@ -238,7 +208,6 @@ const DateTickerInner = memo(function DateTickerInner({
     <div className={TICKER_PILL_CLASS_NAME}>
       <div className="relative h-4 overflow-hidden">
         <div className="flex items-center justify-center gap-1">
-          {/* Month stack */}
           <m.div className="relative h-4 overflow-hidden" style={{ width: monthWidth }}>
             <m.div
               className="absolute top-0 left-1/2 flex flex-col items-center"
@@ -257,7 +226,6 @@ const DateTickerInner = memo(function DateTickerInner({
             </m.div>
           </m.div>
 
-          {/* Second-part stack (day or year) */}
           <m.div className="relative h-4 overflow-hidden" style={{ width: dayWidth }}>
             <m.div
               className="absolute top-0 left-1/2 flex flex-col items-center"
@@ -286,12 +254,8 @@ export function DateTicker({ currentIndex, labels, visible }: DateTickerProps) {
     return null;
   }
 
-  // Only split into two scrolling stacks when every label is two space-separated tokens
-  // ("Dec 9", "Dec 2026"); localized multi-word dates ("9 de dez.", "9 thg 12") and CJK
-  // ("12月9日") render whole in the compact ticker so nothing is truncated.
   const canSplit = labels.every((label) => label.split(" ").length === 2);
 
-  // Own feature scope: the ticker also renders outside chart roots.
   return (
     <LazyMotion features={domAnimation}>
       {labels.length > COMPACT_TICKER_THRESHOLD || !canSplit ? (

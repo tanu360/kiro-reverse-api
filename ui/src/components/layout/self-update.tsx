@@ -24,10 +24,6 @@ import {
 import { type TFunction, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/**
- * Where the self-update stands for the UI: nothing yet, the download being asked for, the
- * release on its way down, in place and waiting for a restart, the restart under way, or failed.
- */
 export type SelfUpdatePhase =
   | "idle"
   | "starting"
@@ -36,10 +32,7 @@ export type SelfUpdatePhase =
   | "restarting"
   | "error";
 
-/**
- * Where the server's update stands for `target`. A release put in place before `target` came out
- * reads as idle: a restart would run that older one, and updater.Start downloads `target` over it.
- */
+// A ready release older than target reads as idle: a restart would run the older one.
 export function serverPhase(status: UpdateStatus | undefined, target: string): SelfUpdatePhase {
   const state = status?.state ?? "idle";
   if (state === "ready" && status?.version && status.version !== target) return "idle";
@@ -47,32 +40,16 @@ export function serverPhase(status: UpdateStatus | undefined, target: string): S
 }
 
 export interface SelfUpdate {
-  /** The server's answer; undefined until it is in, and never asked of a server in a container. */
   status: UpdateStatus | undefined;
-  /** This server can download and install `target` itself. */
   available: boolean;
-  /** The newer release the update check found. */
   target: string;
   phase: SelfUpdatePhase;
-  /** Why it failed, while `phase` is error. */
   error?: string;
-  /** Starts the download (or, after a failure, starts it again). */
   start: () => void;
-  /** Restarts the server on the release in place, then reloads the page once it is back. */
   restart: () => void;
-  /** Asks first, then restarts (the sidebar button, where a stray click should not restart). */
   confirmRestart: () => void;
 }
 
-/**
- * The self-update for the update notice and dialog. The server is asked only when it runs
- * outside a container and a newer release is known; an older server without the endpoint answers
- * 404, which reads as "cannot update itself", so the dialog shows the manual steps. Every step
- * and failure shows in the sidebar's update card and in the dialog. The card is out of sight in
- * the icon rail and on a phone, so screen readers hear each step of this page's update from here
- * (once, wherever it shows): the download and the restart under way, the download in place, and
- * a download or restart that failed.
- */
 export function useSelfUpdateController({
   target,
   server,
@@ -85,7 +62,6 @@ export function useSelfUpdateController({
   const confirm = useConfirm();
   const enabled = Boolean(target && server && !server.docker);
   const { data: status } = useQuery(updateStatusQuery(enabled));
-  // The restart is the page's own: the server is down for part of it and cannot report it.
   const [restarting, setRestarting] = useState(false);
   const [restartError, setRestartError] = useState<string | undefined>();
   const tRef = useRef(t);
@@ -95,12 +71,10 @@ export function useSelfUpdateController({
     mutationFn: () => startUpdate(target),
     onSuccess: (next) => queryClient.setQueryData(queryKeys.update, next),
   });
-  // useMutation's result is a new object every render; its mutate is stable, so the value below
-  // (the update context's) only changes when the update does.
+  // useMutation returns a new object each render; only its mutate is stable.
   const download = begin.mutate;
   const resetBegin = begin.reset;
 
-  // A failure belongs to its release: a newer one found later starts clean.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the release changes.
   useEffect(() => {
     resetBegin();
@@ -109,15 +83,12 @@ export function useSelfUpdateController({
 
   const restart = useCallback(() => {
     setRestartError(undefined);
-    // The server is down for a moment: the card and the dialog say "Restarting…" until it reloads.
     setRestarting(true);
     announce(tRef.current("shell.update.restarting"));
     restartAndWait(target).then(
       () => window.location.reload(),
       (error: unknown) => {
         setRestarting(false);
-        // Said in the card and the dialog; Try again asks the server where it stands (a release
-        // still in place comes back as ready to restart).
         setRestartError(
           error instanceof Error && error.message === "timeout"
             ? tRef.current("shell.update.restartTimeout")
@@ -138,8 +109,6 @@ export function useSelfUpdateController({
     });
   }, [confirm, restart, target]);
 
-  // A download the server refused (or never got) fails here; once the server reports a download
-  // under way or in place (another tab started it), that wins.
   const onServer = serverPhase(status, target);
   const startFailed = begin.isError && onServer === "idle";
   const phase: SelfUpdatePhase = restarting
@@ -152,8 +121,6 @@ export function useSelfUpdateController({
   const startError = startFailed ? errorMessage(begin.error, t) : undefined;
   const error = restartError ?? startError ?? (status ? updateErrorText(status, t) : undefined);
 
-  // How a step under way ended, read out once: the download in place, or why a download or the
-  // restart failed. A state the page loaded with stays quiet.
   const previous = useRef(phase);
   useEffect(() => {
     const was = previous.current;
@@ -190,12 +157,6 @@ export function useSelfUpdateController({
 const RING_RADIUS = 14;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
-/**
- * The update's state as one 16 px glyph in a 32 px round button: a
- * download arrow with a dot while a release waits, the arrow inside a ring that fills while it
- * downloads, a restart arrow with a tick once it is in place, a spinner while the server
- * restarts, and a warning after a failure.
- */
 export function UpdateStatusIcon({
   phase,
   progress,
@@ -261,7 +222,6 @@ export function UpdateStatusIcon({
   );
 }
 
-/** What the update button does and says in each phase. */
 export function updateButtonAction(
   update: SelfUpdate,
   t: TFunction,
@@ -287,10 +247,6 @@ export function updateButtonAction(
   }
 }
 
-/**
- * The round 32 px status button at the end of the sidebar's update card: it downloads the
- * release, fills a ring while it does, then asks to restart on it.
- */
 export function UpdateStatusButton({
   update,
   className,

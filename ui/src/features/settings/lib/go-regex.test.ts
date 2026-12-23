@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compilesInGo } from "./go-regex";
 
-// Every expectation below was checked against Go's regexp.Compile.
 describe("compilesInGo", () => {
   it("accepts inline flags, alone, combined, negated or scoped to a group", () => {
     for (const pattern of [

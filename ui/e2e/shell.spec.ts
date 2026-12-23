@@ -1,7 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// Mock mode (pnpm dev:mock). First-run is pending on every fresh load, so the first visit
-// lands on /setup, whose sign-in form accepts the mock admin password.
 const PASSWORD = "12345678";
 
 async function signIn(page: Page): Promise<void> {
@@ -10,13 +8,11 @@ async function signIn(page: Page): Promise<void> {
   await page.locator('input[type="password"]').fill(PASSWORD);
   await page.locator('button[type="submit"]').click();
   await page.waitForURL(/^https?:\/\/[^/]+\/?$/);
-  // The URL changes before the lazy shell mounts; wait for it so keyboard shortcuts are bound.
   await expect(page.getByRole("button", { name: "Search" })).toBeVisible();
 }
 
 test.describe("app shell", () => {
   test.beforeEach(async ({ page }) => {
-    // The remote version check is the app's only external call; keep it off the network.
     await page.route("https://raw.githubusercontent.com/**", (route) => route.abort());
     await signIn(page);
   });
@@ -60,7 +56,6 @@ test.describe("app shell", () => {
     await page.emulateMedia({ colorScheme: "light" });
     const html = page.locator("html");
     const dark = /(^|\s)dark(\s|$)/;
-    // The header's theme control opens the modes as a radio menu (ThemeSwitch variant="menu").
     const toggle = page.getByRole("button", { name: /^Theme:/ });
     async function pick(mode: "Light" | "Dark" | "System"): Promise<void> {
       await toggle.click();
@@ -70,7 +65,6 @@ test.describe("app shell", () => {
       await page.keyboard.press("Escape");
       await expect(item).toBeHidden();
     }
-    // The OS scheme here is light.
     await expect(html).not.toHaveClass(dark);
     await pick("Light");
     await expect(toggle).toHaveAttribute("data-theme-mode", "light");
@@ -116,9 +110,6 @@ test.describe("app shell", () => {
   });
 
   test.describe("on a touch screen", () => {
-    // Phone header icons are shadcn Nova's 32 px buttons, touch or not; on a coarse pointer
-    // (touch emulation) each one's invisible ::after hit box reaches 44 px. The sheet's rows
-    // and the command menu's options are 40 px tall.
     test.use({ hasTouch: true });
 
     test("phone touch targets in the sheet and the command menu are at least 40 px", async ({
@@ -152,7 +143,6 @@ test.describe("app shell", () => {
       await search.click();
       const option = page.getByRole("option").first();
       await expect(option).toBeVisible();
-      // The dialog zooms in; measure once it settles.
       await expect
         .poll(async () => (await option.boundingBox())?.height ?? 0)
         .toBeGreaterThanOrEqual(40);
@@ -163,7 +153,6 @@ test.describe("app shell", () => {
       const search = page.getByRole("button", { name: "Search" });
       await search.tap();
       await expect(page.getByRole("option").first()).toBeVisible();
-      // The popup holds focus, so a phone's keyboard stays down until the field is tapped.
       await expect(page.getByRole("dialog", { name: "Search" })).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(search).toBeFocused();
@@ -188,7 +177,6 @@ test.describe("app shell", () => {
   });
 
   test("sign-out drops the change-password hint", async ({ page }) => {
-    // The first-run sign-in shows "Change the generated password" at the top of the page.
     const hint = page.locator('[data-slot="change-password-notice"]');
     await expect(hint).toHaveText("Change the generated password in Settings.");
     await page.getByRole("button", { name: "Admin menu" }).first().click();
@@ -201,7 +189,6 @@ test.describe("app shell", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expect(page.locator("main#main")).toBeVisible();
-    // A string expression: the e2e tsconfig has no DOM lib.
     const scrollWidth = await page.evaluate<number>("document.documentElement.scrollWidth");
     expect(scrollWidth).toBeLessThanOrEqual(390);
   });

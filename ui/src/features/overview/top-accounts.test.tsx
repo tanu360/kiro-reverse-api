@@ -8,7 +8,6 @@ import { mockServer } from "@/lib/mocks/node";
 import { renderWithProviders } from "@/test/render";
 import { TopAccounts } from "./top-accounts";
 
-/** The card and its table's body rows, once the accounts have loaded. */
 async function renderCard() {
   const view = renderWithProviders(<TopAccounts />);
   const card = await screen.findByRole("region", { name: "Accounts" });
@@ -34,7 +33,6 @@ describe("TopAccounts", () => {
     const notice = await within(card).findByRole("alert");
     expect(notice).toHaveTextContent("boom");
 
-    // Close comes back to the row's button.
     await user.click(within(notice).getByRole("button", { name: "Close" }));
     expect(within(card).queryByRole("alert")).not.toBeInTheDocument();
     expect(refresh).toHaveFocus();
@@ -70,7 +68,6 @@ describe("TopAccounts", () => {
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(rows[0].isConnected).toBe(false));
     expect(within(card).queryByRole("alert")).not.toBeInTheDocument();
-    // The row's menu went with it: focus is on the next row's menu.
     await waitFor(() =>
       expect(within(rows[1]).getByRole("button", { name: "More actions" })).toHaveFocus(),
     );

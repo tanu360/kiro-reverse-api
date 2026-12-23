@@ -4,12 +4,7 @@ import type { ServerErrorCode } from "./types";
 
 const BACKUP_UNREADABLE = "errors:serverError.backupUnreadable";
 
-/**
- * ApiErrorBody.code -> translation key. The UI words an error by its code alone, so the server
- * can reword its English text without breaking the UI. invalid_cadence and invalid_keep stay
- * unmapped: the schedule form marks the field instead. proxy/error_codes_contract_test.go fails
- * when the server writes a code no UI map or switch handles.
- */
+// proxy/error_codes_contract_test.go fails when a server code has no UI handling.
 export const SERVER_ERROR_CODES: Readonly<Partial<Record<ServerErrorCode, string>>> = {
   api_key_lockout: "errors:serverError.apiKeyLockout",
   invalid_json: "errors:serverError.invalidJSON",
@@ -156,10 +151,6 @@ export const SERVER_ERROR_CODES: Readonly<Partial<Record<ServerErrorCode, string
   user_usage_busy: "errors:serverError.userUsageBusy",
 };
 
-/**
- * `text` followed by "(Details: …)" for a non-empty `detail`, the upstream text the server
- * passes through as is; `text` alone otherwise.
- */
 export function withDetail(text: string, detail: unknown, t: TFunction): string {
   const trimmed = typeof detail === "string" ? detail.trim() : "";
   return trimmed
@@ -170,7 +161,6 @@ export function withDetail(text: string, detail: unknown, t: TFunction): string 
     : text;
 }
 
-/** The `code` of an ApiError's JSON body, or null. */
 export function serverErrorCode(error: unknown): string | null {
   if (!isApiError(error)) return null;
   const body = error.body;
@@ -179,11 +169,6 @@ export function serverErrorCode(error: unknown): string | null {
   return typeof code === "string" && code ? code : null;
 }
 
-/**
- * The text for a server code, or null for an unmapped one. The string and number `fields` of
- * the body (or batch row) fill the text's placeholders; a non-empty `detail`, upstream text the
- * server passes through, follows as "(Details: …)".
- */
 export function serverCodeMessage(
   code: string | null | undefined,
   fields: object,
@@ -198,31 +183,18 @@ export function serverCodeMessage(
   return withDetail(t(key, params), (fields as { detail?: unknown }).detail, t);
 }
 
-/**
- * Fixed English the server stores in data fields rather than in an error: the ban reasons it
- * writes (proxy/account_failover.go banReason*) and the note on the backup saved before the
- * accounts moved to their own table (config/account_rows.go).
- */
 const SERVER_DATA_KEYS: ReadonlyMap<string, string> = new Map([
   ["AWS temporarily suspended - unusual user activity detected", "errors:serverText.banSuspended"],
   ["Authentication failed - token invalid or expired", "errors:serverText.banAuthFailed"],
   ["before the accounts moved to their own table", "errors:serverText.backupAccountsMoved"],
 ]);
 
-/**
- * A text the server stored (a ban reason, a backup note) in the UI language when it is one the
- * server writes itself; anything else, such as a reason from an older version, as is.
- */
 export function serverDataText(text: string | undefined, t: TFunction): string {
   const value = (text ?? "").trim();
   const key = SERVER_DATA_KEYS.get(value);
   return key ? t(key) : value;
 }
 
-/**
- * User-facing message for any thrown value: the network message for status 0, the translation
- * of a known code, the server message verbatim for an unmapped one, else the fallback.
- */
 export function errorMessage(error: unknown, t: TFunction, fallbackKey = "errors:generic"): string {
   if (!isApiError(error)) return t(fallbackKey);
   if (error.status === 0) return t("errors:network");

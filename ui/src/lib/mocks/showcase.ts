@@ -1,13 +1,6 @@
 import { seedProxyPoolMock } from "@/features/proxy-pool/mocks";
 import { mockDb, mockNowUnix } from "./db";
 
-/*
- * The browser mock's showcase: on top of the full dataset it fills what a fresh install leaves
- * empty, so every screen has something to show. Only browser.ts calls it, for the full
- * dataset; the vitest suites never see these extras.
- */
-
-/** The 4.1.0 notes from version.json, so the update dialog shows the real release. */
 const RELEASE_NOTES =
   "📱 On a phone, the menu button at the top left shows an orange dot when a new version is out, so you see the update without opening the menu.";
 
@@ -16,8 +9,6 @@ const DAY = 86_400;
 export function applyShowcase(): void {
   const now = mockNowUnix();
 
-  // The server runs 4.0.9 and 4.1.0 is out: the update notice and dialog show the real notes.
-  // The README screenshots run on 4.1.0 itself (sessionStorage kiro_mock_updated_version).
   mockDb.version = "4.0.9";
   mockDb.remoteVersion = { version: "4.1.0", changelog: RELEASE_NOTES };
 
@@ -27,7 +18,6 @@ export function applyShowcase(): void {
     { name: "X-Served-By", value: "kiro-proxy {model}", enabled: false },
   ];
 
-  // An older sign-in of one account, so Accounts offers the duplicates review.
   const original = mockDb.accounts.find(
     (account) => account.authMethod.toLowerCase() === "idc" && account.email.trim() !== "",
   );
@@ -46,13 +36,11 @@ export function applyShowcase(): void {
     if (secret) mockDb.secrets[id] = { ...secret, ...copy };
   }
 
-  // A running pool: two healthy proxies, one that fails, one never checked.
   const ids = mockDb.accounts.filter((account) => account.enabled).map((account) => account.id);
   const assignments: Record<string, string> = {};
   ids.slice(0, 9).forEach((accountId, index) => {
     assignments[accountId] = index % 3 === 2 ? "p2" : "p1";
   });
-  // The proxy pool's times are Unix milliseconds, as the server sends them; `now` is seconds.
   seedProxyPoolMock({
     mode: "on",
     directFallback: true,

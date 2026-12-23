@@ -1,11 +1,6 @@
 import { MOCK_SCENARIOS, type MockScenario } from "./db";
 import { MOCK_SERVER_KINDS, type MockServerKind } from "./update";
 
-// Picks the browser mock's dataset without restarting the dev server:
-//   ?mock=full|small|empty  switches and is remembered for the tab (sessionStorage);
-//   localStorage kiro_mock_scenario pins a default (the e2e specs pin `small`);
-//   otherwise `full`.
-
 const PARAM = "mock";
 const KEY = "kiro_mock_scenario";
 const DEFAULT: MockScenario = "full";
@@ -21,7 +16,6 @@ function read(storage: () => Storage, key: string): string | null {
   try {
     return storage().getItem(key);
   } catch {
-    // Storage blocked (private mode, sandboxed frame): fall through to the next source.
     return null;
   }
 }
@@ -31,9 +25,7 @@ export function resolveMockScenario(): MockScenario {
   if (fromUrl) {
     try {
       sessionStorage.setItem(KEY, fromUrl);
-    } catch {
-      // Not remembered: the URL parameter still applies to this load.
-    }
+    } catch {}
     return fromUrl;
   }
   return (
@@ -42,10 +34,6 @@ export function resolveMockScenario(): MockScenario {
     DEFAULT
   );
 }
-
-// What the mock server runs as, for the update dialog (update.ts):
-//   ?server=binary|docker|windows|readonly|fail  switches and is remembered for the tab;
-//   otherwise `binary`, a Linux binary that updates itself.
 
 const SERVER_PARAM = "server";
 const SERVER_KEY = "kiro_mock_server";
@@ -62,9 +50,7 @@ export function resolveMockServer(): MockServerKind {
   if (fromUrl) {
     try {
       sessionStorage.setItem(SERVER_KEY, fromUrl);
-    } catch {
-      // Not remembered: the URL parameter still applies to this load.
-    }
+    } catch {}
     return fromUrl;
   }
   return asServerKind(read(() => sessionStorage, SERVER_KEY)) ?? "binary";

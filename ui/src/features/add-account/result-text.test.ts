@@ -3,8 +3,6 @@ import type { AddedAccountRef } from "@/lib/api/types";
 import type { TFunction } from "@/lib/i18n";
 import { batchResultText, savedText } from "./result-text";
 
-// Keys and counts only, so each assertion names the message it expects. Joined sentences and
-// lists read as the English templates join them.
 const t: TFunction = (key, params) =>
   key === "common:text.joinSentences"
     ? `${params?.first} ${params?.second}`

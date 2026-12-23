@@ -10,11 +10,8 @@ import {
 } from "./responsive-chart-label-count";
 
 interface BarXAxisProps {
-  /** Width of the date ticker box for fade calculation; 0 (no date pill) keeps every label. Default: 50 */
   tickerHalfWidth?: number;
-  /** Whether to show all labels or skip some for dense data. Default: false */
   showAllLabels?: boolean;
-  /** Maximum number of labels to show. Supports responsive breakpoints. */
   maxLabels?: ChartLabelCount;
 }
 
@@ -24,11 +21,9 @@ interface BarXAxisLabelProps {
   crosshairX: number | null;
   isHovering: boolean;
   tickerHalfWidth: number;
-  /** The plot's left and right edge: a label centred on its bar shifts just enough to stay in. */
   bounds: readonly [number, number];
 }
 
-/** Centred on the bar, shifted inside `bounds` (as the time axis does with its labels). */
 function labelShift(x: number, [min, max]: readonly [number, number]): string {
   return `translateX(clamp(${min - x}px, -50%, calc(${max - x}px - 100%)))`;
 }
@@ -54,8 +49,6 @@ function BarXAxisLabel({
     }
   }
 
-  // The time axis's tick type (mono, 11 px, the label colour), so the bar chart's times read like
-  // the counts beside them; a label at either end stays over the plot instead of the padding.
   return (
     <div
       className="absolute whitespace-nowrap"
@@ -105,7 +98,6 @@ const BarXAxisInner = memo(function BarXAxisInner({
     [maxLabels, width],
   );
 
-  // Generate labels for each bar
   const labelsToShow = useMemo(() => {
     if (!(barScale && bandWidth && barXAccessor)) {
       return [];
@@ -114,7 +106,6 @@ const BarXAxisInner = memo(function BarXAxisInner({
     const allLabels = data.map((d, index) => {
       const label = dateLabels[index] ?? barXAccessor(d);
       const bandX = barScale(barXAccessor(d)) ?? 0;
-      // Center the label under the bar group
       const x = bandX + bandWidth / 2 + margin.left;
       return { label, x };
     });
@@ -123,10 +114,6 @@ const BarXAxisInner = memo(function BarXAxisInner({
       return allLabels;
     }
 
-    // Skip labels to stay within maxLabels, and further on a narrow plot (a chart in a phone's
-    // sheet) so no two labels touch. Two shown labels need 1.5 widths of the longest label plus
-    // a 12 px gap between their bars: an end label is shifted inside the plot, so it can reach
-    // a whole width toward its neighbour. Ticks are 11 px mono, about 0.6 em a character.
     const longest = Math.max(...allLabels.map((item) => item.label.length));
     const minSpacing = longest * 11 * 0.6 * 1.5 + 12;
     const pitch = allLabels.length > 1 ? allLabels[1].x - allLabels[0].x : Number.POSITIVE_INFINITY;

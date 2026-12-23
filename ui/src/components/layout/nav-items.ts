@@ -9,11 +9,6 @@ import {
 import type { IconSvgElement } from "@hugeicons/react";
 import type { AccountStatusFilter, RequestsSearch } from "@/routes/-search";
 
-/**
- * A view under a page in the sidebar: the page with one `status` filter, or one of its sub-pages
- * (Settings › Server), matched by path. The labels are the page's own tab labels (`ns:key`), so
- * the sidebar and the page tabs always agree.
- */
 export type NavView =
   | { id: string; labelKey: string; to: "/accounts"; status: AccountStatusFilter }
   | {
@@ -30,7 +25,6 @@ export interface NavItem {
   icon: IconSvgElement;
   labelKey: string;
   group: "monitor" | "manage";
-  /** Filtered views listed under the page, as the sidebar tree shows them. */
   views?: readonly NavView[];
 }
 
@@ -89,7 +83,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
 
 export const NAV_GROUPS: readonly NavItem["group"][] = ["monitor", "manage"];
 
-/** The path without a trailing slash; the root stays "/". */
 function normalizePath(pathname: string): string {
   const trimmed = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   return trimmed || "/";
@@ -102,7 +95,6 @@ export function activeNavItem(pathname: string): NavItem | undefined {
   );
 }
 
-/** The view under `item` that the current `status` search value or sub-page selects, if any. */
 export function activeNavView(
   item: NavItem,
   status: unknown,

@@ -19,7 +19,6 @@ function captureBatch(): unknown[] {
   return bodies;
 }
 
-/** A result read out by the app's hidden live region. */
 async function expectAnnounced(text: string): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
@@ -34,7 +33,6 @@ function renderDialog(ids: string[], tagsInUse: string[] = []) {
   return { ...view, onDone };
 }
 
-/** The dialog with an Open button, to close it and open it again. */
 function ReopenHarness() {
   const [open, setOpen] = useState(true);
   return (
@@ -146,7 +144,6 @@ describe("BatchTagDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Add tag" }));
     const notice = await within(dialog).findByRole("alert");
     expect(notice).toHaveTextContent(/^Tagged 1 account\. .+: Already has 10 tags/);
-    // The page keeps the dialog on the account that failed; the draft stays for another try.
     expect(onDone).toHaveBeenCalledWith([full.id]);
     expect(within(dialog).getByRole("textbox", { name: "Tag" })).toHaveValue("new");
   });
@@ -158,7 +155,6 @@ describe("BatchTagDialog", () => {
         fail ? HttpResponse.json({ error: "boom" }, { status: 500 }) : undefined,
       ),
     );
-    // Registered last, so it runs first and sees both requests.
     const bodies = captureBatch();
     const [first] = mockDb.accounts;
     const { user, onDone } = renderDialog([first.id]);

@@ -33,7 +33,6 @@ describe("useSeriesToggle", () => {
     series.toggle("a");
     series.toggle("b");
     expect(series.hidden()).toEqual(["a", "b"]);
-    // The next range has no previous hour: only hidden series would be left.
     series.draw(["a", "b"]);
     expect(series.hidden(["a", "b"])).toEqual([]);
     series.toggle("a");

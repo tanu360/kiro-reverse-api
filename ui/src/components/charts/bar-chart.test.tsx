@@ -6,7 +6,6 @@ import { BarChart } from "./bar-chart";
 import { BarXAxis } from "./bar-x-axis";
 import { ChartTooltip } from "./tooltip/chart-tooltip";
 
-// jsdom has no layout: the chart gets a fixed 400 x 200 box.
 vi.mock("./chart-parent-size", () => ({
   ParentSize: ({
     children,
@@ -17,7 +16,6 @@ vi.mock("./chart-parent-size", () => ({
 
 describe("BarChart", () => {
   it("draws bars that share a label in bands of their own, labelled plainly", async () => {
-    // The fall-back night: 01:00 comes round twice.
     const data = [
       { name: "00:00", v: 1 },
       { name: "01:00", v: 2 },
@@ -32,7 +30,6 @@ describe("BarChart", () => {
       </BarChart>,
     );
 
-    // The plot's hit rect is x=0; every other rect is a bar.
     const xs = [...container.querySelectorAll("svg g rect")]
       .map((rect) => Number(rect.getAttribute("x")))
       .filter((x) => x > 0);
@@ -42,7 +39,6 @@ describe("BarChart", () => {
     const axis = [...container.querySelectorAll(".chart-tick")].map((el) => el.textContent);
     expect(axis).toEqual(["00:00", "01:00", "01:00", "02:00"]);
 
-    // Over the third bar (the second 01:00), the tooltip names the plain label and its value.
     const plot = container.querySelector("svg g rect") as SVGRectElement;
     await waitFor(() => {
       fireEvent.mouseMove(plot, { clientX: 260, clientY: 100 });

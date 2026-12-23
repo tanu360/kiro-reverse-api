@@ -53,7 +53,6 @@ describe("SettingsRow", () => {
           before.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING,
         ).toBeTruthy();
       }
-      // A slot of its own in the row, outside the text column.
       const slot = notice.parentElement;
       expect(slot?.parentElement).toHaveAttribute("data-slot", "settings-row");
       expect(slot).not.toContainElement(screen.getByText("Current value"));

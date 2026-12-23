@@ -21,7 +21,6 @@ function count(text: string, part: string): number {
   return text.split(part).length - 1;
 }
 
-/** Every combination the builder offers: API x language x client. */
 const COMBINATIONS: RequestSnippetOptions[] = SNIPPET_APIS.flatMap((api) =>
   SNIPPET_LANGUAGES.flatMap((language) =>
     (SNIPPET_LANGUAGE_INFO[language].sdk ? (["sdk", "http"] as const) : (["http"] as const)).map(
@@ -36,7 +35,6 @@ const snippet = (
   options: Partial<RequestSnippetOptions> = {},
 ) => buildRequestSnippet(ORIGIN, { api, language, client: "http", ...options });
 
-/** The JSON a snippet sends as a string literal: curl's -d '…', Go's `…`, Java's and C#'s """…""". */
 function embeddedJson(code: string): unknown {
   const body =
     /-d '([\s\S]*?)'$/.exec(code)?.[1] ??
@@ -155,7 +153,6 @@ describe("buildToolSnippets", () => {
   const tools = buildToolSnippets(ORIGIN);
 
   it("Claude Code points ANTHROPIC_BASE_URL at the origin without /v1 and picks free models", () => {
-    // Claude Code's own defaults (claude-*-5-5) get a 404 on free accounts.
     expect(tools.claudeCode).toBe(
       [
         `export ANTHROPIC_BASE_URL="${ORIGIN}"`,

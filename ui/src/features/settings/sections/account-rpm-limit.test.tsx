@@ -31,7 +31,6 @@ async function renderCard() {
   return { ...view, toggle, input };
 }
 
-/** A line read out by the app's live region (announce()), not a visible notice. */
 async function expectAnnounced(text: string): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
@@ -88,7 +87,6 @@ describe("Routing card RPM limit", () => {
     ).toBeInTheDocument();
     expect(writes).toEqual([]);
 
-    // Off and on again offers the default rather than the typed 0.
     await user.click(toggle);
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-checked", "true");

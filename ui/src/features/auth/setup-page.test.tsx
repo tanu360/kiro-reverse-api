@@ -7,7 +7,6 @@ import { mockServer } from "@/lib/mocks/node";
 import { renderApp } from "@/test/render";
 import { showChangePasswordNotice } from "./change-password-notice";
 
-// Mock first-run is pending on a fresh mock database (password 12345678).
 const PASSWORD = "12345678";
 
 describe("SetupPage", () => {
@@ -28,7 +27,6 @@ describe("SetupPage", () => {
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/accounts"));
     expect(router.state.location.search).toMatchObject({ plan: "pro" });
-    // The change-password line is module state: end the session so it does not reach the next test.
     act(() => clearSession("signout"));
   });
 
@@ -37,7 +35,6 @@ describe("SetupPage", () => {
     await screen.findByText(PASSWORD);
     await user.click(screen.getByRole("button", { name: `${PASSWORD} Copy password` }));
     expect(await navigator.clipboard.readText()).toBe(PASSWORD);
-    // Confirmed in place: the label and a status for screen readers.
     expect(await screen.findByRole("status")).toHaveTextContent("Password copied to clipboard");
   });
 
@@ -49,7 +46,6 @@ describe("SetupPage", () => {
     await user.click(button);
     await waitFor(() => expect(button).toHaveAttribute("data-copy-failed"));
     expect(button).not.toHaveAttribute("data-copied");
-    // The label's red line (hidden from screen readers), and the line read out at once.
     await waitFor(() =>
       expect(
         screen
@@ -64,12 +60,10 @@ describe("SetupPage", () => {
     const section = await screen.findByRole("region", { name: "First-run admin password" });
     expect(within(section).getByText("Generated password")).toBeInTheDocument();
     expect(within(section).getByText(PASSWORD)).toBeInTheDocument();
-    // The password itself is the only control: no copy icon, no info button.
     const buttons = within(section).getAllByRole("button");
     expect(buttons).toHaveLength(1);
     expect(buttons[0]).toHaveAccessibleName(`${PASSWORD} Copy password`);
     expect(section.querySelector("input")).toBeNull();
-    // The sign-in password field is the page's only input box.
     expect(document.querySelectorAll('[data-slot="input-group"]')).toHaveLength(1);
   });
 
@@ -95,10 +89,8 @@ describe("SetupPage", () => {
   it("signs in with the generated password, lands on Overview and points to Settings", async () => {
     const { user, router } = await renderApp("/setup", { authed: false });
     await screen.findByText(PASSWORD);
-    // Prefilled: one click signs in.
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-    // A line at the top of the page Overview, which can take over a second under a busy run.
     const open = await screen.findByRole("button", { name: "Open settings" }, { timeout: 4000 });
     expect(open.closest('[data-slot="change-password-notice"]')).toHaveTextContent(
       "Change the generated password in Settings.",
@@ -107,13 +99,11 @@ describe("SetupPage", () => {
     await user.click(open);
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/security"));
     expect(router.state.location.hash).toBe("settings-admin-password");
-    // Settings has it covered: the line does not come back on the next page.
     await act(async () => {
       await router.navigate({ to: "/" });
     });
     expect(document.querySelector('[data-slot="change-password-notice"]')).toBeNull();
 
-    // First-run is claimed now: a later visit to /setup goes to sign-in.
     act(() => clearSession("signout"));
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     await act(async () => {
@@ -138,7 +128,6 @@ describe("SetupPage", () => {
   it("keeps the change-password line away when the sign-in led to Settings", async () => {
     const { router } = await renderApp("/settings/server");
     await screen.findByRole("heading", { level: 1, name: "Settings" });
-    // Asked for after Settings mounted, as when the first-run sign-in returns to Settings.
     act(() => showChangePasswordNotice());
     expect(document.querySelector('[data-slot="change-password-notice"]')).toBeNull();
     await act(async () => {

@@ -59,7 +59,6 @@ import { SECTION_ID } from "./sections";
 import { EnvBadge, Hint, RowAction, SectionQuery, SettingsGroup } from "./settings-section";
 import { parseQrSvg, StyledQr } from "./styled-qr";
 
-/** Settings card for admin two-factor sign-in with an authenticator app. */
 export function TwoFactorCard(): JSX.Element {
   const { t } = useT("settings");
   const query = useQuery(twoFactorQuery());
@@ -81,16 +80,14 @@ function TwoFactorPanel({ status }: { status: TwoFactorStatus }): JSX.Element {
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<DialogState>(null);
   const [session, setSession] = useState(0);
-  // Turning it on or off swaps the sign-in row's button for the other one: a closing dialog
-  // hands focus to the one now shown, not to the gone one (which would drop it to the page).
+  // A closing dialog must focus the button now shown; the removed one drops focus to the page.
   const signInRef = useRef<HTMLButtonElement>(null);
   const open = (kind: "setup" | "disable" | "codes") => {
     setSession((value) => value + 1);
     setDialog({ kind, session: session + 1 });
   };
   const close = () => setDialog(null);
-  // The disable dialog closes once the card reads Off, after the render that brings Turn on, so
-  // the dialog hands focus to it.
+  // Close only after the render that brings Turn on, so the dialog can hand focus to it.
   useEffect(() => {
     if (dialog?.kind === "disable" && !status.enabled) setDialog(null);
   }, [dialog, status.enabled]);
@@ -98,7 +95,6 @@ function TwoFactorPanel({ status }: { status: TwoFactorStatus }): JSX.Element {
     if (next) queryClient.setQueryData(queryKeys.settings.twoFactor(), next);
     void queryClient.invalidateQueries({ queryKey: queryKeys.settings.twoFactor() });
   };
-  // How to get back in without the app or the codes: behind the sign-in row's Learn more.
   const lockout = fillNodes(t("twoFactor.lockoutNote"), {
     env: <Code>ADMIN_RESET_2FA=1</Code>,
   });
@@ -215,21 +211,15 @@ function TwoFactorPanel({ status }: { status: TwoFactorStatus }): JSX.Element {
   );
 }
 
-/** "That code is not right" and its kin, or the usual error text. */
 function codeError(error: unknown, t: (key: string) => string): string {
   const code = serverErrorCode(error);
   if (code === "totp_invalid") return t("twoFactor.codeWrong");
   if (code === "totp_reused") return t("errors:serverError.totpReused");
-  return errorMessage(error, t as never);
+  return errorMessage(error, t);
 }
 
-/** A code from the app has six digits. */
 const CODE_LENGTH = 6;
 
-/**
- * The six-digit field the dialogs share, a plain input. It keeps digits only, at most six: a
- * letter never shows, and a code pasted as "123 456" lands as "123456".
- */
 function CodeInput({
   id,
   value,
@@ -265,7 +255,6 @@ function CodeInput({
   );
 }
 
-/** The codes, shown once, with Copy and Download. */
 function RecoveryCodes({ codes }: { codes: string[] }): JSX.Element {
   const { t } = useT("settings");
   const text = codes.join("\n");
@@ -301,10 +290,6 @@ function RecoveryCodes({ codes }: { codes: string[] }): JSX.Element {
   );
 }
 
-/**
- * Turning it on: the QR code and the secret, then a code from the app to confirm, then the
- * recovery codes, shown once.
- */
 function SetupDialog({
   finalFocus,
   onDone,
@@ -327,7 +312,6 @@ function SetupDialog({
   const enable = useMutation({
     mutationFn: (value: string) => enableTwoFactor(value),
     onSuccess: (result) => {
-      // The dialog turns into the recovery codes, and the card's pill reads On.
       setCodes(result.recoveryCodes);
       onDone(result.status);
       announce(t("twoFactor.enabled"));
@@ -365,7 +349,6 @@ function SetupDialog({
     <DialogPopup className="sm:max-w-lg" finalFocus={finalFocus}>
       <form className="contents" noValidate onSubmit={submit}>
         <DialogHeader>
-          {/* The sheet headers' tile: the shield in a soft purple square beside the title. */}
           <div className="flex items-start gap-3">
             <span
               aria-hidden="true"
@@ -379,7 +362,6 @@ function SetupDialog({
             </div>
           </div>
         </DialogHeader>
-        {/* The title and description say what to do; the panel is only the QR and the code. */}
         <DialogPanel className="flex flex-col gap-5">
           {setup.isError ? (
             <ErrorState
@@ -391,7 +373,7 @@ function SetupDialog({
           ) : (
             <SetupSecret setup={setup.data} />
           )}
-          {/* No autofocus here: a phone's keyboard would cover the QR code and the setup key. */}
+          {/* No autofocus: a phone's keyboard would cover the QR code and the setup key. */}
           <CodeInput
             autoFocus={false}
             error={error}
@@ -423,11 +405,6 @@ function SetupDialog({
   );
 }
 
-/**
- * The QR code, drawn in the app's style (StyledQr): dark modules on a white tile in both themes,
- * since a scanner reads dark-on-light. The key to type stays behind "Can't
- * scan?" until asked for. A QR the styling cannot read is shown as the server drew it.
- */
 function SetupSecret({ setup }: { setup?: TwoFactorSetup }): JSX.Element {
   const { t } = useT("settings");
   const [showKey, setShowKey] = useState(false);
@@ -457,7 +434,6 @@ function SetupSecret({ setup }: { setup?: TwoFactorSetup }): JSX.Element {
       {setup && showKey ? (
         <div className="flex w-full min-w-0 flex-col items-center gap-1">
           <div className="flex max-w-full items-center justify-center gap-1">
-            {/* The key as the app takes it: one word, the body font, so nothing is retyped wrong. */}
             <span className="min-w-0 text-center text-sm break-all" translate="no">
               {setup.secret}
             </span>
@@ -480,7 +456,6 @@ function SetupSecret({ setup }: { setup?: TwoFactorSetup }): JSX.Element {
   );
 }
 
-/** Turning it off: a current code, or the password when the phone is not at hand. */
 function DisableDialog({
   finalFocus,
   onDone,
@@ -498,7 +473,6 @@ function DisableDialog({
   const disable = useMutation({
     mutationFn: (proof: TwoFactorProof) => disableTwoFactor(proof),
     onSuccess: (status) => {
-      // The dialog closes on the card's pill reading Off (the panel closes it).
       announce(t("twoFactor.disabled"));
       onDone(status);
     },
@@ -554,7 +528,6 @@ function DisableDialog({
             />
           )}
           <Button
-            // The label (or its icon), not the invisible box, lines up with the fields above.
             className="-ms-2.5 self-start has-[>svg]:-ms-2 sm:-ms-3 sm:has-[>svg]:-ms-2.5"
             onClick={() => {
               setWithPassword((current) => !current);
@@ -592,7 +565,6 @@ function DisableDialog({
   );
 }
 
-/** New recovery codes on a current code; the old ones stop working. */
 function NewCodesDialog({ onDone }: { onDone: (status: TwoFactorStatus) => void }): JSX.Element {
   const { t } = useT("settings");
   const codeId = useId();

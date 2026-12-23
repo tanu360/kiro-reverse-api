@@ -1,35 +1,21 @@
 import colors from "tailwindcss/colors";
 import { describe, expect, it } from "vitest";
 
-/*
- * WCAG contrast of the theme tokens in ui/src/index.css, in both themes, with no browser: the
- * token values are read from the top-level `:root` / `.dark` / `@theme` blocks, `var()`
- * references are expanded, and the colour functions the file uses (hex, rgb, oklch,
- * color-mix in srgb or oklab, Tailwind's --alpha) are evaluated the way the browser does
- * (premultiplied mixing; see-through layers composited in sRGB over what is under them).
- */
-
-// The test config turns CSS imports off (`css: false`, so `?raw` comes back empty): read the file
-// from disk. The app's tsconfig has no Node types, hence the narrow shape.
+// `css: false` makes `?raw` CSS imports empty, so read the file from disk.
 const fs = (await import("node:fs" as string)) as {
   readFileSync(path: string, encoding: "utf8"): string;
 };
 const { process } = globalThis as unknown as { process: { cwd(): string } };
-// Vitest runs from ui/ (the folder of vite.config.ts).
 const indexCss = fs.readFileSync(`${process.cwd()}/src/index.css`, "utf8");
 
 type Theme = "light" | "dark";
 type Vars = Map<string, string>;
-/** sRGB channels 0..1 and alpha 0..1. */
 type RGBA = [number, number, number, number];
-
-// --- Reading the tokens -------------------------------------------------------------------
 
 function stripComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
-/** The top-level blocks of a stylesheet: [prelude, body]. */
 function topLevelBlocks(css: string): [string, string][] {
   const blocks: [string, string][] = [];
   let depth = 0;
@@ -56,7 +42,6 @@ function topLevelBlocks(css: string): [string, string][] {
   return blocks;
 }
 
-/** `--name: value;` declarations directly in a block body (nested blocks are skipped). */
 function declarations(body: string): [string, string][] {
   const found: [string, string][] = [];
   let depth = 0;
@@ -86,7 +71,6 @@ function declarations(body: string): [string, string][] {
 function themeVars(css: string): Record<Theme, Vars> {
   const light: Vars = new Map();
   const dark: Vars = new Map();
-  // Tailwind's palette, as `@import "tailwindcss"` defines it.
   for (const [name, value] of Object.entries(colors)) {
     if (typeof value === "string") light.set(`--color-${name}`, value);
     else
@@ -106,7 +90,6 @@ function themeVars(css: string): Record<Theme, Vars> {
   return { light, dark };
 }
 
-/** Replaces every var(--x[, fallback]) with its value, recursively. */
 function expand(value: string, vars: Vars, depth = 0): string {
   if (depth > 32) throw new Error(`var() loop in ${value}`);
   let out = "";
@@ -156,8 +139,6 @@ function splitTopLevel(text: string, separator: string): string[] {
   return parts;
 }
 
-// --- Colour maths ---------------------------------------------------------------------------
-
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const toGamma = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
 const clamp = (c: number) => Math.min(1, Math.max(0, c));
@@ -189,7 +170,6 @@ const number = (text: string, scale = 1) =>
   text.endsWith("%") ? Number.parseFloat(text) / 100 : Number.parseFloat(text) / scale;
 const channel = (text: string) => (text === "none" ? 0 : Number.parseFloat(text));
 
-/** Parses a fully expanded CSS colour. */
 function parseColour(input: string): RGBA {
   const text = input.trim();
   if (text === "transparent") return [0, 0, 0, 0];
@@ -225,7 +205,6 @@ function parseColour(input: string): RGBA {
   throw new Error(`unsupported colour function ${name}`);
 }
 
-/** color-mix(in srgb|oklab, a [p], b [p]) with premultiplied alpha, as CSS Color 5 defines. */
 function colorMix(args: string): RGBA {
   const [space, ...items] = splitTopLevel(args, ",").map((part) => part.trim());
   const parsed = items.map((item) => {
@@ -239,7 +218,6 @@ function colorMix(args: string): RGBA {
   if (w1 === undefined && w2 === undefined) [w1, w2] = [0.5, 0.5];
   else if (w1 === undefined) w1 = 1 - (w2 as number);
   else if (w2 === undefined) w2 = 1 - w1;
-  // Weights summing over 100 % are scaled down; under 100 % the leftover becomes transparency.
   const total = (w1 as number) + (w2 as number);
   const [p1, p2] = [(w1 as number) / total, (w2 as number) / total];
   const convert = (rgba: RGBA): [number, number, number] =>
@@ -259,7 +237,6 @@ function colorMix(args: string): RGBA {
   return [r, g, b, alpha * Math.min(total, 1)];
 }
 
-/** Paints the layers bottom to top over white, compositing in sRGB as the browser does. */
 function paint(layers: RGBA[]): [number, number, number] {
   let out: [number, number, number] = [1, 1, 1];
   for (const [r, g, b, a] of layers) {
@@ -278,12 +255,9 @@ function contrast(fg: [number, number, number], bg: [number, number, number]): n
   return (hi + 0.05) / (lo + 0.05);
 }
 
-// --- The pairs ------------------------------------------------------------------------------
-
 const vars = themeVars(indexCss);
 const token = (theme: Theme, name: string) => parseColour(expand(`var(--${name})`, vars[theme]));
 
-/** [label, foreground token, surface tokens bottom to top, minimum ratio]. */
 const PAIRS: [string, string, string[], number][] = [
   ["foreground on the page", "foreground", ["background"], 4.5],
   ["foreground on a card", "foreground", ["background", "card"], 4.5],
@@ -314,7 +288,6 @@ const PAIRS: [string, string, string[], number][] = [
   ["warning-foreground on a card", "warning-foreground", ["background", "card"], 4.5],
   ["destructive-foreground on a card", "destructive-foreground", ["background", "card"], 4.5],
   ["info-foreground on a card", "info-foreground", ["background", "card"], 4.5],
-  // Focus is a muted grey like shadcn's neutral-400 (about 2.5:1); the field's fill and caret mark it too.
   ["field-border-focus on a card", "field-border-focus", ["background", "card"], 2],
   ["border-strong on a card", "border-strong", ["background", "card"], 3],
   ["success disc on a card", "success", ["background", "card"], 3],
@@ -339,7 +312,6 @@ describe("theme token contrast", () => {
   it("evaluates colours like the browser", () => {
     const rgb = (rgba: RGBA) => rgba.slice(0, 3).map((c) => Math.round(c * 255));
     expect(rgb(parseColour("#9046ff"))).toEqual([144, 70, 255]);
-    // Tailwind zinc-50, oklch(98.5% 0 none) = #fafafa.
     expect(rgb(parseColour("oklch(98.5% 0 none)"))).toEqual([250, 250, 250]);
     expect(parseColour("color-mix(in oklab, #fff 8%, transparent)")[3]).toBeCloseTo(0.08);
     expect(rgb(parseColour("color-mix(in srgb, #000, #fff 25%)"))).toEqual([64, 64, 64]);

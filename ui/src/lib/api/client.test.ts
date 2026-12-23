@@ -17,7 +17,6 @@ function signIn(token: string): void {
   setSession({ token, expiresAt: Date.now() + 3_600_000, remember: false }, "signin");
 }
 
-/** Captures the headers of the next request to `path`. */
 function captureHeaders(path: string, response: () => Response = () => HttpResponse.json({})) {
   const seen: Headers[] = [];
   mockServer.use(
@@ -39,7 +38,7 @@ async function rejection(promise: Promise<unknown>): Promise<ApiError> {
   throw new Error("expected the request to fail");
 }
 
-const unsubscribers: Array<() => void> = [];
+const unsubscribers: (() => void)[] = [];
 
 function recordReasons(): SessionChangeReason[] {
   const reasons: SessionChangeReason[] = [];
@@ -47,7 +46,6 @@ function recordReasons(): SessionChangeReason[] {
   return reasons;
 }
 
-// Authenticated requests need a session; tests that need another token sign in again.
 beforeEach(() => {
   signIn("token-default");
 });
@@ -270,7 +268,6 @@ describe("401 handling", () => {
           : HttpResponse.json({ error: "Unauthorized" }, { status: 401 });
       }),
     );
-    // The server has revoked token-old; the sign-in with the new password is under way.
     const renewing = reauthenticate("new-password");
     await sessionAsked;
     const request = apiRequest("/settings/two-factor");

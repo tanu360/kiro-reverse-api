@@ -10,24 +10,19 @@ import type {
 const reloginPath = (id: string, action: "confirm" | "discard") =>
   `/accounts/${encodeURIComponent(id)}/relogin/${action}`;
 
-/** Applies a stashed login whose user differs from the account's ("Switch user"). */
 export function confirmRelogin(id: string, pendingId: string): Promise<AddAccountResponse> {
   return apiRequest(reloginPath(id, "confirm"), { method: "POST", body: { pendingId } });
 }
 
-/** Drops a stashed login at once. Never throws: the server forgets it in 10 minutes anyway. */
 export async function discardRelogin(id: string, pendingId: string): Promise<void> {
   try {
     await apiRequest<SuccessResponse>(reloginPath(id, "discard"), {
       method: "POST",
       body: { pendingId },
     });
-  } catch {
-    // Nothing to do: the stash expires on its own.
-  }
+  } catch {}
 }
 
-/** The 409 body of a re-login that signed in as another user, or null for any other error. */
 export function reloginMismatch(error: unknown): ReloginMismatchBody | null {
   if (!isApiError(error) || error.status !== 409) return null;
   const body = error.body as Partial<ReloginMismatchBody> | null;
@@ -46,7 +41,6 @@ export function reloginMismatch(error: unknown): ReloginMismatchBody | null {
   };
 }
 
-/** The 409 body of a re-login that signed in as another stored account, or null otherwise. */
 export function reloginOtherAccount(error: unknown): ReloginOtherAccountBody | null {
   if (!isApiError(error) || error.status !== 409) return null;
   const body = error.body as Partial<ReloginOtherAccountBody> | null;

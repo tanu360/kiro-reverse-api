@@ -25,22 +25,15 @@ import {
   Wrench01Icon,
 } from "@hugeicons/core-free-icons";
 
-/**
- * The three Settings pages, in tab order, about seven cards each: how requests are handled, the
- * server around them, and what keeps the proxy safe (sign-in, filters, health, alerts, data).
- * Each has a `pages.<id>` label in the settings locale.
- */
 export const SETTINGS_PAGES = ["requests", "server", "security"] as const;
 export type SettingsPageId = (typeof SETTINGS_PAGES)[number];
 
-/** Each page's route; the first is plain /settings, so old links land on it. */
 export const SETTINGS_PAGE_PATH = {
   requests: "/settings",
   server: "/settings/server",
   security: "/settings/security",
 } as const satisfies Record<SettingsPageId, string>;
 
-/** Nav groups in page order; each has a `groups.<id>` label in the settings locale. */
 export const SETTINGS_GROUPS = [
   "requests",
   "models",
@@ -52,7 +45,6 @@ export const SETTINGS_GROUPS = [
 ] as const;
 type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
 
-/** The page each nav group sits on. */
 export const SETTINGS_GROUP_PAGE = {
   requests: "requests",
   models: "requests",
@@ -63,10 +55,6 @@ export const SETTINGS_GROUP_PAGE = {
   data: "security",
 } as const satisfies Record<SettingsGroup, SettingsPageId>;
 
-/**
- * Card anchors in page order, with the title key and icon the section nav shows. `navKey` is a
- * shorter name for the nav, where a long title would be cut beside its On/Off pill.
- */
 export const SETTINGS_SECTIONS = [
   { id: "settings-usage", titleKey: "usageSettings", icon: Coins01Icon, group: "requests" },
   {
@@ -176,7 +164,6 @@ export const SETTINGS_SECTIONS = [
     titleKey: "dangerZone",
     icon: Alert02Icon,
     group: "data",
-    // Red in the nav: red text, and a solid red row with white text on hover in both themes.
     tone: "danger",
   },
 ] as const satisfies readonly {
@@ -191,12 +178,10 @@ export const SETTINGS_SECTIONS = [
 export type SectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
-/** The page a card sits on. */
 export function sectionPage(section: SettingsSection): SettingsPageId {
   return SETTINGS_GROUP_PAGE[section.group];
 }
 
-/** The route of the page a card sits on, for a link to it (with the card's id as the hash). */
 export function sectionPagePath(id: SectionId): (typeof SETTINGS_PAGE_PATH)[SettingsPageId] {
   const section = SETTINGS_SECTIONS.find((item) => item.id === id);
   return SETTINGS_PAGE_PATH[section ? sectionPage(section) : "requests"];
@@ -208,12 +193,10 @@ const PAGE_SECTIONS: Record<SettingsPageId, readonly SettingsSection[]> = {
   security: SETTINGS_SECTIONS.filter((section) => sectionPage(section) === "security"),
 };
 
-/** The cards of one page, in page order: the same array on every call, safe as a hook input. */
 export function pageSections(page: SettingsPageId): readonly SettingsSection[] {
   return PAGE_SECTIONS[page];
 }
 
-/** The card a hash names ("settings-alerts" or "#settings-alerts"), or undefined. */
 export function findSection(hash: string): SettingsSection | undefined {
   const id = hash.replace(/^#/, "");
   return SETTINGS_SECTIONS.find((section) => section.id === id);

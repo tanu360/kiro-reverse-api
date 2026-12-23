@@ -9,7 +9,6 @@ export type InputProps = Omit<
   "size"
 > & {
   size?: "sm" | "default" | "lg" | number;
-  /** `code`: Geist Mono, for keys, tokens, URLs and IDs. */
   variant?: "default" | "code";
   unstyled?: boolean;
   nativeInput?: boolean;
@@ -26,12 +25,7 @@ export function Input({
 }: InputProps): React.ReactElement {
   const inputClassName = cn(
     "h-7.5 sm:h-8.5 w-full min-w-0 rounded-[inherit] px-[calc(--spacing(3)-1px)] text-foreground outline-none [transition:background-color_5000000s_ease-in-out_0s] placeholder:text-placeholder autofill:[-webkit-text-fill-color:var(--foreground)]",
-    // Border included, the buttons' heights: 32 px by default and 28 px sm on phones (shadcn
-    // Nova), 36 / 32 px from sm up, and 40 / 36 px on a touch tablet, as the select trigger.
-    // Only the height: the text keeps the field's own line height (20 px at 14 px) and the browser
-    // centres it, so a text selection hugs the words instead of filling the whole field.
     size === "sm" && "h-6.5 px-[calc(--spacing(2.5)-1px)] sm:h-7.5 sm:pointer-coarse:h-8.5",
-    // lg is the sign-in password field: 40 px, and 44 px on a touch tablet.
     size === "lg"
       ? "h-9.5 sm:h-9.5 sm:pointer-coarse:h-10.5"
       : size !== "sm" && "sm:pointer-coarse:h-9.5",
@@ -49,8 +43,6 @@ export function Input({
       className={
         cn(
           !unstyled &&
-            // The sign-in password field's soft fill (index.css --field-*); focus shows by the
-            // border colour alone.
             "relative inline-flex w-full rounded-lg border border-field-border bg-field text-control text-foreground transition-[background-color,border-color] duration-150 hover:bg-field-hover has-focus-visible:border-field-border-focus has-focus-visible:bg-field-focus has-aria-invalid:border-destructive/36 has-focus-visible:has-aria-invalid:border-destructive/64 has-autofill:bg-foreground/4 has-disabled:opacity-64 dark:has-autofill:bg-foreground/8",
           className,
         ) || undefined

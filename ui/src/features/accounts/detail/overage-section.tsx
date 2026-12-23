@@ -18,7 +18,6 @@ import { formatUsd } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { overageCapable, overageEnabled } from "../account-model";
 
-/** Merges an overage snapshot (not a full Account) into the cached account. */
 function useMergeOverage(accountId: string): (snapshot: OverageResponse) => void {
   const queryClient = useQueryClient();
   return (snapshot) => {
@@ -34,20 +33,12 @@ function useMergeOverage(accountId: string): (snapshot: OverageResponse) => void
   };
 }
 
-/**
- * Both calls reach real AWS. No confirm for the toggle (old UI parity). While a call
- * runs its button spins, or the switch's title says "Calling AWS…"; the facts and the switch show
- * the result (a screen reader hears it), and a failure is said in the card, with Try again.
- */
 export function OverageSection({ account }: { account: Account }): JSX.Element {
   const { t } = useT("accounts");
   const merge = useMergeOverage(account.id);
   const syncRef = useRef<HTMLButtonElement | null>(null);
   const switchRef = useRef<HTMLElement | null>(null);
-  // The switch shows the requested state while the call runs, then the cached snapshot again.
   const [pending, setPending] = useState<boolean | null>(null);
-  // The last call that failed, with its control (focused as the notice goes), its retry and the
-  // words for an error without a reason of its own.
   const [failure, setFailure] = useState<{
     error: unknown;
     retry: () => void;
@@ -146,8 +137,7 @@ export function OverageSection({ account }: { account: Account }): JSX.Element {
       <SwitchField
         checked={pending ?? overageEnabled(account)}
         description={t("detail.overageHint")}
-        //! The server refuses only turning overage on for an account that is not capable
-        //! (apiSetAccountOverage): one that still has it on can always turn it off.
+        // The server refuses only enabling; an incapable account can still turn overage off.
         disabled={(!capable && !overageEnabled(account)) || toggle.isPending}
         onCheckedChange={(checked) => toggle.mutate(checked)}
         status={
@@ -161,7 +151,6 @@ export function OverageSection({ account }: { account: Account }): JSX.Element {
         switchRef={switchRef}
         title={t("detail.overageSwitch")}
       />
-      {/* Label over value, two across: the four numbers and the sync time in three short rows. */}
       <div className="p-4">
         <KeyValueGrid items={facts} />
       </div>

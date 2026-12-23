@@ -12,16 +12,9 @@ import {
 import { readStorage, writeStorage } from "@/lib/storage";
 import { keyByText } from "@/lib/utils";
 
-/** A language the UI ships with. */
 export type SupportedLang = "en" | "zh" | "ja" | "vi" | "pt-BR";
 
-/**
- * The dev/test-only pseudo language: English text wrapped in ⟦…⟧ so a test can tell translated
- * text from hardcoded text. It is never selectable in production builds (PSEUDO_ENABLED is
- * statically false there, so the branches that use it are dropped from the bundle).
- */
 export const PSEUDO_LANG = "pseudo";
-/** The UI language: a supported language, or the pseudo language in dev and tests. */
 export type Lang = SupportedLang | typeof PSEUDO_LANG;
 export const PSEUDO_ENABLED: boolean = import.meta.env.DEV || import.meta.env.MODE === "test";
 const PSEUDO_OPEN = "⟦";
@@ -29,11 +22,8 @@ const PSEUDO_CLOSE = "⟧";
 
 interface LanguageOption {
   code: SupportedLang;
-  /** The language's name in its own script, shown the same whatever the UI language. */
   nativeLabel: string;
-  /** A short tag for compact controls (the sign-in language button), also in its own script. */
   shortLabel: string;
-  /** BCP 47 locale for Intl formatting. */
   intl: string;
 }
 
@@ -69,12 +59,10 @@ function isUiLang(value: unknown): value is Lang {
   return isLang(value) || (PSEUDO_ENABLED && value === PSEUDO_LANG);
 }
 
-/** The Intl locale for a UI language (the pseudo language formats like English). */
 export function intlLocale(lang?: Lang): string {
   return LANGUAGES.find((option) => option.code === lang)?.intl ?? "en-US";
 }
 
-/** Merges a flat dictionary into the catalog. The glob loader uses it; tests register fixtures. */
 export function registerMessages(
   lang: SupportedLang,
   namespace: string,
@@ -95,8 +83,6 @@ function registerGlob(
   }
 }
 
-// Shared strings: src/locales/<lang>.json is `common`, src/locales/<ns>/<lang>.json is `<ns>`.
-// Each feature owns src/features/<feature>/locales/<lang>.json as the `<feature>` namespace.
 registerGlob(
   import.meta.glob<Dict>("/src/locales/*.json", { eager: true, import: "default" }),
   () => DEFAULT_NAMESPACE,
@@ -121,10 +107,7 @@ function interpolate(text: string, params?: TParams): string {
   );
 }
 
-/**
- * The CLDR plural category for `count` in `lang`. Ruling: Brazilian Portuguese uses `other` for
- * zero ("0 contas"), although CLDR puts 0 in `one` for Portuguese.
- */
+// Deliberate: pt-BR uses `other` for zero, although CLDR puts 0 in `one`.
 export function pluralCategory(lang: Lang, count: number): Intl.LDMLPluralRule {
   if (lang === "pt-BR" && count === 0) return "other";
   const locale = intlLocale(lang);
@@ -159,11 +142,6 @@ function lookup(
   return undefined;
 }
 
-/**
- * Looks `key` up in `namespace` (or in the namespace of an `ns:key`), first in `lang`, then in
- * English, then returns the key itself. A numeric `params.count` selects the CLDR plural form
- * (`key_one`, `key_few`, …), then `key_other`, then `key`.
- */
 export function translate(lang: Lang, namespace: string, key: string, params?: TParams): string {
   const match = NAMESPACED_KEY.exec(key);
   const ns = match ? match[1] : namespace;
@@ -178,9 +156,6 @@ export function translate(lang: Lang, namespace: string, key: string, params?: T
   return key;
 }
 
-/**
- * Maps a BCP 47 tag to a supported language: zh* → zh, ja* → ja, vi* → vi, pt* → pt-BR, en* → en.
- */
 export function matchLang(tag: string): SupportedLang | undefined {
   const lower = tag.toLowerCase();
   if (lower.startsWith("zh")) return "zh";
@@ -191,7 +166,6 @@ export function matchLang(tag: string): SupportedLang | undefined {
   return undefined;
 }
 
-/** The stored language, else the first supported one in navigator.languages, else English. */
 export function getInitialLang(): Lang {
   const stored = readStorage(LANG_STORAGE_KEY);
   if (isUiLang(stored)) return stored;
@@ -211,10 +185,8 @@ interface LanguageContextValue {
 
 const LanguageContext = createContext<LanguageContextValue>({ lang: "en", setLang() {} });
 
-// The language of the provider rendered last, for code outside React (chart formatters).
 let activeLang: Lang = "en";
 
-/** The active UI language for code that cannot use hooks. */
 export function getActiveLang(): Lang {
   return activeLang;
 }
@@ -223,7 +195,6 @@ function applyDocumentLang(lang: Lang): void {
   if (typeof document !== "undefined") document.documentElement.lang = intlLang(lang);
 }
 
-/** The value for <html lang>: the language code, English for the pseudo language. */
 function intlLang(lang: Lang): string {
   return isLang(lang) ? lang : "en";
 }
@@ -261,11 +232,6 @@ export function useLanguage(): { lang: Lang; setLang: (lang: Lang) => void } {
   return useContext(LanguageContext);
 }
 
-/**
- * Fills the `{name}` placeholders of a translated template with React nodes (code spans, a
- * bold label), so the sentence keeps each language's word order and punctuation. Pass t(key)
- * without params: the placeholders stay in the text.
- */
 export function fillNodes(template: string, nodes: Record<string, ReactNode>): ReactNode[] {
   return keyByText(template.split(/(\{\w+\})/), (part) => part).map(({ key, item: part }) => {
     const name = /^\{(\w+)\}$/.exec(part)?.[1];
@@ -274,7 +240,6 @@ export function fillNodes(template: string, nodes: Record<string, ReactNode>): R
   });
 }
 
-/** Messages as one line, with the language's list separator ("a; b", "a；b" in Chinese). */
 export function joinList(t: TFunction, parts: readonly string[]): string {
   if (parts.length === 0) return "";
   return parts.reduce((first, second) => t("common:text.joinList", { first, second }));

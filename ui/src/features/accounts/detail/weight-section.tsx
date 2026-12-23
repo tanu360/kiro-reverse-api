@@ -15,7 +15,6 @@ import { RoutedValue } from "./routed-value";
 const MIN_WEIGHT = 0;
 const MAX_WEIGHT = 10;
 
-/** 0..10, sent as a JSON number (the server ignores strings). */
 export function WeightRow({ account }: { account: Account }): JSX.Element {
   const { t } = useT("accounts");
   const save = useSaveAccountField(account.id);

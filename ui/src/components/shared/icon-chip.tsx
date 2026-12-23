@@ -3,11 +3,6 @@ import { cva, type VariantProps } from "class-variance-authority";
 import type React from "react";
 import { cn } from "@/lib/utils";
 
-/**
- * The small rounded tile that carries an icon: card headers, list rows and choice rows. It sits
- * one step above the card (--surface-2) under a hairline, with the icon in the muted colour.
- * `danger` tints it red for destructive sections.
- */
 const iconChipVariants = cva(
   "flex shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface-2 text-muted-foreground icon-slot",
   {
@@ -30,9 +25,7 @@ const iconChipVariants = cva(
 
 type IconChipProps = Omit<React.ComponentProps<"span">, "children"> &
   VariantProps<typeof iconChipVariants> & {
-    /** The icon to draw. Decorative: the chip is hidden from assistive tech. */
     icon?: IconSvgElement;
-    /** A mark that is not a Hugeicons icon (a brand logo), drawn instead of `icon`. */
     children?: React.ReactNode;
   };
 

@@ -13,9 +13,6 @@ import { makeCachedModelIds } from "@/lib/mocks/fixtures";
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
 import { lifetimeGrid } from "@/lib/mocks/lifetime";
 
-// /admin/api/api-keys, as proxy/admin_apikeys.go answers it. The settings endpoints belong to the
-// settings feature.
-
 type StoredKey = ApiKey & { key: string };
 
 interface KeyBody {
@@ -45,7 +42,6 @@ function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
-/** Trimmed, blanks and case-insensitive repeats dropped (the first spelling wins). */
 function cleanList(values: readonly string[]): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
@@ -61,7 +57,6 @@ function cleanList(values: readonly string[]): string[] {
   return out;
 }
 
-/** normalizeApiKeyControls (config/apikey_controls.go). */
 function controlsError(body: KeyBody): Response | null {
   if (typeof body.rpmLimit === "number" && (body.rpmLimit < 0 || body.rpmLimit > 10_000)) {
     return jsonError(400, "rpm limit must be between 0 and 10000", {
@@ -111,7 +106,6 @@ function controlsError(body: KeyBody): Response | null {
   return null;
 }
 
-/** Applies the controls a create or update body carries; omitted ones stay. */
 function applyControls(stored: StoredKey, body: KeyBody): void {
   if (isStringList(body.accountTags)) stored.accountTags = cleanList(body.accountTags);
   if (isStringList(body.allowedModels)) stored.allowedModels = cleanList(body.allowedModels);
@@ -122,7 +116,6 @@ function applyControls(stored: StoredKey, body: KeyBody): void {
   }
 }
 
-/** MaskApiKey (config/apikeys.go): first 6 + "****" + last 4, or the whole key up to 10 chars. */
 function maskKey(key: string): string {
   return key.length > 10 ? `${key.slice(0, 6)}****${key.slice(-4)}` : key;
 }
@@ -133,10 +126,6 @@ function generateKey(): string {
   return `sk-${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/**
- * The list view: never the secret, and zero limits and lastUsedAt omitted like Go. accountIds is
- * always an array and successfulCalls always a number.
- */
 function view(stored: StoredKey): ApiKey {
   const {
     key: _secret,
@@ -170,12 +159,9 @@ function view(stored: StoredKey): ApiKey {
 
 async function readBody(request: Request): Promise<KeyBody | null> {
   const body: unknown = await request.json().catch(() => null);
-  return typeof body === "object" && body !== null && !Array.isArray(body)
-    ? (body as KeyBody)
-    : null;
+  return typeof body === "object" && body !== null && !Array.isArray(body) ? body : null;
 }
 
-/** int64 decoding: a fractional or non-numeric token limit fails the JSON decode. */
 function badTypes(body: KeyBody): boolean {
   const { name, key, enabled, tokenLimit, creditLimit, accountIds, callLimit } = body;
   return (
@@ -210,10 +196,6 @@ function limitError(body: KeyBody): Response | null {
   return null;
 }
 
-/**
- * normalizeApiKeyAccountIDsLocked (config/apikey_access.go): trimmed, blanks and duplicates
- * dropped; every id must be an account, or already on the key (a deleted account stays).
- */
 function normalizeAccountIds(
   ids: string[],
   previous: readonly string[] = [],
@@ -239,10 +221,6 @@ function findKey(id: string): StoredKey | undefined {
   return mockDb.apiKeys.find((k) => k.id === id);
 }
 
-/**
- * Go's removingKeyLocksOut: disabling or deleting `stored` while keys are required would leave
- * no enabled key, so every client would get 401.
- */
 function removingLocksOut(stored: StoredKey | undefined): boolean {
   if (!stored?.enabled || !mockDb.settings.requireApiKey) return false;
   return mockDb.apiKeys.filter((k) => k.enabled).length <= 1;
@@ -272,11 +250,6 @@ function addUsage(totals: ApiKeyUsageTotals, record: (typeof mockDb.requests)[nu
   totals.credits += record.credits;
 }
 
-/**
- * queryApiKeyUsage (proxy/apikey_usage.go) over the mock request log. The mock records carry
- * only a key ID, so a known ID is its key, an unknown one a deleted key and none "none"; the
- * mock never has invalid keys.
- */
 function buildUsage(
   nowUnix: number,
   range: string,
@@ -284,8 +257,6 @@ function buildUsage(
   tzOffset: number,
 ): ApiKeyUsageResponse {
   const off = tzOffset * 60;
-  // All time (no spec): the server's grid from the oldest mock record. The mock keeps no
-  // rollups, so nothing is ever "earlier".
   const oldest = mockDb.requests.reduce<number | undefined>(
     (min, record) => (min === undefined || record.ts < min ? record.ts : min),
     undefined,
@@ -345,7 +316,6 @@ function buildUsage(
   };
 }
 
-/** GET /api-keys/usage/breakdown: one row's records by model and by account (the mock keeps no rollups). */
 function buildBreakdown(
   nowUnix: number,
   ref: string,
@@ -427,7 +397,7 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ apiKeys: mockDb.apiKeys.map(view) });
   }),
 
-  // Before /api-keys/:id, as on the server, or "usage" would be looked up as a key ID.
+  // Must precede /api-keys/:id, or "usage" is matched as a key ID.
   http.get(apiUrl("/api-keys/usage"), async ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -496,7 +466,6 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ success: true, id: stored.id, key, apiKey: view(stored) });
   }),
 
-  // Patch semantics: omitted fields stay, key "" keeps the secret, name "" clears the name.
   http.put(apiUrl("/api-keys/:id"), async ({ request, params }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -538,7 +507,6 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ success: true, apiKey: view(stored) });
   }),
 
-  // Go answers 200 for an unknown id too.
   http.delete(apiUrl("/api-keys/:id"), async ({ request, params }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -550,7 +518,6 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ success: true });
   }),
 
-  // Zeroes the counters, keeps lastUsedAt and does not enable a key its limit disabled.
   http.post(apiUrl("/api-keys/:id/reset-usage"), async ({ request, params }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -565,7 +532,6 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ success: true, apiKey: view(stored) });
   }),
 
-  // A fresh secret; id, name, state, limits, usage and accounts stay.
   http.post(apiUrl("/api-keys/:id/regenerate"), async ({ request, params }) => {
     const denied = requireAuth(request);
     if (denied) return denied;

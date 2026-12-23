@@ -18,13 +18,11 @@ import { useT } from "@/lib/i18n";
 import { useMaskText } from "@/lib/privacy";
 import { MAX_KEY_TAGS } from "./api-key-form";
 
-/** One tag the picker offers: the first spelling seen, and how many accounts carry it. */
 interface TagOption {
   tag: string;
   count: number;
 }
 
-/** Every tag on the accounts, case-insensitively once, most used first, then by name. */
 function tagOptions(accounts: readonly Account[]): TagOption[] {
   const byKey = new Map<string, TagOption>();
   for (const account of accounts) {
@@ -37,7 +35,6 @@ function tagOptions(accounts: readonly Account[]): TagOption[] {
   return [...byKey.values()].sort((a, b) => b.count - a.count || compareText(a.tag, b.tag));
 }
 
-/** The accounts a scope reaches: the picked ids plus every account carrying a picked tag. */
 function scopedAccountIds(
   accounts: readonly Account[],
   ids: readonly string[],
@@ -53,29 +50,13 @@ function scopedAccountIds(
 
 interface AccountPicksProps {
   selected: readonly string[];
-  /** Picked account tags. */
   tags?: readonly string[];
   onSelectedChange: (ids: string[]) => void;
   onTagsChange?: (tags: string[]) => void;
-  /** "Only selected" with nothing picked. */
   invalid: boolean;
-  /** Where focus goes when the picks are invalid. */
   searchRef?: Ref<HTMLInputElement>;
 }
 
-/**
- * Which accounts a key may use: every account, or the ones picked here. The list searches what
- * it shows (the email as privacy mode displays it, the nickname, the id), so under privacy a
- * search never matches the hidden part of an address. Picks of accounts deleted since stay as
- * "Removed account" rows until unchecked: they match nothing, and dropping them silently could
- * empty the list, which would mean every account. Until the list has loaded no pick counts as
- * removed, so a slow or failed load shows its state instead of every pick as removed.
- *
- * Tags pick accounts too: every account carrying a picked tag joins the picked ones, now and
- * whenever an account is tagged later. A picked tag no account carries stays listed with a
- * warning, as such a key gets no account at all. Picks that reach no account in rotation get a
- * warning too: every request with the key fails then.
- */
 export function AccountPicks({
   selected,
   tags = [],
@@ -194,8 +175,7 @@ export function AccountPicks({
       {onTagsChange && tagRows.length > 0 ? (
         <fieldset className="flex min-w-0 flex-col gap-1.5">
           <legend className="mb-1.5 text-muted-foreground text-xs">{t("form.accountTags")}</legend>
-          {/* One row that scrolls sideways, its ends fading while more tags are past them. */}
-          {/* The 4 px bleed (-m-1 with p-1 inside) keeps the checkboxes' focus outline unclipped. */}
+          {/* The -m-1/p-1 bleed keeps checkbox focus outlines unclipped. */}
           <ScrollArea className="-m-1 h-auto" clampContentMinWidth={false} scrollFade>
             <div className="flex w-max gap-x-4 p-1">
               {tagRows.map((option) => {
@@ -220,7 +200,6 @@ export function AccountPicks({
               })}
             </div>
           </ScrollArea>
-          {/* The other tags' boxes turn off at the cap (config.MaxAccountTags). */}
           {tags.length >= MAX_KEY_TAGS ? (
             <p className="text-muted-foreground text-xs leading-normal">
               {t("form.tagsAtMax", { max: MAX_KEY_TAGS })}
@@ -244,7 +223,6 @@ export function AccountPicks({
           value={query}
         />
       </InputGroup>
-      {/* Under the search, which takes focus on the error, so it is in view on a phone. */}
       {invalid ? (
         <p className="text-destructive-foreground text-xs leading-normal" id={errorId} role="alert">
           {t("form.accountsRequired")}

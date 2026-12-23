@@ -1,6 +1,5 @@
 import type { JSX } from "react";
 
-/** A region as a fact row shows it, with a muted note when a setting sends traffic elsewhere. */
 export function RegionValue({ region, note }: { region: string; note?: string }): JSX.Element {
   if (!note) return <>{region}</>;
   return (

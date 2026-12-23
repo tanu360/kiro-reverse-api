@@ -11,7 +11,6 @@ describe("SignInReasonNotice", () => {
     ).toBeInTheDocument();
   });
 
-  // config/backup.go writeRestoredConfig keeps ADMIN_PASSWORD over the backup's password.
   it("names the ADMIN_PASSWORD password when the restore kept it", () => {
     renderWithProviders(<SignInReasonNotice reason="restoredEnvPassword" />);
     expect(

@@ -1,10 +1,6 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import type { JSX } from "react";
 
-/**
- * A sheet header's mark on the account sheet's avatar tile: 40 px, a soft border on the chip
- * surface, the icon muted. Decorative; the title beside it names the sheet.
- */
 export function SheetMark({ icon }: { icon: IconSvgElement }): JSX.Element {
   return (
     <span

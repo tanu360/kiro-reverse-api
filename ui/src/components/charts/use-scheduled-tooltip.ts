@@ -23,7 +23,6 @@ function defaultDedupeKey<T>(tooltip: T): string {
       x?: number;
       activeDataKey?: string;
     };
-    // Nearest-point hover: several series can share a row — key on the series too.
     const suffix = activeDataKey === undefined ? "" : `:${activeDataKey}`;
     if (typeof x === "number") {
       return `${index}:${Math.round(x)}${suffix}`;
@@ -33,11 +32,6 @@ function defaultDedupeKey<T>(tooltip: T): string {
   return JSON.stringify(tooltip);
 }
 
-/**
- * rAF-coalesced tooltip updates. Keeps the tooltip in React state, or in the
- * caller's store when `setExternal` is given (then `tooltipData` stays `null`
- * here — read it from the store).
- */
 export function useScheduledTooltip<T>(
   setExternal?: React.Dispatch<React.SetStateAction<T | null>>,
 ): ScheduledTooltipControls<T> {
@@ -83,9 +77,7 @@ export function useScheduledTooltip<T>(
         const next = pendingRef.current;
         const nextKey = pendingKeyRef.current;
         if (next && nextKey) {
-          // Commit inside this frame: a plain setState from rAF is
-          // default-priority and would render after the frame paints,
-          // showing the tooltip one frame late.
+          // flushSync: a plain setState from rAF renders after the frame paints, one frame late.
           flushSync(() => commitTooltip(next, nextKey));
         }
       });

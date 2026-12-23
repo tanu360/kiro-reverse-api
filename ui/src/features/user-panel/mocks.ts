@@ -40,55 +40,11 @@ import {
 import { jsonError, mockDelay } from "@/lib/mocks/http";
 import { lifetimeGrid } from "@/lib/mocks/lifetime";
 
-// /user/api, as proxy/user_api.go answers it: the API key holder's own panel.
-//
-// Sign in with the full value of any API key in the mock DB. The deterministic ones:
-//   full dataset (the browser default), "Production", near its token and credit limits:
-//     sk-6e905b6397eacb0c6f9114936b0d510ceed18d9c2c0fec84e63af0e8e5dd1827
-//   small dataset (unit tests, ?mock=small), "team-a":
-//     sk-98cfd03d8de6ed9a1c57031c6cb09fdc377e571d02606d8e6c1ba78600c6a6e6
-//   both datasets: "kiro-dev-1" (Local dev, no traffic); full only: "demo-key" (Demo, expired).
-// Limits, counters, usage and requests are the ones the admin API keys and Requests pages show
-// for that key: everything is read from the same mock DB.
-//
-// Demo keys: one per state of the panel, in every dataset. They live only here, with their own
-// request log, so the admin pages never list them. The mock sign-in page lists them too
-// (features/user-auth/mock-demo-keys.tsx). Their times count back from when they were built: on
-// first use, and again on the first request an hour later. Each has its own mix of callers
-// (coding tools, else the API alone); the oldest rows of Web app, Old CI runner, Contractor and
-// the heavy key name neither, which usage by client counts as Other.
-//   sk-demo-active          "Web app": 30+ days of everyday traffic over six models, about 4% failed
-//                           (rate limit, upstream, stream, client closed, timeout, bad request),
-//                           cache reads and writes; token and credit limits well under way.
-//   sk-demo-near-limit      "Staging": tokens 95%, credits 98% and calls 90% of their limits.
-//   sk-demo-over-limit      "Hackathon bot": tokens 104% of the limit, so the proxy turned it off
-//                           (config/apikeys.go) and refused 401 since; a few 429s (API key
-//                           limit) before, for requests that would have passed the limit.
-//   sk-demo-off             "Old CI runner": turned off; refused 401 since the admin did so.
-//   sk-demo-expired         "Contractor — Q3": expired three days ago; refused 401 since.
-//   sk-demo-expiring        "Trial — Northwind": expires in two days, with a credit limit.
-//   sk-demo-restricted      "Mobile app": two allowed models and 30 requests per minute; a few
-//                           requests refused 429 by that rate limit.
-//   sk-demo-new             No name, created minutes ago, never used: every empty state.
-//   sk-demo-heavy           A 112-character name with emoji and CJK, billions of tokens, tens of
-//                           thousands of credits, 680 logged requests (7 pages of 100) over 200
-//                           days, model names up to 66 characters.
-//   sk-demo-usage-busy      Usage and usage by model answer 429 user_usage_busy (Retry-After 60);
-//                           the key and its requests load.
-//   sk-demo-requests-error  Requests answer 500 internal_error; the key and its usage load.
-//   sk-demo-open-server     The server's "Require API key" is off (keysRequired false), for this
-//                           key only: the not-counted notice shows.
-//   sk-demo-short-session   The session ends 30 s after sign-in: the panel goes back to the
-//                           sign-in page, which says the session expired, on its next poll.
-// Wrong keys, the empty key and the five-try lockout answer as for any other key.
-
 type StoredKey = (typeof mockDb.apiKeys)[number];
 
 interface UserSession {
   keyId: string;
-  /** The key's value at sign-in: a regenerated key ends the session. */
   key: string;
-  /** ms epoch */
   expiresAt: number;
 }
 
@@ -97,10 +53,8 @@ const LOGIN_FAILURE_LIMIT = 5;
 const LOGIN_LOCK_MS = 60 * 1000;
 const PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
-/** The browser mock keeps its user sessions here, so a reload stays signed in. */
 const SESSIONS_KEY = "kiro_mock_user_sessions";
 
-// The user sign-in has its own guess budget, apart from the admin one (core-handlers.ts).
 let failedLogins = 0;
 let lockedSince = 0;
 let sessions = loadSessions();
@@ -123,12 +77,9 @@ function saveSessions(): void {
   if (!persistent()) return;
   try {
     localStorage.setItem(SESSIONS_KEY, JSON.stringify(Object.fromEntries(sessions)));
-  } catch {
-    // Storage blocked: sessions last until the page reloads.
-  }
+  } catch {}
 }
 
-/** Forgets every user session and wrong guess, and rebuilds the demo keys (tests). */
 export function resetUserPanelMock(): void {
   failedLogins = 0;
   lockedSince = 0;
@@ -136,10 +87,6 @@ export function resetUserPanelMock(): void {
   demoCache = null;
   saveSessions();
 }
-
-// ---------------------------------------------------------------------------
-// Demo keys: a key per state of the panel, each with its own request log.
-// ---------------------------------------------------------------------------
 
 export type DemoKeyId =
   | "active"
@@ -156,26 +103,20 @@ export type DemoKeyId =
   | "openServer"
   | "shortSession";
 
-/** A demo key as the mock sign-in page lists it. */
 export interface DemoKeyInfo {
   id: DemoKeyId;
-  /** The value to sign in with. */
   key: string;
 }
 
 const MINUTE = 60;
 const HOUR = 3600;
 const DAY = 86_400;
-/** The log is rebuilt (times move up to now) on the first request an hour after the last build. */
 const DEMO_REBUILD_S = HOUR;
-/** Routed requests name an account; the panel never shows it. */
 const DEMO_ACCOUNT = "demo-account";
 
-/** How a request fails: what the log keeps, and whether the model was read first. */
 interface Failure {
   type: RequestErrorType;
   status: number;
-  /** false: refused before the body was read, so the row has no model. */
   routed: boolean;
 }
 
@@ -186,7 +127,6 @@ const FAILURES = {
   clientClosed: { type: "client_closed", status: 499, routed: true },
   timeout: { type: "timeout", status: 504, routed: true },
   invalidRequest: { type: "invalid_request", status: 400, routed: true },
-  // The key's own refusals (proxy/auth.go, apikey_controls.go), before any model is read.
   keyLimit: { type: "api_key_limit", status: 429, routed: false },
   keyRefused: { type: "auth", status: 401, routed: false },
   keyRpm: { type: "rate_limit", status: 429, routed: false },
@@ -194,18 +134,15 @@ const FAILURES = {
 
 type Size = "small" | "medium" | "huge";
 
-/** Log-normal centres and caps of a request's input and output tokens. */
 const SIZES: Record<Size, { inMu: number; outMu: number; inMax: number; outMax: number }> = {
   small: { inMu: 7.8, outMu: 5.6, inMax: 40_000, outMax: 4_000 },
   medium: { inMu: 9.4, outMu: 6.6, inMax: 200_000, outMax: 16_000 },
   huge: { inMu: 12.4, outMu: 8.4, inMax: 960_000, outMax: 64_000 },
 };
 
-/** What a stretch of traffic looks like. */
 interface Mix {
-  models: ReadonlyArray<readonly [string, number]>;
+  models: readonly (readonly [string, number])[];
   size: Size;
-  /** Share of requests that fail, with one of `failures`. */
   failRate: number;
   failures: readonly Failure[];
 }
@@ -259,7 +196,6 @@ const HEAVY: Mix = {
   failures: EVERYDAY_FAILURES,
 };
 
-/** Who sent a request: the API it called, and the coding tool if the server knew it. */
 interface Caller {
   endpoint: RequestEndpoint;
   client?: RequestClient;
@@ -272,16 +208,13 @@ const CALLERS = {
   opencode: { endpoint: "openai", client: "opencode" },
   cline: { endpoint: "openai", client: "cline" },
   rooCode: { endpoint: "openai", client: "roo-code" },
-  // An SDK, a script or a tool the server does not know: the API alone.
   anthropicApi: { endpoint: "claude" },
   openaiApi: { endpoint: "openai" },
   responsesApi: { endpoint: "responses" },
 } satisfies Record<string, Caller>;
 
-/** Who calls with a key, by weight. */
-type CallerMix = ReadonlyArray<readonly [Caller, number]>;
+type CallerMix = readonly (readonly [Caller, number])[];
 
-/** A developer's key: mostly Claude Code, some Codex and opencode, now and then a script. */
 const DEVELOPER_CALLERS: CallerMix = [
   [CALLERS.claudeCode, 52],
   [CALLERS.codex, 16],
@@ -292,32 +225,21 @@ const DEVELOPER_CALLERS: CallerMix = [
 ];
 
 interface LogBuilder {
-  /** `count` requests at random times between `newest` and `oldest` seconds ago. */
   traffic(count: number, newest: number, oldest: number, mix: Mix): void;
-  /** `count` requests refused with `failure`, spread the same way. */
   refused(count: number, newest: number, oldest: number, failure: Failure, mix: Mix): void;
 }
 
-/** A stored key's settings; counters left out are the sums of its log. */
 type DemoSettings = Partial<Omit<StoredKey, "id" | "key" | "keyMasked">> & { createdAt: number };
 
 interface DemoSpec extends DemoKeyInfo {
   seed: number;
   settings: (now: number) => DemoSettings;
   log?: (log: LogBuilder) => void;
-  /** Who calls with the key; a developer's mix by default. */
   callers?: CallerMix;
-  /**
-   * Requests older than this many seconds were logged before the proxy kept the API and the
-   * tool: neither is known, and usage by client counts them as "Other".
-   */
   untaggedAfter?: number;
-  /** The server's "Require API key" as this key sees it; demo keys default to on. */
   keysRequired?: boolean;
   sessionTtlMs?: number;
-  /** /usage and /usage/breakdown answer 429 user_usage_busy. */
   usageBusy?: boolean;
-  /** /requests answers 500 internal_error. */
   requestsFail?: boolean;
 }
 
@@ -340,7 +262,6 @@ const DEMO_SPECS: readonly DemoSpec[] = [
       tokenLimit: 50_000_000,
       creditLimit: 1_500,
     }),
-    // The app's backend calls through the SDKs; its developers use their coding tools.
     callers: [
       [CALLERS.anthropicApi, 38],
       [CALLERS.claudeCode, 24],
@@ -390,7 +311,6 @@ const DEMO_SPECS: readonly DemoSpec[] = [
     seed: 7103,
     settings: (now) => ({
       name: "Hackathon bot",
-      // A reached token or credit limit turns the key off, as on the real server.
       enabled: false,
       createdAt: now - 12 * DAY,
       tokenLimit: 1_000_000,
@@ -405,8 +325,6 @@ const DEMO_SPECS: readonly DemoSpec[] = [
       [CALLERS.anthropicApi, 16],
     ],
     log: (log) => {
-      // Turned off since its last success: "API key disabled" (401). Near the limit, the token
-      // reservation refused the requests that would have passed it (429) and let smaller ones by.
       log.refused(6, 2 * MINUTE, 2 * HOUR, FAILURES.keyRefused, LIGHT);
       log.refused(3, 2 * HOUR, 5 * HOUR, FAILURES.keyLimit, LIGHT);
       log.traffic(150, 2 * HOUR, 12 * DAY, LIGHT);
@@ -417,7 +335,6 @@ const DEMO_SPECS: readonly DemoSpec[] = [
     key: "sk-demo-off",
     seed: 7104,
     settings: (now) => ({ name: "Old CI runner", enabled: false, createdAt: now - 60 * DAY }),
-    // Headless Claude Code in the pipeline, and a review script on the SDK.
     callers: [
       [CALLERS.claudeCode, 64],
       [CALLERS.anthropicApi, 36],
@@ -447,7 +364,6 @@ const DEMO_SPECS: readonly DemoSpec[] = [
     ],
     untaggedAfter: 60 * DAY,
     log: (log) => {
-      // The expiry is on the hour three days ago: refusals after it, traffic before.
       log.refused(5, 12 * MINUTE, 3 * DAY - HOUR, FAILURES.keyRefused, LIGHT);
       log.traffic(160, 3 * DAY + HOUR, 90 * DAY, TYPICAL);
     },
@@ -480,7 +396,6 @@ const DEMO_SPECS: readonly DemoSpec[] = [
       allowedModels: ["claude-haiku-4.5", "claude-sonnet-5"],
       rpmLimit: 30,
     }),
-    // The app's backend on the Anthropic SDK; its team tries things in Claude Code.
     callers: [
       [CALLERS.anthropicApi, 66],
       [CALLERS.openaiApi, 18],
@@ -513,7 +428,6 @@ const DEMO_SPECS: readonly DemoSpec[] = [
       requestsCount: 1_284_551,
       rpmLimit: 600,
     }),
-    // Every tool and API the evaluations cover, and rows from before the proxy kept them.
     callers: [
       [CALLERS.anthropicApi, 24],
       [CALLERS.claudeCode, 18],
@@ -593,10 +507,8 @@ const DEMO_SPECS: readonly DemoSpec[] = [
   },
 ];
 
-/** Every demo key, in the order the mock sign-in page lists them. */
 export const DEMO_KEYS: readonly DemoKeyInfo[] = DEMO_SPECS.map(({ id, key }) => ({ id, key }));
 
-/** Log-normal draw clamped to [min, max]. */
 function logNormal(rng: Rng, mu: number, sigma: number, min: number, max: number): number {
   const u = Math.max(rng(), 1e-12);
   const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng());
@@ -610,37 +522,24 @@ function modelRate(model: string): number {
   return 1;
 }
 
-/**
- * Milliseconds per output token once a reply streams, before a ±30% spread: Haiku about 125
- * tokens a second, Opus about 40 and the rest (Sonnet, auto) about 70, as Claude writes them.
- */
 function msPerOutputToken(model: string): number {
   if (model.includes("haiku")) return 8;
   if (model.includes("opus")) return 25;
   return 14;
 }
 
-/**
- * Extra draws for one row, seeded from text of its own (its request ID), so the log's seeded
- * draws stay as they were.
- */
 function sideRng(text: string): Rng {
   let seed = 2166136261;
   for (const char of text) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619);
   return createRng(seed);
 }
 
-/** Upstream attempts of a request that succeeded: 90% first time, the rest after a failover. */
 function successTries(rng: Rng): number {
   const roll = rng();
   if (roll < 0.03) return 3;
   return roll < 0.1 ? 2 : 1;
 }
 
-/**
- * Attempts before a routed failure: a rate limit fails over across the accounts, a server error
- * is tried again, a bad request or a client that left is not.
- */
 function failureTries(rng: Rng, type: RequestErrorType | undefined): number {
   switch (type) {
     case "rate_limit":
@@ -655,7 +554,6 @@ function failureTries(rng: Rng, type: RequestErrorType | undefined): number {
   }
 }
 
-/** The full dataset's credit formula (fixtures-full.ts): cache reads cost a tenth. */
 function credits(model: string, inTokens: number, outTokens: number, read = 0, write = 0): number {
   const value =
     ((inTokens - read * 0.9 + write * 0.25) / 100_000 + outTokens / 20_000) * modelRate(model);
@@ -673,7 +571,6 @@ function demoRecord(
 ): RequestRecord {
   const model = weighted(rng, mix.models);
   const size = SIZES[mix.size];
-  // One draw, as the endpoint alone took, so the seeded draws after it stay as they were.
   const caller = weighted(rng, callers);
   const base = {
     ts,
@@ -682,10 +579,8 @@ function demoRecord(
     ...(untagged ? {} : { endpoint: caller.endpoint, client: caller.client }),
     requestId: `req_${hex(rng, 24)}`,
   };
-  // How many upstream attempts it took: none for a request the key refused before routing.
   const side = sideRng(base.requestId);
   if (failure) {
-    // A cut stream or a client that left mid-answer is billed for what it got.
     const partial = failure.type === "stream" || failure.type === "client_closed";
     const inTokens = partial ? logNormal(rng, size.inMu, 0.8, 1, size.inMax) : 0;
     const outTokens = partial ? logNormal(rng, size.outMu - 1, 0.8, 1, size.outMax) : 0;
@@ -711,7 +606,6 @@ function demoRecord(
   const inTokens = logNormal(rng, size.inMu, 1, 200, size.inMax);
   const drawnOut = logNormal(rng, size.outMu, 0.9, 12, size.outMax);
   const outTokens = outcome.stopReason === "refusal" ? 12 : drawnOut;
-  // Cache reads and writes are part of the input.
   const cacheReadTokens = rng() < 0.55 ? Math.floor(inTokens * (0.3 + rng() * 0.6)) : 0;
   const cacheWriteTokens =
     rng() < 0.2 ? Math.floor((inTokens - cacheReadTokens) * (0.2 + rng() * 0.6)) : 0;
@@ -728,7 +622,6 @@ function demoRecord(
     success: true,
     status: 200,
     ...outcome,
-    // Time to first token, then the model's output speed, plus a wait for each extra try.
     durationMs: Math.round(
       400 +
         rng() * 1100 +
@@ -742,7 +635,6 @@ function demoRecord(
 interface DemoKey {
   spec: DemoSpec;
   key: StoredKey;
-  /** Newest first, like the mock DB's log. */
   records: RequestRecord[];
 }
 
@@ -774,7 +666,6 @@ function buildDemoKey(spec: DemoSpec, now: number): DemoKey {
     },
   });
   records.sort((a, b) => b.ts - a.ts);
-  // Persisted ids, oldest first.
   for (const [index, record] of records.entries()) record.id = records.length - index;
   const succeeded = records.filter((record) => record.success);
   const settings = spec.settings(now);
@@ -798,7 +689,6 @@ function buildDemoKey(spec: DemoSpec, now: number): DemoKey {
 
 let demoCache: { builtAt: number; byValue: Map<string, DemoKey> } | null = null;
 
-/** The demo keys by value, built on first use and again an hour later. */
 function demoKeys(): Map<string, DemoKey> {
   const now = mockNowUnix();
   if (!demoCache || now - demoCache.builtAt >= DEMO_REBUILD_S) {
@@ -815,11 +705,6 @@ function demoKeyById(id: string): DemoKey | undefined {
   return undefined;
 }
 
-// ---------------------------------------------------------------------------
-// Sessions
-// ---------------------------------------------------------------------------
-
-/** The signed-in key and the log its routes read: the mock DB's, or a demo key's own. */
 interface Holder {
   key: StoredKey;
   log: readonly RequestRecord[];
@@ -842,7 +727,6 @@ function holderFor(keyId: string): Holder | undefined {
   };
 }
 
-/** '/user/api' + path (USER_API_BASE, not imported so the mocks stay free of the query client). */
 function userUrl(path: string): string {
   return `/user/api${path}`;
 }
@@ -854,7 +738,6 @@ function randomHex(length: number): string {
     .slice(0, length);
 }
 
-/** A 429 with Retry-After while the guess budget is spent, as the admin sign-in answers it. */
 function guessLimited(): Response | null {
   if (failedLogins < LOGIN_FAILURE_LIMIT) return null;
   const left = lockedSince + LOGIN_LOCK_MS - Date.now();
@@ -881,10 +764,6 @@ function sessionExpired(): Response {
   return jsonError(401, "Unauthorized", { code: "user_session_expired" });
 }
 
-/**
- * The key behind X-User-Token, or a 401 for a missing, unknown or expired token, a deleted key
- * or a key whose value changed since the sign-in.
- */
 function requireUser(request: Request): { holder: Holder } | { denied: Response } {
   const token = request.headers.get("X-User-Token") ?? "";
   const session = token ? sessions.get(token) : undefined;
@@ -899,7 +778,6 @@ function requireUser(request: Request): { holder: Holder } | { denied: Response 
   return { holder };
 }
 
-/** The admin apiKeyView's fields a holder may see; zeros and [] instead of omitted fields. */
 function keyView({ key: stored, keysRequired }: Holder): UserKey {
   const expiresAt = stored.expiresAt ?? 0;
   return {
@@ -924,17 +802,12 @@ function keyView({ key: stored, keysRequired }: Holder): UserKey {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Usage: the admin usage mock (features/api/mocks.ts) for this key's records only.
-// ---------------------------------------------------------------------------
-
 const USAGE_RANGES: Record<string, { bucket: "hour" | "day"; seconds: number; count: number }> = {
   "24h": { bucket: "hour", seconds: 3600, count: 24 },
   "7d": { bucket: "day", seconds: 86400, count: 7 },
   "30d": { bucket: "day", seconds: 86400, count: 30 },
 };
 
-/** The range and tzOffset parameters, validated like the admin usage route. */
 function usageParams(request: Request): { range: string; tzOffset: number } | { error: Response } {
   const url = new URL(request.url);
   const range = url.searchParams.get("range") || "24h";
@@ -955,7 +828,6 @@ function usageParams(request: Request): { range: string; tzOffset: number } | { 
   return { range, tzOffset };
 }
 
-/** A key over its usage queries for the minute, as proxy/user_api.go answers it. */
 function usageBusy(): Response {
   return jsonError(
     429,
@@ -979,10 +851,6 @@ function addUsage(totals: ApiKeyUsageTotals, record: RequestRecord): void {
   totals.credits += record.credits;
 }
 
-/**
- * The admin usage response with only this key in `keys` (absent when it has no traffic in the
- * range, as there). The grid is the admin one: All time starts at the log's oldest record.
- */
 function buildUsage({ key, log }: Holder, range: string, tzOffset: number): UserUsage {
   const nowUnix = mockNowUnix();
   const spec = USAGE_RANGES[range];
@@ -1014,8 +882,6 @@ function buildUsage({ key, log }: Holder, range: string, tzOffset: number): User
     addUsage(entry.totals, record);
     addUsage(entry.series[index], record);
   }
-  // The stretch before the range, as long as the part of it that has passed (user_api.go's
-  // userUsagePrevious); the lifetime has none.
   let previous: ApiKeyUsageTotals | undefined;
   if (spec) {
     const span = spec.seconds * spec.count;
@@ -1037,17 +903,12 @@ function buildUsage({ key, log }: Holder, range: string, tzOffset: number): User
     to,
     nowUnix,
     buckets,
-    // As the server: the key's own entry always, with zeros when it has no traffic.
     totals: { ...entry.totals },
     keys: [entry],
     ...(previous ? { previous } : {}),
   };
 }
 
-/**
- * Who sent a request, as proxy/apikey_usage_breakdown.go usageClient names it: the coding tool,
- * else the API, else "other".
- */
 function usageClient(record: RequestRecord): UserUsageClient {
   if (isClient(record.client)) return record.client;
   return REQUEST_ENDPOINTS.find((known) => known === record.endpoint) ?? USER_USAGE_OTHER_CLIENT;
@@ -1059,7 +920,6 @@ function busiestFirst<T extends ApiKeyUsageBreakdownItem>(items: Iterable<T>): T
   );
 }
 
-/** Adds one request to its row of a breakdown, `item` being that row while it has none. */
 function addToBreakdown<T extends ApiKeyUsageBreakdownItem>(
   sums: Map<string, T>,
   item: T,
@@ -1074,7 +934,6 @@ function addToBreakdown<T extends ApiKeyUsageBreakdownItem>(
   sums.set(item.id, sum);
 }
 
-/** The admin breakdown for ref key:<id> by model, and by client; never by account. */
 function buildBreakdown(holder: Holder, range: string, tzOffset: number): UserUsageBreakdown {
   const { key, log } = holder;
   const usage = buildUsage(holder, range, tzOffset);
@@ -1097,21 +956,10 @@ function buildBreakdown(holder: Holder, range: string, tzOffset: number): UserUs
   };
 }
 
-// ---------------------------------------------------------------------------
-// Requests: this key's rows of the mock request log, as the admin Requests page lists them.
-// ---------------------------------------------------------------------------
-
-/** The mock log carries no request IDs: a stable one per row, like "req_" + 24 hex. */
 function requestIdFor(record: RequestRecord): string {
   return `req_${hex(sideRng(`${record.id ?? 0}:${record.ts}:${record.apiKeyId ?? ""}`), 24)}`;
 }
 
-/**
- * The upstream attempts a row took, as the server counts them (proxy/request_attempts.go
- * attemptCount): a demo row's own count, else its chain plus the attempts the cap dropped, else
- * (the mock DB keeps no chain) a draw seeded from the row; none for a request refused before
- * routing.
- */
 function recordTries(record: RequestRecord): number {
   if (record.tries !== undefined) return record.tries;
   const attempts = record.attempts ?? [];
@@ -1125,10 +973,6 @@ function isClient(value: string | undefined): value is RequestClient {
   return (REQUEST_CLIENTS as readonly (string | undefined)[]).includes(value);
 }
 
-/**
- * Only the fields a key holder may see: no account, email, message or body, and of the attempts
- * only their count.
- */
 function requestView(record: RequestRecord): UserRequest {
   return {
     ts: record.ts,
@@ -1159,7 +1003,6 @@ function sign(a: number, b: number): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** The persisted ORDER BY of each sort a holder may use (proxy/observe_persist.go). */
 function primaryCompare(a: RequestRecord, b: RequestRecord, sort: UserRequestSort): number {
   switch (sort) {
     case "status":
@@ -1177,10 +1020,6 @@ function primaryCompare(a: RequestRecord, b: RequestRecord, sort: UserRequestSor
   }
 }
 
-/**
- * This key's rows of one status tab, sorted (an account or unknown sort is time, as the server
- * has it), with the key's count per tab.
- */
 function listRequests({ key, log }: Holder, url: URL): UserRequestPage {
   const q = url.searchParams;
   const page = positiveInt(q.get("page"), 1);

@@ -2,16 +2,6 @@ import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
-/*
- * The one notice, after Vercel's Geist Note in its filled form: a light fill of the tone with a
- * hairline a step deeper, the text and the outline icon in a dark step of the tone, and the
- * action (AlertAction) an outline button in the tone (Button variant "tone", which reads
- * --badge-fg). The colours are the --notice-* tokens in index.css. 8 px corners
- * like the controls; a long message wraps. With an action on a wide screen the text centres on
- * the button, which keeps the 12 px inset of the icon side. `size="sm"` is the inline notice:
- * 12 px text and a 14 px icon, for a line under a card or table (a server-changed note, a memory
- * note).
- */
 const alertVariants = cva(
   "relative grid w-full items-start gap-x-2 gap-y-0.5 rounded-lg border border-(--notice-line) bg-(--badge-bg) px-3 text-(--badge-fg) sm:has-[>svg]:has-data-[slot=alert-action]:grid-cols-[var(--alert-icon)_1fr_auto] has-[>svg]:grid-cols-[var(--alert-icon)_1fr] sm:has-data-[slot=alert-action]:grid-cols-[1fr_auto] sm:has-data-[slot=alert-action]:items-center [&>svg]:size-(--alert-icon) [&>svg]:text-(--badge-disc)",
   {

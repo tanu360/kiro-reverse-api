@@ -27,19 +27,11 @@ function selectLinkOn(status: TunnelStatus): boolean {
   return status.enabled;
 }
 
-/**
- * "Require an API key" (moved from the old Settings API card), as a Settings row. The switch is
- * a draft until Save, and leaving the page with an unsaved draft asks first.
- * The server refuses to require keys while none is enabled (409 api_key_lockout): once the keys
- * are loaded, the switch stays off then and says why. While keys load or failed, or when the last
- * key goes after the switch was turned on, the server's refusal shows on Save.
- */
 export function ApiAccessCard(): JSX.Element {
   const { t } = useT("api");
   const queryClient = useQueryClient();
   const settings = useQuery(settingsQuery());
   const keys = useQuery(apiKeysQuery());
-  // Calls through the public link need a key even while keys are not required (proxy/auth.go).
   const { data: linkOn } = useQuery({ ...tunnelQuery(), select: selectLinkOn });
   const [draft, setDraft] = useState<boolean | null>(null);
   const savedFlash = useSavedFlash();
@@ -59,7 +51,6 @@ export function ApiAccessCard(): JSX.Element {
     },
   });
 
-  // Save reads "Saved" for a moment, and a failure shows in the card.
   const save = useMutation({
     mutationFn: (requireApiKey: boolean) => updateSettings({ requireApiKey }),
     onMutate: () => savedFlash.clear(),
@@ -94,7 +85,6 @@ export function ApiAccessCard(): JSX.Element {
     );
   }
 
-  // The hint follows the switch; SaveFooter's "Unsaved changes" says when it is only a draft.
   const hint = locked
     ? t("access.enabledApiKeyRequired")
     : checked
@@ -103,7 +93,6 @@ export function ApiAccessCard(): JSX.Element {
         ? t("access.stateOffLink")
         : t("access.stateOff");
 
-  // Title-only header, as the Settings cards: the row itself says what the switch does.
   return (
     <SettingsFrame
       footer={
@@ -127,8 +116,6 @@ export function ApiAccessCard(): JSX.Element {
       title={t("access.title")}
     >
       {settings.isPending ? (
-        // Skeleton rows while it loads, as the Settings sections: an unchecked switch would
-        // claim a state the server may not have.
         <div aria-hidden="true" className={cn(SETTINGS_ROW_X, "flex flex-col gap-2 py-4")}>
           <Skeleton className="h-4 w-1/3" />
           <Skeleton className="h-3 w-1/2" />
@@ -139,7 +126,6 @@ export function ApiAccessCard(): JSX.Element {
           description={<span data-testid="api-access-state">{hint}</span>}
           disabled={locked || save.isPending}
           notice={
-            // The draft stays, so Try again sends it again; focus goes to Save as the notice goes.
             failed ? (
               <ActionError
                 error={save.error}

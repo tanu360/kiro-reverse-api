@@ -20,10 +20,6 @@ import { useT } from "@/lib/i18n";
 import { MockDemoKeys } from "./mock-demo-keys";
 import { userRedirectTarget } from "./redirect";
 
-/**
- * /user/login: an API key holder signs in with the key to see its own usage. The admin sign-in
- * page's frame, header and form, with the API key in place of the password.
- */
 export function UserLoginPage({ redirect }: { redirect?: string }): JSX.Element {
   const { t } = useT("user-auth");
   return (
@@ -37,12 +33,6 @@ export function UserLoginPage({ redirect }: { redirect?: string }): JSX.Element 
   );
 }
 
-/**
- * The admin sign-in form (features/auth/sign-in-form.tsx) for an API key: one field, the same
- * rate-limit countdown, server errors and "Stay signed in". The key lives only in this
- * component's state; signInWithKey stores the session token, never the key. `footer` (the link
- * to the admin sign-in) sits right under the form, above the mock demo keys.
- */
 function UserSignInForm({
   redirect,
   footer,
@@ -60,22 +50,19 @@ function UserSignInForm({
   const retry = useRetryCountdown();
   const locked = retry.seconds > 0;
   const retryNotice = t("auth:rateLimited", { time: formatDuration(retry.seconds, lang) });
-  // The lockout's length when it began: the live region reads this once, not every tick.
   const [lockSeconds, setLockSeconds] = useState(0);
   const lockNotice = t("auth:rateLimited", { time: formatDuration(lockSeconds, lang) });
   const inputRef = useRef<HTMLInputElement>(null);
-  // Came here because the session ran out: said above the button until the next attempt.
   const signInReason = useSignInReason("user");
 
   const signIn = async (typed: string) => {
     if (pending || locked) return;
     setFormError(null);
     signInReason.hide();
-    // A pasted key often brings a space or line break along.
     const value = typed.trim();
     if (!value) {
       setFieldError(t("errors:serverError.userKeyRequired"));
-      // FieldError is no live region: focus brings the field and its error to a screen reader.
+      // FieldError is no live region: focusing the field gets the error read out.
       inputRef.current?.focus();
       return;
     }
@@ -92,7 +79,6 @@ function UserSignInForm({
             ? t("errors:serverError.userKeyRequired")
             : t("errors:serverError.userKeyInvalid"),
         );
-        // Back in the field with the wrong key selected, so pasting replaces it.
         inputRef.current?.focus();
         inputRef.current?.select();
       } else if (isApiError(error) && error.status === 429) {
@@ -100,7 +86,6 @@ function UserSignInForm({
         setLockSeconds(seconds);
         retry.start(seconds);
       } else if (
-        // No answer, or a gateway in front of the proxy answering for it.
         isApiError(error) &&
         (error.status === 0 || (error.status >= 502 && error.status <= 504))
       ) {
@@ -113,7 +98,7 @@ function UserSignInForm({
     setKey("");
     const { to, search } = userRedirectTarget(redirect);
     try {
-      // Stays pending until the page changes, so a second Enter cannot sign in twice.
+      // Stay pending until the page changes, so a second Enter cannot sign in twice.
       await navigate({ to, search: () => search });
     } finally {
       setPending(false);
@@ -123,7 +108,6 @@ function UserSignInForm({
     event.preventDefault();
     void signIn(key);
   };
-  // Mock mode only: a demo key fills the field and signs in, as typing it and pressing Enter.
   const pickDemoKey = (demo: string) => {
     setKey(demo);
     void signIn(demo);
@@ -162,10 +146,9 @@ function UserSignInForm({
           />
           {t("auth:remember")}
         </Label>
-        {/* Always rendered, so the notice is announced; empty, it takes back the form's gap. */}
+        {/* The live region must stay mounted, or the notice is not announced. */}
         <div aria-atomic="true" aria-live="polite" className="empty:-mb-4">
           {locked ? (
-            // The fixed sr-only notice is read once; the ticking copy is hidden from the region.
             <>
               <span className="sr-only">{lockNotice}</span>
               <Alert aria-hidden="true" role="none" variant="warning">

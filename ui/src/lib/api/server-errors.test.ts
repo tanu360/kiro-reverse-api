@@ -16,7 +16,6 @@ import {
 } from "./server-errors";
 import { tunnelErrorText } from "./tunnel";
 
-// Echoes the key so assertions show which translation was chosen.
 const t: TFunction = (key) => `t(${key})`;
 
 describe("errors locale", () => {
@@ -118,7 +117,6 @@ describe("server error codes", () => {
   });
 
   it("keeps an unmapped code's message", () => {
-    // The schedule form marks the field for invalid_keep instead of showing a message.
     const error = new ApiError({
       status: 400,
       serverMessage: "keep must be between 1 and 200",

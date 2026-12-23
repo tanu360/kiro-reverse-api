@@ -13,10 +13,6 @@ const DOT_TONE = {
   neutral: "muted",
 } as const;
 
-/**
- * The pool proxy an account without a proxy of its own is on: its name with a status dot and a
- * Pool badge, or "Assigned on the next request" before its first request through the pool.
- */
 export function PoolProxyValue({
   accountId,
   view,

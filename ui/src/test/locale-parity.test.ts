@@ -13,7 +13,6 @@ function placeholders(text: string): string {
   return [...new Set([...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort().join(",");
 }
 
-/** Categories Intl selects for whole counts 0..1000 (what the UI passes as `count`). */
 function requiredCategories(lang: SupportedLang): Set<string> {
   const categories = new Set<string>();
   for (let count = 0; count <= 1000; count += 1) categories.add(pluralCategory(lang, count));
@@ -73,7 +72,6 @@ describe("locale parity", () => {
         if (source === undefined) continue;
         if (placeholders(text) !== placeholders(source)) mismatched.push(key);
       }
-      // Every plural form of one key uses the same placeholders.
       for (const key of Object.keys(dict)) {
         const other = dict[`${base(key)}_other`];
         if (suffix(key) && other !== undefined && placeholders(dict[key]) !== placeholders(other)) {
@@ -108,7 +106,6 @@ describe("locale parity", () => {
           if (!(`${name}_${category}` in dict)) bad.push(`${name}_${category} missing`);
         }
       }
-      // A key that is plural in English needs every form this language distinguishes.
       if (required.size > 1) {
         for (const name of new Set(Object.keys(en).filter(suffix).map(base))) {
           if (!pluralBases.has(name)) bad.push(`${name}: plural in en, not in ${lang}`);

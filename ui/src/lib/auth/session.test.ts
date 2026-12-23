@@ -18,10 +18,10 @@ import {
 } from "./session";
 
 const HOUR_MS = 3_600_000;
-const unsubscribers: Array<() => void> = [];
+const unsubscribers: (() => void)[] = [];
 
-function record(): Array<[Session | null, SessionChangeReason]> {
-  const calls: Array<[Session | null, SessionChangeReason]> = [];
+function record(): [Session | null, SessionChangeReason][] {
+  const calls: [Session | null, SessionChangeReason][] = [];
   unsubscribers.push(subscribeSession((session, reason) => calls.push([session, reason])));
   return calls;
 }
@@ -83,7 +83,6 @@ describe("the session in another tab", () => {
   it("ends this tab's session when another tab signs out", () => {
     setSession({ token: "shared", expiresAt: Date.now() + HOUR_MS, remember: true });
     const calls = record();
-    // The other tab removes the shared token; this tab only hears the storage event.
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(TOKEN_EXP_KEY);
     storageEvent(null);

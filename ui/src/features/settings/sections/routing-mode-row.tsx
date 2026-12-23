@@ -15,11 +15,6 @@ import { useT } from "@/lib/i18n";
 import { useInstantValue } from "./general-settings";
 import { Hint, RowActionError } from "./settings-section";
 
-/**
- * The account with the fewest requests running, weighted round-robin, strict priority order, or
- * the credits that reset first, for new requests. A missing or unknown mode reads as the default.
- * It saves as it is picked, like the affinity switch under it (useInstantValue).
- */
 export function RoutingModeRow({ settings }: { settings: Settings }): JSX.Element {
   const { t } = useT("settings");
   const mode = useInstantValue(

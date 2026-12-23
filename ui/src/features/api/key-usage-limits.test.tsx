@@ -28,7 +28,6 @@ describe("KeyLimitsCard", () => {
       <KeyLimitsCard apiKey={{ ...base, tokenLimit: 10_000_000, creditLimit: 150 }} />,
     );
     const tokens = row("Tokens");
-    // Not yet spent, so never rounded up to 100 %.
     expect(within(tokens).getByText("99.9%")).toBeInTheDocument();
     expect(within(tokens).getByText("2 left")).toBeInTheDocument();
     expect(within(tokens).getByRole("meter")).toHaveAccessibleName(
@@ -38,7 +37,6 @@ describe("KeyLimitsCard", () => {
     expect(within(credits).getByText("100.0%")).toBeInTheDocument();
     expect(within(credits).getByText("Limit reached")).toBeInTheDocument();
     const calls = row("Calls");
-    // The infinity sign, with the word for screen readers (and in its tooltip).
     const unlimited = within(calls).getByText("Unlimited");
     expect(unlimited).toHaveClass("sr-only");
     expect(unlimited.closest("[data-slot=unlimited]")?.querySelector("svg")).toBeInTheDocument();

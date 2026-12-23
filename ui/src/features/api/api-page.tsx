@@ -7,7 +7,6 @@ import { ClientSnippetsCard } from "./client-snippets";
 import { EndpointsCard } from "./endpoints-card";
 import { KeyUsageCard } from "./key-usage-card";
 
-/** /api: API access, API keys, endpoint URLs and client setup snippets. */
 export function ApiPage(): JSX.Element {
   const { t } = useT("api");
   return (

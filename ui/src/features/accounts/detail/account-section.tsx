@@ -21,17 +21,9 @@ import { ProxyRow } from "./proxy-section";
 import { RegionValue } from "./region-value";
 import { WeightRow } from "./weight-section";
 
-/**
- * The account's facts and its own settings in one card. The facts read as a label-over-value
- * grid, two across, so no value sits a card's width away from its label; the email, plan and
- * sign-in method are already the sheet's title and meta line, and the plan credits and reset
- * date its meter. Under them, the editable fields (nickname, notes, tags, machine ID, weight,
- * priority, credit limit, proxy) are edited in place.
- */
 export function AccountSection({ account }: { account: Account }): JSX.Element {
   const { t, lang } = useT("accounts");
   const upstream = useQuery(upstreamQuery()).data;
-  // The global overrides beat the account's own region (proxy/kiro_region.go, auth/auth_region.go).
   const regionNote =
     upstream?.apiRegion && isApiKeyAccount(account)
       ? t("detail.regionApiOverride", { region: upstream.apiRegion })
@@ -49,7 +41,6 @@ export function AccountSection({ account }: { account: Account }): JSX.Element {
     { label: t("columns.lastUsed"), value: <RelativeTime value={account.lastUsed} /> },
     { label: t("detail.lastRefresh"), value: <RelativeTime value={account.lastRefresh} /> },
   ];
-  // A Kiro API key never expires the way an OAuth token does (expiresAt stays 0).
   if (!isApiKeyAccount(account)) {
     facts.splice(3, 0, {
       label: t("detail.tokenExpiry"),

@@ -17,7 +17,7 @@ interface Recorded {
   body: unknown;
 }
 
-let recorded: Array<Promise<Recorded>> = [];
+let recorded: Promise<Recorded>[] = [];
 
 function onRequestStart({ request }: { request: Request }): void {
   const path = new URL(request.url).pathname.replace(/^\/admin\/api/, "");
@@ -29,7 +29,6 @@ function onRequestStart({ request }: { request: Request }): void {
   );
 }
 
-/** Every write the page sent, in order. */
 async function writes(path?: string): Promise<Recorded[]> {
   const all = await Promise.all(recorded);
   return all.filter((r) => r.method !== "GET" && (path === undefined || r.path === path));
@@ -50,7 +49,6 @@ function section(id: string): HTMLElement {
   return element;
 }
 
-/** A line read out by the app's live region (announce()), not a visible notice. */
 async function expectAnnounced(text: string): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
@@ -58,7 +56,6 @@ async function expectAnnounced(text: string): Promise<void> {
 
 async function renderPage(page: SettingsPageId = "requests") {
   const result = renderWithProviders(<SettingsPage page={page} />);
-  // The last card to load is enough: every query resolves in the same tick in tests.
   if (page === "requests") {
     await screen.findByRole("switch", { name: "Allow overage" });
     await screen.findByRole("button", { name: "Mapping 1 actions" });
@@ -95,7 +92,6 @@ describe("SettingsPage", () => {
   });
 
   it("shows a cut section name whole when the keyboard reaches its link, not only on hover", async () => {
-    // From xl the nav is the sidebar's rows, where a name can be cut beside its pill.
     vi.spyOn(window, "matchMedia").mockImplementation(
       (query: string) =>
         ({
@@ -109,7 +105,6 @@ describe("SettingsPage", () => {
           dispatchEvent: () => false,
         }) as MediaQueryList,
     );
-    // jsdom has no layout: "Stream integrity" reads as cut, every other name as whole.
     const cut = (element: Element) =>
       element.classList.contains("truncate") && element.textContent === "Stream integrity";
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (
@@ -133,7 +128,6 @@ describe("SettingsPage", () => {
         ),
       );
 
-      // A name that fits gets no tooltip.
       await user.tab();
       await waitFor(() => expect(document.querySelector("[data-slot=tooltip-popup]")).toBeNull());
     } finally {
@@ -172,7 +166,6 @@ describe("SettingsPage", () => {
 
     await user.click(toggle);
 
-    // The reason only, under the switch's row.
     expect(await within(section(SECTION_ID.routing)).findByRole("alert")).toHaveTextContent(
       "settings store unavailable",
     );
@@ -205,7 +198,6 @@ describe("SettingsPage", () => {
       within(card).getByText(/^Kiro stops a single answer at about 8,192 output/),
     ).toBeVisible();
 
-    // The limit is read, and checked, only while auto-continue is on.
     await user.click(
       within(card).getByRole("switch", { name: "Continue answers cut off by the output limit" }),
     );
@@ -231,7 +223,6 @@ describe("SettingsPage", () => {
     expect(toggle).toHaveAttribute("aria-checked", "true");
     const dimension = within(card).getByLabelText("Maximum width or height");
     const size = within(card).getByLabelText("Maximum file size");
-    // The hints group their numbers as the fields do.
     expect(
       within(card).getByText(
         "In pixels, between 256 and 4,096. Claude scales larger images down to about 1,568 pixels anyway.",
@@ -295,12 +286,10 @@ describe("SettingsPage", () => {
   });
 
   describe("model mappings", () => {
-    /** The text of each mapping row, "key → value" without the number. */
     function mappingTexts(card: HTMLElement): string[] {
       return within(card)
         .getAllByRole("listitem")
         .map((row) =>
-          // The two model names are the row's only untranslated text.
           [...row.querySelectorAll("[translate='no']")]
             .map((name) => name.textContent)
             .join(" -> "),
@@ -323,7 +312,6 @@ describe("SettingsPage", () => {
       await user.click(within(card).getByRole("button", { name: "Add mapping" }));
       const dialog = await screen.findByRole("dialog", { name: "Add mapping" });
       const apply = within(dialog).getByRole("button", { name: "Add mapping" });
-      // Both sides are needed.
       expect(apply).toBeDisabled();
       await user.type(within(dialog).getByLabelText("Model name contains"), "my-model");
       expect(apply).toBeDisabled();
@@ -349,10 +337,8 @@ describe("SettingsPage", () => {
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       await user.click(within(card).getByRole("button", { name: "Save" }));
 
-      // The server's code (model_mapping_duplicate) and model, not its English `error`.
       const reason = "gpt-5 is mapped more than once.";
       expect(await within(card).findByText(reason)).toBeInTheDocument();
-      // The row says it, so the footer does not; a screen reader hears it at once.
       expect(card.querySelector('[data-slot="action-error"]')).toBeNull();
       await waitFor(() =>
         expect(
@@ -365,7 +351,6 @@ describe("SettingsPage", () => {
       expect(sent).toHaveLength(seedModelMappings().length + 1);
       expect(sent[0]).toEqual({ key: "GPT-5", value: "claude-opus-5" });
 
-      // Sent index 5 is the built-in gpt-5 row, local row 5 after the added one.
       const rows = within(card).getAllByRole("listitem");
       expect(rows[5]).toHaveAttribute("data-error", "true");
       expect(rows[5]).toHaveTextContent("gpt-5");
@@ -397,7 +382,6 @@ describe("SettingsPage", () => {
     });
 
     it("filters the list by either side and keeps each row's number", async () => {
-      // The filter shows from nine rules on.
       const rules = [
         ...seedModelMappings(),
         { key: "gpt-4o", value: "claude-sonnet-4.5" },
@@ -418,7 +402,6 @@ describe("SettingsPage", () => {
         (rule) => rule.key.includes(needle) || rule.value.includes(needle),
       );
       expect(mappingTexts(card)).toEqual(expected.map((rule) => `${rule.key} -> ${rule.value}`));
-      // No reordering while filtered.
       expect(within(card).queryByRole("button", { name: "Drag to reorder" })).toBeNull();
     });
   });
@@ -570,7 +553,6 @@ describe("SettingsPage", () => {
 
       const notice = await within(dialog).findByRole("alert");
       expect(notice).toHaveTextContent(/^The proxy URL needs a host and a port from 1 to 65535/);
-      // Over the dialog's buttons, and gone once the form changes.
       expect(
         notice.compareDocumentPosition(within(dialog).getByRole("button", { name: "Save" })) &
           Node.DOCUMENT_POSITION_FOLLOWING,
@@ -683,7 +665,6 @@ describe("SettingsPage", () => {
         expect(screen.queryByRole("dialog", { name: "Edit proxy" })).not.toBeInTheDocument(),
       );
 
-      // Not a fresh, idle form that the first save then flips to Saved and closes.
       dialog = await openEditor(user);
       expect(within(dialog).getByRole("button", { name: /Saving/ })).toBeInTheDocument();
       land();
@@ -700,7 +681,6 @@ describe("SettingsPage", () => {
     await user.click(within(card).getByRole("button", { name: "Add rule" }));
     const dialog = await screen.findByRole("dialog", { name: "Add rule" });
     const apply = within(dialog).getByRole("button", { name: "Add rule" });
-    // Nothing to match yet: an empty line filter would drop every line.
     expect(apply).toBeDisabled();
     await user.click(within(dialog).getByRole("combobox", { name: "Type" }));
     await user.click(await screen.findByRole("option", { name: "Regex" }));
@@ -710,7 +690,6 @@ describe("SettingsPage", () => {
     ).toBeInTheDocument();
     await user.click(apply);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    // Applying writes the draft only; Save sends it.
     expect(await writes("/prompt-filter")).toHaveLength(0);
 
     const rules = within(card).getAllByRole("listitem");
@@ -724,7 +703,7 @@ describe("SettingsPage", () => {
 
     await expectAnnounced("Your settings were saved.");
     const [write] = await writes("/prompt-filter");
-    const body = write.body as { rules: Array<Record<string, unknown>> };
+    const body = write.body as { rules: Record<string, unknown>[] };
     expect(Object.keys(body).sort()).toEqual([
       "filterClaudeCode",
       "filterEnvNoise",
@@ -764,10 +743,8 @@ describe("SettingsPage", () => {
     );
     await user.click(await screen.findByRole("menuitem", { name: "Delete rule" }));
     expect(within(card).getAllByRole("listitem")).toHaveLength(1);
-    // The deleted rule's menu button is gone: focus goes on to Add rule, not to the page.
     expect(within(card).getByRole("button", { name: "Add rule" })).toHaveFocus();
 
-    // The fixture has the built-ins off and its rule on: mixed, so the checkbox reads mixed.
     const all = within(card).getByRole("checkbox", { name: "All filters and rules" });
     expect(all).toHaveAccessibleDescription("1 of 4 filters on");
     expect(all).toHaveAttribute("aria-checked", "mixed");
@@ -851,7 +828,6 @@ describe("SettingsPage", () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.settings.all });
     });
 
-    // The page's one error says the refetch failed; the cards and the edits stay.
     expect(await screen.findByText("Could not load settings")).toBeInTheDocument();
     expect(within(section(SECTION_ID.thinking)).getByLabelText("Trigger suffix")).toHaveValue(
       "-local",

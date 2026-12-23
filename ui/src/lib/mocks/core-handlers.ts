@@ -19,18 +19,11 @@ const SESSION_TTL_MS = (import.meta.env.VITE_MOCK === "1" ? 30 * 24 : 12) * 3600
 const TICKET_TTL_MS = 30 * 1000;
 const LOGIN_FAILURE_LIMIT = 5;
 const LOGIN_LOCK_MS = 60 * 1000;
-/** Like Go's backgroundObserveTick: the stream checks for observe changes once a second. */
 const TICK_MS = 1000;
-/**
- * Synthetic traffic lands every 20 s, not on every check, so the overview's other refresh paths
- * (minute rollover, account and settings events) are what keep it current between bursts.
- */
 const TRAFFIC_EVERY_TICKS = 20;
-/** Go's observeMinuteSlots: traffic this many minutes back still moves on screen. */
 const OBSERVE_MINUTE_SLOTS = 1440;
 const LIVE_MODELS = ["claude-sonnet-5", "claude-haiku-4.5", "claude-opus-5", "claude-sonnet-4.6"];
 
-// When the 5th wrong password arrived. Like Go, the lock lasts one minute.
 let lockedSince = 0;
 
 function randomHex(length: number): string {
@@ -45,7 +38,6 @@ function retryAfterSeconds(): number {
   return Math.max(1, Math.ceil((lockedSince + LOGIN_LOCK_MS - Date.now()) / 1000));
 }
 
-/** The shared guess budget (adminGuessLimiter): a 429 while it is spent, else null. */
 function guessLimited(code: string, message: string): Response | null {
   if (mockDb.failedLogins < LOGIN_FAILURE_LIMIT) return null;
   if (Date.now() - lockedSince < LOGIN_LOCK_MS) {
@@ -64,7 +56,6 @@ const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const CHALLENGE_TRIES = 5;
 const SETUP_TTL_MS = 10 * 60 * 1000;
 
-/** "k7xq2-m9fd4": ten letters and digits in two groups, like newRecoveryCodes. */
 function recoveryCodes(): string[] {
   const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
   return Array.from({ length: 10 }, () => {
@@ -76,11 +67,7 @@ function recoveryCodes(): string[] {
 
 const normalizeRecovery = (code: string) => code.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/**
- * A code or a recovery code (checkSecondFactor): a wrong one uses a guess, a code is good once,
- * a recovery code is used up. Null when it passed, else the error response: 401 at sign-in,
- * 403 for a signed-in admin (a 401 would end the session in the UI).
- */
+// 403 for a signed-in admin: a 401 would end the session in the UI.
 async function checkSecondFactor(
   code: unknown,
   recoveryCode: unknown,
@@ -142,7 +129,6 @@ async function readJson(request: Request): Promise<Json> {
   return typeof body === "object" && body !== null ? (body as Json) : {};
 }
 
-/** POST /two-factor/... as proxy/admin_totp.go. */
 function twoFactorHandlers(): HttpHandler[] {
   return [
     http.get(apiUrl("/two-factor"), async ({ request }) => {
@@ -270,7 +256,6 @@ function twoFactorHandlers(): HttpHandler[] {
 
 const MAX_RECENT_ERRORS = 100;
 
-/** The error event a failed request leaves in the recent-errors ring. */
 function errorEvent(record: RequestRecord) {
   return makeObserveError({
     ts: record.ts,
@@ -282,10 +267,6 @@ function errorEvent(record: RequestRecord) {
   });
 }
 
-/**
- * The full dataset's tick: 0-3 requests drawn like the seeded ones (every endpoint, model, key and
- * error type), so the live tiles, sparklines and heatmap keep moving at the seeded rate.
- */
 function appendFullRequests(): number {
   const count = Math.floor(Math.random() * 4);
   if (count === 0 || mockDb.accounts.length === 0) return 0;
@@ -316,7 +297,6 @@ function appendFullRequests(): number {
   return count;
 }
 
-/** Adds 0-3 synthetic requests (newest first) so live views move in mock mode; returns how many. */
 function appendSyntheticRequests(): number {
   if (mockScenario() === "full") return appendFullRequests();
   const serving = mockDb.accounts.filter(
@@ -325,8 +305,6 @@ function appendSyntheticRequests(): number {
   if (serving.length === 0) return 0;
   const count = Math.floor(Math.random() * 4);
   const now = mockNowUnix();
-  // The log is newest first, so its first row holds the highest ID (as appendFullRequests reads
-  // it): no pass over the whole log on every tick.
   let nextId = (mockDb.requests[0]?.id ?? 0) + 1;
   for (let i = 0; i < count; i++) {
     const account = serving[Math.floor(Math.random() * serving.length)];
@@ -369,20 +347,14 @@ function appendSyntheticRequests(): number {
   return count;
 }
 
-// The observe store's change counter, as Go's observe_tick payload carries it.
 let observeSeq = 0;
 
-/** Go's observeTickState: the minute and account counts the counter last reflected. */
 let tickState: { minute: number; enabled: number; available: number } | null = null;
 
 function availabilityNow(): { enabledAccts: number; availableAccts: number } {
   return buildAvailability(mockDb.accounts, mockDb.settings.allowOverUsage);
 }
 
-/**
- * Go's observeTickState.advance: moves the counter when a minute ends while the last 24 h hold
- * traffic (every window shifts), or when the enabled or available account count changes.
- */
 function advanceObserveSeq(): void {
   const now = mockNowUnix();
   const minute = Math.floor(now / 60);
@@ -403,8 +375,7 @@ function advanceObserveSeq(): void {
   }
 }
 
-// MSW's sse() needs EventSource when the handler is built. jsdom and Node 22 have none, so in
-// tests the stream is not mocked and the events provider stays 'closed'.
+// sse() needs EventSource when the handler is built, and jsdom has none.
 function eventsHandlers(): HttpHandler[] {
   if (typeof EventSource === "undefined") return [];
   return [
@@ -416,7 +387,6 @@ function eventsHandlers(): HttpHandler[] {
       }
       client.send({ event: "hello", data: "{}" });
       let open = true;
-      // Backup events from the handlers, as the Go broadcaster sends them.
       const unsubscribe = onMockEvent((type, payload) => {
         if (open) client.send({ event: type, data: JSON.stringify({ type, payload }) });
       });
@@ -425,7 +395,6 @@ function eventsHandlers(): HttpHandler[] {
         clearInterval(timer);
         unsubscribe();
       };
-      // The counter this stream last sent; like Go, a new stream hears only later changes.
       advanceObserveSeq();
       let sentSeq = observeSeq;
       let ticks = 0;
@@ -437,7 +406,6 @@ function eventsHandlers(): HttpHandler[] {
         ticks += 1;
         if (ticks % TRAFFIC_EVERY_TICKS === 0 && appendSyntheticRequests() > 0) observeSeq += 1;
         advanceObserveSeq();
-        // Like Go: a tick only when observe data changed, carrying the change counter.
         if (observeSeq === sentSeq) return;
         sentSeq = observeSeq;
         client.send({
@@ -446,9 +414,7 @@ function eventsHandlers(): HttpHandler[] {
         });
       }, TICK_MS);
       request.signal.addEventListener("abort", stop, { once: true });
-      // When the app closes its EventSource (sign-out), MSW cancels the stream and calls
-      // client.close(), but the request signal does not abort in the browser worker. Without
-      // this, the timer keeps writing to the closed stream and MSW logs an error every tick.
+      // In the browser worker the request signal does not abort on close, so hook client.close.
       const close = client.close.bind(client);
       client.close = () => {
         stop();
@@ -458,13 +424,11 @@ function eventsHandlers(): HttpHandler[] {
   ];
 }
 
-/** Session, first-run, events, status and version handlers. */
 export const coreHandlers: HttpHandler[] = [
   http.post(apiUrl("/session"), async ({ request }) => {
     await mockDelay();
     const body = await readJson(request);
     const tf = mockDb.twoFactor;
-    // The code step: the challenge from the password step, with a code or a recovery code.
     if (typeof body.challenge === "string" && body.challenge) {
       const challenge = tf.challenges[body.challenge];
       if (!tf.enabled || !challenge || Date.now() > challenge.expiresAt) {
@@ -495,7 +459,6 @@ export const coreHandlers: HttpHandler[] = [
       wrongGuess();
       return jsonError(401, "Unauthorized", { code: "admin_password_wrong" });
     }
-    // A valid password refunds the failure budget and claims the first-run password.
     mockDb.failedLogins = 0;
     if (tf.enabled) {
       if (body.code || body.recoveryCode) {
@@ -546,25 +509,19 @@ export const coreHandlers: HttpHandler[] = [
   }),
 
   http.get(apiUrl("/version"), async ({ request }) => {
-    // Down while a self-update restarts it (update.ts), like the real server between processes.
     if (mockRestarting()) return HttpResponse.error();
     const denied = requireAuth(request);
     if (denied) return denied;
     return HttpResponse.json({ version: `v${mockDb.version}`, ...mockServerInfo() });
   }),
 
-  // The update check answers with the running version (small and empty datasets), so no update
-  // notice appears in tests, screenshots or axe runs; the full dataset announces a newer one.
-  // MSW matches without the ?t= cache buster.
   http.get(REMOTE_VERSION_URL, () =>
     HttpResponse.json({
       ...mockDb.remoteVersion,
-      // Like the real version.json: the latest release page (the release list until there is one).
       download: "https://github.com/tanu360/kiro-reverse-api/releases/latest",
     }),
   ),
 
-  // Every release the update check asks about is out with its files.
   http.get(`${RELEASE_API_URL}/:tag`, ({ params }) =>
     HttpResponse.json({
       tag_name: params.tag,

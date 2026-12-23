@@ -23,102 +23,46 @@ import { type SpringConfig, useChartConfig } from "../chart-config-context";
 import { chartCssVars, useChartPortalContainer } from "../chart-context";
 
 export interface TooltipBoxProps {
-  /** X position in pixels (relative to container) */
   x: number;
-  /** Y position in pixels (relative to container) */
   y: number;
-  /** Whether the tooltip is visible */
   visible: boolean;
-  /** Container ref for portal rendering */
   containerRef: RefObject<HTMLDivElement | null>;
-  /** Container width for flip detection */
   containerWidth: number;
-  /** Container height for bounds clamping */
   containerHeight: number;
-  /** Offset from the target position */
   offset?: number;
-  /** Custom class name */
   className?: string;
-  /** Tooltip content */
   children: React.ReactNode;
-  /** Override left position (bypasses internal calculation) */
   left?: number | ReturnType<typeof useSpring>;
-  /** Override top position (bypasses internal calculation) */
   top?: number | ReturnType<typeof useSpring>;
-  /** Force flip direction (for custom positioning) */
   flipped?: boolean;
-  /**
-   * X (container px) that decides which side the panel opens on. Default: `x`.
-   * Nearest-point hover passes the column x so every point in a column opens
-   * on the same side (no flip — and entrance replay — between nearby points).
-   */
   flipX?: number;
-  /** Per-chart override; falls back to `ChartConfigProvider.tooltipBoxSpring`. */
   springConfig?: SpringConfig;
-  /** Animate panel position with a spring. Default: true */
   animate?: boolean;
-  /** Fade/scale the panel on show. Default: true */
   entrance?: boolean;
-  /**
-   * Fade the panel out when `visible` turns false (via `AnimatePresence`).
-   * Requires `entrance`. Keep the box mounted and toggle `visible` (rather
-   * than unmounting it) so the exit can play. Default: true
-   */
   exit?: boolean;
-  /**
-   * Replay the panel entrance when it flips sides. `false` springs the panel
-   * across instead (used by nearest-point hover, where neighbouring points
-   * can sit on either side of the flip line). Default: true
-   */
   replayOnFlip?: boolean;
-  /**
-   * Tween the panel to its new size when the content grows or shrinks (e.g.
-   * longer values, marker content). Off under reduced motion and when
-   * `animate` or `entrance` is false. Default: true
-   */
   animateSize?: boolean;
-  /** Inline styles for the inner tooltip panel. */
   panelStyle?: React.CSSProperties;
-  /**
-   * Tooltip panel background color (CSS variable or color value).
-   * Default: `var(--chart-tooltip-background)`.
-   */
   backgroundColor?: string;
 }
 
-/**
- * Popover-style panel: rounded, 1px border, soft layered shadow and a 1px
- * edge highlight (`before:`) — matches shadcn / coss popovers using only theme
- * tokens (`border`, `--radius`) and Tailwind utilities.
- */
-// Kiro: the one popup sheet (index.css --popup-*: the chart tooltip background is --popup), its
-// hairline, corner and soft drop, as menus and selects. The sheet is opaque, so there is no
-// backdrop blur.
 const TOOLTIP_PANEL_CLASS_NAME =
   "relative min-w-40 rounded-lg border border-popup-border text-chart-tooltip-foreground shadow-(--popup-shadow)";
 
-/** Clips content to the panel's inner radius. */
 const TOOLTIP_PANEL_INNER_CLASS_NAME = "overflow-hidden rounded-[calc(var(--radius-lg)-1px)]";
 
-/** Panel scale/fade-in on show. */
 const PANEL_ENTRANCE_SPRING = {
   type: "spring",
   stiffness: 300,
   damping: 25,
 } as const;
 
-/**
- * Panel size tween when its content grows or shrinks. Critically damped (no
- * overshoot, so a shrinking panel never dips under its content) and a little
- * quicker than the entrance, so it reads as the panel hugging the new content.
- */
 const PANEL_SIZE_SPRING = {
   type: "spring",
   stiffness: 500,
   damping: 45,
 } as const;
 
-/** Layout sizes (unaffected by transforms) of the panel and its clip box. */
 interface PanelSizes {
   panelWidth: number;
   panelHeight: number;
@@ -143,16 +87,11 @@ const samePanelSizes = (a: PanelSizes, b: PanelSizes) =>
   a.clipWidth === b.clipWidth &&
   a.clipHeight === b.clipHeight;
 
-/** Pixel radius from the computed top-left radius, or `null` (e.g. `%`). */
 function readPxRadius(element: HTMLElement): number | null {
   const value = getComputedStyle(element).borderTopLeftRadius;
   return value.endsWith("px") ? Number.parseFloat(value) : null;
 }
 
-/**
- * Radius `r` (px) as per-axis percentages of the drawn (scaled) size, so the
- * corners stay round while the box is scaled — Motion's own correction.
- */
 function correctedRadius(r: number, width: number, height: number): string {
   const x = width === 0 ? 0 : (r / width) * 100;
   const y = height === 0 ? 0 : (r / height) * 100;
@@ -168,7 +107,6 @@ interface PanelRadii {
   clipInline: string;
 }
 
-/** Border-box layout size (fractional, unaffected by transforms). */
 function readBorderBox(element: HTMLElement): [number, number] {
   const style = getComputedStyle(element);
   let width = Number.parseFloat(style.width);
@@ -197,11 +135,6 @@ function readPanelSizes(panel: HTMLElement, clip: HTMLElement): PanelSizes {
   return { panelWidth, panelHeight, clipWidth, clipHeight };
 }
 
-/**
- * One frame of the size tween at `progress` (0–1): the panel scaled to the
- * drawn size, the clip kept at its unscaled offset (the border) inside it and
- * scaled to its own drawn size, the content counter-scaled to 1.
- */
 function drawPanelTween(
   { panel, clip, content }: { panel: HTMLElement; clip: HTMLElement; content: HTMLElement },
   radii: PanelRadii,
@@ -228,27 +161,6 @@ function drawPanelTween(
   }
 }
 
-/**
- * Tooltip panel size tween: the same FLIP scale Motion's `layout="size"`
- * produced, without the layout/projection feature bundle (so charts can use
- * `m` + `domAnimation`).
- *
- * When the panel's layout size changes, it is drawn at its previous size and
- * scaled to the new one with `PANEL_SIZE_SPRING` — a 0 → 1000 progress with
- * velocity 0 that starts on the next frame, like Motion's layout animation.
- * The clip box follows the panel (kept at its unscaled border offset) and the
- * content is counter-scaled, so it is drawn at its final size and revealed by
- * the clip — text never stretches. Radii are corrected per axis so the
- * corners stay round. A change mid-tween restarts from the size drawn now.
- *
- * Sizes are layout sizes (computed `width` / `height`, unaffected by
- * transforms), so the layout box (and the `offsetWidth` / `offsetHeight`
- * callers use for flip and clamp) is always the final size and a scaled
- * ancestor (entrance, Studio zoom) does not skew the tween. They are checked
- * after every render (before paint, where Motion measured) and by a
- * `ResizeObserver` (size changes that don't re-render the panel). The first
- * measurement only records the size: the entrance owns the mount.
- */
 function usePanelSizeTween(
   panelRef: RefObject<HTMLDivElement | null>,
   clipRef: RefObject<HTMLDivElement | null>,
@@ -270,7 +182,6 @@ function usePanelSizeTween(
     let progress = 1;
     let controls: AnimationPlaybackControls | undefined;
     let pendingStart: Process | undefined;
-    // Read when a tween starts; the inline values are restored when it ends.
     let radii: PanelRadii | null = null;
 
     const stop = () => {
@@ -314,7 +225,6 @@ function usePanelSizeTween(
         panelInline: panel.style.borderRadius,
         clipInline: clip.style.borderRadius,
       };
-      // This frame draws the old size; the spring starts on the next one.
       draw(0);
       pendingStart = frame.update(() => {
         pendingStart = undefined;
@@ -344,7 +254,6 @@ function usePanelSizeTween(
     };
   }, [panelRef, clipRef, contentRef, enabled]);
 
-  // After every render (new content): measure before paint, as Motion did.
   useLayoutEffect(() => {
     checkRef.current?.();
   });
@@ -352,24 +261,6 @@ function usePanelSizeTween(
 
 const ORIGIN_TOP_LEFT: React.CSSProperties = { transformOrigin: "0 0" };
 
-/**
- * The tooltip panel: an entrance wrapper (scale/slide pivoting on
- * `transformOrigin`) around the styled panel (fade + size), its clip box and
- * the content.
- *
- * `animateSize` tweens the panel to its new size when the content changes
- * (`usePanelSizeTween`). That is a transform, so the panel's layout box (and
- * the `offsetWidth` / `offsetHeight` used for flip and clamp) is always the
- * final size, and position stays with the caller's springs. The clip box
- * follows the panel, and the content is scale-corrected (drawn at its final
- * size and revealed by the clip), so text never stretches. All three are
- * anchored top-left, so the tween has no translate. The entrance lives on the
- * wrapper so its pivot can differ.
- *
- * No size tween on mount (the entrance owns that) or under `MotionConfig`
- * reduced motion. Callers pass `false` under reduced motion and when the
- * position is not animated.
- */
 function TooltipPanel({
   animateSize,
   entrance,
@@ -379,7 +270,6 @@ function TooltipPanel({
   children,
 }: {
   animateSize: boolean;
-  /** Entrance scale/slide start, or `false` to only fade in. */
   entrance: { scale: number; x?: number } | false;
   transformOrigin: string;
   className: string;
@@ -389,7 +279,6 @@ function TooltipPanel({
   const panelRef = useRef<HTMLDivElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  // `MotionConfig reducedMotion` made Motion's layout tween instant.
   const reducedMotionConfig = useReducedMotionConfig() === true;
   usePanelSizeTween(panelRef, clipRef, contentRef, animateSize && !reducedMotionConfig);
 
@@ -418,7 +307,6 @@ function TooltipPanel({
   );
 }
 
-/** Spring to `value`, or jump there (no animation) when `snap`. */
 function moveTo(spring: MotionValue<number>, value: number, snap: boolean): void {
   if (snap) {
     spring.jump(value);
@@ -430,12 +318,8 @@ function moveTo(spring: MotionValue<number>, value: number, snap: boolean): void
 const DEFAULT_TOOLTIP_WIDTH = 180;
 const DEFAULT_TOOLTIP_HEIGHT = 80;
 
-/** The panel keeps at least this much room from the container's left and right edges. */
 const TOOLTIP_EDGE_GAP = 8;
 
-/** Panel position beside the cursor: flips left near the right edge, takes the
- * other side when the chosen one would cut it off, and is clamped inside the
- * container on both axes. */
 function resolveTooltipTarget({
   x,
   flipX = x,
@@ -460,14 +344,11 @@ function resolveTooltipTarget({
   const fitsRight = rightLeft + width <= containerWidth - TOOLTIP_EDGE_GAP;
   const fitsLeft = leftLeft >= TOOLTIP_EDGE_GAP;
   let flipped = flipX + width + offset > containerWidth;
-  // The chosen side would cut the panel off (a narrow phone chart): take the other side when
-  // the panel fits there.
   if (flipped && !fitsLeft && fitsRight) {
     flipped = false;
   } else if (!flipped && !fitsRight && fitsLeft) {
     flipped = true;
   }
-  // Neither side fits: keep the side, and clamp the panel inside the container.
   const maxLeft = Math.max(TOOLTIP_EDGE_GAP, containerWidth - width - TOOLTIP_EDGE_GAP);
   const left = Math.min(Math.max(flipped ? leftLeft : rightLeft, TOOLTIP_EDGE_GAP), maxLeft);
   return {
@@ -477,8 +358,7 @@ function resolveTooltipTarget({
   };
 }
 
-// Inner-only-on-visible so `useSpring` initializes at the cursor's actual x/y
-// instead of (0, 0) on first hover.
+// Mount inner only when visible so useSpring starts at the cursor, not (0, 0).
 export function TooltipBox(props: TooltipBoxProps) {
   const container = useChartPortalContainer(props.containerRef);
   if (!container) {
@@ -487,7 +367,6 @@ export function TooltipBox(props: TooltipBoxProps) {
   const inner = props.visible ? (
     <TooltipBoxInner {...props} container={container} key="tooltip-box" />
   ) : null;
-  // Own feature scope: the box also renders outside chart roots.
   return (
     <LazyMotion features={domAnimation}>
       {props.exit !== false && props.entrance !== false ? (
@@ -524,25 +403,15 @@ function TooltipBoxInner({
   container: HTMLElement;
 }) {
   const { tooltipBoxSpring } = useChartConfig();
-  // Reduced motion: position jumps instead of springing and the panel skips
-  // its scale/slide; opacity fades are kept.
   const reducedMotion = usePrefersReducedMotion();
   const effectiveSpring = springConfig ?? tooltipBoxSpring;
 
   const tooltipRef = useRef<HTMLDivElement>(null);
-  // Last measured panel size — only read in the layout effect below.
   const tooltipWidthRef = useRef(DEFAULT_TOOLTIP_WIDTH);
   const tooltipHeightRef = useRef(DEFAULT_TOOLTIP_HEIGHT);
-  // Non-animated position: React only renders the mount position; the layout
-  // effect below writes later positions straight to the element, so each
-  // pointer move costs one render instead of render + sync re-render.
   const [staticPosition] = useState(() => ({ left: x, top: y }));
-  // First measured position jumps (no spring from the estimated size).
   const hasPositionedRef = useRef(false);
 
-  // Flip side + replay key for the panel entrance. Seeded from the default
-  // size (the inner box mounts fresh on every show); refined from the measured
-  // width in the layout effect, which only re-renders when the side changes.
   const [initialTarget] = useState(() =>
     resolveTooltipTarget({
       x,
@@ -632,7 +501,6 @@ function TooltipBoxInner({
   const isFlipped = flippedOverride ?? shouldFlipX;
   const transformOrigin = isFlipped ? "right top" : "left top";
 
-  // Internal classes only (no caller className): no tailwind-merge needed.
   const panelClassName = `${TOOLTIP_PANEL_CLASS_NAME}${
     panelStyle?.backgroundColor === undefined && backgroundColor === chartCssVars.tooltipBackground
       ? " bg-chart-tooltip-background"
@@ -671,8 +539,7 @@ function TooltipBoxInner({
       transition={{ duration: 0.1 }}
     >
       <TooltipPanel
-        // Positions jump in the static path (a re-render mid-commit), which a
-        // layout animation would read as a move, and "no motion" means none.
+        // Static-path position jumps would read as movement to the size animation.
         animateSize={animateSize && animate && !reducedMotion}
         className={panelClassName}
         entrance={reducedMotion ? false : { scale: 0.85, x: isFlipped ? 20 : -20 }}

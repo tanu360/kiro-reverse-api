@@ -21,17 +21,12 @@ export const THEMES: readonly Theme[] = ["system", "light", "dark"];
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 const NO_TRANSITIONS_CLASS = "no-transitions";
-/** On <html> while the reveal runs, so theme-transitions.css only restyles this transition. */
 const REVEAL_CLASS = "theme-reveal";
 const REVEAL_MS = 400;
 
-/**
- * The browser chrome's colour (mobile address bar, PWA title bar): the page background of the
- * theme on screen (index.css --background), so a forced theme does not sit under the OS one.
- */
+// Must match --background in index.css.
 export const THEME_COLORS: Record<ResolvedTheme, string> = { dark: "#0f0f10", light: "#fafafa" };
 
-/** Leaves one <meta name="theme-color"> (index.html ships a light and a dark media variant). */
 function writeThemeColor(theme: ResolvedTheme): void {
   const metas = [...document.head.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
   const meta = metas.shift() ?? document.head.appendChild(document.createElement("meta"));
@@ -44,11 +39,6 @@ function writeThemeColor(theme: ResolvedTheme): void {
 interface ThemeContextValue {
   theme: Theme;
   resolvedTheme: ResolvedTheme;
-  /**
-   * `origin` is the control that was used: when the page actually changes between light and
-   * dark, the new theme grows over the old one as a circle from its centre (the viewport centre
-   * without one).
-   */
   setTheme: (theme: Theme, origin?: Element | null) => void;
 }
 
@@ -76,16 +66,11 @@ function systemPrefersDark(): boolean {
   }
 }
 
-/** View transitions are supported and the user has not asked for reduced motion. */
 function canReveal(): boolean {
   if (typeof document.startViewTransition !== "function") return false;
   return !prefersReducedMotion();
 }
 
-/**
- * Runs `update` (which must change the DOM synchronously) inside a view transition and grows
- * the new page as a circle from (x, y) until it covers the farthest corner.
- */
 function revealFrom(x: number, y: number, update: () => void): void {
   const root = document.documentElement;
   root.classList.add(REVEAL_CLASS);
@@ -105,7 +90,7 @@ function revealFrom(x: number, y: number, update: () => void): void {
         },
       );
     })
-    // Skipped (another theme change started first): the update has still run.
+    // Rejects when another theme change skips this transition; the update still ran.
     .catch(() => {});
   void transition.finished.finally(() => root.classList.remove(REVEAL_CLASS));
 }
@@ -114,7 +99,6 @@ export function ThemeProvider({ children }: { children: ReactNode }): JSX.Elemen
   const [theme, setThemeState] = useState<Theme>(readStoredTheme);
   const [systemDark, setSystemDark] = useState<boolean>(systemPrefersDark);
 
-  // `system` follows the OS setting live.
   useEffect(() => {
     let mql: MediaQueryList;
     try {
@@ -132,7 +116,6 @@ export function ThemeProvider({ children }: { children: ReactNode }): JSX.Elemen
 
   useLayoutEffect(() => {
     const root = document.documentElement;
-    // Suppress colour transitions for one frame so the whole page swaps at once.
     root.classList.add(NO_TRANSITIONS_CLASS);
     root.classList.toggle("dark", resolvedTheme === "dark");
     root.style.colorScheme = resolvedTheme;
@@ -146,18 +129,17 @@ export function ThemeProvider({ children }: { children: ReactNode }): JSX.Elemen
 
   const setTheme = useCallback((next: Theme, origin?: Element | null) => {
     writeStoredTheme(next);
-    // The <html> class is the theme on screen right now.
     const nextDark = next === "dark" || (next === "system" && systemPrefersDark());
     const changes = nextDark !== document.documentElement.classList.contains("dark");
     if (!changes || !canReveal()) {
       setThemeState(next);
       return;
     }
-    // Measured now, before the transition starts, in case the control unmounts (a menu item).
+    // Measure before the transition: the control (a menu item) may unmount.
     const rect = origin?.getBoundingClientRect();
     const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
     const y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
-    // flushSync: the layout effect above flips the .dark class inside the transition's update.
+    // flushSync: the .dark class must flip inside the view transition update.
     revealFrom(x, y, () => flushSync(() => setThemeState(next)));
   }, []);
 

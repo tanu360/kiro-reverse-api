@@ -3,7 +3,6 @@ import { tickLabels } from "./y-axis-ticks";
 
 describe("tickLabels", () => {
   it("keeps the decimals a small step needs, so no two ticks read the same", () => {
-    // A key's credits per hour: a few requests at about 0.005 each.
     expect(tickLabels([0, 0.002, 0.004, 0.006, 0.008], true)).toEqual([
       "0",
       "0.002",

@@ -72,23 +72,16 @@ import {
 import { SECTION_ID } from "./sections";
 import { SaveFooter, SectionQuery, SettingsSection, useSectionSave } from "./settings-section";
 
-/** A list this long gets a filter field. */
 const FILTER_FROM = 8;
 
-/** The columns every row shares (a subgrid): grip, number, match, arrow, target, menu. */
 const LIST_COLUMNS =
   "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_minmax(0,1fr)_auto]";
 const ROW_GRID = "col-span-full grid grid-cols-subgrid items-center px-4";
 
-/*
- * The sensors' options, made once: dnd-kit memoises each sensor on its options object, and a new
- * object each render gave every sortable row a new context, so any render of the card (a filter
- * keystroke, the editor opening) rendered every row again.
- */
+// Stable options: dnd-kit memoises sensors on them, else every row re-renders.
 const POINTER_OPTIONS = { activationConstraint: { distance: 4 } };
 const KEYBOARD_OPTIONS = { coordinateGetter: sortableKeyboardCoordinates };
 
-/** The mapping being added (`rowId` null) or edited; `session` remounts the form per open. */
 interface EditorState {
   open: boolean;
   rowId: string | null;
@@ -116,8 +109,6 @@ export function ModelMappingsCard(): JSX.Element {
 function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Element {
   const { t } = useT("settings");
   const queryClient = useQueryClient();
-  // Rows of the last render: a server copy of the same rules keeps their ids, so a refetch
-  // after Save does not remount the rows and drop focus.
   const rowsRef = useRef<readonly MappingRow[]>([]);
   const server = useMemo(() => rowsFromRules(data.mappings, rowsRef.current), [data.mappings]);
   const draft = useDraft<readonly MappingRow[]>(server, sameMappings);
@@ -126,8 +117,6 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
   const [errorRowId, setErrorRowId] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  // Each row's menu button by row id, for focus after a delete and on a save error. A pending
-  // null row id means Add mapping (after the last row is deleted).
   const menuButtons = useRef(new Map<string, HTMLElement>());
   const addButton = useRef<HTMLButtonElement>(null);
   const filterInput = useRef<HTMLInputElement>(null);
@@ -135,7 +124,6 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
   useLayoutEffect(() => {
     if (!pendingFocus) return;
     setPendingFocus(undefined);
-    // No row left on screen: the filter field while it shows, else Add mapping.
     if (pendingFocus.rowId === null) (filterInput.current ?? addButton.current)?.focus();
     else menuButtons.current.get(pendingFocus.rowId)?.focus();
   }, [pendingFocus]);
@@ -154,8 +142,6 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
     ({ mappings }: SaveRequest) => updateModelMappings({ mappings }),
     {
       onSaved: ({ mappings, rowIndexes, rows: sentFrom }) => {
-        // The local list becomes the sent list (trimmed, blank rows gone). The server lowercases
-        // keys; the refetch then shows its copy.
         draft.commit(mappings.map((rule, i) => ({ id: sentFrom[rowIndexes[i]].id, ...rule })));
         queryClient.setQueryData<ModelMappingsResponse>(
           queryKeys.settings.modelMappings(),
@@ -172,7 +158,6 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
         setServerError(errorMessage(error, t));
         setFilter("");
         setPendingFocus({ rowId: row.id });
-        // The row shows the reason; the footer shows nothing more.
         return true;
       },
     },
@@ -184,24 +169,18 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
     save({ mappings, rowIndexes, rows });
   };
 
-  // Focus goes to the next row's menu, the previous row's when the last row goes, and Add
-  // mapping when the list is empty (the filter field when a filter hides the rest), so it never
-  // drops to the page.
   const removeRow = (rowId: string) => {
     if (rowId === errorRowId) clearError();
-    // The neighbour on screen, not one a filter hides.
     const index = shown.findIndex(({ row }) => row.id === rowId);
     const neighbour = (shown[index + 1] ?? shown[index - 1])?.row;
     draft.set((prev) => prev.filter((row) => row.id !== rowId));
     setPendingFocus({ rowId: neighbour?.id ?? null });
   };
 
-  // The menu hands focus back to its button, which moves with its row.
   const move = (from: number, to: number) => {
     draft.set((prev) => moveRow(prev, from, to));
   };
 
-  // Adding and editing happen in a dialog; Apply writes the draft, and Save sends it.
   const [editor, setEditor] = useState<EditorState>({
     open: false,
     rowId: null,
@@ -217,7 +196,6 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
       value: row?.value ?? "",
       session: prev.session + 1,
     }));
-  // New rows go on top (parity).
   const applyEditor = (key: string, value: string) => {
     const { rowId } = editor;
     if (rowId === null) {
@@ -229,7 +207,6 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
     setEditor((prev) => ({ ...prev, open: false }));
   };
 
-  // A long list can be filtered by either side; reordering waits until the filter is cleared.
   const [filter, setFilter] = useState("");
   const needle = filter.trim().toLowerCase();
   const shown = useMemo(
@@ -244,8 +221,6 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
         ),
     [rows, needle],
   );
-  // Every row's id, also while the list is filtered: no row can be dragged then, and a list that
-  // stays the same as the filter narrows keeps the rows from rendering again on each keystroke.
   const sortableIds = useMemo(() => rows.map((row) => row.id), [rows]);
 
   const reload = () => {
@@ -258,8 +233,6 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
     useSensor(KeyboardSensor, KEYBOARD_OPTIONS),
   );
 
-  // The rows get handlers that stay the same from render to render and call the latest ones, so
-  // a memoised row renders again only when its own mapping, place or error changes.
   const latest = useRef({ removeRow, openEditor, move });
   latest.current = { removeRow, openEditor, move };
   const onRowDelete = useCallback((rowId: string) => latest.current.removeRow(rowId), []);
@@ -338,7 +311,6 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
           {t("modelMappings.noMatches", { filter: filter.trim() })}
         </SettingsEmptyRow>
       ) : (
-        // One grid for the column labels and every row, so the columns line up down the list.
         <div className={cn(LIST_COLUMNS, "pt-2")}>
           <div
             aria-hidden="true"
@@ -403,11 +375,6 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
   );
 }
 
-/**
- * One mapping as a row of the card: its drag grip, its place in the order (the first match
- * wins), what it matches and what that becomes, and its menu (Edit, Move up, Move down, Delete).
- * On phones the target sits under the match.
- */
 const MappingRowItem = memo(function MappingRowItem({
   row,
   index,
@@ -422,9 +389,7 @@ const MappingRowItem = memo(function MappingRowItem({
   row: MappingRow;
   index: number;
   count: number;
-  /** The server's reason when this row stopped the save; null otherwise. */
   error: string | null;
-  /** While the list is filtered, rows cannot be reordered. */
   filtering: boolean;
   onEdit: (row: MappingRow) => void;
   onMove: (from: number, to: number) => void;
@@ -450,8 +415,7 @@ const MappingRowItem = memo(function MappingRowItem({
     id: row.id,
     disabled: filtering,
     attributes: { roleDescription: t("modelMappings.roleDescription") },
-    // dnd-kit sets the slide as an inline transition, which no stylesheet can override: drop it
-    // under reduced motion so the rows move into place at once.
+    // dnd-kit's inline transition beats stylesheets, so drop it here for reduced motion.
     transition: reduceMotion ? null : undefined,
   });
   const n = index + 1;
@@ -462,8 +426,6 @@ const MappingRowItem = memo(function MappingRowItem({
       className={cn(
         ROW_GRID,
         "relative py-1",
-        // Opaque while dragged, so it covers the rows it passes.
-        // A barely-there lift: an opaque fill and a hairline, no heavy shadow.
         isDragging && "z-10 rounded-lg bg-background shadow-xs outline-1 outline-border",
         error !== null && "bg-error-surface",
       )}
@@ -472,7 +434,6 @@ const MappingRowItem = memo(function MappingRowItem({
       style={{ transform: CSS.Translate.toString(transform), transition }}
     >
       {filtering ? (
-        // The grip's footprint (icon-sm), so the columns keep their place while filtered.
         <span
           aria-hidden="true"
           className={cn(
@@ -487,7 +448,6 @@ const MappingRowItem = memo(function MappingRowItem({
               <Button
                 aria-description={t("modelMappings.rowLabel", { n })}
                 aria-label={t("modelMappings.drag")}
-                // The grip, not its invisible box, on the row's start edge.
                 className={cn(
                   "cursor-grab touch-none active:cursor-grabbing",
                   ICON_BUTTON_PULL["icon-sm"].start,
@@ -508,9 +468,7 @@ const MappingRowItem = memo(function MappingRowItem({
       <span className="hidden text-end text-meta text-muted-foreground tabular-nums sm:block">
         {n}
       </span>
-      {/* One cell on phones (match over target), three columns from sm. */}
       <div className="flex min-w-0 flex-col gap-0.5 sm:contents">
-        {/* Each name with the mark of the company behind it. */}
         <span className="flex min-w-0 items-center gap-2">
           <ModelLogo model={row.key} />
           <span className="min-w-0 text-foreground text-meta" translate="no">
@@ -583,10 +541,6 @@ const MappingRowItem = memo(function MappingRowItem({
   );
 });
 
-/**
- * The mapping editor: the text to look for in the client's model name and the Kiro model ID it
- * becomes, side by side. Both are needed. Apply hands them back to the draft.
- */
 function MappingEditor({
   initialKey,
   initialValue,
@@ -610,8 +564,7 @@ function MappingEditor({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          // The dialog is portalled but still inside the card's form in React: keep this submit
-          // from saving the card.
+          // Portalled but still inside the card's form in React: keep this submit from saving it.
           event.stopPropagation();
           if (ready) onApply(key.trim(), value.trim());
         }}
@@ -620,11 +573,9 @@ function MappingEditor({
           <DialogTitle>{isNew ? t("modelMappings.add") : t("modelMappings.edit")}</DialogTitle>
           <DialogDescription>{t("modelMappings.editorDescription")}</DialogDescription>
         </DialogHeader>
-        {/* Side by side from sm up, each field with its own hint; stacked on phones. */}
         <DialogPanel className="grid gap-4 sm:grid-cols-2 sm:gap-3">
           <Field className="min-w-0 items-stretch">
             <FieldLabel>{t("modelMappings.match")}</FieldLabel>
-            {/* The mark follows the name as it is typed. */}
             <InputGroup>
               <InputGroupAddon>
                 <ModelLogo model={key || t("modelMappings.matchPlaceholder")} />

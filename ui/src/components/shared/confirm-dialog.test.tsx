@@ -59,7 +59,6 @@ describe("useConfirm", () => {
     await user.click(screen.getByRole("button", { name: "Ask" }));
     const dialog = await screen.findByRole("alertdialog");
     await waitFor(() => expect(dialog).toHaveFocus());
-    // Enter on the dialog runs nothing; Tab reaches Cancel first.
     await user.keyboard("{Enter}");
     expect(results).toEqual([]);
     await user.tab();

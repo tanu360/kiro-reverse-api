@@ -56,17 +56,13 @@ function getServerSnapshot(): boolean {
   return false;
 }
 
-type MediaQueryInput = {
+interface MediaQueryInput {
   min?: Breakpoint | number;
   max?: Breakpoint | number;
-  /** Touch-like input (finger). Use "fine" for mouse/trackpad. */
   pointer?: "coarse" | "fine";
-};
+}
 
-// One MediaQueryList per query for the page: getSnapshot runs on every render of every caller,
-// and matchMedia() parses and evaluates the query anew each time.
 const mediaQueryLists = new Map<string, MediaQueryList>();
-// The matchMedia the lists came from; a new one (a test's stub) starts the cache over.
 let listsFrom: typeof window.matchMedia | null = null;
 
 function mediaQueryList(query: string): MediaQueryList {
@@ -103,15 +99,10 @@ export function useMediaQuery(query: BreakpointQuery | MediaQueryInput | (string
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
-/** Phone layout (below md): tables become cards. */
 export function useIsMobile(): boolean {
   return useMediaQuery("max-md");
 }
 
-/**
- * Below lg (1024 px) the sidebar is an off-canvas sheet; from lg up it is persistent. This is
- * wider than useIsMobile, because at 768 a persistent sidebar leaves the pages too little room.
- */
 const SIDEBAR_SHEET_QUERY = "max-lg";
 
 export function useSidebarIsSheet(): boolean {

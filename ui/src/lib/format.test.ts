@@ -41,7 +41,6 @@ describe("formatDurationMs", () => {
     expect(formatDurationMs(1840, true)).toBe("1.84s");
     expect(formatDurationMs(12_500, true)).toBe("12.5s");
     expect(formatDurationMs(125_000, true)).toBe("2m 5s");
-    // Rounded before the unit is picked: never "60.0 s", and a zero second unit is left out.
     expect(formatDurationMs(59_960, true)).toBe("1m");
     expect(formatDurationMs(60_000, true)).toBe("1m");
     expect(formatDurationMs(90_000, true)).toBe("1m 30s");
@@ -170,10 +169,8 @@ describe("other formatters", () => {
     expect(formatBytes(0)).toBe("0\u00a0B");
     expect(formatBytes(1024)).toBe("1.0\u00a0KB");
     expect(formatBytes(5 * 1024 * 1024)).toBe("5.0\u00a0MB");
-    // 7,940,033 bytes is 7.57 MiB: the unit is labelled MB, as the 1024 steps are everywhere.
     expect(formatBytes(7_940_033)).toBe("7.6\u00a0MB");
     expect(formatBytes(3 * 1024 ** 3)).toBe("3.0\u00a0GB");
-    // Never "1,024.0 KB".
     expect(formatBytes(1_048_575)).toBe("1.0\u00a0MB");
     expect(formatBytes(Number.NaN)).toBe("0\u00a0B");
   });

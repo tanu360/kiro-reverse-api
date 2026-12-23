@@ -12,12 +12,6 @@ import { useT } from "@/lib/i18n";
 import { KeyFacts } from "./key-facts";
 import { UsageKpis } from "./usage-kpis";
 
-/**
- * The key's usage over 24 hours, 7 or 30 days or its lifetime: the range switch over the
- * Overview's KPI cards (each with the key's limit for its measure), the key's settings in one
- * strip, then the admin usage sheet's chart (requests, tokens or credits) beside the usage by
- * model or by client. One range drives the cards and both charts.
- */
 export function UsageSection({ apiKey }: { apiKey: UserKey | undefined }): JSX.Element {
   const { t } = useT("user-panel");
   const headingId = useId();
@@ -25,12 +19,10 @@ export function UsageSection({ apiKey }: { apiKey: UserKey | undefined }): JSX.E
   const usage = useQuery(userUsageQuery(range));
   const breakdown = useQuery(userUsageBreakdownQuery(range));
   const data = usage.data;
-  // Only this key's entry; none when the range has no traffic.
   const entry = data?.keys.find((candidate) => candidate.kind === "key") ?? data?.keys[0];
 
   return (
     <>
-      {/* The KPI cards take the Overview's columns, which follow this container's width. */}
       <div className="@container/main flex min-w-0 flex-col gap-4">
         <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

@@ -1,9 +1,4 @@
-/**
- * One band-scale key per bar, in order. A band domain keeps one band per distinct value, so two
- * bars with the same label (the hour that repeats when clocks go back) would share a band and
- * draw over each other. A repeat gets its occurrence appended; every other bar keys on its label,
- * so keys only change where labels repeat.
- */
+// Equal labels (repeated DST hour) would share one d3 band and draw over each other.
 export function bandKeys(labels: readonly string[]): string[] {
   const seen = new Map<string, number>();
   return labels.map((label) => {

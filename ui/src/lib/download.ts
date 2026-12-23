@@ -1,4 +1,3 @@
-/** Saves a blob through a temporary `<a download>`; the object URL is revoked after the click. */
 export function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");

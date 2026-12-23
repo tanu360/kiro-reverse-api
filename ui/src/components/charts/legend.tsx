@@ -1,10 +1,5 @@
 "use client";
 
-// Vendored from bklit @bklit/legend (ui.bklit.com/r/legend.json), folded into one module and
-// restyled on the Kiro tokens: meta-size muted labels, tabular values, a chart-grid progress
-// track. Hover is shared with the chart through chart-legend-hover.tsx, so hovering an item
-// dims the other series.
-
 import {
   cloneElement,
   createContext,
@@ -23,19 +18,12 @@ import { ShareBar } from "./share-bar";
 type LegendMarkerVariant = "dot" | "line" | "dashed";
 
 export interface LegendItemData {
-  /** Display label. */
   label: string;
-  /** Value shown by `LegendValue`. Omit for marker + label chips. */
   value?: number;
-  /** Upper bound for `LegendProgress` and the percentage. */
   maxValue?: number;
-  /** Series colour (a token var, e.g. `var(--chart-1)`). */
   color: string;
-  /** Marker shape for this item. Default: `"dot"`. */
   marker?: LegendMarkerVariant;
-  /** React key, and what `onToggle` reports. Default: `label`. */
   key?: string;
-  /** The series is switched off in the chart (with the legend's `onToggle`). */
   hidden?: boolean;
 }
 
@@ -49,11 +37,8 @@ interface LegendContextValue {
 interface LegendItemContextValue {
   item: LegendItemData;
   index: number;
-  /** This item is hovered. */
   isHovered: boolean;
-  /** Another item is hovered. */
   isFaded: boolean;
-  /** value / maxValue × 100, or 0 without both. */
   percentage: number;
 }
 
@@ -77,25 +62,13 @@ export function useLegendItem(): LegendItemContextValue {
 }
 
 interface LegendProps {
-  /** One entry per series, in the order the series are declared in the chart. */
   items: LegendItemData[];
-  /** Controlled hovered index. Default: the surrounding `ChartLegendHoverProvider`, else internal. */
   hoveredIndex?: number | null;
   onHoverChange?: (index: number | null) => void;
-  /**
-   * Makes each item a button that shows or hides its series (useSeriesToggle). A single series
-   * has nothing to compare with, so it stays plain text.
-   */
   onToggle?: (key: string) => void;
-  /** `"horizontal"`: wrapping chips (card headers, under a chart). `"vertical"`: a stacked list. */
   orientation?: "horizontal" | "vertical";
-  /** Layout classes only. */
   className?: string;
   "aria-label"?: string;
-  /**
-   * One `LegendItem` used as the template for every item. Default: marker,
-   * label and (when the item has one) value.
-   */
   children?: ReactElement;
 }
 
@@ -107,7 +80,6 @@ const defaultTemplate = (
   </LegendItem>
 );
 
-/** Series key for a chart: marker, label and optional value per item, hover-linked to the series. */
 export function Legend({
   items,
   hoveredIndex: controlledIndex,
@@ -188,16 +160,10 @@ export function Legend({
 Legend.displayName = "Legend";
 
 interface LegendItemProps {
-  /** Layout classes only (e.g. `flex-col items-stretch` for a row with a progress bar). */
   className?: string;
-  /** LegendMarker, LegendLabel, LegendValue, LegendProgress. */
   children: ReactNode;
 }
 
-/**
- * One legend entry; hovering it highlights its series and fades the rest. In a legend with
- * `onToggle` it is a toggle button, pressed while its series shows.
- */
 export function LegendItem({ className, children }: LegendItemProps) {
   const { setHoveredIndex, onToggle } = useLegend();
   const { item, index, isHovered, isFaded } = useLegendItem();
@@ -213,14 +179,12 @@ export function LegendItem({ className, children }: LegendItemProps) {
       data-faded={isFaded ? "" : undefined}
       data-hovered={isHovered ? "" : undefined}
       data-slot="chart-legend-item"
-      // A hidden series has nothing to highlight, so its item leaves the others as they are.
       onPointerEnter={() => setHoveredIndex(hidden ? null : index)}
       onPointerLeave={() => setHoveredIndex(null)}
     >
       {onToggle ? (
         <button
           aria-pressed={!hidden}
-          // The negative margin gives the hit area and focus ring room without moving the text.
           className="focus-outline -mx-1.5 -my-1 flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 pointer-coarse:-my-2 pointer-coarse:py-2"
           onClick={() => {
             onToggle(item.key ?? item.label);
@@ -240,24 +204,20 @@ export function LegendItem({ className, children }: LegendItemProps) {
 LegendItem.displayName = "LegendItem";
 
 interface LegendMarkerProps {
-  /** Marker shape. Default: the item's `marker`, else `"dot"`. */
   variant?: LegendMarkerVariant;
   className?: string;
 }
 
-/** Series swatch: a dot, a solid line or a dashed line (comparison series). */
 export function LegendMarker({ variant, className }: LegendMarkerProps) {
   const { item } = useLegendItem();
   const shape = variant ?? item.marker ?? "dot";
   const color = item.hidden ? "var(--muted-foreground)" : item.color;
 
   if (shape === "dot") {
-    // The colour is series data, so it stays an inline style.
     return (
       <span
         aria-hidden
         className={cn("size-2 shrink-0 rounded-full", item.hidden && "border", className)}
-        // Hollow while its series is hidden, so the state does not rest on colour alone.
         style={item.hidden ? { borderColor: color } : { backgroundColor: color }}
       />
     );
@@ -291,7 +251,6 @@ interface LegendLabelProps {
   className?: string;
 }
 
-/** The item label: meta size, muted, foreground while hovered. */
 export function LegendLabel({ className }: LegendLabelProps) {
   const { item, isHovered } = useLegendItem();
 
@@ -313,15 +272,11 @@ LegendLabel.displayName = "LegendLabel";
 
 interface LegendValueProps {
   className?: string;
-  /** Also show value / maxValue as a percentage. Default: false */
   showPercentage?: boolean;
-  /** Default: the UI-language integer format. */
   formatValue?: (value: number) => string;
-  /** Default: whole percent in the UI language's number format, e.g. "42%". */
   formatPercentage?: (percentage: number) => string;
 }
 
-/** The item value in tabular figures; renders nothing when the item has no value. */
 export function LegendValue({
   className,
   showPercentage = false,
@@ -359,14 +314,9 @@ export function LegendValue({
 LegendValue.displayName = "LegendValue";
 
 interface LegendProgressProps {
-  /** Layout classes only. */
   className?: string;
 }
 
-/**
- * The item's {@link ShareBar} (value / maxValue). Decorative: pair it with LegendValue. Outside a
- * Legend (a table cell, a card), use `ShareBar` itself.
- */
 function LegendProgress({ className }: LegendProgressProps) {
   const { item } = useLegendItem();
   if (!item.maxValue || item.value === undefined) {

@@ -31,7 +31,6 @@ interface Endpoint {
   path: string;
 }
 
-/** The public endpoints the old API tab listed (handler.go router). */
 const ENDPOINTS: readonly Endpoint[] = [
   {
     id: "claude",
@@ -99,31 +98,12 @@ const ENDPOINTS: readonly Endpoint[] = [
   },
 ];
 
-/**
- * The endpoints as a flush list, one row each under a hairline: the icon chip, the name with
- * its URL under it (mono; the host muted, the path in the text colour, so the paths scan down
- * the list), then the method and a copy button at the row's end. Plain text, no field boxes.
- * Beside a taller Client setup card (xl) the rows share the spare height, so the list fills the
- * card down to the auth hint instead of leaving a gap above it.
- */
-export function EndpointsCard({
-  requireApiKey,
-}: {
-  /**
-   * The server's "Require API key", from a page that may not call /admin/api (the key holder's
-   * /user): given, the card skips the settings query, and the key hint speaks to the key holder,
-   * since the admin one points at this page's keys and the admin password.
-   */
-  requireApiKey?: boolean;
-} = {}): JSX.Element {
+export function EndpointsCard({ requireApiKey }: { requireApiKey?: boolean } = {}): JSX.Element {
   const { t } = useT("api");
   const keyHolder = requireApiKey !== undefined;
-  // Through the public link the URLs below are the link's, where every call needs a key.
   const keyRequired = useKeyRequiredHere(!keyHolder);
   const origin = window.location.origin;
   const required = requireApiKey ?? keyRequired ?? false;
-  // A key holder reads the same line either way: with keys not required the proxy ignores a key
-  // sent to it, and the user panel already says so above this card.
   const authHint = keyHolder
     ? t("endpoints.holderAuthRequired")
     : required
@@ -178,10 +158,6 @@ export function EndpointsCard({
   );
 }
 
-/**
- * One row of the endpoint list: the icon chip, the name with its URL under it, the method and a
- * copy button.
- */
 function EndpointRow({
   id,
   icon,
@@ -206,7 +182,6 @@ function EndpointRow({
       <IconChip icon={icon} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <SettingsRowTitle>{title}</SettingsRowTitle>
-        {/* A narrow row breaks between the host and the path, not inside either. */}
         <code
           className="wrap-break-word font-mono text-meta leading-normal"
           data-slot="endpoint-url"
@@ -216,7 +191,6 @@ function EndpointRow({
           <span className="text-foreground">{path}</span>
         </code>
       </div>
-      {/* One width for POST and GET, so the badges line up down the list. */}
       <Badge
         className="min-w-12 shrink-0 justify-center"
         size="sm"
@@ -224,7 +198,6 @@ function EndpointRow({
       >
         {methodLabel}
       </Badge>
-      {/* The icon, not the invisible box, lines up with the card's content edge. */}
       <CopyButton className="-me-2.5 shrink-0" label={copyLabel} value={origin + path} />
     </li>
   );

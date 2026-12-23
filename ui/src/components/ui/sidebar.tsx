@@ -20,9 +20,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSidebarIsSheet } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
-// Kiro patch: persist the open state in localStorage instead of the Cookie Store API,
-// which Firefox lacks. The admin UI relies on no cookies.
-const SIDEBAR_STORAGE_KEY: string = "kiro_sidebar_open";
+// localStorage, not the Cookie Store API: Firefox lacks it.
+const SIDEBAR_STORAGE_KEY = "kiro_sidebar_open";
 
 function readStoredSidebarOpen(fallback: boolean): boolean {
   try {
@@ -32,13 +31,11 @@ function readStoredSidebarOpen(fallback: boolean): boolean {
   } catch {}
   return fallback;
 }
-const SIDEBAR_WIDTH: string = "16rem";
-const SIDEBAR_WIDTH_MOBILE: string = "18rem";
-const SIDEBAR_WIDTH_ICON: string = "3rem";
-const SIDEBAR_KEYBOARD_SHORTCUT: string = "b";
+const SIDEBAR_WIDTH = "16rem";
+const SIDEBAR_WIDTH_MOBILE = "18rem";
+const SIDEBAR_WIDTH_ICON = "3rem";
+const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
-// Kiro patch: row states, geometry and icon colour follow t3code's sidebar
-// (apps/web/src/components/ui/sidebar.tsx), reading the --sidebar-row-* tokens.
 const sidebarMenuButtonVariants = cva(
   "peer/menu-button flex w-full cursor-pointer items-center gap-(--sidebar-control-gap) overflow-hidden text-left outline-hidden transition-[width,height,padding] duration-200 ease-in-out hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-outline-inset active:bg-sidebar-row-active active:text-sidebar-foreground disabled:pointer-events-none disabled:opacity-64 group-has-data-[sidebar=menu-action]/menu-item:pe-8 aria-disabled:pointer-events-none aria-disabled:opacity-64 data-[active=true]:bg-sidebar-row-selected data-[active=true]:hover:bg-sidebar-row-selected data-[active=true]:active:bg-sidebar-row-selected data-[active=true]:font-medium data-[active=true]:text-sidebar-foreground data-[state=open]:hover:bg-sidebar-row-hover data-[state=open]:hover:text-sidebar-foreground group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-(--sidebar-content-inset)! [&>span:last-child]:truncate [&>svg:not([class*='size-'])]:size-4 [&>svg]:shrink-0 [&>svg]:text-(--sidebar-icon-color) hover:[&>svg]:text-sidebar-foreground active:[&>svg]:text-sidebar-foreground data-[active=true]:[&>svg]:text-sidebar-foreground",
   {
@@ -48,25 +45,15 @@ const sidebarMenuButtonVariants = cva(
     },
     variants: {
       size: {
-        // Kiro patch: the nav row, 32 px (shadcn's sidebar row), and 40 px in the sheet (below
-        // lg), where rows are touch targets.
         default: "h-8 rounded-lg px-(--sidebar-row-content-inset) py-1.5 text-sm max-lg:h-10",
         lg: "h-12 rounded-lg px-(--sidebar-row-content-inset) py-2 text-sm group-data-[collapsible=icon]:p-0!",
         sm: "h-7 rounded-lg px-(--sidebar-row-content-inset) py-2 text-xs",
       },
       variant: {
-        // Kiro patch: labels in the sidebar text colour (80%), not the muted grey, so the
-        // list reads at a glance; icons keep the quieter --sidebar-icon-color.
         default: "font-medium text-sidebar-foreground/80",
-        // Kiro patch: a row whose page or section is destructive (Settings' danger zone): red
-        // label and icon, a red tint on hover and while selected.
         destructive:
           "font-medium text-destructive-foreground hover:bg-error-surface hover:text-destructive-foreground active:bg-error-surface active:text-destructive-foreground data-[active=true]:bg-error-surface data-[active=true]:text-destructive-foreground data-[active=true]:hover:bg-error-surface data-[active=true]:active:bg-error-surface [&>svg]:text-destructive-foreground hover:[&>svg]:text-destructive-foreground active:[&>svg]:text-destructive-foreground data-[active=true]:[&>svg]:text-destructive-foreground",
         outline: "bg-sidebar-control-surface ring-1 ring-sidebar-border",
-        // Kiro patch: the sidebar's main action in the sign-in button's look: solid purple, a
-        // white centred label and icon, the grain and top highlight, a slight press. The inset
-        // focus ring is drawn in the text colour (dark in light, white in dark): the default ring
-        // is the purple of the fill.
         primary: cn(
           PRIMARY_FINISH,
           "relative justify-center bg-primary font-medium [--color-ring:var(--foreground)] text-primary-foreground transition-[width,height,padding,scale] hover:bg-primary-hover hover:text-primary-foreground active:scale-[0.98] active:bg-primary-hover active:text-primary-foreground [&>svg]:text-primary-foreground hover:[&>svg]:text-primary-foreground active:[&>svg]:text-primary-foreground",
@@ -76,7 +63,7 @@ const sidebarMenuButtonVariants = cva(
   },
 );
 
-type SidebarContextProps = {
+interface SidebarContextProps {
   state: "expanded" | "collapsed";
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -84,7 +71,7 @@ type SidebarContextProps = {
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
   toggleSidebar: () => void;
-};
+}
 
 const SidebarContext: React.Context<SidebarContextProps | null> =
   React.createContext<SidebarContextProps | null>(null);
@@ -111,13 +98,9 @@ export function SidebarProvider({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }): React.ReactElement {
-  // Kiro patch: the sidebar is a sheet below lg (1024 px), not md; at 768 a persistent
-  // 272 px sidebar leaves too little room for the pages.
   const isMobile = useSidebarIsSheet();
   const [openMobile, setOpenMobile] = React.useState(false);
 
-  // This is the internal state of the sidebar.
-  // We use openProp and setOpenProp for control from outside the component.
   const [_open, _setOpen] = React.useState(() => readStoredSidebarOpen(defaultOpen));
   const open = openProp ?? _open;
   const setOpen = React.useCallback(
@@ -129,7 +112,6 @@ export function SidebarProvider({
         _setOpen(openState);
       }
 
-      // This stores the sidebar state so it survives a reload.
       try {
         localStorage.setItem(SIDEBAR_STORAGE_KEY, String(openState));
       } catch {}
@@ -137,12 +119,10 @@ export function SidebarProvider({
     [setOpenProp, open],
   );
 
-  // Helper to toggle the sidebar.
   const toggleSidebar = React.useCallback(() => {
     return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open);
   }, [isMobile, setOpen]);
 
-  // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === SIDEBAR_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {
@@ -155,8 +135,6 @@ export function SidebarProvider({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [toggleSidebar]);
 
-  // We add a state so that we can do data-state="expanded" or "collapsed".
-  // This makes it easier to style the sidebar with Tailwind classes.
   const state = open ? "expanded" : "collapsed";
 
   const contextValue = React.useMemo<SidebarContextProps>(
@@ -208,13 +186,11 @@ export function Sidebar({
   side?: "left" | "right";
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
-  /** Kiro patch: screen-reader title and description of the mobile sheet (translatable). */
   sheetTitle?: string;
   sheetDescription?: string;
 }): React.ReactElement {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
   const { t } = useUiT();
-  // Kiro patch: the sidebar-scoped palette attribute must reach the portaled mobile sheet too.
   const appSidebar = (props as { "data-app-sidebar"?: string })["data-app-sidebar"];
 
   if (collapsible === "none") {
@@ -252,7 +228,6 @@ export function Sidebar({
             <SheetTitle>{sheetTitle ?? t("sidebar.title")}</SheetTitle>
             <SheetDescription>{sheetDescription ?? t("sidebar.description")}</SheetDescription>
           </SheetHeader>
-          {/* Kiro patch: relative + isolate, so the stage artwork can sit under the rows. */}
           <div className="relative isolate flex h-full w-full flex-col">{children}</div>
         </SheetPopup>
       </Sheet>
@@ -268,7 +243,6 @@ export function Sidebar({
       data-state={state}
       data-variant={variant}
     >
-      {/* This is what handles the sidebar gap on desktop */}
       <div
         className={cn(
           "relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-in-out",
@@ -286,12 +260,9 @@ export function Sidebar({
           side === "left"
             ? "left-0 group-data-[collapsible=offcanvas]:-left-(--sidebar-width)"
             : "right-0 group-data-[collapsible=offcanvas]:-right-(--sidebar-width)",
-          // Adjust the padding for floating and inset variants.
           variant === "floating" || variant === "inset"
             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
-            : // The edge is painted over the plain sidebar colour, not the grainy page behind, so it
-              // reads as t3code's (white 8% on black: #141414).
-              "bg-sidebar group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
+            : "bg-sidebar group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
           className,
         )}
         data-slot="sidebar-container"
@@ -327,12 +298,10 @@ export function SidebarTrigger({
         toggleSidebar();
       }}
       size="icon"
-      // Kiro patch: quiet like the other header icons (only the colour moves), not a ghost fill.
       variant="quiet"
       {...props}
     >
       <HugeiconsIcon icon={PanelLeftIcon} aria-hidden="true" />
-      {/* Kiro patch: callers may pass their own aria-label; the ui namespace has the fallback. */}
       {props["aria-label"] ? null : <span className="sr-only">{t("sidebar.toggle")}</span>}
     </Button>
   );
@@ -475,9 +444,6 @@ export function SidebarMenuButton({
   isActive?: boolean;
   tooltip?: string | React.ComponentProps<typeof TooltipPopup>;
 } & VariantProps<typeof sidebarMenuButtonVariants>): React.ReactElement {
-  // Kiro patch: the context only drives the collapsed-rail tooltip, so a button without a
-  // tooltip (or rendered outside a SidebarProvider, as Settings' section nav and tests do) works
-  // without it. No provider means an expanded sidebar: the tooltip stays off.
   const sidebar = React.useContext(SidebarContext);
   const isMobile = sidebar?.isMobile ?? false;
   const state = sidebar?.state ?? "expanded";
@@ -508,9 +474,7 @@ export function SidebarMenuButton({
     };
   }
 
-  // Kiro patch: disable the tooltip, not only hide its popup, when the label is visible. A
-  // hidden popup still opened on focus, so in the mobile sheet the first Escape closed that
-  // invisible tooltip and the sheet needed a second (or third) Escape.
+  // Disable, not just hide: a hidden tooltip opens on focus and swallows the first Escape.
   const tooltipOff = state !== "collapsed" || isMobile;
 
   return (
@@ -528,8 +492,6 @@ export function SidebarMenuSub({
   return (
     <ul
       className={cn(
-        // Kiro patch: a tree as in the reference sidebars. The line runs down the centre of
-        // the parent row's icon and stops at the last row's node dot.
         "relative ms-[calc(var(--sidebar-row-content-inset)+0.5rem)] flex min-w-0 flex-col gap-0.5 ps-3.5 pt-0.5",
         "before:pointer-events-none before:absolute before:inset-s-0 before:top-0 before:bottom-3.5 before:w-px before:-translate-x-1/2 before:bg-sidebar-muted-foreground/25 max-lg:before:bottom-4.5",
         "group-data-[collapsible=icon]:hidden",
@@ -550,8 +512,6 @@ export function SidebarMenuSubItem({
     <li
       className={cn(
         "group/menu-sub-item relative",
-        // Kiro patch: the node dot on the tree line, ringed in the sidebar colour so the line
-        // breaks around it; in the label colour on the selected row.
         "before:pointer-events-none before:absolute before:-inset-s-3.5 before:top-1/2 before:z-10 before:size-1.5 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-sidebar-muted-foreground/45 before:ring-2 before:ring-sidebar before:transition-colors hover:before:bg-sidebar-muted-foreground has-data-[active=true]:before:bg-sidebar-foreground",
         className,
       )}
@@ -574,9 +534,6 @@ export function SidebarMenuSubButton({
 }): React.ReactElement {
   const defaultProps = {
     className: cn(
-      // Kiro patch: same row language as SidebarMenuButton (radius, inset), a step under its
-      // row so a view reads as part of its page: 28 px (36 px in the sheet), a smaller regular
-      // label in the muted colour, full colour on hover and medium once selected.
       "flex h-7 min-w-0 cursor-pointer items-center gap-2 overflow-hidden rounded-lg px-(--sidebar-row-content-inset) font-normal text-sidebar-muted-foreground outline-hidden hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-outline-inset active:bg-sidebar-row-active active:text-sidebar-foreground disabled:pointer-events-none disabled:opacity-64 aria-disabled:pointer-events-none aria-disabled:opacity-64 max-lg:h-9 [&>span:last-child]:truncate [&>svg:not([class*='size-'])]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-muted-foreground",
       "data-[active=true]:bg-sidebar-row-selected data-[active=true]:hover:bg-sidebar-row-selected data-[active=true]:active:bg-sidebar-row-selected data-[active=true]:font-medium data-[active=true]:text-sidebar-foreground",
       size === "sm" && "text-xs",

@@ -21,7 +21,6 @@ export function UsageCard(): JSX.Element {
 
 function UsageForm({ settings }: { settings: Settings }): JSX.Element {
   const { t } = useT("settings");
-  // Missing means off.
   const allowOverUsage = useInstantSetting("allowOverUsage", settings.allowOverUsage === true);
 
   return (
@@ -41,7 +40,6 @@ function UsageForm({ settings }: { settings: Settings }): JSX.Element {
         onCheckedChange={allowOverUsage.onCheckedChange}
         title={t("allowOverUsage")}
       />
-      {/* Missing (an older server) means the default, 30 minutes. */}
       <UsageRefreshRow saved={settings.usageRefreshIntervalMinutes ?? 30} />
     </SettingsSection>
   );

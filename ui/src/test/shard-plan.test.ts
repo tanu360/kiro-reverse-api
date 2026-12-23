@@ -33,7 +33,6 @@ describe("planShards", () => {
   });
 
   it("weighs a file without a recorded time as the average", () => {
-    // a and b average 20, so the new file c weighs 20 and joins the lighter shard.
     expect(
       planShards(["a.test.ts", "b.test.ts", "c.test.ts"], { "a.test.ts": 30, "b.test.ts": 10 }, 2),
     ).toEqual([["a.test.ts"], ["c.test.ts", "b.test.ts"]]);

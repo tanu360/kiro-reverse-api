@@ -1,6 +1,5 @@
 import type { CredentialsImportRequest } from "@/lib/api/types";
 
-/** A credentials item as pasted: any JSON value, read field by field. */
 export type CredentialSource = Record<string, unknown>;
 
 type MappedCredential =
@@ -26,14 +25,12 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** A field as text: strings as is, numbers and booleans stringified, anything else empty. */
 export function textField(value: unknown): string {
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   return "";
 }
 
-/** Microsoft Entra credentials: an alias in authMethod or provider, or an Entra endpoint. */
 export function isMicrosoftCredential(item: CredentialSource): boolean {
   return (
     MICROSOFT_ALIASES.includes(textField(item.authMethod).toLowerCase()) ||
@@ -42,10 +39,6 @@ export function isMicrosoftCredential(item: CredentialSource): boolean {
   );
 }
 
-/**
- * An export's top-level `tags` list as id to name. Kiro Account Manager files give each tag a
- * UUID id; this server's exports use the name as the id.
- */
 function tagNames(value: unknown): Map<string, string> {
   const names = new Map<string, string>();
   if (!Array.isArray(value)) return names;
@@ -58,7 +51,6 @@ function tagNames(value: unknown): Map<string, string> {
   return names;
 }
 
-/** An entry's tag ids as names; an id the top-level list does not know is kept as it is. */
 function entryTags(value: unknown, names: ReadonlyMap<string, string>): string[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -67,15 +59,10 @@ function entryTags(value: unknown, names: ReadonlyMap<string, string>): string[]
     .filter((tag) => tag.trim() !== "");
 }
 
-/** Text that may be absent: "" for anything but a string. */
 function optionalText(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-/**
- * One Kiro Account Manager export entry: `credentials.x` wins over the entry's own `x`. The
- * nickname, notes, tags and credit limit come along, with tag ids resolved through `names`.
- */
 function fromAccountManager(
   entry: unknown,
   names: ReadonlyMap<string, string> = new Map(),
@@ -109,10 +96,6 @@ function fromAccountManager(
   };
 }
 
-/**
- * Accepts one object, an array, or a Kiro Account Manager export (`{accounts: [...]}`).
- * Throws when the text is not JSON.
- */
 export function parseCredentialsJson(text: string): CredentialSource[] {
   const json: unknown = JSON.parse(text.trim());
   if (isRecord(json) && Array.isArray(json.accounts)) {
@@ -125,10 +108,6 @@ export function parseCredentialsJson(text: string): CredentialSource[] {
 
 type MetadataFields = Pick<CredentialsImportRequest, "nickname" | "notes" | "tags" | "creditLimit">;
 
-/**
- * The nickname, notes, tags and credit limit an item carries, for any import request; empty ones
- * are left out.
- */
 function metadataFields(item: CredentialSource): MetadataFields {
   const fields: MetadataFields = {};
   const nickname = optionalText(item.nickname).trim();
@@ -145,10 +124,6 @@ function metadataFields(item: CredentialSource): MetadataFields {
   return fields;
 }
 
-/**
- * The request for one item, mapped exactly like the old admin panel did, plus the nickname,
- * notes, tags and credit limit it carries.
- */
 export function mapCredential(item: CredentialSource): MappedCredential {
   const metadata = metadataFields(item);
   const refreshToken = textField(item.refreshToken);
@@ -169,7 +144,6 @@ export function mapCredential(item: CredentialSource): MappedCredential {
 
   if (!refreshToken) return { kind: "missingRefreshToken" };
 
-  // Entra credentials go through untouched: the server owns alias detection and endpoint recovery.
   if (isMicrosoftCredential(item)) {
     return {
       kind: "request",

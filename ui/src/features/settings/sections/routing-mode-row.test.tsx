@@ -9,7 +9,6 @@ import { mockServer } from "@/lib/mocks/node";
 import { renderWithProviders } from "@/test/render";
 import { RoutingCard } from "./routing-card";
 
-/** Records every POST /settings body, then lets the shared mock answer it. */
 function capturePosts(): unknown[] {
   const bodies: unknown[] = [];
   mockServer.use(
@@ -21,7 +20,6 @@ function capturePosts(): unknown[] {
   return bodies;
 }
 
-/** A line read out by the app's live region (announce()), not a visible notice. */
 async function expectAnnounced(text: string): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
@@ -62,7 +60,6 @@ describe("RoutingModeRow", () => {
     expect(posts).toEqual([{ routingMode: "priority" }]);
     expect(mockDb.settings.routingMode).toBe("priority");
     expect(select).toHaveAccessibleDescription(/highest priority number/);
-    // The affinity switch under it is untouched.
     expect(mockDb.settings.sessionAffinity).toBe(true);
   });
 
@@ -108,7 +105,6 @@ describe("RoutingModeRow", () => {
 
     await choose("Priority");
 
-    // The reason only, under the row.
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /^Choose a routing mode: weighted, priority, reset first or least busy\.$/,
     );
@@ -119,7 +115,6 @@ describe("RoutingModeRow", () => {
   it("sends the same pick again from Try again, with focus back on the choice", async () => {
     let fail = true;
     mockServer.use(
-      // A moment's latency, as on a real network: the pick shows while it saves.
       http.post(apiUrl("/settings"), async () => {
         if (fail) return HttpResponse.json({ error: "store busy" }, { status: 500 });
         await delay(50);
@@ -154,7 +149,6 @@ describe("RoutingModeRow", () => {
 
     await choose("Priority");
     await screen.findByRole("alert");
-    // Another tab saved the same pick: Try again would do nothing, so the notice goes.
     queryClient.setQueryData<Settings>(queryKeys.settings.general(), (old) =>
       old ? { ...old, routingMode: "priority" } : old,
     );

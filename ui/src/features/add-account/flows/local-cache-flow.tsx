@@ -35,10 +35,6 @@ import {
 import { reloginLocalProvider } from "../lib/relogin-method";
 import { useReloginFlow } from "../relogin";
 
-/**
- * A JSON textarea with an Upload button in its bottom bar that reads a .json file into it.
- * The file input sits outside the group, so the group's click-to-focus finds the textarea.
- */
 function JsonFileInput({
   file,
   value,
@@ -51,7 +47,6 @@ function JsonFileInput({
   file: string;
   value: string;
   onChange: (value: string) => void;
-  /** The picked file could not be read; the field says so. */
   onReadFailed: () => void;
   disabled: boolean;
   placeholder: string;
@@ -105,7 +100,6 @@ function JsonFileInput({
   );
 }
 
-/** Kiro IDE local cache: kiro-auth-token.json plus, for IdC, the {hash}.json client file. */
 export function LocalCacheFlow(): JSX.Element {
   const { t } = useT("add-account");
   const { sessions } = useFlow();
@@ -118,7 +112,6 @@ export function LocalCacheFlow(): JSX.Element {
   const [clientJson, setClientJson] = useState("");
   const [problem, setProblem] = useState<LocalCacheError | null>(null);
   const [failure, setFailure] = useState<FlowFailure | null>(null);
-  // The file whose upload could not be read: its field says so until it changes.
   const [unreadable, setUnreadable] = useState<"token" | "client" | null>(null);
   const [pending, setPending] = useState(false);
   useReportBusy(pending);
@@ -160,7 +153,6 @@ export function LocalCacheFlow(): JSX.Element {
     }
   };
 
-  // The message goes under the textarea it is about, so it shows next to the focused field.
   const problemField = problem ? localCacheErrorField(problem.key, showClient) : null;
   const problemText = problem
     ? problem.hint
@@ -170,7 +162,6 @@ export function LocalCacheFlow(): JSX.Element {
         })
       : t(`local.${problem.key}`, problem.params)
     : null;
-  // An unreadable upload is said under its own field, before any check of the pasted text.
   const fieldError = (field: "token" | "client") =>
     unreadable === field ? t("local.readFailed") : problemField === field ? problemText : null;
   const onRead = (field: "token" | "client", set: (value: string) => void) => ({
@@ -210,7 +201,7 @@ export function LocalCacheFlow(): JSX.Element {
           items={items}
           onValueChange={(value) => {
             if (!value) return;
-            setProvider(value as LocalProvider);
+            setProvider(value);
             setProblem(null);
             setUnreadable(null);
           }}

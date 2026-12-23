@@ -1,7 +1,3 @@
-// From the hugeicons-animated registry (shadcn: @hugeicons-animated/*), changed so the icon plays
-// when its row, button or menu item is hovered, not only the 16 px glyph, and so icons render
-// a bare <svg> that the primitives' `[&>svg]` size and colour rules still reach.
-
 import type { LegacyAnimationControls } from "motion/react";
 import type { ForwardedRef, SVGProps } from "react";
 import { useCallback, useEffect, useImperativeHandle, useRef } from "react";
@@ -9,12 +5,6 @@ import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 
 const NUMBER = /-?\d*\.?\d+/g;
 
-/**
- * The path at position `t` along a row of poses that share the same path
- * commands: `t = 1` is the second pose, `t = 1.5` is halfway to the third.
- * Waves use it to move along their own curvature instead of scaling, so the
- * stroke keeps its width.
- */
 export function pathAt(poses: string[], t: number) {
   const i = Math.min(Math.max(Math.floor(t), 0), poses.length - 2);
   const to = poses[i + 1].match(NUMBER) ?? [];
@@ -30,19 +20,14 @@ export interface AnimatedIconHandle {
   stopAnimation: () => void;
 }
 
-/**
- * Motion's own props of these names clash with React's SVG ones (fx is Motion's FX flag, not
- * the gradient focus), and none of the icons need them.
- */
+// These Motion prop names clash with React's SVG props.
 type MotionClash = "fx" | "onAnimationStart" | "onDrag" | "onDragEnd" | "onDragStart" | "values";
 
 export interface AnimatedIconProps extends Omit<SVGProps<SVGSVGElement>, "ref" | MotionClash> {
   size?: number;
-  /** Play the gesture once on mount: an icon that has just swapped in, or a new alert. */
   playOnMount?: boolean;
 }
 
-/** The control whose hover plays the icon. Without one, the icon is its own target. */
 const TRIGGER =
   'a[href], button, [role="button"], [role^="menuitem"], [role="option"], [role="tab"], [role="combobox"]';
 const DISABLED = ':disabled, [aria-disabled="true"], [data-disabled]';
@@ -76,7 +61,6 @@ export function useIconAnimation({
     });
   }, [controls, shouldReduceMotion]);
 
-  // Finite gestures finish their beat; only looping ones stop when the pointer leaves.
   const stopAnimation = useCallback(() => {
     if (!loops) return;
 
@@ -110,7 +94,7 @@ export function useIconAnimation({
     };
   }, [startAnimation, stopAnimation]);
 
-  // Once per mount: a later prop change, or StrictMode's second effect run, must not replay it.
+  // Once per mount: a prop change or StrictMode's second effect run must not replay it.
   const playOnMountRef = useRef(playOnMount);
   useEffect(() => {
     if (!playOnMountRef.current) return;

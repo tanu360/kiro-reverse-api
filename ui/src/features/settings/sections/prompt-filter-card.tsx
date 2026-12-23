@@ -76,13 +76,11 @@ const BUILTIN_KEYS: readonly BuiltinKey[] = [
   "filterStripBoundaries",
 ];
 
-/** The two kinds, in the order the editor offers them, with the short names its select shows. */
-const RULE_KINDS: ReadonlyArray<{ kind: RuleKind; icon: IconSvgElement; labelKey: string }> = [
+const RULE_KINDS: readonly { kind: RuleKind; icon: IconSvgElement; labelKey: string }[] = [
   { kind: "lines-containing", icon: TextSearchIcon, labelKey: "promptFilter.kindContains" },
   { kind: "regex", icon: RegexIcon, labelKey: "promptFilter.kindRegex" },
 ];
 
-/** The rule being edited: `index` is null for a new one. `session` remounts the form per open. */
 interface EditorState {
   open: boolean;
   index: number | null;
@@ -131,8 +129,7 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
       ...prev,
       rules: prev.rules.map((rule, i) => (i === index ? { ...rule, ...patch } : rule)),
     }));
-  // Removing a rule removes its menu button; focus goes on to Add rule once the row is gone, or
-  // the closing menu hands it back to that button and it drops to the page.
+  // Defer focus until the row is gone, or the closing menu drops it to the page.
   const addButton = useRef<HTMLButtonElement>(null);
   const [focusAdd, setFocusAdd] = useState(false);
   useLayoutEffect(() => {
@@ -145,7 +142,6 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
     setFocusAdd(true);
   };
 
-  // Every built-in filter and rule at once: checked when all are on, mixed when some are.
   const total = BUILTIN_KEYS.length + rules.length;
   const on =
     BUILTIN_KEYS.filter((key) => draft.value[key]).length +
@@ -160,8 +156,6 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
     }));
   const allId = useId();
 
-  // Rules are added and edited in a dialog; Apply writes the draft, and Save sends it. New rules
-  // go at the end (parity); rules are not reorderable.
   const [editor, setEditor] = useState<EditorState>(() => ({
     open: false,
     index: null,
@@ -187,7 +181,7 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
     setEditor((prev) => ({ ...prev, open: false }));
   };
 
-  const builtins: Array<{ key: BuiltinKey; hint: JSX.Element | string }> = [
+  const builtins: { key: BuiltinKey; hint: JSX.Element | string }[] = [
     { key: "filterClaudeCode", hint: t("filterClaudeCodeHint") },
     { key: "filterEnvNoise", hint: t("filterEnvNoiseHint") },
     {
@@ -215,7 +209,6 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
         />
       }
       badge={
-        // Green when every filter is on; plain otherwise (all off is a valid choice, not an error).
         <Badge id={allId} size="sm" tone={total > 0 && on === total ? "success" : "neutral"}>
           <span aria-hidden="true">
             {on}/{total}
@@ -248,9 +241,7 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
 
       <SettingsRow
         control={
-          // Under the description on a phone, so the description keeps the row's width.
           <RowAction>
-            {/* Its own name: the row would otherwise name it after the row title. */}
             <Button
               aria-label={t("promptFilter.addRule")}
               onClick={() => openEditor(null)}
@@ -273,12 +264,10 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
         title={t("customRules")}
       />
 
-      {/* Each rule is a row of the card, laid out as the built-in rows above. */}
       {rules.length === 0 ? (
         <SettingsEmptyRow>{t("promptFilter.noRules")}</SettingsEmptyRow>
       ) : (
         <ol className="[&>li+li]:border-border-subtle [&>li+li]:border-t">
-          {/* Ids come from the server unchecked and may repeat: a repeat is numbered. */}
           {keyByText(rules, (rule) => rule.id).map(({ key, item: rule }, index) => (
             <RuleRow
               index={index}
@@ -309,11 +298,6 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
   );
 }
 
-/**
- * One custom rule as a settings row, like the built-in rows: the name with its type pill and,
- * as the row's description, what it matches and what that becomes; the row's menu (Edit, Delete)
- * and its switch at the end.
- */
 function RuleRow({
   rule,
   index,
@@ -338,12 +322,7 @@ function RuleRow({
       className={cn(SETTINGS_ROW_X, "flex items-center gap-x-4 py-4 sm:gap-x-8")}
       data-rule-index={index}
     >
-      {/*
-        A rule that is off greys its name and dims its pill; the summary keeps its contrast, and
-        the menu and switch stay at full strength.
-      */}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        {/* A long name wraps (two lines at most) and the pill follows it, onto a line of its own if need be. */}
         <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <span
             className={cn(
@@ -365,7 +344,6 @@ function RuleRow({
         </div>
         <RuleSummary rule={rule} />
         {invalid ? (
-          // A hint, not an error: the server stores the rule anyway and skips it at run time.
           <p className="flex items-center gap-1.5 text-warning-foreground text-xs">
             <HugeiconsIcon
               icon={TriangleAlertIcon}
@@ -411,11 +389,6 @@ function RuleRow({
   );
 }
 
-/**
- * "match → result": the replacement, or what happens when there is none. One line from sm up,
- * where both sides shrink with their length; on phones the result goes under the match and each
- * side wraps to two lines, so neither is cut to a few characters.
- */
 function RuleSummary({ rule }: { rule: PromptFilterRule }): JSX.Element {
   const { t } = useT("settings");
   const regex = isRegexRule(rule);
@@ -438,11 +411,6 @@ function RuleSummary({ rule }: { rule: PromptFilterRule }): JSX.Element {
   );
 }
 
-/**
- * The rule editor: name, kind, what to match and, for a regex, the replacement. It edits a copy;
- * Apply hands it back (into the card's draft, which Save sends). A rule needs something to match:
- * an empty line filter would drop every line.
- */
 function RuleEditor({
   rule: initial,
   isNew,
@@ -467,8 +435,7 @@ function RuleEditor({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          // The dialog is portalled but still inside the card's form in React: keep this submit
-          // from saving the card.
+          // Portalled but still inside the card's form in React: keep this submit from saving it.
           event.stopPropagation();
           if (ready) onApply(rule);
         }}
@@ -479,8 +446,6 @@ function RuleEditor({
           </DialogTitle>
         </DialogHeader>
         <DialogPanel className="grid gap-4">
-          {/* Name (2/3) and type (1/3) side by side, form fields of one height; stacked on phones.
-              The type list grows past its field to fit each option's icon, label and check mark. */}
           <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] sm:gap-3">
             <div className="flex min-w-0 flex-col gap-2">
               <Label htmlFor={`${id}-name`}>{t("promptFilter.name")}</Label>
@@ -504,7 +469,6 @@ function RuleEditor({
                 }}
                 value={regex ? "regex" : "lines-containing"}
               >
-                {/* A third of the row: the label alone, the icons stay in the list. */}
                 <SelectTrigger aria-labelledby={`${id}-type`}>
                   <SelectValue />
                 </SelectTrigger>
@@ -523,8 +487,6 @@ function RuleEditor({
             <Label htmlFor={`${id}-match`}>{t("promptFilter.match")}</Label>
             <Input
               maxLength={1000}
-              // Not aria-invalid: a regex that does not compile is the amber hint under the
-              // field (the proxy skips the rule), not an error, so the field keeps its border.
               aria-describedby={`${id}-match-hint`}
               id={`${id}-match`}
               onChange={(event) => set({ match: event.target.value })}
@@ -586,10 +548,6 @@ function RuleEditor({
   );
 }
 
-/**
- * The header's switch for every filter and rule at once. Where the header is too narrow for its
- * label beside the title (CompactActionsContext), only the box shows; the label stays its name.
- */
 function AllToggle({
   label,
   on,

@@ -16,10 +16,7 @@ import { valueLabelFmt } from "./chart-formatters";
 import { useChartLegendHover } from "./chart-legend-hover";
 import { transitionWithDelay } from "./motion-utils";
 
-/**
- * The hover fade, as a class rather than an inline style so the global
- * reduced-motion and theme-swap overrides (index.css, theme-transitions.css) win over it.
- */
+// Class, not inline style, so reduced-motion and theme-swap CSS overrides win.
 const BAR_FADE_CLASS = "[transition:opacity_0.15s_ease-in-out]";
 
 type ScaleBand<Domain extends { toString(): string }> = D3ScaleBand<Domain>;
@@ -27,13 +24,6 @@ type ScaleBand<Domain extends { toString(): string }> = D3ScaleBand<Domain>;
 type BarLineCap = "round" | "butt" | number;
 type BarAnimationType = "grow" | "fade";
 
-// ── Bar-depth perspective trim ───────────────────────────────────────────
-// Uses the SHARED geometry (`bar-depth-geometry.ts`) so a
-// `<Bar perspective>` front face lines up exactly with
-// `<BarDepthBack>`'s lid — the formula lives in one place for both.
-
-/** perspectiveRise for a positive bar whose visual top sits at `topY`.
- * Returns 0 for a dead-center bar or a dense chart (degenerate depth). */
 function barDepthPerspectiveRise(
   barScale: ScaleBand<string>,
   bandWidth: number,
@@ -47,7 +37,7 @@ function barDepthPerspectiveRise(
   if (centerX <= 0) {
     return 0;
   }
-  const step = (barScale as unknown as { step?: () => number }).step?.() ?? bandWidth;
+  const step = barScale.step();
   const maxDepth = barDepthMaxDepth(step, bandWidth);
   const bandX = barScale(barXAccessor(datum)) ?? 0;
   const cx = bandX + bandWidth / 2;
@@ -57,49 +47,24 @@ function barDepthPerspectiveRise(
 }
 
 export interface BarProps {
-  /** Key in data to use for y values */
   dataKey: string;
-  /** Y-scale group id for vertical bars (Recharts `yAxisId`). Default: `"left"`. */
   yAxisId?: string | number;
-  /** Fill color for the bar. Can be a color, gradient url, or pattern url. Default: var(--chart-line-primary) */
   fill?: string;
-  /** Color for tooltip dot. Use when fill is a gradient/pattern. Default: uses fill value */
   stroke?: string;
-  /** Line cap style for bar ends: "round", "butt", or a number for custom radius. Default: "round" */
   lineCap?: BarLineCap;
-  /** Whether to animate the bars. Default: true */
   animate?: boolean;
-  /** Animation type: "grow" (height) or "fade" (opacity + blur). Default: "grow" */
   animationType?: BarAnimationType;
-  /** Opacity when not hovered (when another bar is hovered). Default: 0.3 */
   fadedOpacity?: number;
-  /** Stagger delay between bars in seconds. Auto-calculated if not provided. */
   staggerDelay?: number;
-  /** Gap between stacked bars in pixels. Default: 0 */
   stackGap?: number;
-  /** Gap between grouped bars in pixels. Default: 4 */
   groupGap?: number;
-  /** Shrink each positive bar's top by its perspective rise so the front face
-   * lines up with `<BarDepthBack>`'s lid (instead of the lid sitting above the
-   * front face). Pass `true` whenever the chart also renders the bar-depth 3D
-   * surfaces. Default: false */
   perspective?: boolean;
-  /** Minimum rendered bar height in px (non-stacked, vertical). Floors short or
-   * zero-value bars so they stay visible. Pair with the same value on
-   * `<BarDepthProvider minBarHeight>` when using the 3D surfaces. Default: 0 */
   minBarHeight?: number;
-  /** Show the formatted value inside each bar when it fits. Default: false. */
   showValue?: boolean;
-  /** Format values displayed inside bars. Defaults to English integers. */
   valueLabelFormatter?: (value: number) => string;
-  /** Text color for values displayed inside bars. Default: white. */
   valueLabelColor?: string;
-  /** Label text direction. `auto` uses horizontal text, then rotates if needed. */
   valueLabelOrientation?: BarValueLabelOrientation;
-  /** Position of the label inside the bar. On horizontal bars `"top"` is the
-   * value end (right) and `"bottom"` the base (left). Default: center. */
   valueLabelPosition?: BarValueLabelPosition;
-  /** Optional class for value labels. */
   valueLabelClassName?: string;
 }
 
@@ -125,8 +90,6 @@ interface AnimatedBarProps {
   enterTransition?: Transition;
   revealEpoch: number;
   isHorizontal: boolean;
-  /** Value-axis position the grow animation starts from (the zero line for
-   * non-stacked bars, the segment start for horizontal stacked bars). */
   growOrigin: number;
   valueLabel?: string;
   valueLabelColor: string;
@@ -225,7 +188,6 @@ function AnimatedBar({
   );
 }
 
-/** Geometry for one bar — independent of hover, so it is memoized once. */
 interface BarGeometry {
   key: string;
   index: number;
@@ -251,11 +213,6 @@ interface StaticBarProps {
   valueLabelClassName?: string;
 }
 
-/**
- * Bar after the enter animation (or with animation off). Memoized on its
- * geometry object + opacity, so a hover only re-renders the bars whose fade
- * state changed instead of every bar in the series.
- */
 const StaticBar = memo(function StaticBar({
   geometry,
   fill,
@@ -336,17 +293,14 @@ const BarInner = memo(function BarInner({
   } = useChartStable();
   const { hoveredBarIndex = null } = useChartHover();
 
-  // Calculate stagger delay automatically if not provided
-  // Total animation duration is ~1200ms, with 40% for stagger spread and 60% for bar animation
   const totalAnimDuration = animationDuration || 1100;
-  const staggerSpread = totalAnimDuration * 0.4; // 40% of time for stagger spread
+  const staggerSpread = totalAnimDuration * 0.4;
   const calculatedStaggerDelay =
     staggerDelay ?? (data.length > 1 ? staggerSpread / 1000 / data.length : 0);
   const uniqueId = useId();
 
   const isHorizontal = orientation === "horizontal";
 
-  // Find the index of this bar series among all bar series
   const { hoveredIndex: legendHoveredIndex } = useChartLegendHover();
 
   const seriesIndex = useMemo(() => {
@@ -362,23 +316,17 @@ const BarInner = memo(function BarInner({
   const seriesCount = lines.length;
   const isLastSeries = seriesIndex === seriesCount - 1;
 
-  // Calculate the width for each bar within a group (for non-stacked)
   const barWidth = useMemo(() => {
     if (!bandWidth || seriesCount === 0) {
       return 0;
     }
     if (stacked) {
-      // Stacked bars use full band width
       return bandWidth;
     }
-    // Leave a gap between grouped bars (controlled by groupGap prop)
     const effectiveGroupGap = seriesCount > 1 ? groupGap : 0;
     return (bandWidth - effectiveGroupGap * (seriesCount - 1)) / seriesCount;
   }, [bandWidth, seriesCount, stacked, groupGap]);
 
-  // Calculate corner radius based on lineCap. Perspective bars force a flat
-  // top (radius 0) so the 3D lid from `<BarDepthBack>` meets the bar with no
-  // gap — rounded corners would leave a wedge, so `perspective` overrides it.
   const cornerRadius = useMemo(() => {
     if (perspective) {
       return 0;
@@ -392,22 +340,17 @@ const BarInner = memo(function BarInner({
     return 0;
   }, [lineCap, barWidth, perspective]);
 
-  // Hover-independent geometry: recomputed on data / layout changes only.
   const geometries = useMemo(() => {
     const result: BarGeometry[] = [];
     const scale = isHorizontal ? chartYScale : valueScale;
     const zeroX = isHorizontal ? (scale(0) ?? 0) : 0;
     const zeroY = isHorizontal ? 0 : (scale(0) ?? innerHeight);
     const effectiveGroupGap = seriesCount > 1 ? groupGap : 0;
-    // Apply rounded corners:
-    // - For non-stacked: always apply
-    // - For stacked with gap: apply to all bars
-    // - For stacked without gap: only apply to the last series
     const applyRounding = !stacked || stackGap > 0 || isLastSeries;
     const effectiveRx = applyRounding ? cornerRadius : 0;
 
     for (let i = 0; i < data.length; i++) {
-      const d = data[i] as Record<string, unknown>;
+      const d = data[i];
       const value = d[dataKey];
       if (typeof value !== "number") {
         continue;
@@ -422,34 +365,25 @@ const BarInner = memo(function BarInner({
       let barW: number;
 
       if (isHorizontal) {
-        // Horizontal bars: category on y-axis, value on x-axis
         const valuePos = scale(value) ?? 0;
-        barW = valuePos; // Width is the value position (grows from left)
+        barW = valuePos;
         barHeight = barWidth;
 
         if (stacked && stackOffsets) {
           const offset = stackOffsets.get(i)?.get(dataKey) ?? 0;
           x = scale(offset) ?? 0;
-          // Segment spans [offset, offset + value]; `valuePos` is the
-          // position of `value` alone, so it is not this segment's end.
           barW = (scale(offset + value) ?? 0) - x;
-          // Apply stack gap for horizontal: shift right and reduce width
           const gapOffset = seriesIndex * stackGap;
           x += gapOffset;
           if (!isLastSeries && stackGap > 0) {
             barW = Math.max(0, barW - stackGap);
           }
         } else {
-          // Grow from the zero line in either direction (zeroX is 0 for
-          // non-negative data).
           x = Math.min(valuePos, zeroX);
           barW = Math.abs(valuePos - zeroX);
         }
         y = stacked ? bandPos : bandPos + seriesIndex * (barWidth + effectiveGroupGap);
       } else {
-        // Vertical bars: category on x-axis, value on y-axis
-        // Measure from the zero line (not the plot floor) so negative
-        // values grow downward. For non-negative data zeroY === innerHeight.
         const valuePos = scale(value) ?? 0;
         barHeight = Math.abs(zeroY - valuePos);
         barW = barWidth;
@@ -457,10 +391,8 @@ const BarInner = memo(function BarInner({
         if (stacked && stackOffsets) {
           const offset = stackOffsets.get(i)?.get(dataKey) ?? 0;
           const offsetY = scale(offset) ?? innerHeight;
-          // Apply stack gap: shift up and reduce height
           const gapOffset = seriesIndex * stackGap;
           y = offsetY - barHeight - gapOffset;
-          // Reduce height slightly for non-last bars to create visual gap
           if (!isLastSeries && stackGap > 0) {
             barHeight = Math.max(0, barHeight - stackGap);
           }
@@ -469,12 +401,7 @@ const BarInner = memo(function BarInner({
         }
         x = stacked ? bandPos : bandPos + seriesIndex * (barWidth + effectiveGroupGap);
 
-        // Minimum visible height — floor short/zero non-stacked bars so a
-        // zero-value data point still reads as a tiny bar instead of
-        // vanishing. Grows up from the zero line. Non-negative only, to
-        // match bar-depth's floor. Floored bars skip the perspective trim
-        // (sub-pixel on a 3px bar; keeps the front aligned with bar-depth,
-        // which also skips trim for floored bars).
+        // Floored bars skip the perspective trim, as bar-depth does, so front faces stay aligned.
         let isFloored = false;
         if (!stacked && minBarHeight > 0 && value >= 0 && barHeight < minBarHeight) {
           barHeight = minBarHeight;
@@ -482,11 +409,6 @@ const BarInner = memo(function BarInner({
           isFloored = true;
         }
 
-        // Perspective trim — shrink the topmost positive bar's front-face
-        // top down by its perspective rise so it meets `<BarDepthBack>`'s
-        // lid back edge. Stacked: only the last (topmost) series; grouped or
-        // single: every positive bar. Clamped to `barHeight - 1` so very
-        // short bars keep a positive height (matches bar-depth's clamp).
         if (perspective && value > 0 && !isFloored && (!stacked || isLastSeries)) {
           const rise = barDepthPerspectiveRise(
             barScale,
@@ -533,7 +455,6 @@ const BarInner = memo(function BarInner({
       }
 
       result.push({
-        // Use categoryValue as key since it's the unique identifier from data
         key: `bar-${dataKey}-${categoryValue}`,
         index: i,
         x,
@@ -615,7 +536,6 @@ const BarInner = memo(function BarInner({
           );
         }
 
-        // Static bar after animation completes
         return (
           <StaticBar
             fill={fill}

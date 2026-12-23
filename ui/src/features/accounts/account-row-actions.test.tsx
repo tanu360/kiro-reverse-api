@@ -28,11 +28,9 @@ describe("AccountRowActions (card menu)", () => {
     await user.click(trigger);
     await user.click(await screen.findByRole("menuitem", { name: "Refresh usage" }));
     await waitFor(() => expect(trigger).toHaveAttribute("aria-busy", "true"));
-    // Busy, not loading: the trigger keeps its name and stays enabled.
     expect(trigger).not.toHaveAttribute("aria-disabled");
     expect(trigger).not.toBeDisabled();
 
-    // The keyboard still opens the menu mid-refresh.
     trigger.focus();
     await user.keyboard("{Enter}");
     expect(await screen.findByRole("menuitem", { name: "Refresh usage" })).toHaveAttribute(

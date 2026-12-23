@@ -19,7 +19,6 @@ import { TopAccounts } from "./top-accounts";
 import { TrafficByAccount } from "./traffic-by-account";
 import { TrafficCard } from "./traffic-card";
 
-/** Reflects the SSE connection that drives the live refresh. */
 function LiveBadge(): JSX.Element {
   const { t } = useT();
   const status = useAdminEventsStatus();
@@ -30,7 +29,6 @@ function LiveBadge(): JSX.Element {
       : status === "connecting"
         ? t("status.reconnecting")
         : t("status.offline");
-  // A dot in the disc colour; while live, a ring pings out of it.
   return (
     <Badge aria-live="polite" data-status={status} dot live={status === "open"} tone={tone}>
       {label}
@@ -38,17 +36,11 @@ function LiveBadge(): JSX.Element {
   );
 }
 
-/**
- * One banner with one Retry when /status or /observe/overview fails, instead of an error
- * block in each card group. The cards keep their titles (and last values, if any), and the
- * section cards that failed too show a quiet "Not loaded": this Retry reloads every one of them.
- */
 function TotalsErrorBanner(): JSX.Element | null {
   const { t } = useT("overview");
   const { t: tc } = useT();
   const queryClient = useQueryClient();
   const [retrying, setRetrying] = useState(false);
-  // Same query keys as the cards, so these observers add no requests.
   const status = useQuery(statusQuery());
   const live = useQuery(observeOverviewQuery());
   const first = [status, live].find((query) => query.isError);
@@ -92,9 +84,6 @@ export function OverviewPage(): JSX.Element {
   const refresh = async () => {
     setRefreshing(true);
     try {
-      // A failure shows where it happened: the totals banner above the cards, or the card whose
-      // part failed (its own line with Try again). The account list feeds the Accounts KPI,
-      // Needs attention and the busiest accounts; no event follows its per-request counters.
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.status }),
         queryClient.invalidateQueries({ queryKey: queryKeys.observe.all }),
@@ -106,8 +95,6 @@ export function OverviewPage(): JSX.Element {
   };
 
   return (
-    // One 16 px rhythm at every width, as the dashboard reference: the strips and cards read as
-    // one board rather than separate blocks.
     <div className="@container/main flex flex-col gap-4">
       <PageHeader
         actions={<RefreshButton fetching={refreshing} onRefresh={() => void refresh()} />}
@@ -117,7 +104,6 @@ export function OverviewPage(): JSX.Element {
       />
       <TotalsErrorBanner />
       <KpiCards />
-      {/* Traffic beside the accounts that need a look; one column below 64rem of main. */}
       <div className="grid gap-4 @5xl/main:grid-cols-[minmax(0,1fr)_25rem]">
         <TrafficCard />
         <NeedsAttention />

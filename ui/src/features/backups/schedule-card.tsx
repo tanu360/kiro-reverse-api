@@ -50,13 +50,11 @@ import {
   scheduleForm,
 } from "./backup-model";
 
-/** What SettingsRow puts on its control: the row title as the name, the description. */
 interface RowAria {
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
 }
 
-/** The field a 400 from POST /backups/schedule points at, from its `code`. */
 type InvalidField = "cadence" | "keep";
 const INVALID_FIELDS: Readonly<Record<string, InvalidField>> = {
   invalid_cadence: "cadence",
@@ -67,10 +65,6 @@ function seedKey(form: ScheduleForm): string {
   return `${form.enabled}-${form.cadence}-${form.keep}`;
 }
 
-/**
- * How many scheduled backups to keep; `id` is the input's, for the row title's label. `max` is
- * 200, or a larger legacy keep so the field shows it as stored.
- */
 function KeepField({
   id,
   value,
@@ -104,7 +98,6 @@ function KeepField({
   );
 }
 
-/** "Last run {time}" with a live relative time where `{time}` goes. */
 function RunTime({ messageKey, value }: { messageKey: string; value: number }): JSX.Element {
   const { t } = useT("backups");
   const [before, after] = messageParts(t, messageKey, "time");
@@ -117,10 +110,6 @@ function RunTime({ messageKey, value }: { messageKey: string; value: number }): 
   );
 }
 
-/**
- * The scheduler's state under the switch: the last run (or none yet) and the next one. Each part
- * keeps to one line, so a narrow row breaks the text only at the separator.
- */
 function RunTimes({ schedule }: { schedule: BackupSchedule }): JSX.Element {
   const { t } = useT("backups");
   return (
@@ -144,11 +133,6 @@ function RunTimes({ schedule }: { schedule: BackupSchedule }): JSX.Element {
   );
 }
 
-/**
- * The schedule saved, but the server could not delete the scheduled backups over Keep latest:
- * one amber line with its reason, then Try again (another save retries the delete) and close.
- * Its alert role reads it out.
- */
 function PruneFailedNotice({
   detail,
   onRetry,
@@ -180,11 +164,6 @@ function PruneFailedNotice({
   );
 }
 
-/**
- * A row whose value the server can reject: the Field round it marks the control invalid and adds
- * the error to the control's description. The error goes under the whole row (text and control),
- * at the row's width and padding, not into the text column. `disabled` turns the whole row off.
- */
 function FieldRow({
   error,
   disabled,
@@ -213,19 +192,13 @@ function ScheduleFormCard({
   const [enabled, setEnabled] = useState(initial.enabled);
   const [cadence, setCadence] = useState<BackupCadence>(initial.cadence);
   const [keep, setKeep] = useState<number | null>(initial.keep);
-  // A rejected value is marked on its row (the server's 400 names it by code).
   const [invalid, setInvalid] = useState<InvalidField | null>(null);
-  /*
-   * Save reads "Saved" for a moment and a screen reader hears it; any other failure, or a save
-   * whose delete of old backups failed, shows at the top of the card.
-   */
   const [failure, setFailure] = useState<unknown>(null);
   const [pruneError, setPruneError] = useState<string | null>(null);
   const savedFlash = useSavedFlash();
   const saveRef = useRef<HTMLButtonElement>(null);
 
-  // New server values (after a save or a restore) re-seed the fields in place. The form is not
-  // remounted, so focus stays on Save after a save.
+  // Re-seed in place, not by remounting, so focus stays on Save.
   const [seed, setSeed] = useState(() => seedKey(initial));
   if (seed !== seedKey(initial)) {
     setSeed(seedKey(initial));
@@ -256,13 +229,9 @@ function ScheduleFormCard({
       savedFlash.clear();
     },
     onSuccess: ({ schedule: saved, pruneError: pruneFailed }) => {
-      // Saved either way; a failed prune leaves extra scheduled backups until the next save of
-      // an enabled schedule, or its next run, retries it. Its notice is read out as it appears.
       savedFlash.flash();
       if (pruneFailed) setPruneError(pruneFailed);
       else announce(t("scheduleSaved"));
-      // The server answers with the saved schedule (nextRun included): the form re-seeds from
-      // it right away. An older server answers without one; the refetch below covers that.
       if (Object.keys(saved).length > 0) {
         queryClient.setQueryData(queryKeys.backups.schedule(), saved);
       }
@@ -274,22 +243,17 @@ function ScheduleFormCard({
         setFailure(error);
         return;
       }
-      // The row's error has no live region of its own, and focus stays on Save.
       setInvalid(field);
       announce(invalidMessage(field));
     },
   });
 
-  // Sends the form as it stands. The stored keep goes back as is, so a legacy keep above 200 is
-  // not clamped away.
   const submit = () => {
     const body = { enabled, cadence, keep: clampKeep(keep ?? Number.NaN, initial.keep) };
     setKeep(body.keep);
     save.mutate(body);
   };
-  // Focus moves to Save first, as the notice goes. A failed save sends the form again; a failed
-  // delete of old backups saves the stored schedule again, so it never saves an edit made since
-  // (a lower Keep latest would delete more backups at once).
+  // A prune retry saves the stored schedule: a lower unsaved keep would delete more backups.
   const retry = (body?: BackupScheduleUpdate) => {
     saveRef.current?.focus();
     if (save.isPending) return;
@@ -353,8 +317,6 @@ function ScheduleFormCard({
           description={<RunTimes schedule={schedule} />}
           onCheckedChange={(next) => {
             setEnabled(next);
-            // Off, the fields cannot be edited: they go back to what is saved, so Save keeps that
-            // and an edit made while the schedule was on does not count.
             if (!next) {
               setCadence(initial.cadence);
               setKeep(initial.keep);
@@ -365,8 +327,6 @@ function ScheduleFormCard({
         />
         <FieldRow
           control={
-            // proxy/backup_scheduler.go: a schedule that is off neither runs nor prunes, so its
-            // frequency and keep do nothing until it is on.
             <OptionSelect
               disabled={!enabled}
               onChange={(value) => {
@@ -408,7 +368,6 @@ function ScheduleFormCard({
   );
 }
 
-/** A text line's placeholder: a bar centred in the line's height, `line` and `bar` sized. */
 function LineSkeleton({
   line,
   bar,
@@ -416,7 +375,6 @@ function LineSkeleton({
 }: {
   line: string;
   bar: string;
-  /** Layout only. */
   className?: string;
 }): JSX.Element {
   return (
@@ -426,11 +384,6 @@ function LineSkeleton({
   );
 }
 
-/**
- * A placeholder shaped like the SettingsRow it stands for: the title (and description) line, and
- * the control beside it once the row has room or under it before that, so the card keeps its
- * height when the schedule arrives.
- */
 function RowSkeleton({
   titleWidth,
   description = false,
@@ -442,7 +395,6 @@ function RowSkeleton({
   description?: boolean;
   control: JSX.Element;
   nowrap?: boolean;
-  /** The description takes a second line in a narrow row (a phone's). */
   wrapsNarrow?: boolean;
 }): JSX.Element {
   return (
@@ -466,10 +418,8 @@ function RowSkeleton({
   );
 }
 
-/** A field's placeholder at the field's height on every pointer. */
 const FIELD_SKELETON = "h-8 w-full sm:h-9 sm:pointer-coarse:h-10";
 
-/** The three rows (switch, frequency, keep) and the Save button, before the schedule loads. */
 function ScheduleSkeleton(): JSX.Element {
   return (
     <>

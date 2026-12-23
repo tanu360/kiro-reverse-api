@@ -10,7 +10,6 @@ describe("MockDemoKeys", () => {
   it("renders nothing outside mock mode", async () => {
     vi.stubEnv("VITE_MOCK", "");
     const { container } = renderWithProviders(<MockDemoKeys onPick={vi.fn()} />);
-    // Give a stray import time to land: nothing may show up afterwards either.
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(container).toBeEmptyDOMElement();
     expect(screen.queryByRole("heading", { name: "Demo keys" })).not.toBeInTheDocument();

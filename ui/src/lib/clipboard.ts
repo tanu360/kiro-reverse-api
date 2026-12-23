@@ -2,7 +2,7 @@ function isPromise(value: unknown): value is Promise<string> {
   return typeof (value as Promise<string> | null)?.then === "function";
 }
 
-/** Hidden-textarea fallback. The async Clipboard API is missing on plain-HTTP origins. */
+// The async Clipboard API is missing on plain-HTTP origins.
 function copyWithExecCommand(text: string): boolean {
   const textarea = document.createElement("textarea");
   textarea.value = text;
@@ -24,13 +24,7 @@ function copyWithExecCommand(text: string): boolean {
   }
 }
 
-/**
- * Copies text to the clipboard. Resolves false on failure and never throws.
- *
- * A promise is handed to ClipboardItem first: Safari only keeps the user activation of the click
- * if clipboard.write starts synchronously, before the value (a secret fetched from the server,
- * for example) has arrived.
- */
+// Safari keeps user activation only if clipboard.write starts before the value resolves.
 export async function copyText(value: string | Promise<string>): Promise<boolean> {
   try {
     const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
@@ -39,18 +33,14 @@ export async function copyText(value: string | Promise<string>): Promise<boolean
         const blob = value.then((text) => new Blob([String(text ?? "")], { type: "text/plain" }));
         await clipboard.write([new ClipboardItem({ "text/plain": blob })]);
         return true;
-      } catch {
-        // Fall through to the other strategies.
-      }
+      } catch {}
     }
     const text = String((await value) ?? "");
     if (clipboard?.writeText) {
       try {
         await clipboard.writeText(text);
         return true;
-      } catch {
-        // Fall through to execCommand.
-      }
+      } catch {}
     }
     return copyWithExecCommand(text);
   } catch {

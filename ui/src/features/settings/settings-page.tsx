@@ -90,7 +90,6 @@ import { TwoFactorCard } from "./sections/two-factor-card";
 import { UpstreamCard } from "./sections/upstream-card";
 import { UsageCard } from "./sections/usage-card";
 
-/** Each card's component; a page renders its own cards in page order (sections.ts). */
 const SECTION_CARDS: Record<SectionId, ComponentType> = {
   "settings-usage": UsageCard,
   "settings-stream-integrity": StreamIntegrityCard,
@@ -118,31 +117,18 @@ const SECTION_CARDS: Record<SectionId, ComponentType> = {
   "settings-danger-zone": DangerZoneCard,
 };
 
-/**
- * Pages with a card built on GET /settings (usage, stream integrity, routing, auto-continue,
- * tool history, image resize and refusal fallback on Requests; the server log on Server), where that query's one
- * shared error shows.
- */
 const SHARED_SETTINGS_PAGES: ReadonlySet<SettingsPageId> = new Set(["requests", "server"]);
 
-/**
- * Below the sticky 48 px header, with a little room: a card whose top is above this is "in
- * view". Below xl the sticky chip row (about 56 px) sits under the header too.
- */
+// Sticky header is 48 px; below xl the sticky chip row adds about 56 px.
 const SPY_OFFSET = 96;
 const CHIP_ROW_HEIGHT = 56;
 
 const GENERAL_ERROR_ID = "settings-general-error";
 
-/** A card that failed with the shared settings query leaves only a hidden anchor. */
 function isShown(element: HTMLElement): boolean {
   return !element.hidden;
 }
 
-/**
- * One error for the cards built on GET /settings, instead of one per card. Cards with their own
- * endpoint (thinking, model mapping, endpoint, proxy, prompt filter) keep theirs.
- */
 function GeneralSettingsError(): JSX.Element | null {
   const { t } = useT("settings");
   const query = useQuery(settingsQuery());
@@ -163,7 +149,6 @@ function GeneralSettingsError(): JSX.Element | null {
   );
 }
 
-/** The last card whose top has scrolled under the header; the last card at the page bottom. */
 function sectionInView(offset: number, sections: readonly SettingsSection[]): SectionId {
   const root = document.documentElement;
   if (
@@ -182,24 +167,20 @@ function sectionInView(offset: number, sections: readonly SettingsSection[]): Se
   return current;
 }
 
-/** The card a link to `id` shows: the card, or the shared load error while that hides it. */
 function shownCard(id: SectionId): HTMLElement | null {
   const anchor = document.getElementById(id);
   return anchor && !isShown(anchor) ? document.getElementById(GENERAL_ERROR_ID) : anchor;
 }
 
-/** Focuses an element that is not a control (a heading, a title), without scrolling. */
 function focusInPlace(target: HTMLElement): void {
   if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
   target.focus({ preventScroll: true });
 }
 
-/** The heading of a card; a loading or failed card has none yet, so the card itself. */
 function cardHeading(id: SectionId, card: HTMLElement): HTMLElement {
   return document.getElementById(`${id}-title`) ?? card;
 }
 
-/** Scrolls to a card and moves focus to its heading, so the next Tab goes into the card. */
 function goToSection(id: SectionId): void {
   const card = shownCard(id);
   if (!card) return;
@@ -207,7 +188,6 @@ function goToSection(id: SectionId): void {
   focusInPlace(cardHeading(id, card));
 }
 
-/** The row of a card that shows `title` (a settings search result), or null. */
 function findRow(card: HTMLElement, title: string): HTMLElement | null {
   for (const row of card.querySelectorAll<HTMLElement>('[data-slot="settings-row"]')) {
     const heading = row.querySelector("[data-row-title]");
@@ -216,17 +196,11 @@ function findRow(card: HTMLElement, title: string): HTMLElement | null {
   return null;
 }
 
-/** A search result's jump glides there; a deep link on a fresh load, or reduced motion, jumps. */
 function searchScroll(): ScrollBehavior {
   return prefersReducedMotion() ? "auto" : "smooth";
 }
 
-/**
- * Where the page scrolls to show a setting: a card at the top, as a nav link puts it, or a row of
- * it in the middle when the card is taller than the window. The card's top stays above the
- * scroll-spy line, so the nav marks it. One scroll to the end place, so a smooth one never stops
- * at the card on its way to the row. Held to what the page can scroll, in whole pixels.
- */
+// Scroll once to the final spot: a smooth scroll to the card first would stop there.
 function settingTop(card: HTMLElement, row: HTMLElement | null): number {
   const margin = Number.parseFloat(getComputedStyle(card).scrollMarginTop) || 0;
   let top = card.getBoundingClientRect().top + window.scrollY - margin;
@@ -240,14 +214,11 @@ function settingTop(card: HTMLElement, row: HTMLElement | null): number {
   return Math.round(Math.max(0, Math.min(top, end)));
 }
 
-/** How long a search result from another page waits for that page's cards to load. */
 const LOAD_WAIT_MS = 3000;
 
-/** How long a card a search result lands on keeps its tinted edge (SectionCard). */
 const HIGHLIGHT_MS = 2000;
 let highlight: { card: HTMLElement; timer: number } | null = null;
 
-/** Tints a card's edge for a moment; a newer result takes the tint over. */
 function highlightCard(card: HTMLElement): void {
   if (highlight) {
     window.clearTimeout(highlight.timer);
@@ -261,21 +232,12 @@ function highlightCard(card: HTMLElement): void {
   highlight = { card, timer };
 }
 
-/**
- * Where focus goes for a search result, without a ring: the row's title, else the card's
- * heading. Screen readers name the setting, and the next Tab reaches its control.
- */
 function resultFocus(id: SectionId, card: HTMLElement, row: HTMLElement | null): HTMLElement {
   const title = row?.querySelector<HTMLElement>("[data-row-title]");
   if (title) return title;
   return card.id === id ? cardHeading(id, card) : card;
 }
 
-/**
- * Goes to a search result on this page: the card's edge tinted, its row in view, or the card at
- * the top when the row is not there (a whole-card result, a row the card shows only in some
- * states). A card hidden by the shared load error sends you to that error.
- */
 function goToSetting(id: SectionId, rowTitle: string | undefined): void {
   const card = shownCard(id);
   if (!card) return;
@@ -286,16 +248,13 @@ function goToSetting(id: SectionId, rowTitle: string | undefined): void {
   focusInPlace(resultFocus(id, card, row));
 }
 
-/** The card on this page a deep link names (/settings/server#settings-alerts), or null. */
 function hashSection(sections: readonly SettingsSection[]): SectionId | null {
   const section = findSection(window.location.hash);
   return section && sections.includes(section) ? section.id : null;
 }
 
-/** Keys that scroll the page while focus is not in a text field. */
 const SCROLL_KEYS = new Set([" ", "PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"]);
 
-/** How long after a wheel, touch or scroll key a page scroll counts as the reader's. */
 const USER_SCROLL_MS = 800;
 
 function isTextField(target: EventTarget | null): boolean {
@@ -305,14 +264,6 @@ function isTextField(target: EventTarget | null): boolean {
   );
 }
 
-/**
- * Scroll-spy: the card in view, updated once per frame while the page scrolls. A nav click or a
- * deep link keeps its section marked until the reader scrolls the page (a scroll that follows a
- * wheel, touch or scroll key; no scrollbar shows anywhere, index.css) or tabs into
- * another card. Near the page end the card it went to sits at the top while the page cannot
- * scroll further, where the spy alone marks the last card. A key that only works a control
- * (Space on a switch) does not scroll, so the section stays marked.
- */
 function useActiveSection(
   offset: number,
   sections: readonly SettingsSection[],
@@ -341,7 +292,6 @@ function useActiveSection(
     const onKey = (event: KeyboardEvent) => {
       if (SCROLL_KEYS.has(event.key) && !isTextField(event.target)) userInput();
     };
-    // Tabbing on into another card moves the reader there, so the spy follows again.
     const onFocus = (event: FocusEvent) => {
       const target = event.target;
       if (!pinned.current || !(target instanceof Element) || target.closest("nav")) return;
@@ -367,8 +317,7 @@ function useActiveSection(
     };
   }, [offset, sections]);
 
-  // A tap on a chip can follow a touch that moved the chip row: the jump it starts is not the
-  // reader's scroll.
+  // A chip tap can follow a touch on the chip row; that must not count as the reader scrolling.
   const pin = useCallback((id: SectionId) => {
     pinned.current = id;
     userUntil.current = 0;
@@ -377,15 +326,6 @@ function useActiveSection(
   return [active, pin];
 }
 
-/*
- * A chip of the phone and tablet nav row. The nav is page navigation, not a control kit part,
- * so its chip look lives here, in theme tokens only: a hairline pill, the surface step and a
- * firmer edge for the current section, red text and a red tint for the danger zone. On a phone
- * the row is the first thing under the header and a dozen full hairlines read heavy there, so
- * each edge steps down one: the divider hairline, and the plain one for the current section.
- * Chips are 32 px on a phone (the default button there), 36 px from sm up, 40 px on a touch
- * tablet.
- */
 const CHIP_CLASS =
   "inline-flex min-h-8 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-card px-3 font-medium text-muted-foreground text-sm transition-colors hover:bg-accent hover:text-foreground focus-outline aria-current:border-border-strong aria-current:bg-surface-2 aria-current:text-foreground sm:min-h-9 sm:pointer-coarse:min-h-10 [&_svg]:size-4 [&_svg]:shrink-0 max-sm:border-border-subtle max-sm:aria-current:border-border";
 const DANGER_CHIP_CLASS =
@@ -397,16 +337,10 @@ interface NavEntry {
   icon: SettingsSection["icon"];
   current: boolean;
   dirty: boolean;
-  /** The saved state of a one-switch section; undefined for the others and until loaded. */
   on: boolean | undefined;
   danger: boolean;
 }
 
-/**
- * One wide-nav row: the app sidebar's row as a link to its section. A name cut beside its pill
- * (pt-BR "Integridade do stream") shows whole in a tooltip while it is cut, on hover and when
- * the keyboard focuses the link (the link is the tooltip's trigger, not the name inside it).
- */
 function WideNavLink({
   entry,
   onClick,
@@ -444,7 +378,6 @@ function WideNavLink({
           {entry.label}
         </span>
         {entry.dirty ? <DirtyMark /> : null}
-        {/* In the row's own flex line, so the label truncates before a pill of any width. */}
         {entry.on ? (
           <span className="flex shrink-0">
             <OnBadge />
@@ -456,16 +389,9 @@ function WideNavLink({
   );
 }
 
-/**
- * "On" beside a section that is switched on, visual only: the link keeps the section name. A
- * section that is off shows nothing, so the list stays quiet and the sections that are on stand
- * out.
- */
 function OnBadge(): JSX.Element {
   const { t } = useT("settings");
   return (
-    // The pill on the card colour (--pill-success-bg-solid), so its text keeps 4.5:1 on the grey
-    // of the selected row as it does on a card; the dark theme keeps the see-through pill.
     <Badge
       aria-hidden="true"
       className="[--badge-bg:var(--pill-success-bg-solid)]"
@@ -478,7 +404,6 @@ function OnBadge(): JSX.Element {
   );
 }
 
-/** A warning dot for a card with unsaved edits, named for screen readers in the link. */
 function DirtyMark(): JSX.Element {
   const { t } = useT("settings");
   return (
@@ -489,10 +414,6 @@ function DirtyMark(): JSX.Element {
   );
 }
 
-/**
- * Anchor links to every card of one page: a sticky sidebar column from xl, a sticky chip row
- * below it.
- */
 function SectionNav({
   wide,
   page,
@@ -503,13 +424,11 @@ function SectionNav({
   wide: boolean;
   page: SettingsPageId;
   sections: readonly SettingsSection[];
-  /** The section the nav marks, and how a jump marks one (useActiveSection). */
   active: SectionId;
   pin: (id: SectionId) => void;
 }): JSX.Element {
   const { t } = useT("settings");
   const unsaved = useUnsavedChanges();
-  // Only the states this page's nav shows; the cards load the rest of their own data.
   const onRequests = page === "requests";
   const onServer = page === "server";
   const settings = useQuery({ ...settingsQuery(), enabled: onRequests }).data;
@@ -523,10 +442,6 @@ function SectionNav({
   const twoFactor = useQuery({ ...twoFactorQuery(), enabled: onSecurity }).data;
   const metrics = useQuery({ ...metricsQuery(), enabled: onServer }).data;
   const tunnel = useQuery({ ...tunnelQuery(), enabled: onServer }).data;
-  // A section that is one switch shows its saved state as a pill in its nav row, so the page
-  // reads at a glance (the cards no longer repeat a "Default: on" tag). Unknown until loaded.
-  // A card of several controls shows On when it does anything: alerts with a channel switched
-  // on, a custom header sent, a prompt filter or rule at work.
   const switchState: Partial<Record<SectionId, boolean | undefined>> = {
     "settings-usage": settings?.allowOverUsage,
     "settings-stream-integrity": settings
@@ -555,9 +470,6 @@ function SectionNav({
   };
   const listRef = useRef<HTMLDivElement>(null);
 
-  // In the chip row, scroll the active chip into view without scrolling the page: when the
-  // section changes, and when the chips change width (their On/Off pills load after a deep link
-  // has landed and pushed the active chip back out of view).
   useLayoutEffect(() => {
     const row = listRef.current;
     const list = row?.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
@@ -578,7 +490,6 @@ function SectionNav({
   }, [active]);
 
   const onClick = (event: MouseEvent<HTMLAnchorElement>, id: SectionId) => {
-    // A modified click keeps the browser's own behaviour (new tab, new window).
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return;
     }
@@ -608,7 +519,6 @@ function SectionNav({
   );
 
   if (wide) {
-    // From xl: the app sidebar's own rows, one labelled group per nav group.
     return (
       <nav aria-label={t("sections")} className="sticky top-20 flex flex-col gap-4 self-start">
         {groups.map(({ group, labelId, entries }) => (
@@ -627,16 +537,13 @@ function SectionNav({
     );
   }
 
-  // Below xl: one sticky chip row under the header, bleeding to the page edges; its ends fade
-  // while there are more chips past them. It covers the shell's top scroll fade, so it carries
-  // its own below it, as tall as the 16 px gap to the first card.
   return (
     <nav
       aria-label={t("sections")}
       className="sticky top-12 z-30 -mx-4 bg-background pt-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-linear-to-b after:from-background md:-mx-6"
     >
       <ScrollArea className="h-auto" clampContentMinWidth={false} scrollFade>
-        {/* 4 px above and below sit inside the scroller, so a chip's focus ring is not clipped. */}
+        {/* The vertical padding sits inside the scroller so chip focus rings are not clipped. */}
         <div className="flex w-max gap-2 px-4 py-1 md:px-6" ref={listRef}>
           {groups.map(({ group, labelId, entries }) => (
             <div className="flex shrink-0" key={group}>
@@ -668,15 +575,14 @@ function SectionNav({
   );
 }
 
-/** Asks before a route change drops unsaved edits; the browser asks on reload or tab close. */
 function useLeaveGuard(): void {
   const { t } = useT("settings");
   const confirm = useConfirm();
-  // Not the dirty set itself: this hook runs in the component that renders every card.
+  // Do not subscribe to the dirty set: this hook runs in the component that renders every card.
   const isDirty = useIsDirty();
   useBlocker({
     shouldBlockFn: async ({ current, next }) => {
-      // Section jumps stay on the page; sign-out and an expired session must always leave.
+      // Sign-out and an expired session must always be allowed to leave.
       if (!isDirty() || current.pathname === next.pathname) return false;
       if (/\/(login|setup)\/?$/.test(next.pathname)) return false;
       const discard = await confirm({
@@ -692,19 +598,7 @@ function useLeaveGuard(): void {
   });
 }
 
-/**
- * A deep link (/settings#settings-alerts) on a fresh load lands while the cards above its card
- * still load and grow, so it ends up far above it. Until the reader scrolls, presses a key or a
- * few seconds pass, every growth of the column brings the card back to the top. The column that
- * holds every card is watched, not the card's parent: a card wrapped in its own form (the admin
- * password) has a parent that never grows while the cards above it load.
- *
- * A search result from another page (`search`) glides there once every card on the page has
- * loaded: a glide begun sooner stops and starts again as each card grows from its placeholder.
- * It lands with focus too: on the result's row once its card shows it, else on the card's
- * heading, as a nav link on this page does. The row is named by its locale key, so a language
- * switch later does not land again.
- */
+// Watch the whole column: a form-wrapped card's parent never grows while cards above load.
 function useHashLanding(
   columnRef: RefObject<HTMLDivElement | null>,
   sections: readonly SettingsSection[],
@@ -719,11 +613,9 @@ function useHashLanding(
     const column = columnRef.current;
     if (!id || !column) return;
     if (typeof ResizeObserver === "undefined") return;
-    // Where landing put focus last; once focus is elsewhere, the reader has it.
     let landed: Element | null = null;
     let onRow = false;
     let tinted = false;
-    // Where the page last scrolled to: a scroll to the same place would start a glide over.
     let scrolledTo: number | null = null;
     const behavior = searched ? searchScroll() : "auto";
     const loadedBy = performance.now() + LOAD_WAIT_MS;
@@ -758,7 +650,6 @@ function useHashLanding(
       for (const type of events) window.removeEventListener(type, stop);
     };
     const timer = window.setTimeout(stop, 5000);
-    // A page whose cards are still loading by then lands all the same.
     const waited = searched ? window.setTimeout(land, LOAD_WAIT_MS) : undefined;
     for (const type of events) window.addEventListener(type, stop, { passive: true });
     observer.observe(column);
@@ -766,11 +657,6 @@ function useHashLanding(
   }, [columnRef, sections, searched, rowKey]);
 }
 
-/**
- * Requests, Server, Security: the page tabs under the title, each its own route, with the
- * settings search at their end. On a phone the search is a button there, and its field takes the
- * whole row while open. A result on another page arrives with the query, so the field keeps it.
- */
 function PageTabs({
   page,
   onSelect,
@@ -785,7 +671,6 @@ function PageTabs({
   const [query, setQuery] = useState(() => arrived?.query ?? "");
   const [searching, setSearching] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  // "/" jumps to the search, as on the Accounts and Requests pages.
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   useKeyShortcut(["/"], (event) => {
     event.preventDefault();
@@ -797,7 +682,6 @@ function PageTabs({
     inputRef.current?.select();
   });
   const select = (result: SettingsResult) => {
-    // The phone row folds back to the tabs before the page scrolls to the result.
     if (phone) flushSync(() => setSearching(false));
     onSelect(result, query);
   };
@@ -808,7 +692,6 @@ function PageTabs({
         inputRef={inputRef}
         onCancel={() => {
           setQuery("");
-          // Focus goes back to the search button the row came from.
           flushSync(() => setSearching(false));
           searchButtonRef.current?.focus();
         }}
@@ -844,7 +727,6 @@ function PageTabs({
       }
       label={t("pages.label")}
       loading={false}
-      // Leaving a page with unsaved edits asks first (useLeaveGuard), as any route change does.
       onValueChange={(next) => void navigate({ to: SETTINGS_PAGE_PATH[next] })}
       tabs={SETTINGS_PAGES.map((id) => ({
         value: id,
@@ -856,7 +738,6 @@ function PageTabs({
   );
 }
 
-/** Each settings page's tab icon; General shares the Settings icon in the sidebar. */
 const SETTINGS_PAGE_ICON = {
   requests: SlidersHorizontalIcon,
   server: ServerIcon,
@@ -871,16 +752,12 @@ function SettingsContent({ page }: { page: SettingsPageId }): JSX.Element {
   const columnRef = useRef<HTMLDivElement>(null);
   const landing = useRouterState({ select: (state) => state.location.state.settingsSearch });
   useHashLanding(columnRef, sections, landing);
-  // The nav becomes a column only from xl: at lg the app sidebar is already open, and a third
-  // column would leave the cards too narrow for their rows.
   const wide = useMediaQuery("xl");
   const [active, pin] = useActiveSection(
     wide ? SPY_OFFSET : SPY_OFFSET + CHIP_ROW_HEIGHT,
     sections,
   );
-  // The scroll spy renders this component again for each card a scroll passes. The cards stay
-  // the same elements, so React skips them and only the nav updates; rendering every card again
-  // there would drop frames from the scroll.
+  // Memoised so the scroll spy re-renders only the nav; re-rendering cards drops scroll frames.
   const cards = useMemo(
     () =>
       sections.map((section) => {
@@ -889,16 +766,13 @@ function SettingsContent({ page }: { page: SettingsPageId }): JSX.Element {
       }),
     [sections],
   );
-  // A result on this page scrolls to it; one on another page opens that page at its card (the
-  // hash), and the page lands on the row once the card has loaded (useHashLanding).
   const openResult = (result: SettingsResult, query: string) => {
     const id = result.section.id;
     if (result.page !== page) {
       void navigate({
         to: SETTINGS_PAGE_PATH[result.page],
         hash: id,
-        // The page lands on the row itself (useHashLanding); the router's own jump to the hash
-        // would put the card's top back at the top after it.
+        // The router's own hash jump would override the row scroll done by useHashLanding.
         hashScrollIntoView: false,
         state: { settingsSearch: { query, row: result.rowKey } },
       });
@@ -911,12 +785,8 @@ function SettingsContent({ page }: { page: SettingsPageId }): JSX.Element {
     <div className="flex min-w-0 flex-col gap-4 md:gap-6">
       <PageHeader description={t("description")} title={t("title")} />
       <PageTabs onSelect={openResult} page={page} />
-      {/* The nav column is as wide as the app sidebar's rows (232 px less its 8 px insets), so
-          the two menus read as one: same rows, labels, gaps and width. */}
       <div className="flex min-w-0 flex-col gap-4 xl:grid xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:gap-10">
         <SectionNav active={active} page={page} pin={pin} sections={sections} wide={wide} />
-        {/* Capped, so on a wide screen a row's control stays near its label; a little wider
-            from 2xl, so the column does not leave an empty band on the right only. */}
         <div
           className="flex min-w-0 max-w-5xl flex-col gap-4 md:gap-6 2xl:max-w-6xl"
           ref={columnRef}
@@ -929,7 +799,6 @@ function SettingsContent({ page }: { page: SettingsPageId }): JSX.Element {
   );
 }
 
-/** One of the three Settings pages (sections.ts): its tabs, its section nav and its cards. */
 export function SettingsPage({ page }: { page: SettingsPageId }): JSX.Element {
   return (
     <UnsavedChangesProvider>

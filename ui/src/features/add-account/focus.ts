@@ -1,27 +1,17 @@
 import { type RefObject, useCallback, useEffect, useState } from "react";
 
-/** An element to focus: a ref, or a lookup that runs once the next step has rendered. */
 type FocusTarget = RefObject<HTMLElement | null> | (() => HTMLElement | null | undefined);
 
-/** Focuses `element` and scrolls its whole field (label, control, error) into view. */
 function focusField(element: HTMLElement | null | undefined): void {
   if (!element) return;
   element.focus();
-  // On phones the dialog body scrolls; keep the error under the control in view as well.
   element.closest<HTMLElement>('[data-slot="field"]')?.scrollIntoView?.({ block: "nearest" });
 }
 
-/** True on touch screens, where a focused text field opens the on-screen keyboard. */
 function isCoarsePointer(): boolean {
   return window.matchMedia?.("(pointer: coarse)").matches ?? false;
 }
 
-/**
- * The target for a step change inside a flow: `control` with a mouse or keyboard; on touch
- * screens the step's form itself (it needs `tabIndex={-1}`). A focused text field there would
- * open the keyboard over the dialog just as the user has to tap the sign-in link above it, the
- * same rule the dialog follows when a flow opens. Errors still focus the field to fix.
- */
 export function stepFocus(formId: string, control: FocusTarget): FocusTarget {
   return () => {
     if (isCoarsePointer()) return document.getElementById(formId);
@@ -29,12 +19,6 @@ export function stepFocus(formId: string, control: FocusTarget): FocusTarget {
   };
 }
 
-/**
- * Returns `focusAfter(target)`, which focuses `target` after the next render in which `busy` is
- * false. Controls are disabled while a request runs and a new step mounts its controls a render
- * later, so focusing right away would land on nothing and leave focus on `<body>`. Flows call it
- * after a failed submit (the field to fix) and after a step change (the new step's first control).
- */
 export function useFocusAfter(busy: boolean): (target: FocusTarget) => void {
   const [request, setRequest] = useState<{ target: FocusTarget; done: boolean } | null>(null);
 

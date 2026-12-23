@@ -66,11 +66,9 @@ describe("the caller line", () => {
     [{ client: "cline", endpoint: "openai" }, "Cline"],
     [{ client: "roo-code", endpoint: "openai" }, "Roo Code"],
     [{ client: "kilo-code", endpoint: "claude" }, "Kilo Code"],
-    // No tool the server knew: the company behind the API instead.
     [{ endpoint: "claude" }, "Anthropic API"],
     [{ endpoint: "openai" }, "OpenAI API"],
     [{ endpoint: "responses" }, "OpenAI Responses"],
-    // An id from a newer server reads as no tool.
     [{ client: "zed", endpoint: "claude" }, "Anthropic API"],
   ] as const)("names %o as %s, with its mark", (fields, name) => {
     const { container } = renderWithProviders(<CallerLabel record={fields} />);
@@ -136,7 +134,6 @@ describe("the token usage", () => {
     for (const label of ["In", "Out", "Cache read", "Cache write"]) {
       expect(within(figures as HTMLElement).getByText(label)).toHaveClass("sr-only");
     }
-    // Input not from the cache, the cache read and the output, each by its count.
     const parts = [...container.querySelectorAll("[data-part]")].map((part) => [
       part.getAttribute("data-part"),
       (part as HTMLElement).style.flexGrow,
@@ -146,7 +143,6 @@ describe("the token usage", () => {
       ["cacheRead", "5000"],
       ["output", "1600"],
     ]);
-    // The tooltip keeps every count in full, as the column always has.
     await user.hover(container.querySelector("[data-slot=token-usage]") as HTMLElement);
     expect(await screen.findByText("12,000")).toBeInTheDocument();
     const tooltip = document.querySelector("[data-slot=tooltip-popup]");
@@ -184,7 +180,6 @@ describe("the duration and credits", () => {
     const duration = container.querySelector("[data-slot=duration]");
     expect(duration).toHaveClass("text-muted-foreground");
     expect(container).toHaveTextContent(new RegExp(`^${text}$`));
-    // No chip, no mark and no screen-reader label: the column header names it.
     expect(container.querySelector("svg")).toBeNull();
     expect(screen.queryByText("Duration")).not.toBeInTheDocument();
   });
@@ -213,7 +208,6 @@ describe("the duration and credits", () => {
     expect(screen.queryByText("Credits")).not.toBeInTheDocument();
     rerender(<CreditsChip record={FAILED} />);
     expect(container).toHaveTextContent(/^—$/);
-    // A failure that still cost something shows it.
     rerender(<CreditsChip record={{ ...FAILED, credits: 0.04 }} />);
     expect(container).toHaveTextContent(/^0\.04cr$/);
   });
@@ -243,7 +237,6 @@ describe("the error pill", () => {
 
 describe("the speed", () => {
   it.each([
-    // 1,600 output tokens over the whole request.
     [8_000, "200 tok/s"],
     [32_000, "50 tok/s"],
     [200_000, "8.0 tok/s"],
@@ -277,7 +270,6 @@ describe("the speed", () => {
 
 describe("the cache hit", () => {
   it("is the cache read's share of the input, which already holds it", () => {
-    // 5K of the 12K input came from the cache: 42%, not 5K of 17K.
     expect(cacheHitShare(record())).toBeCloseTo(5_000 / 12_000);
     const { container } = renderWithProviders(<CacheHit record={record()} />);
     expect(container).toHaveTextContent("Cache hit42%");
@@ -291,7 +283,6 @@ describe("the cache hit", () => {
     [0, "0%"],
     [6, "<1%"],
     [12_000, "100%"],
-    // A cache read over the input (never sent; the server caps it) still reads 100%.
     [20_000, "100%"],
   ])("reads %i cached of 12K input as %s", (cacheReadTokens, text) => {
     const { container } = renderWithProviders(<CacheHit record={record({ cacheReadTokens })} />);
@@ -331,7 +322,6 @@ describe("RequestCard", () => {
     const { container } = renderWithProviders(
       <RequestCard record={{ ...FAILED, client: "claude-code" }} />,
     );
-    // Masked: tests run with privacy mode on.
     expect(container).toHaveTextContent("ow***@ex***.com");
     expect(screen.getByText("ThrottlingException: Too many requests")).toBeInTheDocument();
     expect(screen.getByText("Rate limited · 429")).toBeInTheDocument();
@@ -400,7 +390,6 @@ function ColumnIds({ accounts, details }: { accounts: boolean; details?: boolean
 
 describe("useRequestColumns", () => {
   it("has no Status or Endpoint column, and drops Account and API key for a key holder", () => {
-    // * marks the first and last cells, which keep the card's side padding.
     const { rerender } = renderWithProviders(<ColumnIds accounts />);
     expect(screen.getByRole("status")).toHaveTextContent(
       "time* model account api_key tokens credits duration error*",

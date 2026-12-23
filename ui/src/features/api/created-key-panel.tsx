@@ -6,11 +6,7 @@ import { NoticeIconButton, NoticeLine } from "@/components/shared/notice-line";
 import { tunnelQuery } from "@/lib/api/tunnel";
 import { useT } from "@/lib/i18n";
 
-/**
- * Where a key holder signs in with their own key to see that key's usage (the /user page): on
- * the public link while it is live, since the admin's own address is often localhost or a LAN
- * address the holder cannot open; else this page's origin.
- */
+// Prefer the public link: the admin's origin is often localhost, unreachable for key holders.
 function useUserPanelUrl(): string {
   const { data: publicUrl } = useQuery({
     ...tunnelQuery(),
@@ -19,17 +15,10 @@ function useUserPanelUrl(): string {
   return `${publicUrl ?? window.location.origin}/user`;
 }
 
-/** The secret as the table masks a key: its first six and last four characters. */
 function maskSecret(secret: string): string {
   return secret.length > 12 ? `${secret.slice(0, 6)}****${secret.slice(-4)}` : secret;
 }
 
-/**
- * The full secret from the last create or regenerate, as one green line: "New API key" and the
- * masked key, then bare icons to copy the key, copy the usage page link and close. The secret
- * lives only in the parent's state: never stored or cached, and gone on the next create, on
- * edit, on close and when the page unmounts. It can be copied again from the table.
- */
 export function CreatedKeyPanel({
   apiKey,
   onDismiss,

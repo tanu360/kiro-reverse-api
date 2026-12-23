@@ -11,15 +11,12 @@ import { cn } from "@/lib/utils";
 
 interface NumberFieldContextValue {
   fieldId: string;
-  /** Characters the field never takes: a sign when it cannot go below 0, a decimal mark when
-   * it holds whole numbers. */
   blocked: ReadonlySet<string>;
 }
 
 const NumberFieldContext: React.Context<NumberFieldContextValue | null> =
   React.createContext<NumberFieldContextValue | null>(null);
 
-/** Every minus and plus sign Base UI reads as one (ASCII, typographic and full-width). */
 const SIGN_CHARS = [
   "-",
   "\u2212",
@@ -33,7 +30,6 @@ const SIGN_CHARS = [
   "\uff0b",
 ];
 
-/** The locale's decimal mark: "." in English, Chinese and Japanese, "," in pt-BR and Vietnamese. */
 function decimalMark(locale: string): string {
   return (
     new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === "decimal")
@@ -41,11 +37,6 @@ function decimalMark(locale: string): string {
   );
 }
 
-/**
- * Base UI's field already refuses letters, but it always takes a minus sign and a decimal mark.
- * A field that cannot go below 0 refuses signs too, and one whose step and format are whole
- * refuses the decimal mark ("1-0" or "2.5" in a count of days never shows).
- */
 function blockedChars(
   locale: string,
   min: number | undefined,
@@ -70,7 +61,6 @@ export function NumberField({
 }): React.ReactElement {
   const generatedId = React.useId();
   const fieldId = id ?? generatedId;
-  // Group and parse the number the UI language's way ("4.500" in pt-BR), not the browser's.
   const { lang } = useUiT();
   const locale = intlLocale(lang);
   const { min, step, format } = props;
@@ -115,7 +105,6 @@ export function NumberFieldDecrement({
   ...props
 }: NumberFieldPrimitive.Decrement.Props): React.ReactElement {
   const { t } = useUiT();
-  // The settings row's title, read after "Decrease", says which number it changes.
   const headingId = useHeadingId();
   return (
     <NumberFieldPrimitive.Decrement
@@ -166,23 +155,19 @@ export function NumberFieldInput({
   return (
     <NumberFieldPrimitive.Input
       aria-roledescription={t("numberField.roleDescription")}
-      // A key on a hardware keyboard stops here; a phone keyboard and a paste, which send no
-      // usable key, stop in onBeforeInput. Either way the character never flashes in.
       onKeyDown={(event) => {
         const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
         if (plain && event.key.length === 1 && blocked?.has(event.key)) event.preventDefault();
         onKeyDown?.(event);
       }}
       onBeforeInput={(event) => {
-        const data = (event as unknown as { data?: string | null }).data;
+        const { data } = event;
         if (blocked?.size && data && Array.from(data).some((char) => blocked.has(char))) {
           event.preventDefault();
         }
         onBeforeInput?.(event);
       }}
       className={cn(
-        // The field heights of input.tsx, border included: 32 by default, 28 sm and 40 lg on
-        // phones; 36 / 32 / 40 from sm up, and 40 / 36 / 44 on a touch tablet.
         "h-7.5 in-data-[size=lg]:h-9.5 in-data-[size=sm]:h-6.5 w-full min-w-0 grow bg-transparent in-data-[size=sm]:px-[calc(--spacing(2.5)-1px)] px-[calc(--spacing(3)-1px)] text-center text-foreground tabular-nums outline-none [transition:background-color_5000000s_ease-in-out_0s] sm:h-8.5 sm:in-data-[size=sm]:h-7.5 sm:in-data-[size=lg]:h-9.5 sm:pointer-coarse:h-9.5 sm:pointer-coarse:in-data-[size=sm]:h-8.5 sm:pointer-coarse:in-data-[size=lg]:h-10.5",
         className,
       )}

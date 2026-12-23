@@ -43,12 +43,6 @@ import {
   weighted,
 } from "./fixtures";
 
-// The "full" browser dataset (?mock=full, the dev server default): a realistic, polished fleet
-// for demos and screenshots (believable names, mostly healthy accounts, a few in every state the
-// Go server can report), at a realistic volume. Unit tests never load it; they keep the small seed
-// in fixtures.ts. Every generator draws from its own fixed-seed PRNG, so the data is the same on
-// every load; times are relative to "now".
-
 const MINUTE = 60;
 const HOUR = 3600;
 const DAY = 86_400;
@@ -61,7 +55,6 @@ interface FullDataset {
   accounts: Account[];
   secrets: Record<string, AccountFull>;
   apiKeys: StoredKey[];
-  /** newest first, persisted ids */
   requests: RequestRecord[];
   errors: ObserveError[];
   backups: BackupEntry[];
@@ -75,12 +68,7 @@ interface FullDataset {
   startedAt: number;
 }
 
-// ---------------------------------------------------------------------------
-// Models
-// ---------------------------------------------------------------------------
-
-/** id, credit multiplier, share of traffic. Thinking variants and `auto` included. */
-const MODELS: ReadonlyArray<readonly [string, number, number]> = [
+const MODELS: readonly (readonly [string, number, number])[] = [
   ["claude-sonnet-5", 1.3, 30],
   ["claude-haiku-4.5", 0.4, 18],
   ["claude-opus-5", 2.2, 10],
@@ -97,10 +85,9 @@ const MODELS: ReadonlyArray<readonly [string, number, number]> = [
 ];
 const MODEL_WEIGHTS = MODELS.map(([id, , share]) => [id, share] as const);
 const MODEL_RATES = new Map(MODELS.map(([id, rate]) => [id, rate]));
-/** The model of the one very large request in the log. */
 const LONG_MODEL = "claude-sonnet-4.6";
 
-const ENDPOINT_WEIGHTS: ReadonlyArray<readonly [RequestEndpoint, number]> = [
+const ENDPOINT_WEIGHTS: readonly (readonly [RequestEndpoint, number])[] = [
   ["claude", 55],
   ["openai", 28],
   ["responses", 17],
@@ -119,7 +106,6 @@ function credits(
   return Math.max(0.0001, round(value, 4));
 }
 
-/** Log-normal draw clamped to [min, max]. */
 function logNormal(rng: Rng, mu: number, sigma: number, min: number, max: number): number {
   const u = Math.max(rng(), 1e-12);
   const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng());
@@ -134,7 +120,6 @@ function shuffle<T>(rng: Rng, items: T[]): T[] {
   return items;
 }
 
-/** Weighted picks in O(log n), for the request loop. */
 function weightedIndex<T>(items: readonly T[], weight: (item: T) => number) {
   const cumulative: number[] = [];
   let total = 0;
@@ -156,10 +141,6 @@ function weightedIndex<T>(items: readonly T[], weight: (item: T) => number) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Accounts
-// ---------------------------------------------------------------------------
-
 interface Plan {
   type: string;
   title: string;
@@ -178,7 +159,6 @@ const PRO_MAX: Plan = {
   limit: 5000,
 };
 const POWER: Plan = { type: "Q_DEVELOPER_STANDALONE_POWER", title: "KIRO POWER", limit: 10_000 };
-/** What proxy/kiro_api.go parseSubscriptionType stores after a refresh. */
 const BARE_TYPE: Record<string, string> = {
   [FREE.type]: "FREE",
   [PRO.type]: "PRO",
@@ -187,8 +167,6 @@ const BARE_TYPE: Record<string, string> = {
   [POWER.type]: "POWER",
 };
 
-/** The ban reasons the Go server writes (proxy/kiro_api.go, proxy/account_failover.go). */
-/** Bans that are not a Kiro suspension (that one has its own health below). */
 const BAN_REASONS = [
   "Authentication failed - token invalid or expired",
   "AccessDeniedException: account access has been revoked (403)",
@@ -218,7 +196,6 @@ const NICKNAMES =
   "Primary|Design team|Research|Night shift|EU traffic|Platform|Data science|Support|Growth|Mobile squad|Evaluations|Docs team|Infra|Prototyping|Backend|APAC|Frontend|Analytics|Billing|QA".split(
     "|",
   );
-/** Labels for headless API-key accounts. */
 const KEY_LABELS =
   "build-runner nightly-evals agent-fleet docs-bot review-bot batch-worker sandbox eval-harness".split(
     " ",
@@ -230,7 +207,7 @@ interface AuthKind {
   provider: string;
   mail: MailKind;
 }
-const AUTH_KINDS: ReadonlyArray<readonly [AuthKind, number]> = [
+const AUTH_KINDS: readonly (readonly [AuthKind, number])[] = [
   [{ authMethod: "idc", provider: "Enterprise", mail: "company" }, 28],
   [{ authMethod: "idc", provider: "BuilderId", mail: "personal" }, 10],
   [{ authMethod: "builderid", provider: "BuilderId", mail: "personal" }, 6],
@@ -243,8 +220,7 @@ const AUTH_KINDS: ReadonlyArray<readonly [AuthKind, number]> = [
   [{ authMethod: "apikey", provider: "APIKey", mail: "apikey" }, 2],
 ];
 
-/** A few organisations' Kiro profiles, shared by their Enterprise accounts. */
-function orgProfiles(rng: Rng): Array<{ arn: string; region: string }> {
+function orgProfiles(rng: Rng): { arn: string; region: string }[] {
   const regions = [
     "us-east-1",
     "us-east-1",
@@ -306,13 +282,10 @@ function proxyFor(rng: Rng): string {
   ] as const);
 }
 
-/** Per-account traffic eligibility for the request generator. */
 interface Traffic {
   account: Account;
   weight: number;
-  /** unix s: no requests before */
   from: number;
-  /** unix s: no requests after (ban, silence, last use); Infinity while serving */
   until: number;
 }
 
@@ -344,7 +317,7 @@ function randomAccount(
   now: number,
   index: number,
   used: Set<string>,
-  profiles: Array<{ arn: string; region: string }>,
+  profiles: { arn: string; region: string }[],
 ): Account {
   const kind = weighted(rng, AUTH_KINDS);
   const apiKey = kind.mail === "apikey";
@@ -353,7 +326,6 @@ function randomAccount(
   const reset = nextResetDate();
   const daysToReset = Math.max(0, Math.ceil((Date.parse(`${reset}T00:00:00Z`) / 1000 - now) / DAY));
 
-  // Region and profile
   let region = "us-east-1";
   let profileArn = "";
   let activeRegion = "us-east-1";
@@ -381,7 +353,6 @@ function randomAccount(
     profileArn = DEFAULT_PROFILE;
   }
 
-  // Plan, usage and overage
   const plan = apiKey
     ? null
     : weighted(rng, [
@@ -418,8 +389,6 @@ function randomAccount(
   const currentOverages = capable ? round(overCredits * overageRate, 2) : 0;
   const trial = plan === FREE && rng() < 0.3;
 
-  // Health
-  // A healthy fleet for screenshots: nine in ten serving, a handful in each other state.
   const health = weighted(rng, [
     ["healthy", 91],
     ["cleared", 4],
@@ -527,7 +496,6 @@ function randomAccount(
       [int(rng, 6, 20), 5],
       [100, 1],
     ] as const),
-    // From the index, not the rng, so every other generated value stays the same. Ties included.
     priority: index % 5,
     creditLimit: 0,
     creditLimitHit: false,
@@ -559,7 +527,6 @@ function randomAccount(
   });
 }
 
-/** One healthy Enterprise PRO account; each edge case overrides what it tests. */
 function edgeAccount(now: number, index: number, overrides: Partial<Account>): Account {
   const rng = createRng(9100 + index);
   return makeAccount({
@@ -594,9 +561,8 @@ function edgeAccount(now: number, index: number, overrides: Partial<Account>): A
   });
 }
 
-/** Hand-made accounts for the values a random draw might miss. */
 function edgeAccounts(now: number): Account[] {
-  const cases: Array<Partial<Account>> = [
+  const cases: Partial<Account>[] = [
     {
       email: "zoe.lindqvist@copperleaf.com",
       nickname: "Dublin team",
@@ -899,7 +865,6 @@ function edgeAccounts(now: number): Account[] {
       expiresAt: 0,
       lastUsed: now - 4 * DAY,
     },
-    // Auth methods the random draw makes rarely; stored by older imports.
     {
       email: "octavia.lee@proton.me",
       authMethod: "github",
@@ -948,21 +913,16 @@ function trafficFor(account: Account, now: number, rng: Rng): Traffic {
   if (offAt) until = Math.min(until, offAt);
   return {
     account,
-    // Busy accounts carry most of it, so the busiest few stand out in the per-account charts.
     weight: account.lastUsed > 0 ? (account.requestCount + 1) ** 1.25 : 0,
     from: rng() < 0.1 ? now - int(rng, DAY, 5 * DAY) : now - WINDOW_DAYS * DAY - DAY,
     until,
   };
 }
 
-// ---------------------------------------------------------------------------
-// API keys
-// ---------------------------------------------------------------------------
-
 function apiKeysFull(now: number): StoredKey[] {
   const rng = createRng(5105);
   const sk = () => `sk-${hex(rng, 64)}`;
-  const rows: Array<Partial<StoredKey> & { createdAt: number }> = [
+  const rows: (Partial<StoredKey> & { createdAt: number })[] = [
     {
       name: "Production",
       createdAt: now - 41 * DAY,
@@ -1086,7 +1046,6 @@ function apiKeysFull(now: number): StoredKey[] {
       creditsUsed: 2.04,
       requestsCount: 61,
     },
-    // A tag no account carries: the key gets no account until one is tagged.
     { name: "Staging", createdAt: now - 2 * MINUTE, accountTags: ["staging"] },
     {
       name: "Load testing",
@@ -1189,19 +1148,12 @@ function apiKeysFull(now: number): StoredKey[] {
   });
 }
 
-// ---------------------------------------------------------------------------
-// Requests and errors
-// ---------------------------------------------------------------------------
-
 interface FailureTemplate {
-  /** omitted = status 0 (no HTTP response), which Go leaves out */
   status?: number;
   message: string;
-  /** false = failed before an account was chosen */
   routed: boolean;
 }
 
-/** Messages that classify to their type under proxy/request_trace.go classifyRequestError. */
 const FAILURES: Record<FailureType, readonly FailureTemplate[]> = {
   client_closed: [
     {
@@ -1335,7 +1287,7 @@ const FAILURES: Record<FailureType, readonly FailureTemplate[]> = {
   ],
 };
 
-const FAILURE_WEIGHTS: ReadonlyArray<readonly [FailureType, number]> = [
+const FAILURE_WEIGHTS: readonly (readonly [FailureType, number])[] = [
   ["rate_limit", 22],
   ["upstream", 14],
   ["client_closed", 12],
@@ -1366,7 +1318,6 @@ const RETRY_EVENTS = [
   },
 ];
 
-/** Requests per minute by age in minutes: dense now, thinning out over 30 days. */
 function baseRate(ageMin: number): number {
   if (ageMin < 60) return 12;
   if (ageMin < 360) return 4.5;
@@ -1375,7 +1326,6 @@ function baseRate(ageMin: number): number {
   return 0.1;
 }
 
-/** Busy afternoons, quiet nights (local time), averaging 1. */
 function diurnal(ts: number): number {
   const hour = new Date(ts * 1000).getHours();
   return 0.4 + 1.2 * (0.5 - 0.5 * Math.cos((2 * Math.PI * (hour - 3)) / 24));
@@ -1383,7 +1333,6 @@ function diurnal(ts: number): number {
 
 type Episode = "throttle" | "outage" | "drained" | "keyScan" | "quiet" | null;
 
-/** Incidents at fixed ages, so charts and the heatmap show spikes, gaps and failure bursts. */
 function episodeAt(ageMin: number): Episode {
   if (ageMin >= 95 && ageMin < 107) return "throttle";
   if (ageMin >= 250 && ageMin < 262) return "quiet";
@@ -1409,7 +1358,6 @@ interface RequestContext {
   rng: Rng;
   pickAccount: (rng: Rng) => Traffic | undefined;
   pickKey: (rng: Rng) => StoredKey | undefined;
-  /** whether the key could have sent a request at ts */
   keyFits: (key: StoredKey, ts: number) => boolean;
   keyNeeded: number;
 }
@@ -1468,7 +1416,6 @@ function makeRequest(
   ts: number,
   ageMin: number,
   episode: Episode,
-  /** This failure, instead of drawing whether and how the request fails. */
   forced?: FailureType,
 ): RequestRecord {
   const { rng } = ctx;
@@ -1481,7 +1428,6 @@ function makeRequest(
       const candidate = ctx.pickKey(rng);
       if (candidate && ctx.keyFits(candidate, ts)) key = candidate;
     }
-    // A key deleted since: its id and mask outlive it in the log.
     if (key && rng() < 0.01) key = { ...key, id: uuid(rng), keyMasked: "sk-9f2c****e41a" };
   }
   const keyFields = key ? { apiKeyId: key.id, apiKeyMasked: key.keyMasked } : {};
@@ -1512,7 +1458,6 @@ function makeRequest(
   } else if (account.banTime && ts > account.banTime - 30 * MINUTE && rng() < 0.3) {
     failure = account.banStatus === "SUSPENDED" ? "suspended" : "auth";
   } else if (rng() < 0.012) {
-    // About one request in a hundred fails outside the incidents: a healthy proxy's error rate.
     failure = weighted(rng, FAILURE_WEIGHTS);
   }
 
@@ -1553,7 +1498,6 @@ function makeRequest(
   const partial = (type === "client_closed" || type === "stream") && routed && rng() < 0.6;
   const inTokens = partial ? logNormal(rng, 9, 1.2, 1, 400_000) : 0;
   const outTokens = partial ? logNormal(rng, 5, 1.2, 1, 20_000) : 0;
-  // A missing key fails before the body is read; other early failures may know the model.
   const noKey = template.message === "Invalid or missing API key";
   const rowModel = routed
     ? model
@@ -1563,7 +1507,6 @@ function makeRequest(
   return makeRequestRecord({
     ts,
     endpoint,
-    // A key scanner sends no key and names no tool.
     client: noKey ? undefined : mockClient(endpoint, ts),
     ...(noKey ? {} : keyFields),
     accountId: routed && account ? account.id : "",
@@ -1582,9 +1525,7 @@ function makeRequest(
   });
 }
 
-/** Hand-made rows in the newest minutes: the extremes a random draw would rarely produce. */
 function edgeRequests(now: number, accounts: Account[], keys: StoredKey[]): RequestRecord[] {
-  // A day back, so the newest pages and the recent-errors table show everyday traffic.
   const edgeNow = now - DAY;
   const byEmail = (email: string) => accounts.find((a) => a.email === email) ?? accounts[0];
   const longEmail = accounts.reduce((a, b) => (b.email.length > a.email.length ? b : a));
@@ -1768,7 +1709,6 @@ function seedFullRequests(now: number, traffic: Traffic[], keys: StoredKey[]): R
   const ctx: RequestContext = {
     rng,
     pickAccount: weightedIndex(traffic, (t) => t.weight),
-    // Capped like accounts, so the gateway key does not fill every page.
     pickKey: weightedIndex(usable, (k) => Math.min(250, Math.sqrt(k.requestsCount + 1))),
     keyFits: (key, ts) => key.createdAt <= ts && ts <= (key.lastUsedAt ?? 0) + 2 * MINUTE,
     keyNeeded: 0.93,
@@ -1788,8 +1728,6 @@ function seedFullRequests(now: number, traffic: Traffic[], keys: StoredKey[]): R
       records.push(makeRequest(ctx, start + int(rng, 0, lastSecond), age, episode));
     }
   }
-  // One failure of every type two to four days back, from its own PRNG: the random draw fails
-  // about one request in a hundred, too few to promise each type at every hour of the day.
   const cover: RequestContext = { ...ctx, rng: createRng(1102) };
   FAILURE_WEIGHTS.forEach(([type], index) => {
     const age = 2 * 1440 + 600 + index * 97;
@@ -1806,7 +1744,6 @@ function seedFullRequests(now: number, traffic: Traffic[], keys: StoredKey[]): R
   return records.map((record, index) => ({ ...record, id: records.length - index }));
 }
 
-/** The newest 100 error events: failed requests plus retried upstream errors (failover). */
 function seedFullErrors(requests: RequestRecord[], accounts: Account[]): ObserveError[] {
   const rng = createRng(2102);
   const byId = new Map(accounts.map((a) => [a.id, a]));
@@ -1843,10 +1780,6 @@ function seedFullErrors(requests: RequestRecord[], accounts: Account[]): Observe
   return events.sort((a, b) => b.ts - a.ts).slice(0, 100);
 }
 
-// ---------------------------------------------------------------------------
-// Backups
-// ---------------------------------------------------------------------------
-
 function backupsFull(now: number): BackupEntry[] {
   const rng = createRng(3103);
   const entry = (createdAt: number, fields: Partial<BackupEntry>): BackupEntry => {
@@ -1864,7 +1797,6 @@ function backupsFull(now: number): BackupEntry[] {
     });
   };
   const rows: BackupEntry[] = [];
-  // Hourly schedule over the last day, daily before that.
   for (let h = 0; h < 12; h++) {
     rows.push(
       entry(now - 23 * MINUTE - h * HOUR, {
@@ -1915,7 +1847,6 @@ function backupsFull(now: number): BackupEntry[] {
     entry(now - 20 * DAY, {
       kind: "pre-restore",
       note: "upload kiro-backup-weekly.json",
-      // A file with no accounts: Go omits both zero counts.
       accountCnt: undefined,
     }),
   );
@@ -1958,17 +1889,16 @@ function backupsFull(now: number): BackupEntry[] {
   return rows.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1));
 }
 
-// ---------------------------------------------------------------------------
-// Settings
-// ---------------------------------------------------------------------------
-
-/** Many valid rules (lowercase unique sources, no chains) including a 256-byte source. */
-/** A handful of believable client aliases. */
 function modelMappingsFull(): ModelMappingRule[] {
   return [
     { key: "gpt-4o", value: "claude-sonnet-5" },
     { key: "gpt-4o-mini", value: "claude-haiku-4.5" },
+    { key: "gpt-4.1", value: "claude-sonnet-4.6" },
+    { key: "o4-mini", value: "claude-haiku-4.5" },
     { key: "o3", value: "claude-opus-4.8-thinking" },
+    { key: "claude-3-5-sonnet", value: "claude-sonnet-4.5" },
+    { key: "claude-3-5-haiku", value: "claude-haiku-4.5" },
+    { key: "claude-3-opus", value: "claude-opus-4.6" },
     { key: "gemini-2.5-pro", value: "claude-opus-5" },
     { key: "gemini-2.5-flash", value: "claude-haiku-4.5" },
     { key: "deepseek-chat", value: "claude-sonnet-4.5" },
@@ -1976,7 +1906,6 @@ function modelMappingsFull(): ModelMappingRule[] {
   ];
 }
 
-/** The built-in filters on and five custom rules of every type, one of them off. */
 function promptFilterFull(): PromptFilterConfig {
   const base = 1_761_900_000_000;
   return {
@@ -2025,11 +1954,6 @@ function promptFilterFull(): PromptFilterConfig {
   };
 }
 
-// ---------------------------------------------------------------------------
-// The dataset
-// ---------------------------------------------------------------------------
-
-/** Emails for the small seed's eight accounts in this dataset (an API-key label in sixth place). */
 const BASE_EMAILS = [
   "dana.whitfield@northwind.studio",
   "maya.oyelaran@outlook.com",
@@ -2045,7 +1969,6 @@ export function seedFullDataset(now: number): FullDataset {
   const rng = createRng(4104);
   const used = new Set<string>();
   const profiles = orgProfiles(rng);
-  // The small seed's accounts lead the list; here they get the same polished names as the rest.
   const base = seedAccounts().map((account, index) => ({
     ...account,
     email: BASE_EMAILS[index] ?? account.email,
@@ -2057,7 +1980,6 @@ export function seedFullDataset(now: number): FullDataset {
   );
   const accounts = shuffle(rng, [...base, ...edges, ...random]);
   for (const account of accounts) {
-    // A plan's usage percent is derived from the current/limit pair; keep the two in step.
     if (account.trialUsageLimit > 0) {
       account.trialUsagePercent = round(account.trialUsageCurrent / account.trialUsageLimit, 4);
     }
@@ -2068,7 +1990,6 @@ export function seedFullDataset(now: number): FullDataset {
   const traffic = accounts.map((account) => trafficFor(account, now, trafficRng));
   const requests = seedFullRequests(now, traffic, apiKeys);
 
-  // A serving account's last use is its newest request.
   const newest = new Map<string, number>();
   for (const r of requests)
     if (r.accountId && !newest.has(r.accountId)) newest.set(r.accountId, r.ts);
@@ -2117,16 +2038,10 @@ export function seedFullDataset(now: number): FullDataset {
     endpoint: { preferredEndpoint: "codewhisperer", endpointFallback: false, chatApi: "auto" },
     proxy: { proxyURL: "http://proxy.northwind.studio:3128" },
     promptFilter: promptFilterFull(),
-    // Up for 9 days: the persisted log reaches further back than this process.
     startedAt: now - (9 * DAY + 4 * HOUR + 12 * MINUTE + 7),
   };
 }
 
-// ---------------------------------------------------------------------------
-// Live traffic (the SSE tick in the full scenario)
-// ---------------------------------------------------------------------------
-
-/** One request for the live tick, drawn like the seeded ones, from what the database holds now. */
 export function makeLiveRequest(
   accounts: Account[],
   keys: StoredKey[],
@@ -2154,6 +2069,5 @@ export function makeLiveRequest(
     keyNeeded: live.length > 0 ? 0.93 : 0,
   };
   const record = makeRequest(ctx, now, 0, null);
-  // By id: requests made in the same second come from different tools.
   return { ...record, id, client: record.client && mockClient(record.endpoint, id) };
 }

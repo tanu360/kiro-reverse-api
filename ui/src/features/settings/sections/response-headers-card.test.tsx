@@ -12,7 +12,7 @@ interface Recorded {
   body: unknown;
 }
 
-let recorded: Array<Promise<Recorded>> = [];
+let recorded: Promise<Recorded>[] = [];
 
 function onRequestStart({ request }: { request: Request }): void {
   const path = new URL(request.url).pathname.replace(/^\/admin\/api/, "");
@@ -50,7 +50,6 @@ async function renderCard() {
   return result;
 }
 
-/** A line read out by the app's live region (announce()), not a visible notice. */
 async function expectAnnounced(text: string): Promise<void> {
   const line = await screen.findByText(text);
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
@@ -74,7 +73,6 @@ describe("ResponseHeadersCard", () => {
     expect(value).toHaveFocus();
     expect(value.selectionStart).toBe("id={request_id}".length);
 
-    // A chip replaces the selection, here the "id=" at the start.
     value.setSelectionRange(0, 3);
     await user.click(within(dialog).getByRole("button", { name: "{model}" }));
     expect(value).toHaveValue("{model}{request_id}");
@@ -82,7 +80,6 @@ describe("ResponseHeadersCard", () => {
 
     await user.click(apply);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    // Applying writes the draft only; Save sends it.
     expect(await writes()).toHaveLength(0);
 
     const [row] = within(card()).getAllByRole("listitem");
@@ -124,7 +121,6 @@ describe("ResponseHeadersCard", () => {
       within(dialog).getByText("The proxy manages Content-Type, so it cannot be set here."),
     ).toBeInTheDocument();
     await user.clear(name);
-    // A space or a colon never reaches the name.
     await user.type(name, "Bad Name:");
     expect(name).toHaveValue("BadName");
     expect(
@@ -148,7 +144,6 @@ describe("ResponseHeadersCard", () => {
   });
 
   it("flags the row the server refused, in the reader's language", async () => {
-    // A list saved by hand in the config file, which the editor would not take.
     mockDb.responseHeaders = [
       { name: "X-Request-Id", value: "{request_id}", enabled: true },
       { name: "Set-Cookie", value: "a=b", enabled: true },

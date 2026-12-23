@@ -23,19 +23,11 @@ import { UsageMeter } from "../account-cells";
 import { ForecastLine } from "../account-forecast";
 import { formatCreditAmount, formatResetDate, resetDateSec } from "../account-model";
 
-/** 24 one-hour buckets: the account's last day of traffic. */
 const HOURS = 24;
-/** The area chart's height in px. */
 const CHART_HEIGHT = 48;
 
 const ActivityChart = lazy(() => import("./activity-chart"));
 
-/**
- * The sheet's opening card: the credits meter (plan, or trial for a trial-only account) with the
- * reset date, the last 24 hours of requests, today's and the last minute's requests, then the
- * four lifetime numbers and the lifetime cache hit rate. Four across from a 28rem card, two by two below it (a phone sheet). The
- * section keeps the "Statistics" name for screen readers; the numbers carry their own labels.
- */
 export function StatisticsSection({ account }: { account: Account }): JSX.Element {
   const { t, lang } = useT("accounts");
   const headingId = useId();
@@ -91,11 +83,6 @@ export function StatisticsSection({ account }: { account: Account }): JSX.Elemen
   );
 }
 
-/**
- * The share of the account's lifetime input the prompt cache served, weighted by tokens. "No data"
- * when no request ever had a cache count: that is not the same as a rate of 0 %. Left out when it
- * cannot load.
- */
 function CacheHitLine({ accountId }: { accountId: string }): JSX.Element | null {
   const { t, lang } = useT("accounts");
   const query = useQuery(accountCacheUsageQuery());
@@ -127,20 +114,12 @@ function CacheHitLine({ accountId }: { accountId: string }): JSX.Element | null 
   );
 }
 
-/** One decimal; a small hit reads "<0.1%" and an almost full one ">99.9%", never 0 or 100 %. */
 function formatHitRate(rate: number, lang: Lang): string {
   if (rate > 0 && rate < 0.0005) return `<${formatFraction(0.001, 1, lang)}`;
   if (rate < 1 && rate >= 0.9995) return `>${formatFraction(0.999, 1, lang)}`;
   return formatFraction(rate, 1, lang);
 }
 
-/**
- * The account's requests over the last 24 hours as an area chart, oldest on the left, failures
- * in red along its foot, from the same per-account heatmap as the Overview (hourly buckets,
- * polled once a minute). The line above gives the day's count and success rate, or the hovered
- * hour's numbers while the pointer is on the chart. Left out when the heatmap cannot load: the
- * lifetime numbers below still stand.
- */
 function ActivityStrip({
   accountId,
   className,
@@ -151,12 +130,9 @@ function ActivityStrip({
   const { t, lang } = useT("accounts");
   const query = useQuery(heatmapQuery(HOURS * 60, { bucketMin: 60, live: false }));
   const [hovered, setHovered] = useState<number | null>(null);
-  // Kept per poll, so moving the pointer along the chart re-renders the summary line, not the
-  // chart.
   const row = query.data?.accounts.find((item) => item.accountId === accountId);
   const cells = useMemo(
     (): HeatmapCell[] =>
-      // Offset 0 is the current hour: reverse so the newest point is on the right.
       row
         ? row.cells.slice(0, HOURS).reverse()
         : Array.from({ length: HOURS }, (_, index) => ({
@@ -196,14 +172,11 @@ function ActivityStrip({
         : t("detail.activityNone");
   }
 
-  // Shaped like the chart it holds the place of, not a flat block.
   const placeholder = <ChartSkeleton style={{ height: CHART_HEIGHT }} />;
   return (
     <div className={cn("px-4 py-3.5", className)}>
       <div className="flex items-baseline justify-between gap-3 text-meta text-muted-foreground">
         <span>{t("detail.activity")}</span>
-        {/* skullet measures the line it will show (the empty day's summary while it loads), so
-            the bar has the text's own width and the row does not move when it lands. */}
         <SkulletSkeleton label={t("detail.activity")} loading={query.isPending}>
           <span className="truncate tabular-nums">{summary}</span>
         </SkulletSkeleton>

@@ -13,7 +13,7 @@ function dana(): Account {
 
 async function renderSheet(
   mode: RoutingMode,
-  keyModes: Array<"inherit" | RoutingMode> = [],
+  keyModes: ("inherit" | RoutingMode)[] = [],
   keyOverrides: Partial<ApiKey> = {},
 ) {
   mockDb.settings = { ...mockDb.settings, routingMode: mode, requireApiKey: true };

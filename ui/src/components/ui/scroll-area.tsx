@@ -4,12 +4,6 @@ import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
 import type React from "react";
 import { cn } from "@/lib/utils";
 
-/**
- * A scroll box without scrollbars (none shows anywhere in the app, index.css), scrolled by wheel,
- * touch and keys. `scrollFade` fades whichever edge still has content past it, on both axes: the
- * top and bottom of a tall panel, and the start and end of a row wider than its box (tab strips,
- * chip rows), 24 px at most, so the fades say where more content sits.
- */
 export function ScrollArea({
   className,
   children,

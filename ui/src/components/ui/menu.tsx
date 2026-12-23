@@ -15,11 +15,6 @@ import {
 } from "@/components/ui/popup-row";
 import { cn } from "@/lib/utils";
 
-/*
- * Menu rows are the select rows (popup-row.tsx, after the sign-in language picker) on the same
- * popup-surface sheet. Action rows lead with a 16 px muted icon; radio and checkbox rows mark the
- * chosen one with the CheckedDot at the row's end and the accent text colour.
- */
 const MENU_ACTION_ROW =
   "data-inset:ps-8.5 data-[variant=destructive]:text-destructive-foreground [&>svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:[&>svg:not([class*='text-'])]:text-current";
 
@@ -56,10 +51,6 @@ export function MenuPopup({
   alignOffset?: MenuPrimitive.Positioner.Props["alignOffset"];
   side?: MenuPrimitive.Positioner.Props["side"];
   anchor?: MenuPrimitive.Positioner.Props["anchor"];
-  /**
-   * The space kept between the popup and the viewport edge. 16 px by default: the phone
-   * gutter, so an end-aligned header menu lines up with the page content instead of the edge.
-   */
   collisionPadding?: MenuPrimitive.Positioner.Props["collisionPadding"];
   portalProps?: MenuPrimitive.Portal.Props;
 }): React.ReactElement {
@@ -70,7 +61,6 @@ export function MenuPopup({
           align={align}
           alignOffset={alignOffset}
           anchor={anchor}
-          // z-70: above dialogs and sheets (z-50), as every anchored popup.
           className="z-70"
           collisionPadding={collisionPadding}
           data-slot="menu-positioner"
@@ -79,15 +69,12 @@ export function MenuPopup({
         >
           <MenuPrimitive.Popup
             className={cn(
-              // Kiro: the one popup sheet (index.css popup-surface) instead of t3code's dropdown glass.
               "popup-surface popup-width relative flex origin-(--transform-origin) outline-none transition-[opacity,scale] duration-100 data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0",
               className,
             )}
             data-slot="menu-popup"
             {...props}
           >
-            {/* At most 22rem tall (a part row shows there is more), 90dvh on a short screen, fading at an
-              edge it can still scroll past; a label wider than the popup (index.css popup-width) slides when its row is highlighted. */}
             <div className="scroll-fade-y max-h-[min(var(--available-height),22rem,90dvh)] w-full overflow-y-auto p-1">
               {children}
             </div>
@@ -129,10 +116,6 @@ export function MenuRadioGroup(props: MenuPrimitive.RadioGroup.Props): React.Rea
   return <MenuPrimitive.RadioGroup data-slot="menu-radio-group" {...props} />;
 }
 
-/**
- * A radio row: the label, then the CheckedDot on the chosen one. `meta` adds muted trailing text
- * such as a count; with it the dot's place is kept on every row, so the counts line up.
- */
 export function MenuRadioItem({
   className,
   children,

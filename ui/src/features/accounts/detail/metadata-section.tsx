@@ -10,11 +10,6 @@ import { MAX_NOTES, MAX_TAG_LENGTH, MAX_TAGS, parseTagInput } from "../account-m
 import { TagBadges } from "../account-tags";
 import { EditableFieldRow, useSaveAccountField } from "./detail-section";
 
-/**
- * The operator's notes. The row reads one line (emails masked under privacy); the edit view is a
- * growing text area over the whole row, where Enter adds a line and Save stores it. The edit
- * holds the raw text: editing masked text would save the mask.
- */
 export function NotesRow({ account }: { account: Account }): JSX.Element {
   const { t, lang } = useT("accounts");
   const mask = useMaskText();
@@ -56,10 +51,6 @@ export function NotesRow({ account }: { account: Account }): JSX.Element {
   );
 }
 
-/**
- * The account's tags, typed comma-separated. The row shows them as pills; Save refuses more than
- * MAX_TAGS tags or one longer than MAX_TAG_LENGTH instead of letting the server cut them.
- */
 export function TagsRow({ account }: { account: Account }): JSX.Element {
   const { t } = useT("accounts");
   const save = useSaveAccountField(account.id);

@@ -54,12 +54,11 @@ export function SelfHealCard(): JSX.Element {
   );
 }
 
-type AriaProps = { "aria-labelledby"?: string; "aria-describedby"?: string };
+interface AriaProps {
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+}
 
-/**
- * A whole-number field. The row's label and description (SettingsRow puts them on its control)
- * go to the input itself, not to the field's wrapper.
- */
 function WholeNumberField({
   id,
   min,
@@ -129,13 +128,10 @@ function SelfHealForm({ health }: { health: AccountHealth }): JSX.Element {
     },
   );
 
-  // The seconds typed so far as a duration ("5m", "1h 15m"), every unit shown so it reads what
-  // was typed (3661 is "1h 1m 1s"); nothing while they are not valid.
   const interval = draft.value.minIntervalSec;
   const intervalText = inRange(interval, SELF_HEAL_INTERVAL_MIN, SELF_HEAL_INTERVAL_MAX)
     ? formatDuration(interval, lang, "narrow", 4)
     : null;
-  // The range grouped the way the field shows its number ("86,400", "86.400").
   const intervalRange = {
     min: formatNumber(SELF_HEAL_INTERVAL_MIN, lang),
     max: formatNumber(SELF_HEAL_INTERVAL_MAX, lang),
@@ -146,8 +142,6 @@ function SelfHealForm({ health }: { health: AccountHealth }): JSX.Element {
     const intervalOk = inRange(minIntervalSec, SELF_HEAL_INTERVAL_MIN, SELF_HEAL_INTERVAL_MAX);
     const roundsOk = inRange(maxRounds, 0, SELF_HEAL_ROUNDS_MAX);
     if (!enabled) {
-      // Healing does not run while self-heal is off, and its fields cannot be fixed then: a
-      // value they cannot take keeps the saved one.
       setIntervalInvalid(false);
       setRoundsInvalid(false);
       save({
@@ -187,7 +181,6 @@ function SelfHealForm({ health }: { health: AccountHealth }): JSX.Element {
         checked={draft.value.enabled}
         description={<Hint more={t("selfHeal.more")}>{t("selfHeal.hint")}</Hint>}
         onCheckedChange={(enabled) => {
-          // Off, the fields cannot be fixed: their errors go with them.
           if (!enabled) {
             setIntervalInvalid(false);
             setRoundsInvalid(false);
@@ -196,8 +189,6 @@ function SelfHealForm({ health }: { health: AccountHealth }): JSX.Element {
         }}
         title={t("selfHeal.enable")}
       />
-      {/* One Field round each number row: it marks the input invalid and adds the error, which
-          sits under the description, to the input's description. */}
       <Field className="items-stretch" disabled={!draft.value.enabled} invalid={intervalInvalid}>
         <SettingsRow
           control={
@@ -260,10 +251,6 @@ function SelfHealForm({ health }: { health: AccountHealth }): JSX.Element {
   );
 }
 
-/**
- * The last heal and the rounds used since the last successful request, from the saved settings.
- * A halt adds a warning with Resume.
- */
 function HealStatusRow({
   state,
   maxRounds,
@@ -271,7 +258,6 @@ function HealStatusRow({
 }: {
   state: SelfHealState;
   maxRounds: number;
-  /** The saved switch: a halt matters only while healing runs (proxy/account_health.go try). */
   enabled: boolean;
 }): JSX.Element {
   const { t } = useT("settings");
@@ -279,7 +265,6 @@ function HealStatusRow({
   const resumeRef = useRef<HTMLButtonElement>(null);
   const halted = enabled && state.halted;
   const resumed = useRef(false);
-  // The warning goes once the refetch says it is running again; a failure shows under it.
   const resume = useMutation({
     mutationFn: resumeAccountHealth,
     onSuccess: () => {
@@ -288,7 +273,6 @@ function HealStatusRow({
       void queryClient.invalidateQueries({ queryKey: accountHealthKey });
     },
   });
-  // Resume goes with the warning: focus, left on the page, moves on to the card's Save.
   useEffect(() => {
     if (state.halted || !resumed.current) return;
     resumed.current = false;
@@ -301,7 +285,6 @@ function HealStatusRow({
 
   let description: ReactNode = t("selfHeal.never");
   if (state.lastHealAt > 0) {
-    // {time} stays a placeholder through t() and becomes a live relative time.
     const lastHeal = fillNodes(t("selfHeal.lastHeal", { count: state.lastHealed }), {
       time: <RelativeTime value={state.lastHealAt} />,
     });

@@ -10,7 +10,6 @@ import type { ApiKeyUsageKind } from "@/lib/api/api-key-usage";
 import { useT } from "@/lib/i18n";
 import { useMaskText } from "@/lib/privacy";
 
-/** What names a usage row: enough of an entry to label it before or without its data. */
 export interface UsageIdentity {
   kind: ApiKeyUsageKind;
   name?: string;
@@ -18,23 +17,14 @@ export interface UsageIdentity {
 }
 
 interface UsageLabel {
-  /** The key's name (emails masked in privacy mode), or the group's name. */
   title: string;
-  /** False for an unnamed key: its title is the placeholder, its masked key says more. */
   named: boolean;
-  /** The masked key, in mono; empty for the groups. */
   keyMasked: string;
-  /** A line about a group that has no key to show. */
   hint: string;
   icon: IconSvgElement;
-  /** Not a configured key: no API key, invalid keys or a deleted key. */
   group: boolean;
 }
 
-/**
- * Labels for usage rows: a key by its name (a name can hold an email, so it goes through the
- * privacy mask), the groups by what they are. Never more of a key than its masked form.
- */
 export function useUsageLabel(): (identity: UsageIdentity) => UsageLabel {
   const { t } = useT("api");
   const maskText = useMaskText();

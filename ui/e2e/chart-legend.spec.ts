@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-/** Signs in on a fresh browser mock and waits for the Overview. */
 async function signIn(page: import("@playwright/test").Page): Promise<void> {
   await page.route("https://raw.githubusercontent.com/**", (route) => route.abort());
   await page.goto("/");
@@ -16,7 +15,6 @@ test("hiding the tallest series rescales the traffic chart to the rest", async (
   const traffic = page.getByRole("region", { name: "Traffic", exact: true });
   const succeeded = traffic.getByRole("button", { name: /^Succeeded/ });
   await expect(succeeded).toHaveAttribute("aria-pressed", "true");
-  /** The highest count on the y-axis. */
   const top = async (): Promise<number> => {
     const labels = await traffic.locator("[data-slot=chart-y-axis] *").allTextContents();
     return Math.max(
@@ -29,7 +27,6 @@ test("hiding the tallest series rescales the traffic chart to the rest", async (
 
   await succeeded.click();
   await expect(succeeded).toHaveAttribute("aria-pressed", "false");
-  // An axis with no labels reads as 0: the other series must still have one.
   await expect
     .poll(async () => {
       const now = await top();

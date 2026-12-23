@@ -42,37 +42,19 @@ import { cn } from "@/lib/utils";
 import { useReportDirty } from "../lib/unsaved";
 import { SETTINGS_SECTIONS } from "./sections";
 
-/*
- * The Settings page's glue on top of the shared settings kit (components/shared/settings-rows and
- * section-card): each card's form, its save state reported to the page, its load states and the
- * hint helpers. The rows, the save footer and the card chrome themselves are the shared ones.
- */
-
-/** The id of the settings card a control sits in, so Save can report its card as dirty. */
 const SectionIdContext = createContext<string | undefined>(undefined);
 
-/** How a card's save went, for its SaveFooter: Save's "Saved" moment and a failure to show. */
 export interface SaveFeedback {
   saving: boolean;
-  /** Just saved: Save reads "Saved" for a moment (useSavedFlash). */
   saved: boolean;
-  /** The last save's failure, until the next save or `dismiss`; null when none is shown here. */
   error: unknown;
   dismiss: () => void;
 }
 
-/**
- * One card's save: on success it calls `onSaved`, Save reads "Saved" for a moment and a screen
- * reader hears "Your settings were saved." On failure it calls `onFailed`, and the reason shows
- * in the card (`feedback.error`) until the next save; an `onFailed` that returns true has shown
- * it at the field itself, so the card shows nothing more and the reason is only read out. The
- * API client throws on any non-2xx.
- */
 export function useSectionSave<V>(
   save: (variables: V) => Promise<unknown>,
   handlers: {
     onSaved: (variables: V) => void;
-    /** Returns true when it showed the reason at a field itself. */
     onFailed?: (error: unknown, variables: V) => unknown;
   },
 ): { save: (variables: V) => void; saving: boolean; feedback: SaveFeedback } {
@@ -109,7 +91,6 @@ export function useSectionSave<V>(
   };
 }
 
-/** A row's controls, in the order focus prefers them. */
 const ROW_CONTROLS = [
   '[role="switch"]',
   '[role="combobox"]',
@@ -118,11 +99,6 @@ const ROW_CONTROLS = [
   "button",
 ];
 
-/**
- * Focuses the control of a settings row: its switch, select, chosen segment or field. A control
- * that is off (a field under a switch that is off) is passed over, and a row's Learn more button
- * is never its control. Nothing happens when no control takes focus (a status line).
- */
 export function focusRowControl(row: HTMLElement | null | undefined): void {
   if (!row) return;
   for (const selector of ROW_CONTROLS) {
@@ -134,12 +110,6 @@ export function focusRowControl(row: HTMLElement | null | undefined): void {
   }
 }
 
-/**
- * A failed action of one row (a switch or a select that saves as it is set, a test, a reset), as
- * the row's `notice`, across the whole row: the reason with Try again and close. Either one puts
- * focus back on the row's control (`focusTarget`, else the row's switch, select, chosen segment
- * or first button) before the notice goes, so it never drops to the page.
- */
 export function RowActionError({
   error,
   onRetry,
@@ -168,7 +138,6 @@ export function RowActionError({
         onRetry={() => {
           refocus();
           onRetry();
-          // A segment that takes the pick again moves the choice: focus follows it.
           if (!focusTarget) {
             const element = row();
             setTimeout(() => focusRowControl(element), 0);
@@ -179,10 +148,6 @@ export function RowActionError({
   );
 }
 
-/**
- * A failed save in a card's footer, over the save line: the reason, Try again (Save again, with
- * the draft kept) and close. Both put focus on Save.
- */
 export function FooterSaveError({
   error,
   saveRef,
@@ -207,13 +172,8 @@ export function FooterSaveError({
   );
 }
 
-/** How long a dialog's Save reads "Saved" before the dialog closes. */
 const SAVED_CLOSE_MS = 700;
 
-/**
- * A dialog that closes on a save: `done()` turns its Save to "Saved", and `close` runs a moment
- * later, so the result is seen before the dialog goes. `reset()` (on the next open) clears it.
- */
 export function useSavedThenClose(close: () => void): {
   saved: boolean;
   done: () => void;
@@ -247,10 +207,6 @@ export function useSavedThenClose(close: () => void): {
   };
 }
 
-/**
- * A dialog's Save (submit): "Saving…" with a spinner, then "Saved" with a tick at full strength
- * while the dialog closes (useSavedThenClose); the form must ignore a submit meanwhile.
- */
 export function DialogSaveButton({
   saving,
   saved,
@@ -276,14 +232,6 @@ export function DialogSaveButton({
   );
 }
 
-/**
- * A hint of at most two sentences, with the rest behind the "Learn more" (InfoHint's
- * link look) at its end.
- */
-/**
- * After a row title (SettingsRow `status`): an environment variable sets this value again at each
- * start. The row's description says what that means, so the row keeps the control's height.
- */
 export function EnvBadge({ name }: { name: string }): JSX.Element {
   const { t } = useT("settings");
   return (
@@ -297,7 +245,6 @@ export function EnvBadge({ name }: { name: string }): JSX.Element {
 export function Hint({ children, more }: { children: ReactNode; more?: ReactNode }): JSX.Element {
   const { t } = useT("settings");
   if (!more) return <>{children}</>;
-  // Joined the language's way: a space in English, none after "。" in Chinese.
   return (
     <>
       {fillNodes(t("common:text.joinSentences"), {
@@ -312,7 +259,6 @@ export function Hint({ children, more }: { children: ReactNode; more?: ReactNode
   );
 }
 
-/** Save that also marks its card as unsaved in the section nav and the leave-page guard. */
 function SaveButton({
   dirty,
   saving,
@@ -328,11 +274,6 @@ function SaveButton({
   return <SharedSaveButton dirty={dirty} ref={ref} saved={saved} saving={saving} />;
 }
 
-/**
- * A card's footer: the shared save state ("Unsaved changes", or the server-changed notice in its
- * place), an optional note under it, and Save, which reads "Saved" for a moment after a save. A
- * failed save shows over that line while the draft is still unsaved.
- */
 export function SaveFooter({
   dirty,
   feedback,
@@ -348,8 +289,6 @@ export function SaveFooter({
 }): JSX.Element {
   const saveRef = useRef<HTMLButtonElement>(null);
   const failed = dirty && feedback.error != null;
-  // A draft back to the saved values (undone, or Reload) ends the failure: the next edit must not
-  // bring the old reason back.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the draft turns clean.
   useEffect(() => {
     if (!dirty && feedback.error != null) feedback.dismiss();
@@ -371,7 +310,6 @@ export function SaveFooter({
   );
 }
 
-/** The saved value changed on the server while this card was edited: Reload takes it. */
 function ServerChangedNotice({ onReload }: { onReload: () => void }): JSX.Element {
   const { t } = useT("settings");
   return (
@@ -387,35 +325,17 @@ function ServerChangedNotice({ onReload }: { onReload: () => void }): JSX.Elemen
   );
 }
 
-/**
- * A Settings card: the shared SettingsFrame with the section's nav icon in its chip, looked up by
- * `id`. Every card, the danger zone too, is the plain one: there only its button is red. Rows go
- * in as direct children.
- */
 export function SettingsGroup({
   id,
   ...props
 }: Omit<SectionCardProps, "icon" | "tone" | "id"> & {
   id: string;
-  /** After the title: a count or a state. */
   badge?: ReactNode;
 }): JSX.Element {
   const section = SETTINGS_SECTIONS.find((item) => item.id === id);
-  return (
-    <SettingsFrame
-      // Below xl the sticky section chips sit under the header: a jump lands below both.
-      className="max-xl:scroll-mt-30"
-      icon={section?.icon}
-      id={id}
-      {...props}
-    />
-  );
+  return <SettingsFrame className="max-xl:scroll-mt-30" icon={section?.icon} id={id} {...props} />;
 }
 
-/**
- * Focuses the form's first field marked invalid, unless focus is in one, and scrolls it to the
- * middle of the view: at the top edge it would hide under the sticky header.
- */
 function focusFirstInvalidField(form: HTMLFormElement): void {
   const field = form.querySelector<HTMLElement>('[aria-invalid="true"]');
   if (!field || field.contains(document.activeElement)) return;
@@ -423,11 +343,6 @@ function focusFirstInvalidField(form: HTMLFormElement): void {
   field.scrollIntoView?.({ block: "center" });
 }
 
-/**
- * A settings section in its own form: Enter in a field submits it, and Save is the submit
- * button. `hint` is at most two sentences; `learnMore` holds the rest behind a popover. The
- * children are rows (SettingsRow, SwitchField), each under a hairline; the footer holds Save.
- */
 export function SettingsSection({
   id,
   title,
@@ -457,7 +372,7 @@ export function SettingsSection({
           event.preventDefault();
           const form = event.currentTarget;
           onSubmit?.();
-          // Save on a card whose refused field is scrolled away showed nothing: take the user to it.
+          // Deferred so the field is marked invalid before it is focused and scrolled to.
           window.setTimeout(() => focusFirstInvalidField(form), 0);
         }}
       >
@@ -476,13 +391,6 @@ export function SettingsSection({
   );
 }
 
-/**
- * Skeleton while the section's query loads, an error with Retry when its first load fails ("Could
- * not load {section} settings"), both under the section's heading. A refetch that fails keeps the
- * copy already shown, and the unsaved edits made on it. A section built on the shared GET
- * /settings query (`shared`) shows no error of its own: the page shows one for all of them, and
- * the section leaves only a hidden anchor (the nav then goes to the page error).
- */
 export function SectionQuery<T>({
   id,
   title,
@@ -500,7 +408,7 @@ export function SectionQuery<T>({
   if (query.isPending) {
     return (
       <SettingsGroup id={id} title={title}>
-        {/* data-section-loading: a search result from another page waits for it to go. */}
+        {/* Settings search waits for data-section-loading to disappear before landing. */}
         <div
           aria-hidden="true"
           className={cn(SETTINGS_ROW_X, "flex flex-col gap-2 py-4")}
@@ -530,19 +438,16 @@ export function SectionQuery<T>({
   return <>{children(query.data)}</>;
 }
 
-type AriaProps = { "aria-labelledby"?: string; "aria-describedby"?: string };
+interface AriaProps {
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+}
 
-/** Joins id lists for aria-describedby, dropping empty ones. */
-function joinIds(...ids: Array<string | undefined>): string | undefined {
+function joinIds(...ids: (string | undefined)[]): string | undefined {
   const joined = ids.filter(Boolean).join(" ");
   return joined === "" ? undefined : joined;
 }
 
-/**
- * A row's control with its error under it, as one Base UI Field: the row's label and description
- * (which SettingsRow puts on its `control`) reach the input, the field marks it invalid, and the
- * error joins its description.
- */
 export function FieldControl({
   error,
   children,
@@ -563,12 +468,6 @@ export function FieldControl({
   );
 }
 
-/**
- * A row's button laid out as an actions control (SettingsRow `controlWidth="actions"`): under
- * the text on a narrow row, so the description keeps the row's width, and at the row's end beside
- * the text, at its own width, on a wide one. The row's description reaches the button; the button keeps its own
- * name (its label), so the row title is not put on it.
- */
 export function RowAction({
   children,
   "aria-describedby": describedBy,
@@ -584,5 +483,4 @@ export function RowAction({
   );
 }
 
-/** Fills `{name}` placeholders of a translated template with React nodes (code spans). */
 export { fillNodes } from "@/lib/i18n";

@@ -19,10 +19,8 @@ import { useFocusAfter } from "../focus";
 import { type CookieProvider, reloginCookieProvider } from "../lib/relogin-method";
 import { useReloginFlow } from "../relogin";
 
-/** Where Kiro's web dashboard displays the RefreshToken cookie. */
 const KIRO_USAGE_URL = "https://app.kiro.dev/account/usage";
 
-/** Kiro web cookie: the RefreshToken cookie of app.kiro.dev, a social sign-in. */
 export function CookieFlow(): JSX.Element {
   const { t } = useT("add-account");
   const { sessions } = useFlow();
@@ -74,7 +72,6 @@ export function CookieFlow(): JSX.Element {
     }
   };
 
-  // The site's origin, where DevTools lists its cookies.
   const host = KIRO_USAGE_URL.replace(/^(https?:\/\/[^/]+).*$/, "$1");
 
   return (

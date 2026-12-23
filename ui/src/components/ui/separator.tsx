@@ -2,10 +2,6 @@ import { Separator as SeparatorPrimitive } from "@base-ui/react/separator";
 import type React from "react";
 import { cn } from "@/lib/utils";
 
-/**
- * A hairline in the --border colour. `fade`: a horizontal one that fades out toward both ends
- * (the sign-in pages, between the form and the link to the other sign-in page).
- */
 export function Separator({
   className,
   orientation = "horizontal",

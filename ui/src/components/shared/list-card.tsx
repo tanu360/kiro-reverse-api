@@ -6,26 +6,13 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, placeholderKeys } from "@/lib/utils";
 
-/*
- * The list item that replaces a table row on narrow containers (API keys, Backups, Accounts,
- * Requests, Overview activity). One anatomy everywhere:
- *   header  leading slot (checkbox, logo) · title · badge … trailing slot (row kebab)
- *   meta    a muted 12 px line
- *   body    the caller's content (a stats grid, a meter)
- *   footer  pushed to the bottom (mt-auto), so cards in one grid row line up
- * "card" is a small Card (size sm: p-3, gap-2); "row" is the same content with no border or fill, for rows
- * divided inside one card (ListCardGroup, or DataTable cardLayout="divided").
- */
-
 const CARD_OPEN_HOVER = "has-[[data-slot=list-card-open]:hover]:bg-(--card-hover)";
-// The selected tint is laid over the card's own fill as an image, so the card stays opaque.
 const CARD_SELECTED = "border-ring bg-linear-to-b from-(--row-selected) to-(--row-selected)";
 const ROW_CLASS = "relative flex min-w-0 flex-col gap-3 p-4 transition-colors";
 const ROW_OPEN_HOVER = "has-[[data-slot=list-card-open]:hover]:bg-(--row-hover)";
 const ROW_SELECTED = "bg-(--row-selected)";
 
-// The open button stretches over the whole item (::after), so a tap anywhere opens it; the
-// leading and trailing slots sit above that layer and keep their own clicks.
+// The ::after stretches the hit area; leading and trailing slots must stack above it.
 const OPEN_BUTTON = {
   card: "outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-ring focus-visible:after:outline-solid focus-visible:after:outline-offset-2",
   row: "outline-none after:absolute after:inset-0 focus-visible:after:outline-1 focus-visible:after:outline-ring focus-visible:after:outline-solid focus-visible:after:-outline-offset-1",
@@ -33,31 +20,18 @@ const OPEN_BUTTON = {
 
 interface ListCardProps {
   title: ReactNode;
-  /** Before the title: a selection checkbox, a logo. Stays clickable over the open layer. */
   leading?: ReactNode;
-  /** After the title, on the same line (a status or kind badge). */
   badge?: ReactNode;
-  /** The trailing slot: the row's kebab menu or one icon action. */
   action?: ReactNode;
-  /** A muted 12 px line under the header. */
   meta?: ReactNode;
-  /** Pinned to the bottom of the item. */
   footer?: ReactNode;
   children?: ReactNode;
   variant?: "card" | "row";
   selected?: boolean;
-  /** Makes the whole item open something (a detail sheet); the title becomes the button. */
   onOpen?: () => void;
-  /** The open button's accessible name when the title alone is not enough ("Open details…"). */
   openLabel?: string;
-  /**
-   * What tells one item from the next, read after the name (aria-description): the model and
-   * status of a request whose name is only its time.
-   */
   openDescription?: string;
-  /** Layout classes only (h-full, col-span). */
   className?: string;
-  /** The element to render, e.g. `<li />` or `<article />`. */
   render?: ReactElement;
 }
 
@@ -79,21 +53,10 @@ export function ListCard({
 }: ListCardProps): JSX.Element {
   const content = (
     <>
-      {/*
-        The leading and trailing slots are one title line tall (h-6) and the row aligns to its
-        start, so a checkbox and a kebab sit on the title's line even when the badges wrap under
-        it, and two cards in one grid row keep their kebabs at the same height.
-      */}
       <div className="flex min-w-0 items-start gap-2" data-slot="list-card-header">
         {leading ? (
           <div className="relative z-1 flex h-6 shrink-0 items-center">{leading}</div>
         ) : null}
-        {/*
-          The title and its badges wrap: when both do not fit, the badges drop under the title
-          instead of crushing it to a few letters (a key that is disabled and over its limit).
-          The title pads its 20 px line to the 24 px of a badge (py-0.5), so its first line is
-          24 px whether a badge sits beside it or wraps under it.
-        */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
           {onOpen ? (
             <button
@@ -117,9 +80,6 @@ export function ListCard({
           {badge ? <div className="flex shrink-0 items-center">{badge}</div> : null}
         </div>
         {action ? (
-          // One title line tall: the icon button centres on the title's line and overflows into
-          // the padding instead of making the header taller; its icon, not its box, lines up
-          // with the card's content edge.
           <div
             className={cn("relative z-1 flex h-6 shrink-0 items-center", ICON_BUTTON_PULL.icon.end)}
           >
@@ -172,17 +132,9 @@ export function ListCard({
   );
 }
 
-// One text line of a skeleton: the bar centred in the line box of the text it stands for, so the
-// placeholder is as tall as the card it becomes.
 const SKELETON_LINE = { title: "flex h-6 items-center gap-2", text: "flex h-5 items-center" };
 const SKELETON_BODY_WIDTHS = ["w-3/5", "w-2/5", "w-1/2"] as const;
 
-/**
- * A ListCard's loading placeholder, built on the same anatomy and line heights: the header line
- * (an optional leading checkbox, the title and an optional trailing action), the meta line, then
- * `lines` body lines, an optional usage `meter` and a `stats` grid. Pick the parts the real card
- * has, so the list keeps its height when the data arrives.
- */
 export function ListCardSkeleton({
   variant = "card",
   leading = false,
@@ -194,18 +146,12 @@ export function ListCardSkeleton({
   className,
 }: {
   variant?: "card" | "row";
-  /** A checkbox before the title. */
   leading?: boolean;
-  /** A trailing action (a switch and the row menu). */
   action?: boolean;
   meta?: boolean;
-  /** Body lines of 14 px text under the meta line. */
   lines?: number;
-  /** A usage meter: its figures over a thin track. */
   meter?: boolean;
-  /** Columns of label-over-value stats at the bottom. */
   stats?: number;
-  /** Layout only. */
   className?: string;
 }): JSX.Element {
   const content = (
@@ -287,12 +233,5 @@ function ListRowShell({ className, render, ...props }: useRender.ComponentProps<
   });
 }
 
-/**
- * Equal-height cards: one column, two from a 42rem container (@2xl), with an odd last card
- * spanning both so no row is half empty. Each child (an `<li>`) stretches its card to the row.
- * It queries the nearest `@container` (DataTable's own wrapper, or the caller's). The single
- * column is explicit (minmax(0, 1fr)): an implicit auto track would grow to the min-content of
- * a long unbreakable title and push every card past its panel.
- */
 export const CARD_GRID_CLASS =
   "grid grid-cols-1 gap-2 @2xl:grid-cols-2 *:flex *:*:min-w-0 *:*:flex-1 @2xl:[&>*:last-child:nth-child(odd)]:col-span-2";

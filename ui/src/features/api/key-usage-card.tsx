@@ -41,14 +41,11 @@ import { type UsageIdentity, useUsageLabel } from "./key-usage-label";
 import { entryRef } from "./key-usage-model";
 import { ApiKeyUsageSheet } from "./key-usage-sheet";
 
-/** A failure rate from this share up reads as a problem: the badge turns red. */
 const HIGH_FAILURE_RATE = 0.05;
-/** A limit used past this share turns its meter amber; a spent one turns it red. */
 
 type SortColumn = "requests" | "failed" | "credits" | "tokens" | "lastUsed";
 const SORT_COLUMNS: readonly SortColumn[] = ["requests", "failed", "credits", "tokens", "lastUsed"];
 const DEFAULT_SORT: DataTableSort = { id: "requests", desc: true };
-/** Rows per page, as the API keys table. */
 const PAGE_SIZE = 10;
 
 function isSortColumn(value: string): value is SortColumn {
@@ -63,12 +60,9 @@ interface Row {
   key: string;
   icon: ReactNode;
   label: ReactNode;
-  /** The opener's accessible name. */
   openLabel?: string;
-  /** What the sheet shows while it loads. */
   identity?: UsageIdentity;
   totals: ApiKeyUsageTotals;
-  /** The configured key behind a "key" entry: its last use and limits. */
   apiKey?: ApiKey;
 }
 
@@ -77,11 +71,9 @@ interface SheetState {
   identity: UsageIdentity;
   range: ApiKeyUsageRange;
   open: boolean;
-  /** Bumped on every opening, so the sheet remounts with the card's range. */
   session: number;
 }
 
-/** A sort value; rows without one (no last use) sort after every row that has it. */
 function sortValue(row: Row, column: SortColumn): number {
   switch (column) {
     case "failed":
@@ -103,10 +95,6 @@ interface KeyLimit {
   limit: number;
 }
 
-/**
- * The key's set limit with the largest used share, the one that stops the key first; a tie keeps
- * the order the key form lists them: credits, tokens, calls.
- */
 function closestLimit(apiKey: ApiKey): KeyLimit | null {
   const limits: KeyLimit[] = [
     { kind: "credits", used: apiKey.creditsUsed, limit: apiKey.creditLimit ?? 0 },
@@ -121,13 +109,6 @@ function closestLimit(apiKey: ApiKey): KeyLimit | null {
   return closest;
 }
 
-/**
- * Usage by key over 24 hours, 7 or 30 days or the lifetime, from the request log (Lifetime adds
- * the totals log retention kept of pruned rows), as a table sorted by any number: requests,
- * failure rate, credits, tokens or last use, with how much of its limit each key has used, laid
- * out as the API keys table: flush in the card, ten rows a page, cards below a 56rem card. No API
- * key, invalid keys and deleted keys are rows of their own. A row opens that key's usage sheet.
- */
 export function KeyUsageCard(): JSX.Element {
   const { t, lang } = useT("api");
   const label = useUsageLabel();
@@ -150,7 +131,6 @@ export function KeyUsageCard(): JSX.Element {
         text = (
           <>
             <span className="min-w-0 truncate text-muted-foreground">{shown.title}</span>
-            {/* The masked key tells two deleted keys apart, so the group name gives way first. */}
             {shown.keyMasked ? (
               <span className="shrink-0 font-mono text-meta text-muted-foreground">
                 {shown.keyMasked}
@@ -159,10 +139,8 @@ export function KeyUsageCard(): JSX.Element {
           </>
         );
       } else if (!shown.named && shown.keyMasked) {
-        // An unnamed key goes by its masked value: "Unnamed key" twice would tell them apart.
         text = <span className="min-w-0 truncate font-mono text-meta">{shown.keyMasked}</span>;
       } else {
-        // Medium weight, as the API keys table's names.
         text = <span className="min-w-0 truncate font-medium">{shown.title}</span>;
       }
       return {
@@ -188,7 +166,6 @@ export function KeyUsageCard(): JSX.Element {
   const rows = useMemo((): Row[] => {
     const column: SortColumn = isSortColumn(sort.id) ? sort.id : "requests";
     const sign = sort.desc ? -1 : 1;
-    // Ties fall back to requests, then to the handle, so rows never reorder on a refetch.
     const sorted = [...allRows].sort(
       (a, b) =>
         sign * (sortValue(a, column) - sortValue(b, column)) ||
@@ -203,8 +180,6 @@ export function KeyUsageCard(): JSX.Element {
 
   const onlyKeyless =
     data !== undefined && data.keys.length > 0 && data.keys.every((entry) => entry.kind === "none");
-  // Keyless traffic means the requirement is off, or, with it on, clients that send no key and
-  // get a 401. No hint until the setting has loaded.
   const requireApiKey = settings.data?.requireApiKey;
 
   const openSheet = (row: Row) => {
@@ -219,13 +194,10 @@ export function KeyUsageCard(): JSX.Element {
     }));
   };
 
-  // Plain text in the table, like the other numbers; a pill in a card's header, where bare text
-  // would read as part of the name.
   const failedCell = (row: Row, pill = false): ReactNode => {
     if (row.totals.requests === 0) return <span className="text-muted-foreground">{EMPTY}</span>;
     const rate = failureRate(row.totals);
     const high = rate >= HIGH_FAILURE_RATE;
-    // One decimal keeps the column narrow; no failures read 0%, not 0.0%.
     const text =
       row.totals.failed > 0
         ? formatFraction(rate, 1, lang)
@@ -262,7 +234,6 @@ export function KeyUsageCard(): JSX.Element {
     );
   };
 
-  // One plain line, as the API keys table: the measure, used / limit and the share, no bar.
   const limitCell = (row: Row): ReactNode => {
     if (!row.apiKey) return <span className="text-muted-foreground">{EMPTY}</span>;
     const limit = closestLimit(row.apiKey);
@@ -272,15 +243,12 @@ export function KeyUsageCard(): JSX.Element {
           <UnlimitedMark />
         </span>
       );
-    // The exact amounts for a screen reader; the cell shows 95.1M / 100M so the column stays narrow.
     const exact = (value: number) =>
       limit.kind === "credits" ? formatCredits(value, 2, lang) : formatNumber(value, lang);
     const format = (value: number) =>
       limit.kind === "credits" && value < 1000
         ? formatCredits(value, 2, lang)
         : formatCompact(value, lang);
-    // The share in purple, amber from 75 % and red once used up (limitTone, the rule every limit
-    // follows); the amounts follow it from amber on.
     const tone = LIMIT_TONE_TEXT[limitTone(limit.used, limit.limit)];
     return (
       <span className="whitespace-nowrap text-meta tabular-nums" data-slot="key-limit">
@@ -310,7 +278,6 @@ export function KeyUsageCard(): JSX.Element {
 
   const lastUsedCell = (row: Row): ReactNode =>
     row.apiKey?.lastUsedAt ? (
-      // Muted and short ("5m ago"), as in the accounts and API keys tables.
       <span className="text-muted-foreground">
         <RelativeTime style="narrow" value={row.apiKey.lastUsedAt} />
       </span>
@@ -329,8 +296,6 @@ export function KeyUsageCard(): JSX.Element {
     {
       id: "key",
       header: t("usage.col.key"),
-      // A quarter of the table, cutting a long name; the numbers share the rest, so they spread
-      // out instead of bunching at the end beside a very wide name column.
       className: "w-1/4 max-w-0",
       cell: nameCell,
     },
@@ -366,7 +331,6 @@ export function KeyUsageCard(): JSX.Element {
     { id: "limit", header: t("usage.col.limit"), cell: (row) => limitCell(row) },
   ];
 
-  // Below a 56rem card, a card per key in a grid, as the API keys table does.
   const renderCard = (row: Row): ReactNode => (
     <ListCard
       badge={failedCell(row, true)}
@@ -400,7 +364,6 @@ export function KeyUsageCard(): JSX.Element {
     ? t("usage.meta", {
         count: allRows.length,
         n: formatNumber(allRows.length, lang),
-        // Its own plural, so one request reads "1 request" whatever the key count.
         requests: t("usage.requestsCount", {
           count: data.totals.requests,
           n: formatNumber(data.totals.requests, lang),
@@ -421,7 +384,6 @@ export function KeyUsageCard(): JSX.Element {
           value={range}
         />
       }
-      // Clips the last row's hover tint to the card's rounded corners.
       className="overflow-hidden"
       description={t(`usage.description.${range}`)}
       descriptionVariant="inline"
@@ -456,8 +418,6 @@ export function KeyUsageCard(): JSX.Element {
             caption={t("usage.list")}
             cardLayout="grid"
             cardsBelow="4xl"
-            // Rows as tall as the other tables' (Requests 55 px, API keys 57 px), whether or not
-            // a row carries a limit meter.
             className="[&_tbody_tr]:h-14"
             columns={columns}
             data={pageRows}

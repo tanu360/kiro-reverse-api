@@ -8,11 +8,6 @@ const SOURCE_KEYS: Record<string, string> = {
   pool: "attempts.proxy.pool",
 };
 
-/**
- * A try that failed at an outbound proxy, in the viewer's language: which proxy it went through,
- * then how the connection failed. A row logged before the server named the proxy says "the proxy".
- * No pool proxy being healthy is one sentence of its own.
- */
 export function attemptProxyText(proxy: RequestAttemptProxy, t: TFunction): string {
   if (proxy.code === "no_healthy") return t("attempts.proxy.noHealthy");
   const where = t((proxy.source && SOURCE_KEYS[proxy.source]) || "attempts.proxy.unknown");
@@ -22,12 +17,6 @@ export function attemptProxyText(proxy: RequestAttemptProxy, t: TFunction): stri
   });
 }
 
-/**
- * A request that failed with a Proxy error, worded as its Attempts word the try that failed at a
- * proxy: the last such try, which is the one the client's error came from. Undefined for any
- * other request, and for a row logged before the server named the proxy failure (its own text
- * then stays the message).
- */
 export function requestProxyText(
   record: Pick<RequestRecord, "success" | "errorType" | "attempts">,
   t: TFunction,

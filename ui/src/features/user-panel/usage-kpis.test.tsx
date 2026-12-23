@@ -6,10 +6,6 @@ import { renderWithProviders } from "@/test/render";
 import { KeyFacts } from "./key-facts";
 import { limitShare, pillValues, UsageKpis } from "./usage-kpis";
 
-// The usage cards and the key facts strip against each state a key can be in: no limits, near
-// a limit, over one, brand new, expired or expiring, limited to models, and each comparison
-// with the stretch before the range.
-
 const NOW = Math.floor(Date.now() / 1000);
 const DAY = 86_400;
 
@@ -47,7 +43,6 @@ function totals(patch: Partial<ApiKeyUsageTotals> = {}): ApiKeyUsageTotals {
   };
 }
 
-/** A range whose newest bucket holds all of `now`; `previous` as the server sends it. */
 function usage(
   now: ApiKeyUsageTotals,
   previous?: ApiKeyUsageTotals,
@@ -87,7 +82,6 @@ function renderCards(
   );
 }
 
-/** The KPI card headed `label`. */
 function card(label: string): HTMLElement {
   const heading = screen.getByText(label, { selector: "span" });
   return heading.closest('[data-slot="kpi-card"]') as HTMLElement;
@@ -115,7 +109,6 @@ describe("pillValues", () => {
     expect(pills).toHaveLength(15);
     expect(pills.at(-1)).toBe(28 + 29);
     expect(pills.reduce((sum, value) => sum + value, 0)).toBe(435);
-    // 50 in runs of 3 from the newest: the oldest pill holds the two left over.
     const long = pillValues(Array.from({ length: 50 }, () => 1));
     expect(long).toHaveLength(17);
     expect(long[0]).toBe(2);
@@ -134,7 +127,6 @@ describe("usage cards", () => {
     const delta = (label: string) => card(label).querySelector('[data-slot="kpi-delta"]');
     expect(delta("Requests")).toHaveTextContent("+50% vs previous 24 hours");
     expect(delta("Requests")).toHaveAttribute("data-tone", "good");
-    // Fewer failures is good news; fewer credits is not.
     expect(delta("Failed")).toHaveTextContent("−50% vs previous 24 hours");
     expect(delta("Failed")).toHaveAttribute("data-tone", "good");
     expect(delta("Credits")).toHaveAttribute("data-tone", "bad");
@@ -171,7 +163,6 @@ describe("usage cards", () => {
     renderCards(key({ lastUsedAt: 0 }), usage(totals(), totals()));
     expect(screen.getAllByText("No requests yet")).toHaveLength(3);
     expect(within(card("Failed")).getByText("Nothing failed")).toBeInTheDocument();
-    // Every card's trend, Failed included, is the same empty track saying so.
     expect(screen.getAllByText("No traffic")).toHaveLength(4);
     expect(card("Failed").querySelector('[data-slot="kpi-trend-empty"]')).not.toBeNull();
     expect(card("Failed").querySelector('[data-slot="kpi-pills"]')).toBeNull();
@@ -191,7 +182,6 @@ describe("usage cards", () => {
     renderCards(key(), usage(totals({ requests: 3, failed: 3 }), totals({ requests: 1 })));
     expect(card("Credits").querySelector('[data-slot="kpi-trend-empty"]')).not.toBeNull();
     expect(screen.queryByText("No traffic")).not.toBeInTheDocument();
-    // Failures draw their pills.
     expect(card("Failed").querySelector('[data-slot="kpi-pills"]')).not.toBeNull();
     expect(within(card("Failed")).getByText("0.0% success")).toBeInTheDocument();
   });
@@ -226,10 +216,8 @@ describe("usage cards", () => {
     expect(footer("Requests")).toHaveTextContent("370 of 50074% of key limit");
     expect(footer("Credits")).toHaveAttribute("data-limit", "warning");
     expect(footer("Credits")).toHaveTextContent("39.27 of 40.0098% of key limit");
-    // "1M of 1M" would hide the overrun: the figures go in full.
     expect(footer("Tokens")).toHaveAttribute("data-limit", "destructive");
     expect(footer("Tokens")).toHaveTextContent("1,041,377 of 1,000,000Limit reached · 104%");
-    // The meter stops at full instead of drawing past its track.
     const meter = within(footer("Tokens")).getByRole("meter", {
       name: "Tokens used: 1,041,377 of 1,000,000",
     });
@@ -283,7 +271,6 @@ describe("key facts", () => {
     const value = fact("Expires").querySelector("[data-expiry]");
     expect(value).toHaveAttribute("data-expiry", kind);
     expect(value).toHaveTextContent(text);
-    // Soon and past are amber; a later expiry is plain.
     expect(value?.classList.contains("text-warning-foreground")).toBe(kind !== "later");
   });
 
