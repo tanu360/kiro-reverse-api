@@ -320,6 +320,11 @@ func TestGetContextWindowSizeClassifiesLargeContextModels(t *testing.T) {
 		"claude-opus-6":     1_000_000,
 		"claude-opus-4.5":   200_000,
 		"claude-3-5-sonnet": 200_000,
+		"claude-fable-5":    1_000_000,
+
+		//! Another maker's 4.x is not a Claude 4.x.
+		"grok-4.7": 500_000,
+		"glm-4.7":  200_000,
 	}
 	for model, want := range cases {
 		if got := getContextWindowSize(model); got != want {

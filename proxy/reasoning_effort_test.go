@@ -146,6 +146,10 @@ func TestApplyReasoningEffortSendsSchemaSpelling(t *testing.T) {
 		{[]interface{}{"low", "medium", "high", "max"}, "xhigh", "max"},
 		{[]interface{}{"low", "medium", "high", "xhigh"}, "max", "xhigh"},
 		{[]interface{}{"low", "medium", "high", "max"}, "medium", "medium"},
+		{[]interface{}{"low", "medium", "high", "xhigh", "max"}, "max", "max"},
+		{[]interface{}{"low", "medium", "high", "xhigh", "max"}, "xhigh", "xhigh"},
+		{[]interface{}{"max", "xhigh", "high", "medium", "low"}, "xhigh", "xhigh"},
+		{[]interface{}{"low", "medium", "high"}, "max", "high"},
 	} {
 		h := &Handler{cachedModels: []ModelInfo{effortSchemaModel("claude-opus-4.8", tc.levels...)}}
 		payload := &KiroPayload{}

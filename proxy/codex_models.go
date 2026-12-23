@@ -152,6 +152,7 @@ func buildCodexModelEntry(id, displayName, description string, contextWindow int
 		{Effort: "medium", Description: "Balanced reasoning"},
 		{Effort: "high", Description: "Deep reasoning"},
 		{Effort: "xhigh", Description: "Extra high reasoning"},
+		{Effort: "max", Description: "Maximum reasoning"},
 	}
 
 	//! A tool output keeps 10000 tokens, as on OpenAI's own Codex models, whatever the

@@ -1,6 +1,9 @@
 package proxy
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 const (
 	effortUnset   = ""
@@ -9,6 +12,7 @@ const (
 	effortMedium  = "medium"
 	effortHigh    = "high"
 	effortXHigh   = "xhigh"
+	effortMax     = "max"
 )
 
 var effortOrder = map[string]int{
@@ -16,6 +20,7 @@ var effortOrder = map[string]int{
 	effortMedium: 2,
 	effortHigh:   3,
 	effortXHigh:  4,
+	effortMax:    5,
 }
 
 func normalizeReasoningEffort(raw string) string {
@@ -30,8 +35,10 @@ func normalizeReasoningEffort(raw string) string {
 		return effortMedium
 	case "high":
 		return effortHigh
-	case "xhigh", "extra_high", "extra-high", "max", "maximum":
+	case "xhigh", "extra_high", "extra-high":
 		return effortXHigh
+	case "max", "maximum":
+		return effortMax
 	default:
 		return effortUnset
 	}
@@ -149,6 +156,10 @@ func resolveModelEffort(rawEffort string, supportedLevels []string) (string, boo
 	target := effortOrder[effort]
 	best := ""
 	bestRank := -1
+	if effort == effortXHigh && !listsEffort(supportedLevels, effortXHigh) {
+		//! Models with four levels call the one above high either xhigh or max.
+		target = effortOrder[effortMax]
+	}
 	for _, level := range supportedLevels {
 		normalized := normalizeReasoningEffort(level)
 		rank, ok := effortOrder[normalized]
@@ -174,4 +185,8 @@ func resolveModelEffort(rawEffort string, supportedLevels []string) (string, boo
 		}
 	}
 	return lowest, lowest != ""
+}
+
+func listsEffort(levels []string, effort string) bool {
+	return slices.ContainsFunc(levels, func(level string) bool { return normalizeReasoningEffort(level) == effort })
 }

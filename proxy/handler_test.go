@@ -1089,8 +1089,8 @@ func TestBuildCodexModelsResponseUsesKiroModelMetadata(t *testing.T) {
 	if models[0].ContextWindow != 1000000 || models[0].TruncationPolicy != (codexTruncationPolicy{Mode: "tokens", Limit: 10000}) {
 		t.Fatalf("expected Kiro's context window and a 10000-token tool output limit, got %d / %#v", models[0].ContextWindow, models[0].TruncationPolicy)
 	}
-	if levels := models[0].SupportedReasoningLevels; len(levels) != 4 || levels[3].Effort != "xhigh" {
-		t.Fatalf("expected low through xhigh efforts, got %#v", levels)
+	if levels := models[0].SupportedReasoningLevels; len(levels) != 5 || levels[3].Effort != "xhigh" || levels[4].Effort != "max" {
+		t.Fatalf("expected low through max efforts, got %#v", levels)
 	}
 	if !models[0].SupportsImageDetailOriginal || len(models[0].InputModalities) != 2 {
 		t.Fatalf("expected image capability to be preserved, got %#v", models[0])

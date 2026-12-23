@@ -11,12 +11,13 @@ const defaultThinkingLength = 200000
 
 // effortThinkingLength is the thinking length for a reasoning effort on a model without an
 // effort setting of its own. low, medium and high follow Claude Code's "think", "think hard"
-// and "ultrathink" budgets.
+// and "ultrathink" budgets; max sets no limit of its own.
 var effortThinkingLength = map[string]int{
 	effortLow:    4000,
 	effortMedium: 10000,
 	effortHigh:   32000,
 	effortXHigh:  64000,
+	effortMax:    defaultThinkingLength,
 }
 
 // minThinkingLength is the smallest budget the Messages API takes.

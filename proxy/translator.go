@@ -1275,7 +1275,7 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 				//! Neither OpenAI API says that a tool failed: a Chat tool message has no such field,
 				//! and a function_call_output's status is the item's own state, not the tool's.
 				Status: toolResultSuccess,
-				Name:      msg.Name,
+				Name:   msg.Name,
 			})
 
 			nextIdx := i + 1

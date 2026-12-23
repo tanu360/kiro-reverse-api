@@ -1123,13 +1123,25 @@ func getContextWindowSize(model string) int {
 	if window, ok := upstreamContextWindows.Load(strings.ToLower(model)); ok {
 		return window.(int)
 	}
+	if window, ok := knownContextWindows[strings.ToLower(model)]; ok {
+		return window
+	}
 	if isLargeContextModel(model) {
 		return 1_000_000
 	}
 	return 200_000
 }
 
-var claudeVersionExtractor = regexp.MustCompile(`claude-(?:opus|sonnet|haiku)-(\d+)(?:[.-](\d{1,2}))?(?:\D|$)`)
+// knownContextWindows is what Kiro reported live for its models from other makers, for the time
+// before the first model listing arrives. Their version numbers say nothing about the window.
+var knownContextWindows = map[string]int{
+	"auto":             1_000_000,
+	"grok-4.7":         500_000,
+	"deepseek-3.2":     164_000,
+	"qwen3-coder-next": 256_000,
+}
+
+var claudeVersionExtractor = regexp.MustCompile(`claude-(?:opus|sonnet|haiku|fable)-(\d+)(?:[.-](\d{1,2}))?(?:\D|$)`)
 
 func isLargeContextModel(model string) bool {
 	m := strings.ToLower(model)
@@ -1151,11 +1163,6 @@ func isLargeContextModel(model string) bool {
 				minor = parsed
 			}
 			return major == 4 && minor >= 6
-		}
-	}
-	for _, tag := range []string{"4.6", "4-6", "4.7", "4-7", "4.8", "4-8", "4.9", "4-9"} {
-		if strings.Contains(m, tag) {
-			return true
 		}
 	}
 	return false

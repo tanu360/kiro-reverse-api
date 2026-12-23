@@ -48,7 +48,7 @@ func TestThinkingLengthFollowsTheClaudeBudget(t *testing.T) {
 
 func TestThinkingLengthFollowsTheReasoningEffort(t *testing.T) {
 	h := &Handler{}
-	for effort, want := range map[string]string{"low": "4000", "medium": "10000", "high": "32000", "xhigh": "64000", "max": "64000"} {
+	for effort, want := range map[string]string{"low": "4000", "medium": "10000", "high": "32000", "xhigh": "64000", "max": "200000"} {
 		req := &OpenAIRequest{Model: "claude-sonnet-4.5", Messages: []OpenAIMessage{{Role: "user", Content: "Think about 6*7."}}}
 		payload := OpenAIToKiro(req, true)
 		h.applyReasoningEffort(payload, req.Model, effort)
