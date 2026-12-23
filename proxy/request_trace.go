@@ -133,7 +133,7 @@ func classifyRequestError(success bool, status int, message string) string {
 		status == http.StatusTooManyRequests && strings.Contains(lower, "api key call limit"):
 		return "api_key_limit"
 	//! Before the quota: Kiro can send a suspension as a 429.
-	case isSuspensionErrorMessage(message):
+	case isSuspensionLogText(status, message):
 		return "suspended"
 	case isOverageErrorMessage(message):
 		return "overage"

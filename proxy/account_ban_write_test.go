@@ -1,7 +1,6 @@
 package proxy
 
 import (
-	"errors"
 	"net/http"
 	"testing"
 
@@ -32,7 +31,7 @@ func TestBanFromAnOldCopyKeepsTheAdminsLaterEdit(t *testing.T) {
 		acc.Nickname, acc.Priority, acc.Weight, acc.ProxyURL = "Renamed", 7, 1, "http://127.0.0.1:19"
 	})
 
-	h.handleAccountFailure(&snapshot, errors.New("HTTP 403 from Kiro IDE: "+lockedAccountBody))
+	h.handleAccountFailure(&snapshot, &kiroHTTPError{status: 403, body: lockedAccountBody})
 
 	got := storedHealAccount(t, "acc")
 	if got.Enabled || got.BanStatus != "BANNED" || got.BanReason != banReasonSuspended {

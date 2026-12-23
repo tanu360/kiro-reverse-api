@@ -410,9 +410,9 @@ func (f responsesFailure) proxyError() error {
 		text = fmt.Sprintf("%s stream error: %s", kiroResponsesEndpointName, body)
 	}
 	switch {
-	case isSuspensionErrorMessage(body):
+	case isSuspensionAnswer(f.status, body):
 		//! About the account, whatever the status: neither a throttle nor the client's mistake.
-		return errors.New(text)
+		return &suspendedError{message: text}
 	case f.status == http.StatusPaymentRequired || f.is("insufficient_quota", "credit_balance_exhausted"):
 		//! Spent credits: the account rests until its quota is back, as after a MONTHLY_REQUEST_COUNT 429.
 		if !isUsageQuotaExhaustedMessage(text) {
@@ -450,6 +450,9 @@ func responsesStreamFailure(e map[string]interface{}) error {
 		f.errType = ""
 	}
 	f.code, _ = e["code"].(string)
+	if reason, _ := e["reason"].(string); reason == kiroSuspendedReason {
+		f.code = reason
+	}
 	if f.errType == "" && responsesErrorTypes[f.code] {
 		f.errType, f.code = f.code, ""
 	}
@@ -484,6 +487,10 @@ func responsesHTTPFailure(status int, header http.Header, body []byte, now time.
 		f.message = firstNonEmpty(f.message, parsed.Message, parsed.MessageUpper)
 		if f.code == "" {
 			f.code = parsed.Reason
+		}
+		//! It can sit next to a code of its own, and it says more.
+		if hasSuspendedReason(body) {
+			f.code = kiroSuspendedReason
 		}
 		if f.errType == "" {
 			f.errType = parsed.Type

@@ -1,7 +1,6 @@
 package proxy
 
 import (
-	"errors"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -21,16 +20,16 @@ func TestSuspensionClassifierMatchesLockedAccount(t *testing.T) {
 		"suspended: AWS locked your account",
 	}
 	for _, msg := range locked {
-		if !isSuspensionErrorMessage(msg) {
-			t.Errorf("isSuspensionErrorMessage(%q) = false, want true", msg)
+		if !isSuspensionSentence(msg) {
+			t.Errorf("isSuspensionSentence(%q) = false, want true", msg)
 		}
 		if got := classifyRequestError(false, http.StatusForbidden, msg); got != "suspended" {
 			t.Errorf("classifyRequestError(%q) = %q, want suspended", msg, got)
 		}
 	}
 	for _, msg := range []string{"HTTP 403: forbidden", "the resource is locked", "unlock your account"} {
-		if isSuspensionErrorMessage(msg) {
-			t.Errorf("isSuspensionErrorMessage(%q) = true, want false", msg)
+		if isSuspensionSentence(msg) {
+			t.Errorf("isSuspensionSentence(%q) = true, want false", msg)
 		}
 	}
 }
@@ -73,7 +72,7 @@ func TestLockedAccount403BansAsSuspendedNotAuth(t *testing.T) {
 	)
 	h := &Handler{pool: p}
 	acc := storedHealAccount(t, "locked-req")
-	h.handleAccountFailure(&acc, errors.New("HTTP 403 from Kiro IDE: "+lockedAccountBody))
+	h.handleAccountFailure(&acc, &kiroHTTPError{status: http.StatusForbidden, body: lockedAccountBody})
 	if got := storedHealAccount(t, "locked-req"); got.Enabled || got.BanStatus != "BANNED" || got.BanReason != banReasonSuspended {
 		t.Fatalf("request path: enabled=%v ban=%q reason=%q, want a Kiro suspension", got.Enabled, got.BanStatus, got.BanReason)
 	}

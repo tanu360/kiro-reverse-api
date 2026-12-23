@@ -369,7 +369,11 @@ func upstreamHTTPStatus(err error) int {
 	if errors.As(err, &quota) {
 		return http.StatusTooManyRequests
 	}
-	msg := err.Error()
+	return httpStatusInText(err.Error())
+}
+
+// httpStatusInText is the NNN of the first "HTTP NNN" in msg, 0 when there is none.
+func httpStatusInText(msg string) int {
 	for i := 0; ; {
 		idx := strings.Index(msg[i:], "HTTP ")
 		if idx < 0 {

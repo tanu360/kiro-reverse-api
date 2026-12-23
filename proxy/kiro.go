@@ -658,8 +658,8 @@ endpointLoop:
 				noteKiroVersionGate(string(errBody))
 				lastErr = fmt.Errorf("HTTP %d from %s: %s", resp.StatusCode, epName, string(errBody))
 				//! About the account, not this endpoint or this moment, whatever the status.
-				if isSuspensionError(lastErr) {
-					return lastErr
+				if isSuspensionAnswer(resp.StatusCode, string(errBody)) {
+					return &suspendedError{message: lastErr.Error()}
 				}
 				if domainIndex+1 < len(domains) && isHostFailureStatus(resp.StatusCode, string(errBody)) {
 					logger.Warnf("[KiroAPI] Endpoint %s does not work: %v", epName, lastErr)
@@ -1068,6 +1068,10 @@ func upstreamEventStreamError(messageType string, headers map[string]string, eve
 	if kind == "" {
 		kind = headers[":error-code"]
 	}
+	//! Kept as JSON, so that the request log can read the reason too.
+	if body, _ := json.Marshal(event); hasSuspendedReason(body) {
+		return &suspendedError{message: fmt.Sprintf("%v: %s", errKiroEventStreamUpstream, body)}
+	}
 	switch {
 	case kind != "" && detail != "":
 		detail = kind + ": " + detail
@@ -1079,7 +1083,7 @@ func upstreamEventStreamError(messageType string, headers map[string]string, eve
 	//! A ValidationException is about the request, not the account or the moment: every account
 	//! and endpoint answers it the same, so it is a 400 (no retry, no account error), and an
 	//! input over the context window reads as one (isContextOverflowError).
-	if strings.EqualFold(kind, "ValidationException") && !isSuspensionErrorMessage(detail) {
+	if strings.EqualFold(kind, "ValidationException") {
 		return &upstreamClientError{status: http.StatusBadRequest, message: detail}
 	}
 	return fmt.Errorf("%w: %s", errKiroEventStreamUpstream, detail)

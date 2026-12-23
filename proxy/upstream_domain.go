@@ -123,7 +123,7 @@ func isHostFailure(err error) bool {
 // isHostFailureStatus reports an answer from a host that is broken or does not serve the
 // operation. Any other answer is about the account or the request and is the same on both domains.
 func isHostFailureStatus(status int, body string) bool {
-	if isSuspensionErrorMessage(body) {
+	if isSuspensionAnswer(status, body) {
 		return false
 	}
 	return status >= 500 || (status == 400 || status == 404) && strings.Contains(body, "UnknownOperationException")

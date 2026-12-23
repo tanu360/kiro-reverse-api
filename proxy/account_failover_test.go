@@ -18,7 +18,7 @@ func TestAccountFailureClassifiers(t *testing.T) {
 	}{
 		{name: "quota", fn: isQuotaErrorMessage, msg: "HTTP 429: quota exhausted"},
 		{name: "overage", fn: isOverageErrorMessage, msg: "HTTP 402 from Kiro IDE: OVERAGE limit exceeded"},
-		{name: "suspension", fn: isSuspensionErrorMessage, msg: "Your User ID temporarily is suspended"},
+		{name: "suspension", fn: isSuspensionSentence, msg: "Your User ID temporarily is suspended"},
 		{name: "profile", fn: isProfileUnavailableErrorMessage, msg: "no available Kiro profile"},
 		{name: "auth", fn: isAuthErrorMessage, msg: "Authentication failed - token invalid or expired"},
 	}

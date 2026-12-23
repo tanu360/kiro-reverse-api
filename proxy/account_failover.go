@@ -61,7 +61,7 @@ func (rp requestRetryPlan) canRetrySameAccount(err error, accountAttempt, totalA
 	if err == nil || accountAttempt+1 >= rp.maxPerAccount || totalAttempts >= rp.maxPerRequest || isContextCanceledError(err) {
 		return false
 	}
-	return isStreamIntegrityError(err) || !isTerminalAccountErrorMessage(err.Error())
+	return isStreamIntegrityError(err) || !isTerminalAccountError(err)
 }
 
 func (rp requestRetryPlan) shouldBackoffBeforeNextAccount(err error, totalAttempts int) bool {
@@ -71,7 +71,7 @@ func (rp requestRetryPlan) shouldBackoffBeforeNextAccount(err error, totalAttemp
 	if err == nil || totalAttempts >= rp.maxPerRequest || isContextCanceledError(err) {
 		return false
 	}
-	return isStreamIntegrityError(err) || !isTerminalAccountErrorMessage(err.Error())
+	return isStreamIntegrityError(err) || !isTerminalAccountError(err)
 }
 
 // isOutboundProxyFailure is a try that failed at the account's own or the global proxy.
@@ -85,17 +85,12 @@ func isContextCanceledError(err error) bool {
 	return errors.Is(err, context.Canceled)
 }
 
-// isSuspensionError reports whether Kiro answered that it suspended the account. The status does
-// not count: the answer is usually a 403, but a 429, a 400 or a stream error says the same. An
-// error with no answer from Kiro never counts, whatever its text: it can be a proxy's own words.
-func isSuspensionError(err error) bool {
-	return err != nil && !isUpstreamTransportError(err) && !proxypool.IsProxyError(err) && isSuspensionErrorMessage(err.Error())
-}
-
-func isTerminalAccountErrorMessage(msg string) bool {
-	return isQuotaErrorMessage(msg) ||
+// isTerminalAccountError reports a failure that ends the account's tries for this request.
+func isTerminalAccountError(err error) bool {
+	msg := err.Error()
+	return isSuspensionError(err) ||
+		isQuotaErrorMessage(msg) ||
 		isOverageErrorMessage(msg) ||
-		isSuspensionErrorMessage(msg) ||
 		isProfileUnavailableErrorMessage(msg) ||
 		isAuthErrorMessage(msg)
 }
@@ -135,16 +130,6 @@ func isASCIIAlphaNumeric(b byte) bool {
 func isOverageErrorMessage(msg string) bool {
 	msg = strings.ToLower(msg)
 	return strings.Contains(msg, "402") && strings.Contains(msg, "overage")
-}
-
-func isSuspensionErrorMessage(msg string) bool {
-	msg = strings.ToLower(msg)
-	//! Kiro also answers a suspension with a 403 saying it "locked your account"; without
-	//! this match that 403 fell through to the auth case and read as a token problem.
-	return strings.Contains(msg, "temporarily_suspended") ||
-		strings.Contains(msg, "temporarily is suspended") ||
-		strings.Contains(msg, "account suspended") ||
-		strings.Contains(msg, "locked your account")
 }
 
 func isProfileUnavailableErrorMessage(msg string) bool {
@@ -220,7 +205,7 @@ func (h *Handler) disableAccountOverage(account *config.Account) {
 // anything transient must stay out of the pool; otherwise a model listing that
 // hiccups pulls an account real traffic would still succeed on.
 func (h *Handler) handleBackgroundAccountFailure(account *config.Account, err error) {
-	if err == nil || isUpstreamTransportError(err) || !isTerminalAccountErrorMessage(err.Error()) {
+	if err == nil || isUpstreamTransportError(err) || !isTerminalAccountError(err) {
 		return
 	}
 	//! Bans reach admin pages through the config hook and cooldowns through the pool's.
@@ -260,7 +245,7 @@ func (h *Handler) handleAccountFailure(account *config.Account, err error) {
 	switch {
 	//! First: a suspension sent as a 429 read as a throttle, and the account came back after a
 	//! short cooldown to fail again.
-	case isSuspensionErrorMessage(errMsg):
+	case isSuspensionError(err):
 		h.disableAccount(account, "BANNED", banReasonSuspended)
 	case isOverageErrorMessage(errMsg):
 		h.disableAccountOverage(account)

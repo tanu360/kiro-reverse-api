@@ -652,7 +652,7 @@ func refreshAccountInfo(account *config.Account, markFailure bool) (*config.Acco
 			//! proves the token bad; the error text also repeats the URL, whose profile ARN digits
 			//! can hold "401" or "403".
 			logger.Warnf("[RefreshAccountInfo] %s could not reach Kiro; not disabling it: %v", account.Email, err)
-		} else if isSuspensionErrorMessage(errMsg) {
+		} else if isSuspensionError(err) {
 
 			logger.Warnf("[RefreshAccountInfo] Account %s is temporarily suspended: %v", account.Email, err)
 

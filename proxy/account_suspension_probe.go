@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 	"time"
 
@@ -57,8 +56,7 @@ func probeSuspension(ctx context.Context, account *config.Account) error {
 	switch {
 	case err == nil || isModelRefusal(err):
 		return nil
-	//! Past a 403 only Kiro's own reason is proof: a gateway's 500 can say "account suspended" too.
-	case isSuspensionError(err) && (strings.HasPrefix(err.Error(), "HTTP 403 from ") || strings.Contains(err.Error(), "TEMPORARILY_SUSPENDED")):
+	case isSuspensionError(err):
 		return fmt.Errorf("%w: %v", errAccountSuspended, err)
 	default:
 		return err
