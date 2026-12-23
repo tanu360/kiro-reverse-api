@@ -17,8 +17,13 @@ func overCreditLimit(acc config.Account, spent float64, now time.Time) bool {
 		return false
 	}
 	used := spent
-	//! Past its reset day the stored usage is the old period's; the credits are new.
-	if acc.NextResetDate == "" || acc.NextResetDate >= now.Format(resetDateLayout) {
+	//! Past its reset the stored usage is the old period's; the credits are new. Without the exact
+	//! moment only the day is known.
+	reset := acc.NextResetDate != "" && acc.NextResetDate < now.Format(resetDateLayout)
+	if acc.NextResetAt > 0 {
+		reset = now.Unix() >= acc.NextResetAt
+	}
+	if !reset {
 		used += acc.UsageCurrent
 	}
 	return used >= acc.CreditLimit

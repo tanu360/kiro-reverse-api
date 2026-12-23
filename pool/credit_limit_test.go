@@ -41,6 +41,17 @@ func TestCreditLimitHoldsAnAccountUntilTheResetOrAChange(t *testing.T) {
 	if p.CreditLimitReached(p.accounts[0]) {
 		t.Fatal("a passed reset must free the account")
 	}
+	//! The exact moment counts when Kiro gave one: the reset day has hours before and after it.
+	p.accounts[0].NextResetDate = inDays(0)
+	p.accounts[0].UsageCurrent = 100
+	p.accounts[0].NextResetAt = time.Now().Add(-time.Second).Unix()
+	if p.CreditLimitReached(p.accounts[0]) {
+		t.Fatal("a reset earlier today must free the account")
+	}
+	p.accounts[0].NextResetAt = time.Now().Add(time.Hour).Unix()
+	if !p.CreditLimitReached(p.accounts[0]) {
+		t.Fatal("a reset later today must not free the account yet")
+	}
 }
 
 func TestCreditLimitIgnoresOverageSettings(t *testing.T) {
