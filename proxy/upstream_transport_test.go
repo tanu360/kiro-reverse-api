@@ -218,6 +218,7 @@ func TestUpstreamTransportErrorText(t *testing.T) {
 		{"CONNECT sign-in", post(errors.New("Proxy Authentication Required")), "outbound proxy failed: proxy rejected the sign-in"},
 		{"SOCKS sign-in", post(&net.OpError{Op: "socks connect", Net: "tcp", Err: errors.New("username/password authentication failed")}), "outbound proxy failed: proxy rejected the sign-in"},
 		{"direct dial", post(&net.OpError{Op: "dial", Net: "tcp", Err: errors.New("lookup q.us-east-1.amazonaws.com: no such host")}), "upstream connection failed"},
+		{"no answer to a ping", errors.New("http2: client connection lost"), "upstream connection failed"},
 		{"mid-stream reset", &net.OpError{Op: "read", Net: "tcp", Err: errors.New("10.0.0.9:3128: connection reset by peer")}, "upstream connection failed"},
 	} {
 		if !isUpstreamTransportError(c.err) {
@@ -237,6 +238,20 @@ func TestUpstreamTransportErrorText(t *testing.T) {
 	} {
 		if isUpstreamTransportError(err) {
 			t.Errorf("%v read as a transport error", err)
+		}
+	}
+}
+
+func TestLostConnectionDoesNotCoolTheAccount(t *testing.T) {
+	lost := errors.New("http2: client connection lost")
+	for _, err := range []error{lost, &url.Error{Op: "Post", URL: "https://kiro.invalid/", Err: lost}} {
+		if !isStreamIntegrityError(err) || !isRetryableStreamError(err) {
+			t.Errorf("%v: a dead connection must be retried without blaming the account", err)
+		}
+	}
+	for name, transport := range map[string]*http.Transport{"direct": buildKiroTransport(""), "proxied": buildKiroTransport("http://127.0.0.1:1")} {
+		if transport.HTTP2 == nil || transport.HTTP2.SendPingTimeout <= 0 {
+			t.Errorf("%s transport sends no pings", name)
 		}
 	}
 }

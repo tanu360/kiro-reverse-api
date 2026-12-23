@@ -19,7 +19,7 @@ func isUpstreamTransportError(err error) bool {
 		return false
 	}
 	var urlErr *url.Error
-	if errors.As(err, &urlErr) {
+	if errors.As(err, &urlErr) || proxypool.IsLostHTTP2Connection(err) {
 		return true
 	}
 	var opErr *net.OpError
