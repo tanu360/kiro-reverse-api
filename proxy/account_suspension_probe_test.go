@@ -242,7 +242,7 @@ func TestProbeSuspensionTriesOneEndpoint(t *testing.T) {
 	}
 }
 
-func TestProbeSuspensionNeedsKiro403(t *testing.T) {
+func TestProbeSuspensionNeedsKirosAnswer(t *testing.T) {
 	newStreamTestHandler(t, func(w http.ResponseWriter, _ *http.Request) {
 		writeKiroAnswer(w, http.StatusInternalServerError, `{"message":"upstream account suspended"}`)
 	})

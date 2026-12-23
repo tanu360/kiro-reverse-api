@@ -132,12 +132,13 @@ func classifyRequestError(success bool, status int, message string) string {
 	case status == http.StatusTooManyRequests && strings.Contains(lower, "limit exceeded"),
 		status == http.StatusTooManyRequests && strings.Contains(lower, "api key call limit"):
 		return "api_key_limit"
+	//! Before the quota: Kiro can send a suspension as a 429.
+	case isSuspensionErrorMessage(message):
+		return "suspended"
 	case isOverageErrorMessage(message):
 		return "overage"
 	case isQuotaErrorMessage(message):
 		return "quota"
-	case isSuspensionErrorMessage(message):
-		return "suspended"
 	case isProfileUnavailableErrorMessage(message):
 		return "profile"
 	//! Before auth: a proxy's own "authentication failed" or "Forbidden" says nothing about the token.

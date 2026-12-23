@@ -185,7 +185,7 @@ func sendKiroResponses(ctx context.Context, account *config.Account, profileArn 
 		}
 		var quota *upstreamQuotaError
 		//! Once a callback ran, the caller holds partial state; only the caller can decide to retry.
-		if emitted || !isRetryableStreamError(err) || isUpstreamClientError(err) || errors.As(err, &quota) {
+		if emitted || !isRetryableStreamError(err) || isUpstreamClientError(err) || isSuspensionError(err) || errors.As(err, &quota) {
 			return err
 		}
 		lastErr = err

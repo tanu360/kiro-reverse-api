@@ -10,7 +10,6 @@ import (
 
 	"kiro-proxy/config"
 	"kiro-proxy/logger"
-	"kiro-proxy/proxypool"
 )
 
 // suspensionProbeModel is a model ID Kiro never lists. Kiro checks a suspension before it
@@ -58,10 +57,8 @@ func probeSuspension(ctx context.Context, account *config.Account) error {
 	switch {
 	case err == nil || isModelRefusal(err):
 		return nil
-	case isUpstreamTransportError(err) || proxypool.IsProxyError(err):
-		//! No Kiro answer: a proxy's own "account suspended" is about the proxy, not this account.
-		return err
-	case strings.HasPrefix(err.Error(), "HTTP 403 from ") && isSuspensionErrorMessage(err.Error()):
+	//! Past a 403 only Kiro's own reason is proof: a gateway's 500 can say "account suspended" too.
+	case isSuspensionError(err) && (strings.HasPrefix(err.Error(), "HTTP 403 from ") || strings.Contains(err.Error(), "TEMPORARILY_SUSPENDED")):
 		return fmt.Errorf("%w: %v", errAccountSuspended, err)
 	default:
 		return err

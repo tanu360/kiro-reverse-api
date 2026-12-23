@@ -1,7 +1,6 @@
 package pool
 
 import (
-	"errors"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -244,14 +243,5 @@ func TestRecordSuccessFiresSuccessHook(t *testing.T) {
 	p.RecordSuccess("a")
 	if !slices.Equal(got, []string{"a"}) {
 		t.Fatalf("hook calls = %v, want [a]", got)
-	}
-}
-
-func TestIsSuspensionErrorDetectsLockedAccount(t *testing.T) {
-	if !IsSuspensionError(errors.New(`HTTP 403: {"message":"Your account is suspended; we have Locked Your Account"}`)) {
-		t.Fatal("a locked-account 403 must read as a suspension")
-	}
-	if IsSuspensionError(errors.New("HTTP 423: resource locked")) {
-		t.Fatal("a locked resource is not a suspended account")
 	}
 }

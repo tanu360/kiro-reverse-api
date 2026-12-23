@@ -4327,11 +4327,6 @@ func (h *Handler) refreshAccountNow(ctx context.Context, account *config.Account
 		}
 		return refreshStoredAccount(ctx, account, true)
 	}
-	isSuspended := func(err error) bool {
-		msg := err.Error()
-		return strings.Contains(msg, "TEMPORARILY_SUSPENDED") || strings.Contains(strings.ToLower(msg), "account suspended")
-	}
-
 	if account.ExpiresAt > 0 && time.Now().Unix() > account.ExpiresAt-tokenRefreshSkewSeconds {
 		if err := refreshTokenIfNeeded(); err != nil {
 			return nil, false, &tokenRefreshError{prefix: "token refresh failed", err: err}
@@ -4340,7 +4335,7 @@ func (h *Handler) refreshAccountNow(ctx context.Context, account *config.Account
 
 	info, err := refreshAccountInfo(account, false)
 	if err != nil {
-		if isSuspended(err) {
+		if isSuspensionError(err) {
 			h.handleBackgroundAccountFailure(account, err)
 			return nil, true, nil
 		}
@@ -4348,7 +4343,7 @@ func (h *Handler) refreshAccountNow(ctx context.Context, account *config.Account
 		if strings.Contains(errMsg, "403") || strings.Contains(errMsg, "401") || strings.Contains(errMsg, "invalid") || strings.Contains(errMsg, "expired") {
 			if refreshErr := refreshTokenIfNeeded(); refreshErr == nil {
 				info, err = refreshAccountInfo(account, false)
-				if err != nil && isSuspended(err) {
+				if isSuspensionError(err) {
 					h.handleBackgroundAccountFailure(account, err)
 					return nil, true, nil
 				}

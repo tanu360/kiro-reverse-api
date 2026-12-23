@@ -410,6 +410,9 @@ func (f responsesFailure) proxyError() error {
 		text = fmt.Sprintf("%s stream error: %s", kiroResponsesEndpointName, body)
 	}
 	switch {
+	case isSuspensionErrorMessage(body):
+		//! About the account, whatever the status: neither a throttle nor the client's mistake.
+		return errors.New(text)
 	case f.status == http.StatusPaymentRequired || f.is("insufficient_quota", "credit_balance_exhausted"):
 		//! Spent credits: the account rests until its quota is back, as after a MONTHLY_REQUEST_COUNT 429.
 		if !isUsageQuotaExhaustedMessage(text) {

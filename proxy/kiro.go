@@ -605,6 +605,10 @@ endpointLoop:
 				resp.Body.Close()
 				noteKiroVersionGate(string(errBody))
 				lastErr = fmt.Errorf("HTTP %d from %s: %s", resp.StatusCode, ep.Name, string(errBody))
+				//! About the account, not this endpoint or this moment, whatever the status.
+				if isSuspensionError(lastErr) {
+					return lastErr
+				}
 				if isClientHTTPStatus(resp.StatusCode) {
 					//! A 4xx can be endpoint-specific, so keep the endpoint fallback; only account-level retries stop.
 					clientErr = &upstreamClientError{status: resp.StatusCode, message: lastErr.Error()}
@@ -671,7 +675,7 @@ endpointLoop:
 			}
 			//! Once a callback ran, the caller holds partial state; only the caller can decide to retry.
 			//! A client error inside the stream is Kiro's verdict on the request; asking again gets the same.
-			if emitted || isUpstreamClientError(err) || !isRetryableStreamError(err) {
+			if emitted || isUpstreamClientError(err) || isSuspensionError(err) || !isRetryableStreamError(err) {
 				return err
 			}
 
@@ -1017,7 +1021,7 @@ func upstreamEventStreamError(messageType string, headers map[string]string, eve
 	//! A ValidationException is about the request, not the account or the moment: every account
 	//! and endpoint answers it the same, so it is a 400 (no retry, no account error), and an
 	//! input over the context window reads as one (isContextOverflowError).
-	if strings.EqualFold(kind, "ValidationException") {
+	if strings.EqualFold(kind, "ValidationException") && !isSuspensionErrorMessage(detail) {
 		return &upstreamClientError{status: http.StatusBadRequest, message: detail}
 	}
 	return fmt.Errorf("%w: %s", errKiroEventStreamUpstream, detail)

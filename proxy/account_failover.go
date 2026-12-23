@@ -85,6 +85,13 @@ func isContextCanceledError(err error) bool {
 	return errors.Is(err, context.Canceled)
 }
 
+// isSuspensionError reports whether Kiro answered that it suspended the account. The status does
+// not count: the answer is usually a 403, but a 429, a 400 or a stream error says the same. An
+// error with no answer from Kiro never counts, whatever its text: it can be a proxy's own words.
+func isSuspensionError(err error) bool {
+	return err != nil && !isUpstreamTransportError(err) && !proxypool.IsProxyError(err) && isSuspensionErrorMessage(err.Error())
+}
+
 func isTerminalAccountErrorMessage(msg string) bool {
 	return isQuotaErrorMessage(msg) ||
 		isOverageErrorMessage(msg) ||
@@ -251,6 +258,10 @@ func (h *Handler) handleAccountFailure(account *config.Account, err error) {
 
 	errMsg := err.Error()
 	switch {
+	//! First: a suspension sent as a 429 read as a throttle, and the account came back after a
+	//! short cooldown to fail again.
+	case isSuspensionErrorMessage(errMsg):
+		h.disableAccount(account, "BANNED", banReasonSuspended)
 	case isOverageErrorMessage(errMsg):
 		h.disableAccountOverage(account)
 		h.pool.RecordError(account.ID, false)
@@ -266,8 +277,6 @@ func (h *Handler) handleAccountFailure(account *config.Account, err error) {
 		default:
 			h.pool.RecordThrottleError(account.ID, 0)
 		}
-	case isSuspensionErrorMessage(errMsg):
-		h.disableAccount(account, "BANNED", banReasonSuspended)
 	case isProfileUnavailableErrorMessage(errMsg):
 		h.pool.RecordError(account.ID, false)
 	case isAuthErrorMessage(errMsg) && regionOverrideMismatch(account):

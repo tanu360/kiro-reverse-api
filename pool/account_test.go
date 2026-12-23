@@ -405,39 +405,6 @@ func TestIsAuthFailureNilError(t *testing.T) {
 	}
 }
 
-func TestIsSuspensionErrorDetectsKnownMessages(t *testing.T) {
-	positives := []string{
-		"account temporarily_suspended",
-		"account temporarily suspended",
-		"no available kiro profile",
-		"No Available Kiro Profile",
-	}
-	for _, msg := range positives {
-		if !IsSuspensionError(errors.New(msg)) {
-			t.Errorf("IsSuspensionError(%q) = false, want true", msg)
-		}
-	}
-}
-
-func TestIsSuspensionErrorIgnoresUnrelatedErrors(t *testing.T) {
-	negatives := []string{
-		"some other error",
-		"unauthorized",
-		"429 too many requests",
-	}
-	for _, msg := range negatives {
-		if IsSuspensionError(errors.New(msg)) {
-			t.Errorf("IsSuspensionError(%q) = true, want false", msg)
-		}
-	}
-}
-
-func TestIsSuspensionErrorNilError(t *testing.T) {
-	if IsSuspensionError(nil) {
-		t.Fatal("IsSuspensionError(nil) = true, want false")
-	}
-}
-
 func newTestPool(accounts ...config.Account) *AccountPool {
 	p := &AccountPool{
 		cooldowns:   make(map[string]time.Time),

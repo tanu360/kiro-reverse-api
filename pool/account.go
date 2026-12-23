@@ -588,17 +588,6 @@ func isAlphaNumeric(b byte) bool {
 		(b >= 'A' && b <= 'Z')
 }
 
-func IsSuspensionError(err error) bool {
-	if err == nil {
-		return false
-	}
-	lower := strings.ToLower(err.Error())
-	return strings.Contains(lower, "temporarily_suspended") ||
-		strings.Contains(lower, "temporarily suspended") ||
-		strings.Contains(lower, "locked your account") ||
-		strings.Contains(lower, "no available kiro profile")
-}
-
 func (p *AccountPool) DisableAccount(id, reason string) {
 	if err := config.SetAccountBanStatus(id, "DISABLED", reason); err != nil {
 
