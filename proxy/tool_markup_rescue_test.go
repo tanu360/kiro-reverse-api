@@ -3,6 +3,7 @@ package proxy
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"reflect"
@@ -79,7 +80,7 @@ func TestToolMarkupFilterRescuesWrappedInvoke(t *testing.T) {
 	if len(tools) != 1 || tools[0].Name != "Read" {
 		t.Fatalf("tools = %#v", tools)
 	}
-	want := map[string]interface{}{"path": "/tmp/a.txt", "limit": float64(20)}
+	want := map[string]interface{}{"path": "/tmp/a.txt", "limit": json.Number("20")}
 	if !reflect.DeepEqual(tools[0].Input, want) {
 		t.Fatalf("input = %#v, want %#v", tools[0].Input, want)
 	}
@@ -138,7 +139,7 @@ func TestToolMarkupFilterCoercesParametersBySchema(t *testing.T) {
 		t.Fatalf("tools = %#v", tools)
 	}
 	want := map[string]interface{}{
-		"ids":   []interface{}{float64(1), float64(2)},
+		"ids":   []interface{}{json.Number("1"), json.Number("2")},
 		"opts":  map[string]interface{}{"deep": true},
 		"force": true,
 		"label": "42",
@@ -146,7 +147,7 @@ func TestToolMarkupFilterCoercesParametersBySchema(t *testing.T) {
 	if !reflect.DeepEqual(tools[0].Input, want) {
 		t.Fatalf("typed input = %#v, want %#v", tools[0].Input, want)
 	}
-	loose := map[string]interface{}{"n": float64(7), "s": " keep  spaces "}
+	loose := map[string]interface{}{"n": json.Number("7"), "s": " keep  spaces "}
 	if !reflect.DeepEqual(tools[1].Input, loose) {
 		t.Fatalf("untyped input = %#v, want %#v", tools[1].Input, loose)
 	}
@@ -305,7 +306,7 @@ func TestCallKiroAPIRescuesMarkupForDeclaredTools(t *testing.T) {
 	if err != nil {
 		t.Fatalf("call: %v", err)
 	}
-	if len(tools) != 1 || tools[0].Name != "mcp__fs__read_file" || tools[0].Input["limit"] != float64(5) {
+	if len(tools) != 1 || tools[0].Name != "mcp__fs__read_file" || tools[0].Input["limit"] != json.Number("5") {
 		t.Fatalf("tools = %#v, want the rescued call under the client's tool name", tools)
 	}
 }
@@ -527,7 +528,7 @@ func TestToolMarkupFilterRescuesDSMLMarkup(t *testing.T) {
 		if got != "Reading it.\n\n" {
 			t.Fatalf("text = %q, want the markup gone", got)
 		}
-		want := []KiroToolUse{{Name: "Multi", Input: map[string]interface{}{"label": "42", "ids": []interface{}{1.0, 2.0}}}}
+		want := []KiroToolUse{{Name: "Multi", Input: map[string]interface{}{"label": "42", "ids": []interface{}{json.Number("1"), json.Number("2")}}}}
 		if len(tools) != 1 || !reflect.DeepEqual(tools[0].Input, want[0].Input) || tools[0].Name != "Multi" {
 			t.Fatalf("tools = %#v", tools)
 		}
