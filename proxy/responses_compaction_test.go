@@ -2,8 +2,10 @@ package proxy
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -316,5 +318,46 @@ func TestShortenToolOutputsKeepsTheNewest(t *testing.T) {
 	}
 	if shortenToolOutputs(out, 25_000) != nil {
 		t.Fatal("output within the budget needs no second cut")
+	}
+}
+
+// TestCompactionOfTwoCallsCountsBoth: the first call was answered and billed whatever the second does.
+func TestCompactionOfTwoCallsCountsBoth(t *testing.T) {
+	for _, second := range []string{"answers", "fails", "is cancelled"} {
+		t.Run(second, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var bodies []string
+			h := newResponsesTestHandler(t, kiroRequestBodies(t, &bodies, func(call int, w http.ResponseWriter) {
+				usage := awsEventStreamFrame(t, "contextUsageEvent", map[string]interface{}{"contextUsagePercentage": call})
+				switch {
+				case call == 1:
+					writeKiroEvents(t, w, "tool_use", awsEventStreamFrame(t, "toolUseEvent", map[string]interface{}{"toolUseId": "t1", "name": "shell", "input": `{"cmd":"` + strings.Repeat("x", 400) + `"}`, "stop": true}), usage)
+				case second == "answers":
+					//! No stop reason: only the output cap can tell a cut summary.
+					writeKiroEvents(t, w, "", awsEventStreamFrame(t, "assistantResponseEvent", map[string]interface{}{"content": "summary"}), usage)
+				default:
+					if second == "is cancelled" {
+						cancel()
+					}
+					http.Error(w, `{"message":"Input is too long.","reason":"CONTENT_LENGTH_EXCEEDS_THRESHOLD"}`, http.StatusBadRequest)
+				}
+			}))
+			body := strings.Replace(compactionBody(false, false, compactionHistory), "{", `{"max_output_tokens":50,`, 1)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(body)).WithContext(ctx))
+			row := getObserveStore().RecentRequests(1)[0]
+			want := 0.01
+			if second == "answers" {
+				want = 0.02
+				//! 1 % and 2 % of a 200,000-token window.
+				if !strings.Contains(rec.Body.String(), encodeCompaction("summary")) || row.InTokens+row.OutTokens < 5900 {
+					t.Errorf("tokens %d+%d: %s", row.InTokens, row.OutTokens, rec.Body)
+				}
+			}
+			if len(bodies) != 2 || math.Abs(row.Credits-want) > 1e-9 {
+				t.Errorf("%d calls, credits %v, want %v", len(bodies), row.Credits, want)
+			}
+		})
 	}
 }

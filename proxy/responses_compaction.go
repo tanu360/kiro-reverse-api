@@ -172,9 +172,11 @@ type compactionResult struct {
 	toolCall                  bool
 	inputTokens, outputTokens int
 	realInputTokens           int
-	credits                   float64
-	cache                     cacheTokenCounts
-	cut                       outputCut
+	// earlierOutput is the part of outputTokens that calls before the last one wrote.
+	earlierOutput int
+	credits       float64
+	cache         cacheTokenCounts
+	cut           outputCut
 	// overflow is Kiro ending the stream because the model's context window was full.
 	overflow bool
 	// refusal is why the model refused, for a refusal stop reason.
@@ -184,6 +186,8 @@ type compactionResult struct {
 // call adds one upstream call to the result, replacing the summary of an earlier call.
 func (c *compactionResult) call(ctx context.Context, account *config.Account, payload *KiroPayload, model string, onOpen func()) error {
 	c.stopReason, c.toolCall, c.overflow, c.refusal = "", false, false, kiroRefusal{}
+	c.earlierOutput = c.outputTokens
+	earlierInput := c.realInputTokens
 	var text strings.Builder
 	err := callKiroAutoContinue(ctx, account, payload, &KiroStreamCallback{
 		OnStreamOpen: onOpen,
@@ -200,7 +204,7 @@ func (c *compactionResult) call(ctx context.Context, account *config.Account, pa
 		OnRefusal:    func(r kiroRefusal) { c.refusal = r },
 		OnStopReason: func(reason string) { c.stopReason = reason },
 		OnContextUsage: func(pct float64) {
-			c.realInputTokens = int(pct * float64(getContextWindowSize(model)) / 100.0)
+			c.realInputTokens = earlierInput + int(pct*float64(getContextWindowSize(model))/100.0)
 		},
 		OnCacheUsage: func(read, write int) { c.cache.Read += read; c.cache.Write += write },
 	}, CallKiroAPIContext)
@@ -307,6 +311,8 @@ func (h *Handler) handleResponsesCompaction(ctx context.Context, w http.Response
 				err = h.compactOnAccount(ctx, account, payload, prepared, build, &result, onOpen)
 			}
 			if err != nil {
+				//! A first call that was answered is billed even when the second one fails.
+				requestTraceFromContext(ctx).addLateCredits(account.ID, result.credits)
 				if ctx.Err() != nil || isContextCanceledError(err) {
 					recordClientDisconnect(ctx, apiKeyReservation, account, model)
 					return
@@ -345,7 +351,7 @@ func (h *Handler) handleResponsesCompaction(ctx context.Context, w http.Response
 				return
 			}
 
-			stopReason := inferMaxTokensStop(result.stopReason, outputTokens, requestedMaxTokens(payload))
+			stopReason := inferMaxTokensStop(result.stopReason, outputTokens-result.earlierOutput, requestedMaxTokens(payload))
 			recordObservedSuccess(ctx, apiKeyReservation, account, model, inputTokens, outputTokens, result.credits,
 				resolveCacheTokens(result.cache, cacheTokensFromOpenAIDetails(cacheDetails), inputTokens), stopReason, result.refusal)
 			h.pool.RecordOutcome(account.ID, true, inputTokens+outputTokens, result.credits)
