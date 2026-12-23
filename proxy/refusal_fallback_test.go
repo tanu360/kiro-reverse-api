@@ -271,6 +271,26 @@ func TestFallbackBillsBothTurnsToTheKeyAndTheAccount(t *testing.T) {
 	}
 }
 
+// Kiro's refusal can come in parts; one that names no category must not hide the one before it.
+func TestRefusalCategorySurvivesALaterPart(t *testing.T) {
+	calls := 0
+	h := newFallbackHandler(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		part := func(key, value string) []byte {
+			return awsEventStreamFrame(t, "metadataEvent", map[string]interface{}{
+				"stopDetails": map[string]interface{}{"refusal": map[string]interface{}{key: value}},
+			})
+		}
+		writeKiroEvents(t, w, "CONTENT_FILTERED", part("category", "BIO"), part("explanation", "No."))
+	})
+	r := httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(`{"model":"claude-sonnet-4.5","max_tokens":100,"messages":[{"role":"user","content":"hi"}]}`))
+	rec := httptest.NewRecorder()
+	h.handleClaudeMessages(rec, withRequestTrace(r, requestEndpointClaude))
+	if calls != 1 || rec.Header().Get(refusedModelHeader) != "" {
+		t.Fatalf("a bio refusal was asked again: %d calls, %s", calls, rec.Body)
+	}
+}
+
 func TestRefusalFallbackDependsOnTheCategory(t *testing.T) {
 	for category, wantAsked := range map[string]int{"": 2, "CYBER": 2, "BIO": 1, "CBRN": 1, "something_new": 1} {
 		var asked []string

@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -939,6 +940,8 @@ func consumeKiroEvents(source kiroEventSource, callback *KiroStreamCallback) (em
 			turn.stopReason = reason
 		}
 		if details, ok := eventRefusal(event); ok {
+			//! A part that names no category must not lift the ban on asking another model.
+			details.Category = cmp.Or(details.Category, refusal.Category)
 			refusal = details
 		}
 
