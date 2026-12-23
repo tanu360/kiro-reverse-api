@@ -6,6 +6,7 @@ import (
 	"io"
 	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -65,7 +66,7 @@ func (p *pendingToolUses) forwardInput(state *toolUseState, callback *KiroStream
 func (p *pendingToolUses) next(source kiroEventSource) (kiroStreamEvent, error) {
 	for i, event := range p.waiting {
 		if !p.mustWait(event) {
-			p.waiting = append(p.waiting[:i:i], p.waiting[i+1:]...)
+			p.waiting = slices.Delete(p.waiting, i, i+1)
 			return event, nil
 		}
 	}
