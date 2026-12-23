@@ -232,13 +232,14 @@ func flattenedToolHistory(payload *KiroPayload) *KiroPayload {
 }
 
 // callWithToolHistoryFallback retries once with narrated history when upstream
-// answers 400 to a payload that carried structured tool history. A 400 happens
-// before any stream output, so the retry cannot duplicate text.
+// answers 400 to a payload that carried structured tool history. A 400 Kiro sends
+// inside a stream after output ends the reply: a retry would repeat the text.
 func callWithToolHistoryFallback(payload *KiroPayload, call func(*KiroPayload) error) error {
 	err := call(payload)
 	//! A 400 about the model (another account may serve it) or about other content of the
 	//! request is not about tool history.
-	if !isUpstreamBadRequest(err) || isModelRefusal(err) || isRequestContentRejection(err) {
+	var late *afterOutputError
+	if errors.As(err, &late) || !isUpstreamBadRequest(err) || isModelRefusal(err) || isRequestContentRejection(err) {
 		return err
 	}
 	flat := flattenedToolHistory(payload)

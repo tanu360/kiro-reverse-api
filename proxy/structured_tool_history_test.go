@@ -1138,3 +1138,26 @@ func TestTruncationNarrationNamesTheClientTool(t *testing.T) {
 		})
 	}
 }
+
+// TestNoNarratedRetryAfterOutput: a second request would repeat the text the client already has.
+func TestNoNarratedRetryAfterOutput(t *testing.T) {
+	calls := 0
+	newResponsesTestHandler(t, func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		_, _ = w.Write(awsEventStreamFrame(t, "assistantResponseEvent", map[string]interface{}{"content": "half an answer"}))
+		_, _ = w.Write(awsEventStreamFrameWithHeaders(t, map[string]string{":message-type": "exception", ":exception-type": "ValidationException"}, map[string]interface{}{"message": "invalid parameter"}))
+	})
+	if err := config.UpdateStructuredToolHistory(true); err != nil {
+		t.Fatal(err)
+	}
+	resetStructuredToolHistoryRejection()
+	payload := structuredToolHistoryPayload()
+	if !payloadHasStructuredToolHistory(payload) {
+		t.Fatal("the payload has no structured tool history")
+	}
+	var text strings.Builder
+	err := CallKiroAPIContext(t.Context(), domainTestAccount(), payload, &KiroStreamCallback{OnText: func(part string, _ bool) { text.WriteString(part) }})
+	if !isUpstreamBadRequest(err) || calls != 1 || text.String() != "half an answer" {
+		t.Fatalf("calls %d, text %q, err %v", calls, text.String(), err)
+	}
+}

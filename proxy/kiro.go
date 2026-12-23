@@ -588,9 +588,10 @@ endpointLoop:
 	for try := 1; try <= tries && epIndex < len(endpoints); try++ {
 		ep := endpoints[epIndex]
 		epURL := kiroEndpointURL(ep, account, payload.ProfileArn, domains[domainIndex])
-		//! Endpoints share hosts, so this one would only repeat the failed dial.
+		//! Endpoints share hosts, so this one would only repeat the failed dial. Skipping it is no try.
 		if deadHosts[hostOf(epURL)] {
 			epIndex++
+			try--
 			continue
 		}
 		epName := endpointName(ep, account, domains[domainIndex])
@@ -750,7 +751,10 @@ endpointLoop:
 			}
 			//! Once a callback ran, the caller holds partial state; only the caller can decide to retry.
 			//! A client error inside the stream is Kiro's verdict on the request; asking again gets the same.
-			if emitted || isUpstreamClientError(err) || isSuspensionError(err) || !isRetryableStreamError(err) {
+			if emitted {
+				return &afterOutputError{err}
+			}
+			if isUpstreamClientError(err) || isSuspensionError(err) || !isRetryableStreamError(err) {
 				return err
 			}
 
@@ -1548,7 +1552,7 @@ func finishToolUse(state *toolUseState, callback *KiroStreamCallback) error {
 	}
 	var input map[string]interface{}
 	if raw := strings.TrimSpace(state.InputBuffer.String()); raw != "" {
-		if err := json.Unmarshal([]byte(raw), &input); err != nil {
+		if err := unmarshalExact([]byte(raw), &input); err != nil {
 			return fmt.Errorf("%w: %s: %v", errIncompleteKiroToolInput, state.Name, err)
 		}
 	}

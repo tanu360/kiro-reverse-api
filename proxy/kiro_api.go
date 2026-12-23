@@ -328,7 +328,8 @@ func profileArnCooldownKey(account *config.Account) string {
 
 func profileLookupFailureKey(account *config.Account, region string) string {
 	if key := profileArnCooldownKey(account); key != "" {
-		return key + "\x00lookup\x00" + region
+		//! Another domain setting asks other hosts, so an old failure says nothing about it.
+		return fmt.Sprintf("%s\x00lookup\x00%s\x00%s\x00%t", key, region, config.GetAPIDomain(), config.GetEndpointFallback())
 	}
 	return ""
 }

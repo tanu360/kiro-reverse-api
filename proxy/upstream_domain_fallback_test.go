@@ -417,3 +417,41 @@ func TestThrottleInsideTheStreamStaysOnTheChosenDomain(t *testing.T) {
 		}
 	}
 }
+
+// TestSkippedDeadHostIsNoTry: Amazon Q first, both of its hosts dead, CodeWhisperer still works.
+func TestSkippedDeadHostIsNoTry(t *testing.T) {
+	initUpstreamTest(t)
+	if err := config.UpdatePreferredEndpoint("amazonq"); err != nil {
+		t.Fatal(err)
+	}
+	hosts := stubDomains(t, map[string]domainAnswer{testRuntimeHost: {err: errTestDial}, testQHost: {err: errTestDial}})
+	if _, err := chatForTest(); err != nil {
+		t.Fatalf("hosts %v: %v", *hosts, err)
+	}
+	if want := []string{testRuntimeHost, testQHost, testCWHost}; !reflect.DeepEqual(*hosts, want) {
+		t.Fatalf("hosts = %v, want %v", *hosts, want)
+	}
+}
+
+// TestDomainChangeForgetsProfileFailures: the other domain's hosts were never asked.
+func TestDomainChangeForgetsProfileFailures(t *testing.T) {
+	initUpstreamTest(t)
+	if err := config.UpdateEndpointFallback(false); err != nil {
+		t.Fatal(err)
+	}
+	account := domainTestAccount()
+	account.ID, account.ProfileArn = "profile-after-domain-change", ""
+	stubRestTransport(t, func(req *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(req.URL.Host, "kiro.dev") {
+			return jsonResponse(http.StatusBadRequest, unknownOperation), nil
+		}
+		return jsonResponse(http.StatusOK, `{"profiles":[{"arn":"`+upstreamTestUSArn+`"}]}`), nil
+	})
+	if _, err := resolveProfileArnAcrossRegions(t.Context(), account); err == nil {
+		t.Fatal("no error on kiro.dev")
+	}
+	setUpstreamForTest(t, config.UpstreamConfig{APIDomain: config.APIDomainAmazonaws})
+	if arn, err := resolveProfileArnAcrossRegions(t.Context(), account); err != nil || arn != upstreamTestUSArn {
+		t.Fatalf("after the change: %q, %v", arn, err)
+	}
+}

@@ -71,6 +71,11 @@ func isToolUseStopReason(reason string) bool {
 	return false
 }
 
+// afterOutputError is a failure that came once part of the reply went to the callback.
+type afterOutputError struct{ error }
+
+func (e *afterOutputError) Unwrap() error { return e.error }
+
 func isExplicitNonEndTurnStop(reason string) bool {
 	return mapClaudeStopReason(reason, 0) != "end_turn"
 }
