@@ -70,7 +70,7 @@
 - `/v1/codex/models` 提供可直接用于 Codex 的模型列表，与标准的 `/v1/models` 并存。
 - 全部端点支持 SSE 流式输出：上游瞬时错误时可在流中切换账号继续；上游无输出时（长时间推理、工具参数尚在缓冲）每 15 秒发送一次保活。
 - Anthropic 的 `web_search` 服务端工具和 OpenAI 的托管 `web_search` 工具通过 Kiro 自带的网络搜索执行：`/v1/messages` 返回搜索结果块，`/v1/responses` 返回 `web_search_call` 项，两个 OpenAI API 都把回答引用的结果标为 `url_citation` 注释。在 `/v1/chat/completions` 上，`web_search_options` 开启的搜索与 `tools: [{"type": "web_search"}]` 相同：`search_context_size` 让每次搜索保留 3 条（`low`）、5 条（`medium`，默认）或 10 条（`high`）结果，`user_location` 交给模型，在与地点有关时写进搜索词，其中其他字段一律忽略。
-- 推理强度：OpenAI `reasoning_effort` 与 Claude `output_config.effort`（`low` 至 `max`）会开启思考，并传递给支持强度等级的模型；`minimal` 和 `none` 则关闭思考。
+- 推理强度：OpenAI `reasoning_effort` 与 Claude `output_config.effort`（`low` 至 `max`）会传递给支持强度等级的模型。OpenAI 的参数还会开启思考，`minimal` 和 `none` 则关闭思考。
 - 结构化输出：OpenAI `response_format`（`json_object`、`json_schema`）、Claude `output_config.format` 与 Responses `text.format` 返回纯 JSON，并按 Schema 校验（见[结构化输出](#-结构化输出)）。
 - Thinking 签名：在 `/v1/messages` 中，思考块会携带 Kiro 返回的 `signature`（流式输出时为 `signature_delta`），`redacted_thinking` 块原样透传。
 - 工具调用还原：Kiro 以标记形式混入回复文本的工具调用会被还原为真正的工具调用（可用 `KIRO_TOOL_MARKUP_RESCUE=off` 关闭）。
@@ -341,7 +341,7 @@ Claude 兼容请求如果带有顶层 `thinking` 配置，也会自动启用：
 { "type": "adaptive" }
 ```
 
-OpenAI `reasoning_effort` 与 Claude `output_config.effort` 同样可用：`low`、`medium`、`high`、`xhigh` 或 `max` 会开启思考，并传递给支持强度等级的模型；`minimal` 和 `none` 则关闭思考。
+OpenAI `reasoning_effort` 同样可用：`low`、`medium`、`high`、`xhigh` 或 `max` 会开启思考，并传递给支持强度等级的模型；`minimal` 和 `none` 则关闭思考。Claude `output_config.effort` 只设置强度，思考的开关由 `thinking` 字段决定。
 
 在 `/v1/messages` 中使用默认的思考块输出格式时，思考块会携带 Kiro 返回的 `signature`（流式输出时为 `signature_delta`），`redacted_thinking` 块原样透传。Kiro 并不总会返回这两者。开启思考时，客户端回传的思考块会作为推理内容（而不是文本）发回 Kiro，哪些轮次保留思考遵循 Anthropic 的规则：对话中如果以文本形式出现之前的推理，Claude 5 模型会拒绝回答。思考块只有带签名时才会发回，没有签名的会被丢弃。Kiro 较新的聊天 API（CreateResponse）接收所有带签名的思考块和 `redacted_thinking` 块；较旧的 API 只在一条消息仅有一个推理块时才接收它。如果 Kiro 拒绝这些推理内容，请求会去掉它们后再发送一次。
 

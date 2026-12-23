@@ -70,7 +70,7 @@
 - 標準の `/v1/models` に加えて、Codex ですぐに使えるモデル一覧を `/v1/codex/models` で提供します。
 - すべてのエンドポイントで SSE ストリーミングに対応します。アップストリームで一時的なエラーが起きた場合はストリームの途中でもアカウントをフェイルオーバーし、アップストリームからの出力が途切れている間（長い推論や、ツール引数の保留中）は 15 秒ごとにキープアライブを送信します。
 - Anthropic の `web_search` サーバーツールと OpenAI のホスト型 `web_search` ツールは、Kiro 自身の Web 検索で実行されます。`/v1/messages` は検索結果ブロックを、`/v1/responses` は `web_search_call` アイテムを返し、どちらの OpenAI API も回答が引用した結果を `url_citation` アノテーションとして示します。`/v1/chat/completions` では、`web_search_options` によって `tools: [{"type": "web_search"}]` と同じ検索が有効になります。`search_context_size` は検索 1 回あたりに保持する結果を 3 件（`low`）、5 件（`medium`、デフォルト）、10 件（`high`）のいずれかにします。`user_location` は、場所が関係する場合にクエリへ含められるようモデルに渡されます。それ以外のフィールドは無視されます。
-- 推論強度：OpenAI の `reasoning_effort` と Claude の `output_config.effort`（`low` 〜 `max`）は思考を有効にし、強度レベルに対応したモデルに渡されます。`minimal` または `none` を指定すると思考は無効になります。
+- 推論強度：OpenAI の `reasoning_effort` と Claude の `output_config.effort`（`low` 〜 `max`）は、強度レベルに対応したモデルに渡されます。OpenAI の指定は思考も有効にし、`minimal` または `none` で無効になります。
 - 構造化出力：OpenAI の `response_format`（`json_object`、`json_schema`）、Claude の `output_config.format`、Responses の `text.format` は、スキーマで検証した JSON だけを返します（[構造化出力](#-構造化出力) を参照）。
 - 思考の署名：`/v1/messages` では、思考ブロックに Kiro が送る `signature`（ストリーミング時は `signature_delta`）が含まれ、`redacted_thinking` ブロックはそのまま渡されます。
 - ツール呼び出しの復元：Kiro が回答の中にマークアップとして漏らしたツール呼び出しを、本来のツール呼び出しに戻します（`KIRO_TOOL_MARKUP_RESCUE=off` で無効にできます）。
@@ -341,7 +341,7 @@ Claude 互換のリクエストにトップレベルの `thinking` 設定が含�
 { "type": "adaptive" }
 ```
 
-OpenAI の `reasoning_effort` と Claude の `output_config.effort` も使えます。`low`、`medium`、`high`、`xhigh`、`max` を指定すると思考が有効になり、強度レベルに対応したモデルに渡されます。`minimal` または `none` を指定すると思考は無効になります。
+OpenAI の `reasoning_effort` も使えます。`low`、`medium`、`high`、`xhigh`、`max` を指定すると思考が有効になり、強度レベルに対応したモデルに渡されます。`minimal` または `none` を指定すると思考は無効になります。Claude の `output_config.effort` は強度だけを決め、思考の有効・無効は `thinking` フィールドで決まります。
 
 デフォルトの思考ブロック出力で `/v1/messages` を使う場合、思考ブロックには Kiro が送る `signature`（ストリーミング時は `signature_delta`）が含まれ、`redacted_thinking` ブロックはそのまま渡されます。ただし、Kiro が常にこれらを送るとは限りません。思考が有効な場合、クライアントが送り返した思考ブロックは、どのターンに残すかについての Anthropic のルールに従って、テキストではなく推論として Kiro に送られます。会話の中に以前の推論がテキストとして現れると、Claude 5 のモデルは回答を拒否するためです。思考ブロックは署名付きの場合にだけ送られ、署名のないものは破棄されます。Kiro の新しいチャット API（CreateResponse）は署名付きのブロックと `redacted_thinking` ブロックをすべて受け取ります。古い API は、メッセージの推論ブロックが 1 つだけのときにだけそれを受け取ります。Kiro が推論を拒否した場合、リクエストは推論を除いてもう一度送られます。
 
