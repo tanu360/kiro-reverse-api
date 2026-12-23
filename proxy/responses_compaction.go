@@ -191,6 +191,7 @@ func (c *compactionResult) call(ctx context.Context, account *config.Account, pa
 			}
 		},
 		OnToolUse:    func(KiroToolUse) { c.toolCall = true },
+		OnToolCut:    func(KiroToolInput) { c.toolCall = true },
 		OnComplete:   func(in, out int) { c.inputTokens += in; c.outputTokens += out },
 		OnCredits:    func(credits float64) { c.credits += credits },
 		OnOutputCut:  c.cut.record,

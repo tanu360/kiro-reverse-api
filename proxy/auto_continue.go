@@ -131,7 +131,7 @@ type continuationHop struct {
 	held     strings.Builder
 	released bool
 	followup *KiroPayload
-	// toolCount is above zero once a call reached the client, whole or in part.
+	// toolCount is above zero once the hop made a tool call, finished or not.
 	toolCount    int
 	stopReason   string
 	inputTokens  int
@@ -174,6 +174,12 @@ func (h *continuationHop) callback() *KiroStreamCallback {
 				h.flush()
 			}
 			onToolInput(input)
+		}
+	}
+	cb.OnToolCut = func(call KiroToolInput) {
+		h.toolCount++
+		if h.downstream.OnToolCut != nil {
+			h.downstream.OnToolCut(call)
 		}
 	}
 	if h.continuation {

@@ -190,6 +190,7 @@ func (h *Handler) handleOpenAIResponsesNonStream(ctx context.Context, w http.Res
 			var realInputTokens int
 			var cut outputCut
 			var upstreamStopReason string
+			var openTool openToolCall
 
 			callback := &KiroStreamCallback{
 				OnText: func(text string, isThinking bool) {
@@ -200,6 +201,7 @@ func (h *Handler) handleOpenAIResponsesNonStream(ctx context.Context, w http.Res
 					}
 				},
 				OnToolUse:  func(tu KiroToolUse) { toolUses = append(toolUses, tu) },
+				OnToolCut:  func(call KiroToolInput) { openTool.cutShort(call) },
 				OnComplete: func(inTok, outTok int) { inputTokens = inTok; outputTokens = outTok },
 				OnCredits:  func(c float64) { credits = c },
 				OnContextUsage: func(pct float64) {
@@ -248,7 +250,7 @@ func (h *Handler) handleOpenAIResponsesNonStream(ctx context.Context, w http.Res
 			} else if !thinking {
 				reasoningContent = ""
 			}
-			estimatedOutputTokens := estimateOpenAIOutputTokens(finalContent, reasoningContent, toolUses)
+			estimatedOutputTokens := estimateOpenAIOutputTokens(finalContent, reasoningContent, toolUses) + openTool.cutOutput
 			inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), cut, inputTokens, outputTokens, searches.promptEstimate(estimatedInputTokens), realInputTokens, estimatedOutputTokens)
 			inputTokens, outputTokens = searches.total(inputTokens, outputTokens)
 
@@ -601,6 +603,8 @@ func (h *Handler) handleOpenAIResponsesStream(ctx context.Context, w http.Respon
 			}
 
 			var openTool openToolCall
+			// cutItem is set once the reply shows a call the model could not finish.
+			var cutItem bool
 			var customInput customToolInput
 			// toolItem is the call's item as output_item.added announced it, nil between calls.
 			var toolItem map[string]interface{}
@@ -697,12 +701,11 @@ func (h *Handler) handleOpenAIResponsesStream(ctx context.Context, w http.Respon
 					}
 					closeToolItem(item)
 				},
-				OnToolCut: func(string) {
-					openTool.cut = true
-					if toolItem == nil {
-						openTool.end()
+				OnToolCut: func(call KiroToolInput) {
+					if !openTool.cutShort(call) || toolItem == nil {
 						return
 					}
+					cutItem = true
 					item := maps.Clone(toolItem)
 					item["status"] = "incomplete"
 					if field, _ := responsesToolInputField(item); field == "input" {
@@ -796,7 +799,7 @@ func (h *Handler) handleOpenAIResponsesStream(ctx context.Context, w http.Respon
 			if !thinking {
 				reasoningContent = ""
 			}
-			estimatedOutputTokens := estimateOpenAIOutputTokens(finalContent, reasoningContent, toolUses) + openTool.cutTokens()
+			estimatedOutputTokens := estimateOpenAIOutputTokens(finalContent, reasoningContent, toolUses) + openTool.cutOutput
 			inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), cut, inputTokens, outputTokens, searches.promptEstimate(estimatedInputTokens), realInputTokens, estimatedOutputTokens)
 			inputTokens, outputTokens = searches.total(inputTokens, outputTokens)
 
@@ -824,7 +827,7 @@ func (h *Handler) handleOpenAIResponsesStream(ctx context.Context, w http.Respon
 			}
 			finishReasoning()
 			finishMessage()
-			if !messageAdded && len(toolUses) == 0 && !openTool.cut && !emptyRefusal(upstreamStopReason, finalContent, toolUses) {
+			if !messageAdded && len(toolUses) == 0 && !cutItem && !emptyRefusal(upstreamStopReason, finalContent, toolUses) {
 				reserveOutputItem(nextOutputIndex, buildResponsesMessageOutputItem(messageItemID, finalContent))
 				nextOutputIndex++
 			}

@@ -77,7 +77,7 @@ func (l *toolStreamLog) callback() *KiroStreamCallback {
 			l.uses[tu.ToolUseID] = tu
 			l.steps = append(l.steps, "use:"+tu.ToolUseID)
 		},
-		OnToolCut:    func(id string) { l.steps = append(l.steps, "cut:"+id) },
+		OnToolCut:    func(call KiroToolInput) { l.steps = append(l.steps, "cut:"+call.ToolUseID) },
 		OnStopReason: func(reason string) { l.steps = append(l.steps, "stop:"+reason) },
 	}
 }

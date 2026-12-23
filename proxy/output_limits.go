@@ -183,6 +183,13 @@ func (l *outputLimiter) callback() *KiroStreamCallback {
 			l.downstream.OnToolInput(input)
 		}
 	}
+	if l.downstream.OnToolCut != nil {
+		cb.OnToolCut = func(call KiroToolInput) {
+			if !l.stopped {
+				l.downstream.OnToolCut(call)
+			}
+		}
+	}
 	if l.downstream.OnThinkingSignature != nil {
 		cb.OnThinkingSignature = func(signature string) {
 			if !l.stopped {

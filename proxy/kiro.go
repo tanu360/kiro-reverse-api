@@ -340,9 +340,10 @@ type KiroStreamCallback struct {
 	// OnToolInput receives a long tool call's arguments as Kiro writes them; OnToolUse then
 	// finishes that call. Without it every call arrives whole, through OnToolUse alone.
 	OnToolInput func(input KiroToolInput)
-	// OnToolCut ends a call OnToolInput began that the model could not finish: the answer
-	// ended first, and OnStopReason says why.
-	OnToolCut      func(toolUseID string)
+	// OnToolCut gives up on a call the model could not finish: the answer ended first, and
+	// OnStopReason says why. Its Fragment is all the arguments that came. The client has seen
+	// the call only when OnToolInput began it.
+	OnToolCut      func(call KiroToolInput)
 	OnComplete     func(inputTokens, outputTokens int)
 	OnError        func(err error)
 	OnCredits      func(credits float64)
@@ -904,7 +905,7 @@ func consumeKiroEvents(source kiroEventSource, callback *KiroStreamCallback) (em
 	}
 
 	//! Tools that never received a stop frame are flushed in arrival order.
-	if err := pending.flushAll(callback); err != nil {
+	if err := pending.flushAll(turn, callback); err != nil {
 		return emitted, err
 	}
 	if turn.toolCount > 0 {
@@ -1247,7 +1248,8 @@ type toolUseState struct {
 	GeneratedID bool
 	// Sent is how much of InputBuffer went out through OnToolInput.
 	Sent int
-	// Dropped marks a call upstream gave up on after part of it went out.
+	// Dropped marks a call that cannot be finished: upstream gave up on it after part of it
+	// went out, or ended it with broken arguments.
 	Dropped bool
 }
 
@@ -1258,13 +1260,16 @@ type pendingToolUses struct {
 	order  []string
 	lastID string
 
-	// open is the call whose arguments are going out through OnToolInput; waiting holds the
-	// events that must follow it, and lastWaiting the ID of the last call among them.
+	// open is the call whose arguments are going out through OnToolInput, or one that ended
+	// broken; waiting holds the events that must follow it, and lastWaiting the ID of the last
+	// call among them.
 	open        *toolUseState
 	waiting     []kiroStreamEvent
 	lastWaiting string
 	// ended is set once the source has nothing more.
 	ended bool
+	// gaveUp is the last call upstream discarded before any of it went out.
+	gaveUp *toolUseState
 }
 
 func (p *pendingToolUses) get(id string) *toolUseState {
@@ -1308,6 +1313,9 @@ func (p *pendingToolUses) drop(id string) {
 		p.open.Dropped = true
 		return
 	}
+	if state := p.get(id); state != nil {
+		p.gaveUp = state
+	}
 	p.remove(id)
 }
 
@@ -1327,17 +1335,32 @@ func (p *pendingToolUses) remove(id string) {
 	}
 }
 
-func (p *pendingToolUses) flushAll(callback *KiroStreamCallback) error {
+func (p *pendingToolUses) flushAll(turn streamTurnSignals, callback *KiroStreamCallback) error {
 	//! flushAll stops at the first incomplete tool so the caller retries instead of running it without arguments.
+	//! A turn that ended for a reason of its own (output cap, refusal) would end the same way
+	//! again: its unfinished calls are left out, and the client gets that reason.
+	endedEarly := isExplicitNonEndTurnStop(turn.stopReason)
 	order := p.order
 	byID := p.byID
 	p.byID = nil
 	p.order = nil
 	p.lastID = ""
 	for _, id := range order {
-		if err := finishToolUse(byID[id], callback); err != nil {
-			return err
+		state := byID[id]
+		if endedEarly && strings.TrimSpace(state.InputBuffer.String()) == "" {
+			//! No arguments came at all, and a call with {} is not the one the model meant.
+			callback.cutTool(state)
+			continue
 		}
+		if err := finishToolUse(state, callback); err != nil {
+			if !endedEarly {
+				return err
+			}
+			callback.cutTool(state)
+		}
+	}
+	if endedEarly && p.gaveUp != nil {
+		callback.cutTool(p.gaveUp)
 	}
 	return nil
 }
@@ -1394,6 +1417,9 @@ func handleToolUseEvent(event map[string]interface{}, pending *pendingToolUses, 
 		return nil
 	}
 
+	if state.Dropped {
+		return nil
+	}
 	if input, ok := event["input"].(string); ok {
 		state.InputBuffer.WriteString(input)
 	} else if inputObj, ok := event["input"].(map[string]interface{}); ok {
@@ -1410,12 +1436,11 @@ func handleToolUseEvent(event map[string]interface{}, pending *pendingToolUses, 
 	}
 	if isStop {
 		if err := finishToolUse(state, callback); err != nil {
-			if state == pending.open {
-				//! The stop reason, still to come, says whether the output cap cut it.
-				pending.drop(state.ToolUseID)
-				return nil
-			}
-			return err
+			//! The stop reason, still to come, says whether the answer's end cut the call. What
+			//! follows waits for it, so a broken call can still be retried before any output.
+			pending.open = state
+			state.Dropped = true
+			return nil
 		}
 		pending.remove(state.ToolUseID)
 	}

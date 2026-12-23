@@ -1451,9 +1451,10 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 					}
 					closeToolBlock()
 				},
-				OnToolCut: func(string) {
-					openTool.cut = true
-					closeToolBlock()
+				OnToolCut: func(call KiroToolInput) {
+					if openTool.cutShort(call) {
+						closeToolBlock()
+					}
 				},
 				OnComplete: func(inTok, outTok int) {
 					inputTokens = inTok
@@ -1539,7 +1540,7 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 			if !thinking {
 				thinkingOutput = ""
 			}
-			estimatedOutputTokens := estimateClaudeOutputTokens(outputContent, thinkingOutput, toolUses) + openTool.cutTokens()
+			estimatedOutputTokens := estimateClaudeOutputTokens(outputContent, thinkingOutput, toolUses) + openTool.cutOutput
 			inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), cut, inputTokens, outputTokens, estimatedInputTokens, realInputTokens, estimatedOutputTokens)
 			//! The log and the API key count the prompt message_delta reports with message_start's split.
 			inputTokens = reportedClaudeInputTokens(inputTokens, cacheUsage)
@@ -1707,6 +1708,7 @@ func (h *Handler) handleClaudeNonStream(w http.ResponseWriter, r *http.Request, 
 			// reasoning since the last signature.
 			var signedThinking []ClaudeContentBlock
 			var openThinking string
+			var openTool openToolCall
 
 			callback := &KiroStreamCallback{
 				OnText: func(text string, isThinking bool) {
@@ -1720,6 +1722,7 @@ func (h *Handler) handleClaudeNonStream(w http.ResponseWriter, r *http.Request, 
 				OnToolUse: func(tu KiroToolUse) {
 					toolUses = append(toolUses, tu)
 				},
+				OnToolCut: func(call KiroToolInput) { openTool.cutShort(call) },
 				OnComplete: func(inTok, outTok int) {
 					inputTokens = inTok
 					outputTokens = outTok
@@ -1779,7 +1782,7 @@ func (h *Handler) handleClaudeNonStream(w http.ResponseWriter, r *http.Request, 
 				rawThinkingContent = ""
 			}
 
-			estimatedOutputTokens := estimateClaudeOutputTokens(finalContent, rawThinkingContent, toolUses)
+			estimatedOutputTokens := estimateClaudeOutputTokens(finalContent, rawThinkingContent, toolUses) + openTool.cutOutput
 			inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), cut, inputTokens, outputTokens, estimatedInputTokens, realInputTokens, estimatedOutputTokens)
 			//! Without a message_start sent before Kiro counted, the split is computed against
 			//! Kiro's count, as the OpenAI handlers compute theirs, so the usage adds up to it.
@@ -1814,7 +1817,7 @@ func (h *Handler) handleClaudeNonStream(w http.ResponseWriter, r *http.Request, 
 			resp := KiroToClaudeResponse(finalContent, responseThinkingContent, includeEmptyThinkingBlock, toolUses, inputTokens, outputTokens, model)
 			resp.Content = applyClaudeThinkingExtras(resp.Content, thinkingSignature, redactedThinking)
 			resp.Content = splitSignedThinking(resp.Content, signedThinking)
-			resp.StopReason = mapClaudeStopReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), len(toolUses))
+			resp.StopReason = mapClaudeStopReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), openTool.finished(len(toolUses)))
 			resp.StopSequence = claudeStopSequence(resp.StopReason, stopSequence)
 			resp.Usage.InputTokens = billedClaudeInputTokens(inputTokens, cacheUsage)
 			resp.Usage.CacheCreationInputTokens = cacheUsage.CacheCreationInputTokens
@@ -2235,8 +2238,8 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 					tc.Function.Arguments = string(args)
 					toolCalls = append(toolCalls, tc)
 				},
-				OnToolCut: func(string) {
-					openTool.cut = true
+				OnToolCut: func(call KiroToolInput) {
+					openTool.cutShort(call)
 					openTool.end()
 				},
 				OnComplete: func(inTok, outTok int) {
@@ -2312,7 +2315,7 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 				estimatedOutputTokens += estimateApproxTokens(tc.Function.Name)
 				estimatedOutputTokens += estimateApproxTokens(tc.Function.Arguments)
 			}
-			estimatedOutputTokens += openTool.cutTokens()
+			estimatedOutputTokens += openTool.cutOutput
 			inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), cut, inputTokens, outputTokens, searches.promptEstimate(estimatedInputTokens), realInputTokens, estimatedOutputTokens)
 			inputTokens, outputTokens = searches.total(inputTokens, outputTokens)
 
@@ -2422,6 +2425,7 @@ func (h *Handler) handleOpenAINonStream(w http.ResponseWriter, r *http.Request, 
 			var realInputTokens int
 			var cut outputCut
 			var upstreamStopReason string
+			var openTool openToolCall
 
 			callback := &KiroStreamCallback{
 				OnText: func(text string, isThinking bool) {
@@ -2432,6 +2436,7 @@ func (h *Handler) handleOpenAINonStream(w http.ResponseWriter, r *http.Request, 
 					}
 				},
 				OnToolUse:  func(tu KiroToolUse) { toolUses = append(toolUses, tu) },
+				OnToolCut:  func(call KiroToolInput) { openTool.cutShort(call) },
 				OnComplete: func(inTok, outTok int) { inputTokens = inTok; outputTokens = outTok },
 				OnCredits:  func(c float64) { credits = c },
 				OnContextUsage: func(pct float64) {
@@ -2475,7 +2480,7 @@ func (h *Handler) handleOpenAINonStream(w http.ResponseWriter, r *http.Request, 
 				reasoningContent = ""
 			}
 
-			estimatedOutputTokens := estimateOpenAIOutputTokens(finalContent, reasoningContent, toolUses)
+			estimatedOutputTokens := estimateOpenAIOutputTokens(finalContent, reasoningContent, toolUses) + openTool.cutOutput
 			inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), cut, inputTokens, outputTokens, searches.promptEstimate(estimatedInputTokens), realInputTokens, estimatedOutputTokens)
 			inputTokens, outputTokens = searches.total(inputTokens, outputTokens)
 
@@ -2491,7 +2496,7 @@ func (h *Handler) handleOpenAINonStream(w http.ResponseWriter, r *http.Request, 
 			resp := KiroToOpenAIResponseWithReasoning(finalContent, reasoningContent, toolUses, inputTokens, outputTokens, model, thinkingFormat)
 			resp["usage"] = buildOpenAIUsage(inputTokens, outputTokens, cacheDetails, reasoningTokenCount(reasoningContent, outputTokens))
 			if choices, ok := resp["choices"].([]map[string]interface{}); ok && len(choices) > 0 {
-				choices[0]["finish_reason"] = chatFinishReason(payload, mapOpenAIFinishReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), len(toolUses)))
+				choices[0]["finish_reason"] = chatFinishReason(payload, mapOpenAIFinishReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), openTool.finished(len(toolUses))))
 				if message, ok := choices[0]["message"].(map[string]interface{}); ok {
 					withLegacyFunctionCall(payload, message)
 					if len(searches.searches) > 0 {

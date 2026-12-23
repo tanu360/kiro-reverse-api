@@ -23,8 +23,9 @@ import (
 //!     waits for its end, so clients keep getting closed blocks in order.
 //!   - Only OnToolUse finishes a call, after its whole JSON parsed. A broken one is never closed.
 //!   - The exception is a call the model could not finish because the answer ended (output cap,
-//!     refusal). OnToolCut closes it, and the turn carries that stop reason, as Anthropic and
-//!     OpenAI end such a turn. An error there would make clients repeat the same doomed turn.
+//!     refusal), streamed or not. OnToolCut ends it, and the turn carries that stop reason, as
+//!     Anthropic and OpenAI end such a turn. An error there would make the proxy and then the
+//!     client repeat the same doomed turn.
 //!   - A callback without OnToolInput gets whole calls only. Forced tool choice, checked JSON
 //!     answers and hosted web search clear it, since they decide on a call once it is complete.
 
@@ -41,7 +42,7 @@ type KiroToolInput struct {
 
 // forwardInput sends on what the client has not seen of a call's arguments, once enough is there.
 func (p *pendingToolUses) forwardInput(state *toolUseState, callback *KiroStreamCallback) {
-	if callback == nil || callback.OnToolInput == nil || state.Name == "" {
+	if callback == nil || callback.OnToolInput == nil || state.Name == "" || state.Dropped {
 		return
 	}
 	raw := state.InputBuffer.String()
@@ -118,6 +119,13 @@ func (p *pendingToolUses) nameOwner(event kiroStreamEvent) kiroStreamEvent {
 	return event
 }
 
+// cutTool reports a call the model could not finish.
+func (c *KiroStreamCallback) cutTool(state *toolUseState) {
+	if c.OnToolCut != nil {
+		c.OnToolCut(KiroToolInput{ToolUseID: state.ToolUseID, Name: state.Name, Fragment: state.InputBuffer.String()})
+	}
+}
+
 // endOpen settles the call still open when the stream ended. turn holds the stop reason that
 // tells a call the model could not finish from a stream that broke.
 func (p *pendingToolUses) endOpen(turn streamTurnSignals, callback *KiroStreamCallback) error {
@@ -132,28 +140,28 @@ func (p *pendingToolUses) endOpen(turn streamTurnSignals, callback *KiroStreamCa
 		if !isExplicitNonEndTurnStop(turn.stopReason) {
 			return err
 		}
-		if callback.OnToolCut != nil {
-			callback.OnToolCut(state.ToolUseID)
-		}
+		callback.cutTool(state)
 	}
 	p.remove(state.ToolUseID)
 	return nil
 }
 
-// openToolCall is a stream handler's record of the call whose arguments are going out.
+// openToolCall is a handler's record of the call whose arguments are going out, and of the
+// calls the answer's end cut short.
 type openToolCall struct {
 	id   string
-	name string
 	text strings.Builder
-	// cut is set when the turn's last call was closed before the model finished it.
-	cut bool
+	// cut is set once a call of the turn ended before the model finished it, and cutOutput
+	// estimates the output spent on such calls.
+	cut       bool
+	cutOutput int
 }
 
 // begin records a part and reports whether it is the first one of its call.
 func (c *openToolCall) begin(input KiroToolInput) bool {
 	first := c.id == "" || c.id != input.ToolUseID
 	if first {
-		c.id, c.name = input.ToolUseID, input.Name
+		c.id = input.ToolUseID
 		c.text.Reset()
 	}
 	c.text.WriteString(input.Fragment)
@@ -162,6 +170,14 @@ func (c *openToolCall) begin(input KiroToolInput) bool {
 
 func (c *openToolCall) end() { c.id = "" }
 
+// cutShort records a call the model could not finish and reports whether part of it went out,
+// so the handler must close it.
+func (c *openToolCall) cutShort(call KiroToolInput) bool {
+	c.cut = true
+	c.cutOutput += estimateApproxTokens(call.Name) + estimateApproxTokens(call.Fragment)
+	return c.id != "" && c.id == call.ToolUseID
+}
+
 // finished is how many calls the client may run. A turn cut inside a call reports its stop
 // reason instead of asking for tools.
 func (c *openToolCall) finished(calls int) int {
@@ -169,14 +185,6 @@ func (c *openToolCall) finished(calls int) int {
 		return 0
 	}
 	return calls
-}
-
-// cutTokens estimates the output spent on a call the model could not finish.
-func (c *openToolCall) cutTokens() int {
-	if !c.cut {
-		return 0
-	}
-	return estimateApproxTokens(c.name) + estimateApproxTokens(c.text.String())
 }
 
 // customToolInput is a custom tool's plain text, decoded from the {"input": "..."} object Kiro

@@ -58,9 +58,12 @@ func withSingleToolCall(callback *KiroStreamCallback) *KiroStreamCallback {
 				onToolInput(input)
 			}
 		}
-		wrapped.OnToolCut = func(id string) {
-			if id == open && callback.OnToolCut != nil {
-				callback.OnToolCut(id)
+	}
+	if onToolCut := callback.OnToolCut; onToolCut != nil {
+		//! Once the client has its one call, a cut second one was never going to reach it.
+		wrapped.OnToolCut = func(call KiroToolInput) {
+			if !called.Load() || (open != "" && call.ToolUseID == open) {
+				onToolCut(call)
 			}
 		}
 	}
