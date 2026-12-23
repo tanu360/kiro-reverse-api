@@ -256,15 +256,13 @@ func validateOpenAIRequestShapeAs(req *OpenAIRequest, checks openAIRequestChecks
 		return msg
 	}
 
-	hasNonSystem := false
+	//! As OpenAIToKiro reads them: a system message after the first turn is, or joins, a user turn.
+	_, turns := splitOpenAISystemMessages(req.Messages)
+	if len(turns) == 0 {
+		return checks.noNonSystem
+	}
 	hasUserContext := false
-	lastRole := ""
-	for _, msg := range req.Messages {
-		if !isOpenAISystemRole(msg.Role) {
-			hasNonSystem = true
-			lastRole = msg.Role
-		}
-
+	for _, msg := range turns {
 		if msg.Role != "user" {
 			continue
 		}
@@ -274,10 +272,7 @@ func validateOpenAIRequestShapeAs(req *OpenAIRequest, checks openAIRequestChecks
 		}
 	}
 
-	if !hasNonSystem {
-		return checks.noNonSystem
-	}
-	if lastRole == "assistant" {
+	if turns[len(turns)-1].Role == "assistant" {
 		return checks.prefill
 	}
 	if !hasUserContext {

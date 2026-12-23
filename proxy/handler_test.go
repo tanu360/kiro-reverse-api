@@ -472,6 +472,23 @@ func TestValidateOpenAIRequestShapeRejectsAssistantPrefill(t *testing.T) {
 	}
 }
 
+func TestValidateOpenAIRequestShapeTakesALateDeveloperMessageAsAUserTurn(t *testing.T) {
+	req := &OpenAIRequest{
+		Messages: []OpenAIMessage{
+			{Role: "user", Content: "hello"},
+			{Role: "assistant", Content: "hi"},
+			{Role: "developer", Content: "The user switched to plan mode."},
+		},
+	}
+	if msg := validateOpenAIRequestShape(req); msg != "" {
+		t.Fatalf("rejected: %s", msg)
+	}
+	req.Messages[2].Content = ""
+	if msg := validateOpenAIRequestShape(req); msg == "" {
+		t.Fatal("an empty developer message is no turn, so the assistant's is the last")
+	}
+}
+
 func TestValidateOpenAIRequestShapeAllowsToolResultFinalTurn(t *testing.T) {
 	req := &OpenAIRequest{
 		Messages: []OpenAIMessage{
