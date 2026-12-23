@@ -647,13 +647,14 @@ endpointLoop:
 				if isNoHealthyProxyError(err) {
 					return noHealthyProxyFailure()
 				}
-				//! Same for an own or global proxy that failed: the next endpoint dials it again.
-				if text, ok := outboundProxyFailure(err); ok {
+				hostFailed := isHostFailure(err)
+				//! Same for an own or global proxy that failed: the next endpoint dials it again. One
+				//! that only cannot reach this host may reach the other domain.
+				if text, ok := outboundProxyFailure(err); ok && (!hostFailed || domainIndex+1 == len(domains)) {
 					logger.Warnf("[KiroAPI] %s: outbound proxy failed (%s): %v", accountEmailForLog(account), text, err)
 					return err
 				}
 				logger.Warnf("[KiroAPI] Endpoint %s failed: %s", epName, proxypool.LogText(err))
-				hostFailed := isHostFailure(err)
 				if hostFailed && !connected() {
 					markHostDown(epURL)
 					deadHosts[hostOf(epURL)] = true
@@ -764,7 +765,8 @@ endpointLoop:
 				return err
 			}
 			if !hasSameEndpointRetry {
-				nextTarget(true)
+				//! An error Kiro sent inside the stream (a throttle, say) is not the host's.
+				nextTarget(isStreamIntegrityError(err) || isHostFailure(err))
 				continue endpointLoop
 			}
 		}

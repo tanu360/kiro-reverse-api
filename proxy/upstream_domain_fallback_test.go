@@ -7,12 +7,15 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/http/httptrace"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 
 	"kiro-proxy/config"
+	"kiro-proxy/proxypool"
 )
 
 const (
@@ -331,5 +334,81 @@ func TestEndpointNameTellsTheOtherDomain(t *testing.T) {
 	}
 	if got := endpointName(ep, domainTestAccount(), config.APIDomainAmazonaws); !strings.HasPrefix(got, "Kiro IDE") || !strings.Contains(got, "amazonaws.com") {
 		t.Errorf("other domain: %q", got)
+	}
+}
+
+// TestProxyThatCannotReachTheHostTriesTheOtherDomain: the proxy works, its tunnel to one host does not.
+func TestProxyThatCannotReachTheHostTriesTheOtherDomain(t *testing.T) {
+	for name, tc := range map[string]struct {
+		run  func(*config.Account) error
+		want []string
+	}{
+		"chat": {func(a *config.Account) error {
+			return CallKiroAPIContext(context.Background(), a, testKiroPayload(), &KiroStreamCallback{})
+		}, []string{testRuntimeHost + ":443", testQHost + ":443"}},
+		"usage": {func(a *config.Account) error { _, err := GetUsageLimits(a); return err }, []string{testManagementHost + ":443", testCWHost + ":443"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			initUpstreamTest(t)
+			stubDomains(t, nil)
+			var mu sync.Mutex
+			var tunnels []string
+			proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				tunnels = append(tunnels, r.Host)
+				mu.Unlock()
+				w.WriteHeader(http.StatusBadGateway)
+			}))
+			defer proxy.Close()
+			account := domainTestAccount()
+			account.ProxyURL = proxy.URL
+			if err := tc.run(account); err == nil {
+				t.Fatal("no error")
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if !reflect.DeepEqual(tunnels, tc.want) {
+				t.Fatalf("tunnels = %v, want %v", tunnels, tc.want)
+			}
+		})
+	}
+
+	t.Run("pool proxy", func(t *testing.T) {
+		for kind, want := range map[string]string{
+			proxypool.KindTunnel:  testQHost,
+			proxypool.KindTLS:     testQHost,
+			proxypool.KindSOCKS:   testQHost,
+			proxypool.KindConnect: testRuntimeHost,
+			proxypool.KindAuth:    testRuntimeHost,
+		} {
+			initUpstreamTest(t)
+			hosts := stubDomains(t, map[string]domainAnswer{testRuntimeHost: {err: &proxypool.ProxyError{ProxyID: "p", Kind: kind}}})
+			_, _ = chatForTest()
+			if len(*hosts) < 2 || (*hosts)[1] != want {
+				t.Errorf("%s: hosts = %v, want %s second", kind, *hosts, want)
+			}
+		}
+	})
+}
+
+// TestThrottleInsideTheStreamStaysOnTheChosenDomain: Kiro answered, so its host works.
+func TestThrottleInsideTheStreamStaysOnTheChosenDomain(t *testing.T) {
+	initUpstreamTest(t)
+	hosts := stubDomains(t, nil)
+	kiroHttpStore.Store(&http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		*hosts = append(*hosts, req.URL.Host)
+		frame := awsEventStreamFrameWithHeaders(t, map[string]string{
+			":message-type":   "exception",
+			":exception-type": "ThrottlingException",
+		}, map[string]interface{}{"message": "Too many requests"})
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(bytes.NewReader(frame))}, nil
+	})})
+	if _, err := chatForTest(); err == nil {
+		t.Fatal("no error")
+	}
+	for _, host := range *hosts {
+		if host != testRuntimeHost {
+			t.Fatalf("hosts = %v, want only %s", *hosts, testRuntimeHost)
+		}
 	}
 }

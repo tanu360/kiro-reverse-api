@@ -88,7 +88,7 @@ func acrossDomains(ctx context.Context, service, awsURL, region string, call fun
 		if err == nil || ctx.Err() != nil || !isHostFailure(err) {
 			return err
 		}
-		if isUpstreamTransportError(err) && !connected() {
+		if (isUpstreamTransportError(err) || proxypool.IsProxyError(err)) && !connected() {
 			markHostDown(target)
 		}
 		if i+1 == len(domains) {
@@ -111,10 +111,17 @@ func (e *kiroHTTPError) Error() string { return fmt.Sprintf("HTTP %d: %s", e.sta
 // isHostFailure reports an error that says something about the host a call went to, so the same
 // call can work on the other domain: no answer came, or isHostFailureStatus.
 func isHostFailure(err error) bool {
+	if failure, atProxy := proxypool.Describe(err); atProxy {
+		//! A proxy that refuses the tunnel, or a TLS handshake that fails inside it, can be about
+		//! this host only. A dead proxy is not: the other domain would be dialed through it too.
+		switch failure.Kind {
+		case proxypool.KindTunnel, proxypool.KindSOCKS, proxypool.KindTLS:
+			return true
+		}
+		return false
+	}
 	if isUpstreamTransportError(err) {
-		//! The other domain would be dialed through the same dead proxy.
-		_, atProxy := outboundProxyFailure(err)
-		return !atProxy
+		return true
 	}
 	var answer *kiroHTTPError
 	return errors.As(err, &answer) && isHostFailureStatus(answer.status, answer.body)
