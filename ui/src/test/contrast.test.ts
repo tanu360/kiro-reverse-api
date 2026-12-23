@@ -1,12 +1,6 @@
 import colors from "tailwindcss/colors";
 import { describe, expect, it } from "vitest";
-
-// `css: false` makes `?raw` CSS imports empty, so read the file from disk.
-const fs = (await import("node:fs" as string)) as {
-  readFileSync(path: string, encoding: "utf8"): string;
-};
-const { process } = globalThis as unknown as { process: { cwd(): string } };
-const indexCss = fs.readFileSync(`${process.cwd()}/src/index.css`, "utf8");
+import indexCss from "../index.css?raw";
 
 type Theme = "light" | "dark";
 type Vars = Map<string, string>;

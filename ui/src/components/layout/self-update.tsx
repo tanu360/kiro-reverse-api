@@ -63,37 +63,32 @@ export function useSelfUpdateController({
   const enabled = Boolean(target && server && !server.docker);
   const { data: status } = useQuery(updateStatusQuery(enabled));
   const [restarting, setRestarting] = useState(false);
-  const [restartError, setRestartError] = useState<string | undefined>();
+  const [restartFailure, setRestartFailure] = useState<{ target: string; message: string }>();
   const tRef = useRef(t);
   tRef.current = t;
 
   const begin = useMutation({
-    mutationFn: () => startUpdate(target),
+    mutationFn: startUpdate,
     onSuccess: (next) => queryClient.setQueryData(queryKeys.update, next),
   });
   // useMutation returns a new object each render; only its mutate is stable.
   const download = begin.mutate;
-  const resetBegin = begin.reset;
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the release changes.
-  useEffect(() => {
-    resetBegin();
-    setRestartError(undefined);
-  }, [target, resetBegin]);
 
   const restart = useCallback(() => {
-    setRestartError(undefined);
+    setRestartFailure(undefined);
     setRestarting(true);
     announce(tRef.current("shell.update.restarting"));
     restartAndWait(target).then(
       () => window.location.reload(),
       (error: unknown) => {
         setRestarting(false);
-        setRestartError(
-          error instanceof Error && error.message === "timeout"
-            ? tRef.current("shell.update.restartTimeout")
-            : errorMessage(error, tRef.current),
-        );
+        setRestartFailure({
+          target,
+          message:
+            error instanceof Error && error.message === "timeout"
+              ? tRef.current("shell.update.restartTimeout")
+              : errorMessage(error, tRef.current),
+        });
         void queryClient.invalidateQueries({ queryKey: queryKeys.update });
       },
     );
@@ -110,12 +105,15 @@ export function useSelfUpdateController({
   }, [confirm, restart, target]);
 
   const onServer = serverPhase(status, target);
-  const startFailed = begin.isError && onServer === "idle";
+  // A failure or a pending start for an older release says nothing about this one.
+  const beginsTarget = begin.variables === target;
+  const startFailed = beginsTarget && begin.isError && onServer === "idle";
+  const restartError = restartFailure?.target === target ? restartFailure.message : undefined;
   const phase: SelfUpdatePhase = restarting
     ? "restarting"
     : restartError || startFailed
       ? "error"
-      : begin.isPending
+      : beginsTarget && begin.isPending
         ? "starting"
         : onServer;
   const startError = startFailed ? errorMessage(begin.error, t) : undefined;
@@ -143,9 +141,9 @@ export function useSelfUpdateController({
       phase,
       error,
       start: () => {
-        setRestartError(undefined);
+        setRestartFailure(undefined);
         announce(t("shell.update.downloading"));
-        download();
+        download(target);
       },
       restart,
       confirmRestart,

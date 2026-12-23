@@ -41,6 +41,7 @@ import { headerNameChars } from "@/lib/input-filters";
 import { cn } from "@/lib/utils";
 import { useDraft } from "../lib/dirty";
 import {
+  type HeaderRow,
   headerNameProblem,
   headerProblem,
   headerValueProblem,
@@ -49,10 +50,12 @@ import {
   MAX_HEADER_NAME_LENGTH,
   MAX_HEADER_VALUE_BYTES,
   MAX_RESPONSE_HEADERS,
+  newHeaderRow,
   normalizeHeaders,
   problemMessage,
   RESPONSE_HEADER_VARIABLES,
   type ResponseHeaderVariable,
+  rowsFromHeaders,
   sameResponseHeaders,
   trimHeaderText,
 } from "../lib/response-headers";
@@ -112,7 +115,7 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
   const { t } = useT("settings");
   const queryClient = useQueryClient();
   const max = data.max || MAX_RESPONSE_HEADERS;
-  const draft = useDraft<ResponseHeaderRule[]>(data.headers, sameResponseHeaders);
+  const draft = useDraft<HeaderRow[]>(rowsFromHeaders(data.headers), sameResponseHeaders);
   const rows = draft.value;
   const [rowError, setRowError] = useState<RowError | null>(null);
 
@@ -131,16 +134,17 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
   };
 
   const { save, feedback } = useSectionSave(
-    async (headers: ResponseHeaderRule[]) => {
+    async (sent: HeaderRow[]) => {
       try {
-        return await updateResponseHeaders({ headers });
+        return await updateResponseHeaders({ headers: normalizeHeaders(sent) });
       } catch (error) {
         throw localizedSaveError(error, t);
       }
     },
     {
-      onSaved: (headers) => {
-        draft.commit(headers);
+      onSaved: (sent) => {
+        const headers = normalizeHeaders(sent);
+        draft.commit(sent.map((row, i) => ({ ...row, ...headers[i] })));
         queryClient.setQueryData<ResponseHeadersResponse>(
           queryKeys.settings.responseHeaders(),
           (old) => (old ? { ...old, headers } : old),
@@ -182,9 +186,10 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
   const applyEditor = (rule: ResponseHeaderRule) => {
     const { index } = editor;
     if (index !== null && rowError?.index === index) setRowError(null);
-    draft.set((prev) =>
-      index === null ? [...prev, rule] : prev.map((current, i) => (i === index ? rule : current)),
-    );
+    if (index === null) {
+      const added = newHeaderRow(rule);
+      draft.set((prev) => [...prev, added]);
+    } else setRow(index, rule);
     setEditor((prev) => ({ ...prev, open: false }));
   };
 
@@ -235,7 +240,7 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
       learnMore={fillNodes(t("responseHeaders.timing"), { account: <Code>{"{account_id}"}</Code> })}
       onSubmit={() => {
         setRowError(null);
-        save(normalizeHeaders(rows));
+        save(rows);
       }}
       title={t("responseHeaders")}
     >
@@ -252,11 +257,10 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
       ) : (
         <ol className="[&>li+li]:border-border-subtle [&>li+li]:border-t">
           {rows.map((rule, index) => (
-            <HeaderRow
+            <HeaderListItem
               error={rowError?.index === index ? rowError.message : null}
               index={index}
-              // biome-ignore lint/suspicious/noArrayIndexKey: rows have no id of their own
-              key={index}
+              key={rule.id}
               onDelete={() => removeRow(index)}
               onEdit={() => openEditor(index)}
               onToggle={(enabled) => setRow(index, { enabled })}
@@ -285,7 +289,7 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
   );
 }
 
-function HeaderRow({
+function HeaderListItem({
   rule,
   index,
   error,

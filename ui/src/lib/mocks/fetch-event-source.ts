@@ -1,23 +1,29 @@
+import type { EventSourceLike } from "@/lib/events/admin-events";
+
 // Plain HTTP on an IP has no service worker, and MSW cannot intercept native EventSource.
 const BLANK_LINE = /\r?\n\r?\n/;
 
-export class FetchEventSource extends EventTarget {
+type Listener = (event: MessageEvent) => void;
+
+export class FetchEventSource implements EventSourceLike {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
   static readonly CLOSED = 2;
 
   readonly url: string;
-  readonly withCredentials = false;
   readyState = FetchEventSource.CONNECTING;
   onopen: ((event: Event) => void) | null = null;
   onerror: ((event: Event) => void) | null = null;
-  onmessage: ((event: MessageEvent) => void) | null = null;
+  private readonly listeners = new Map<string, Listener[]>();
   private readonly controller = new AbortController();
 
   constructor(url: string | URL) {
-    super();
     this.url = String(url);
     void this.run();
+  }
+
+  addEventListener(type: string, listener: Listener): void {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
   }
 
   close(): void {
@@ -34,7 +40,7 @@ export class FetchEventSource extends EventTarget {
       });
       if (!response.ok || !response.body) throw new Error(`events: HTTP ${response.status}`);
       this.readyState = FetchEventSource.OPEN;
-      this.emit(new Event("open"));
+      this.onopen?.(new Event("open"));
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = "";
       for (;;) {
@@ -50,7 +56,7 @@ export class FetchEventSource extends EventTarget {
     } catch {
       if (this.readyState === FetchEventSource.CLOSED) return;
       this.readyState = FetchEventSource.CLOSED;
-      this.emit(new Event("error"));
+      this.onerror?.(new Event("error"));
     }
   }
 
@@ -67,13 +73,7 @@ export class FetchEventSource extends EventTarget {
       else if (field === "data") data.push(value);
     }
     if (data.length === 0) return;
-    this.emit(new MessageEvent(type, { data: data.join("\n"), origin: location.origin }));
-  }
-
-  private emit(event: Event): void {
-    if (event.type === "open") this.onopen?.(event);
-    else if (event.type === "error") this.onerror?.(event);
-    else if (event.type === "message") this.onmessage?.(event as MessageEvent);
-    this.dispatchEvent(event);
+    const event = new MessageEvent(type, { data: data.join("\n"), origin: location.origin });
+    for (const listener of this.listeners.get(type) ?? []) listener(event);
   }
 }

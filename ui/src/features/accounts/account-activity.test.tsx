@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { Card } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import type { AccountActivityResponse } from "@/lib/api/account-activity";
 import type { Account } from "@/lib/api/types";
 import { EMPTY } from "@/lib/format";
@@ -177,12 +178,16 @@ describe("account hold hints", () => {
     let opened = 0;
     serve(activity({ a: { today: 3, rpm: 0, atLimit: false, cooldownUntil: 1_800_000_090 } }));
     renderWithProviders(
-      // biome-ignore lint/a11y/noStaticElementInteractions: stands in for a table row's click
-      // biome-ignore lint/a11y/useKeyWithClickEvents: stands in for a table row's click
-      <div onClick={() => opened++}>
-        <LiveStatusPill account={activeAccount("a")} size="sm" />
-        <AccountActivityLine accountId="a" />
-      </div>,
+      <Table>
+        <TableBody>
+          <TableRow onClick={() => opened++}>
+            <TableCell>
+              <LiveStatusPill account={activeAccount("a")} size="sm" />
+              <AccountActivityLine accountId="a" />
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
     );
     await user.click(await screen.findByRole("button", { name: /^Cooling down/ }));
     expect(await screen.findByRole("dialog")).toHaveTextContent(/1m 30s/);

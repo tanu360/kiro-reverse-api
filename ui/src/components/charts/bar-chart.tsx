@@ -1,6 +1,6 @@
 "use client";
 
-import { type ScaleTime, scaleBand, scaleLinear } from "d3-scale";
+import { scaleBand, scaleLinear } from "d3-scale";
 import type { Transition } from "motion/react";
 import { domAnimation, LazyMotion } from "motion/react";
 import {
@@ -291,19 +291,6 @@ const ChartCore = memo(function ChartCore({
     return isHorizontal ? innerHeight / data.length : innerWidth / data.length;
   }, [innerWidth, innerHeight, data.length, isHorizontal]);
 
-  const fakeTimeScale = useMemo(() => {
-    const now = Date.now();
-    const start = now - data.length * 24 * 60 * 60 * 1000;
-    const scale = {
-      ...categoryScale,
-      domain: () => [new Date(start), new Date(now)],
-      range: () => [0, innerWidth] as [number, number],
-      invert: (x: number) => new Date(start + (x / innerWidth) * (now - start)),
-      copy: () => scale,
-    };
-    return scale;
-  }, [categoryScale, innerWidth, data.length]);
-
   const [revealKey, setRevealKey] = useState({
     animationDuration,
     revealSignature,
@@ -547,7 +534,6 @@ const ChartCore = memo(function ChartCore({
     chartStatus: status,
     data,
     renderData: data,
-    xScale: fakeTimeScale as unknown as ScaleTime<number, number>,
     yScale: isHorizontal ? valueScale : primaryYScale,
     yScales,
     width,

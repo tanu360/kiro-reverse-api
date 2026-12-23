@@ -1,5 +1,5 @@
 import { Route01Icon } from "@hugeicons/core-free-icons";
-import type { JSX } from "react";
+import { Fragment, type JSX } from "react";
 import { DisplayEmail } from "@/components/shared/display-email";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatusDot } from "@/components/shared/status-dot";
@@ -16,6 +16,11 @@ export function AttemptsCard({ attempts }: { attempts?: RequestAttempt[] }): JSX
   const { t, lang } = useT("requests");
   if (!attempts?.length) return null;
   const skipped = attempts.at(-1)?.skipped ?? 0;
+  const steps = attempts.map((attempt, index) => ({
+    attempt,
+    next: index === attempts.length - 2 && skipped > 0 ? undefined : attempts[index + 1],
+    number: index + 1,
+  }));
   return (
     <SectionCard
       icon={Route01Icon}
@@ -24,20 +29,12 @@ export function AttemptsCard({ attempts }: { attempts?: RequestAttempt[] }): JSX
       title={t("attempts.title")}
     >
       <ol className="p-4">
-        {attempts.flatMap((attempt, index) => {
-          const item = (
-            <AttemptItem
-              attempt={attempt}
-              index={index}
-              // biome-ignore lint/suspicious/noArrayIndexKey: the chain never reorders; its position is its identity
-              key={`attempt-${index + 1}`}
-              next={index === attempts.length - 2 && skipped > 0 ? undefined : attempts[index + 1]}
-            />
-          );
-          return index === attempts.length - 1 && skipped > 0
-            ? [<SkippedItem count={skipped} key="skipped" />, item]
-            : [item];
-        })}
+        {steps.map(({ attempt, next, number }) => (
+          <Fragment key={number}>
+            {number === attempts.length && skipped > 0 ? <SkippedItem count={skipped} /> : null}
+            <AttemptItem attempt={attempt} next={next} number={number} />
+          </Fragment>
+        ))}
       </ol>
     </SectionCard>
   );
@@ -45,11 +42,11 @@ export function AttemptsCard({ attempts }: { attempts?: RequestAttempt[] }): JSX
 
 function AttemptItem({
   attempt,
-  index,
+  number,
   next,
 }: {
   attempt: RequestAttempt;
-  index: number;
+  number: number;
   next?: RequestAttempt;
 }): JSX.Element {
   const { t, lang } = useT("requests");
@@ -66,7 +63,7 @@ function AttemptItem({
       <div className="flex min-w-0 flex-1 flex-col gap-1 pb-4 group-last:pb-0">
         <div className="flex min-w-0 items-baseline justify-between gap-3 text-sm">
           <span className="min-w-0 font-medium">
-            <span className="sr-only">{t("attempts.item", { index: index + 1 })} </span>
+            <span className="sr-only">{t("attempts.item", { index: number })} </span>
             <DisplayEmail email={attempt.email} id={attempt.accountId} />
           </span>
           <span className="shrink-0 text-muted-foreground tabular-nums">

@@ -4,7 +4,7 @@ import type { ApiKeyUsageTotals } from "@/lib/api/api-key-usage";
 import type { UserKey, UserUsage, UserUsageRange } from "@/lib/api/user-panel";
 import { renderWithProviders } from "@/test/render";
 import { KeyFacts } from "./key-facts";
-import { limitShare, pillValues, UsageKpis } from "./usage-kpis";
+import { limitShare, mergePills, UsageKpis } from "./usage-kpis";
 
 const NOW = Math.floor(Date.now() / 1000);
 const DAY = 86_400;
@@ -101,17 +101,18 @@ describe("limitShare", () => {
   });
 });
 
-describe("pillValues", () => {
+describe("mergePills", () => {
   it("keeps up to 24 buckets and sums longer series in runs, newest last", () => {
-    expect(pillValues([1, 2, 3])).toEqual([1, 2, 3]);
+    const pillsOf = (values: number[]) => values.map((value, start) => ({ start, value }));
+    expect(mergePills(pillsOf([1, 2, 3]))).toEqual(pillsOf([1, 2, 3]));
     const month = Array.from({ length: 30 }, (_, index) => index);
-    const pills = pillValues(month);
+    const pills = mergePills(pillsOf(month));
     expect(pills).toHaveLength(15);
-    expect(pills.at(-1)).toBe(28 + 29);
-    expect(pills.reduce((sum, value) => sum + value, 0)).toBe(435);
-    const long = pillValues(Array.from({ length: 50 }, () => 1));
+    expect(pills.at(-1)).toEqual({ start: 28, value: 28 + 29 });
+    expect(pills.reduce((sum, pill) => sum + pill.value, 0)).toBe(435);
+    const long = mergePills(pillsOf(Array.from({ length: 50 }, () => 1)));
     expect(long).toHaveLength(17);
-    expect(long[0]).toBe(2);
+    expect(long[0]).toEqual({ start: 0, value: 2 });
   });
 });
 

@@ -14,6 +14,7 @@ import { limitTone } from "@/features/api/api-key-form";
 import { MODEL_COLORS } from "@/features/overview/colors";
 import {
   Delta,
+  type FailurePill,
   FailurePills,
   KPI_GRID_CLASS,
   KpiCard,
@@ -50,14 +51,18 @@ function formatMetric(metric: Metric, value: number, lang: Lang): string {
   return formatNumber(value, lang);
 }
 
-export function pillValues(values: readonly number[], max = MAX_PILLS): number[] {
-  if (values.length <= max) return [...values];
-  const run = Math.ceil(values.length / max);
-  const pills: number[] = [];
-  for (let end = values.length; end > 0; end -= run) {
-    pills.unshift(values.slice(Math.max(0, end - run), end).reduce((sum, v) => sum + v, 0));
+export function mergePills(pills: readonly FailurePill[], max = MAX_PILLS): FailurePill[] {
+  if (pills.length <= max) return [...pills];
+  const run = Math.ceil(pills.length / max);
+  const merged: FailurePill[] = [];
+  for (let end = pills.length; end > 0; end -= run) {
+    const group = pills.slice(Math.max(0, end - run), end);
+    merged.unshift({
+      start: group[0].start,
+      value: group.reduce((sum, pill) => sum + pill.value, 0),
+    });
   }
-  return pills;
+  return merged;
 }
 
 function Comparison({
@@ -278,6 +283,7 @@ export function UsageKpis({
   const totals = entry?.totals ?? usage?.totals;
   const loading = !usage && !isError;
   const series = entry?.series ?? [];
+  const buckets = usage?.buckets ?? [];
   const period = t(`usage.period.${range}`);
   const idle = !totals?.requests;
 
@@ -307,7 +313,9 @@ export function UsageKpis({
           <FailurePills
             className="justify-between *:max-w-3"
             emptyLabel={idle ? t("kpi.noTraffic") : undefined}
-            values={pillValues(series.map((point) => point.failed))}
+            pills={mergePills(
+              series.map((point, i) => ({ start: buckets[i], value: point.failed })),
+            )}
           />
         ) : (
           <Trend

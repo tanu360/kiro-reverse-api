@@ -128,15 +128,8 @@ function useCompactContent(
     return { children, size, compacted: false };
   }
   return {
-    children: parts.map((part, index) =>
-      isText(part) ? (
-        // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed children list
-        <span className="sr-only" key={`label-${index}`}>
-          {part}
-        </span>
-      ) : (
-        part
-      ),
+    children: Children.map(children, (part) =>
+      isText(part) ? <span className="sr-only">{part}</span> : part,
     ),
     size: COMPACT_SIZE[textSize],
     compacted: true,

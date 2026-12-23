@@ -48,6 +48,7 @@ const renderAccountCardSkeleton = (): ReactNode => (
 
 interface AccountsTableProps extends RowActionHandlers {
   accounts: Account[];
+  refreshKey: number;
   loading: boolean;
   pageSize: number;
   filtered: boolean;
@@ -61,6 +62,7 @@ interface AccountsTableProps extends RowActionHandlers {
 
 export const AccountsTable = memo(function AccountsTable({
   accounts,
+  refreshKey,
   loading,
   pageSize,
   filtered,
@@ -194,6 +196,7 @@ export const AccountsTable = memo(function AccountsTable({
       cardsBelow="2xl"
       columns={columns}
       data={accounts}
+      refreshKey={refreshKey}
       defaultSortDesc={defaultSortDesc}
       density="comfortable"
       emptyState={emptyState}

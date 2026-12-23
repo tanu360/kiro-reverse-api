@@ -140,7 +140,7 @@ export default defineConfig(async ({ mode }) => {
       globals: true,
       setupFiles: ["src/test/setup.ts"],
       include: ["src/**/*.test.{ts,tsx}"],
-      css: false,
+      css: { include: [/\.css\?raw$/] },
       restoreMocks: true,
       testTimeout: 15_000,
       sequence: sequencer ? { sequencer } : undefined,

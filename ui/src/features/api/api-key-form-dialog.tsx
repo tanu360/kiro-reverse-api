@@ -8,6 +8,7 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  createRef,
   type FormEvent,
   type JSX,
   type ReactNode,
@@ -96,15 +97,27 @@ const LIMIT_ERRORS: Readonly<Record<ApiKeyLimitField, string>> = {
 
 type ModelsError = "noModels" | "tooManyModels" | "modelTooLong";
 
+type FieldRefs = Readonly<Record<ApiKeyFormField | "name", RefObject<HTMLInputElement | null>>>;
+
+function createFieldRefs(): FieldRefs {
+  return {
+    name: createRef(),
+    tokenLimit: createRef(),
+    creditLimit: createRef(),
+    callLimit: createRef(),
+    rpmLimit: createRef(),
+    accountIds: createRef(),
+    allowedModels: createRef(),
+  };
+}
+
 interface KeyForm {
   editing: boolean;
   values: ApiKeyFormValues;
   set: <K extends keyof ApiKeyFormValues>(field: K, value: ApiKeyFormValues[K]) => void;
   invalid: ApiKeyFormField | null;
   modelsError: ModelsError;
-  refs: {
-    name: RefObject<HTMLInputElement | null>;
-  } & Record<ApiKeyFormField, RefObject<HTMLInputElement | null>>;
+  refs: FieldRefs;
   formId: string;
   pending: boolean;
   saved: boolean;
@@ -125,18 +138,10 @@ function useKeyForm(
   const [values, setValues] = useState<ApiKeyFormValues>(() =>
     target.mode === "edit" ? formValuesFromKey(target.apiKey) : EMPTY_API_KEY_FORM,
   );
-  const [invalid, setInvalid] = useState<ApiKeyFormField | null>(null);
+  const [rejected, setRejected] = useState<{ field: ApiKeyFormField } | null>(null);
+  const invalid = rejected?.field ?? null;
   const [modelsError, setModelsError] = useState<ModelsError>("noModels");
-  const [focusTick, setFocusTick] = useState(0);
-  const refs = {
-    name: useRef<HTMLInputElement>(null),
-    tokenLimit: useRef<HTMLInputElement>(null),
-    creditLimit: useRef<HTMLInputElement>(null),
-    callLimit: useRef<HTMLInputElement>(null),
-    rpmLimit: useRef<HTMLInputElement>(null),
-    accountIds: useRef<HTMLInputElement>(null),
-    allowedModels: useRef<HTMLInputElement>(null),
-  };
+  const [refs] = useState(createFieldRefs);
   const formId = useId();
   const [saved, setSaved] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -148,10 +153,9 @@ function useKeyForm(
     [],
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per failed submit.
   useEffect(() => {
-    if (focusTick > 0 && invalid) refs[invalid].current?.focus();
-  }, [focusTick]);
+    if (rejected) refs[rejected.field].current?.focus();
+  }, [rejected, refs]);
 
   const mutation = useMutation({
     mutationFn: async (data: ApiKeyFormData): Promise<string | null> => {
@@ -187,15 +191,14 @@ function useKeyForm(
 
   const set = <K extends keyof ApiKeyFormValues>(field: K, value: ApiKeyFormValues[K]) => {
     setValues((prev) => ({ ...prev, [field]: value }));
-    if (field === "accountScope" && invalid === "accountIds") setInvalid(null);
-    else if (field === "modelScope" && invalid === "allowedModels") setInvalid(null);
-    else if (field === invalid) setInvalid(null);
+    if (field === "accountScope" && invalid === "accountIds") setRejected(null);
+    else if (field === "modelScope" && invalid === "allowedModels") setRejected(null);
+    else if (field === invalid) setRejected(null);
   };
 
   const reject = (failure: ApiKeyFormFailure) => {
     if (failure.field === "allowedModels") setModelsError(failure.error);
-    setInvalid(failure.field);
-    setFocusTick((n) => n + 1);
+    setRejected({ field: failure.field });
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -630,8 +633,8 @@ function ApiKeyCreateDialog({
   const backRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const refocus = useRef<"field" | "next" | null>(null);
+  const nameRef = form.refs.name;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per step change.
   useEffect(() => {
     const target = refocus.current;
     refocus.current = null;
@@ -639,11 +642,11 @@ function ApiKeyCreateDialog({
     else if (target === "field") {
       const first =
         step === 0
-          ? form.refs.name.current
+          ? nameRef.current
           : stepRef.current?.querySelector<HTMLElement>('[role="combobox"]');
       first?.focus();
     }
-  }, [step]);
+  }, [step, nameRef]);
 
   const goTo = (next: number) => {
     const active = document.activeElement;
@@ -707,7 +710,7 @@ function ApiKeyCreateDialog({
           </Button>
         </>
       }
-      initialFocus={form.refs.name}
+      initialFocus={nameRef}
       onOpenChange={onOpenChange}
       open={open}
       panel={false}

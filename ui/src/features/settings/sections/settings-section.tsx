@@ -288,16 +288,14 @@ export function SaveFooter({
   note?: ReactNode;
 }): JSX.Element {
   const saveRef = useRef<HTMLButtonElement>(null);
-  const failed = dirty && feedback.error != null;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the draft turns clean.
+  const { error, dismiss } = feedback;
+  const failed = dirty && error != null;
   useEffect(() => {
-    if (!dirty && feedback.error != null) feedback.dismiss();
-  }, [dirty]);
+    if (!dirty && error != null) dismiss();
+  }, [dirty, error, dismiss]);
   return (
     <>
-      {failed ? (
-        <FooterSaveError error={feedback.error} onDismiss={feedback.dismiss} saveRef={saveRef} />
-      ) : null}
+      {failed ? <FooterSaveError error={error} onDismiss={dismiss} saveRef={saveRef} /> : null}
       <SharedSaveFooter
         action={
           <SaveButton dirty={dirty} ref={saveRef} saved={feedback.saved} saving={feedback.saving} />

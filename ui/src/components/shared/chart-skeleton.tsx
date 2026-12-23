@@ -42,11 +42,10 @@ export function BarChartSkeleton({ className }: { className?: string }): JSX.Ele
       className={cn("flex w-full animate-skeleton items-end gap-[3%]", className)}
       data-slot="chart-skeleton"
     >
-      {BAR_HEIGHTS.map((height, index) => (
+      {BAR_HEIGHTS.map((height) => (
         <div
           className="flex-1 rounded-sm bg-skeleton"
-          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list that never reorders.
-          key={index}
+          key={height}
           style={{ height: `${height}%` }}
         />
       ))}

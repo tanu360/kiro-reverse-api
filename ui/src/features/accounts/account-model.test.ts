@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { mapCredential } from "@/features/add-account/lib/credentials-mapping";
-import type { AccountFilterOption, AccountFull, ExportData, ModelInfo } from "@/lib/api/types";
+import type {
+  AccountFilterOption,
+  AccountFull,
+  ExportAccount,
+  ExportData,
+  ModelInfo,
+} from "@/lib/api/types";
 import { type TParams, translate } from "@/lib/i18n";
 import { makeAccount, makeAccountFull, makeModelInfo } from "@/lib/mocks/fixtures";
 import {
@@ -441,6 +447,23 @@ describe("buildCopyJson", () => {
   });
 });
 
+function exportedAccount(
+  account: Pick<ExportAccount, "credentials"> & Partial<ExportAccount>,
+): ExportAccount {
+  return {
+    id: "a",
+    email: "a@example.com",
+    idp: "",
+    subscription: { type: "Free" },
+    usage: { current: 0, limit: 0, percentUsed: 0, lastUpdated: 0 },
+    tags: [],
+    status: "active",
+    createdAt: 0,
+    lastUsedAt: 0,
+    ...account,
+  };
+}
+
 describe("buildExportCopy", () => {
   it("keeps only the credentials a client needs, with the region an IdC refresh goes to", () => {
     const credentials = {
@@ -451,24 +474,24 @@ describe("buildExportCopy", () => {
       accessToken: "access",
       refreshToken: "refresh",
     };
-    const data = {
+    const data: ExportData = {
       version: "2.1.0",
       exportedAt: 0,
       groups: [],
       tags: [],
       accounts: [
-        {
+        exportedAccount({
           credentials: { ...credentials, authMethod: "api_key", accessToken: "ksk_1", region: "r" },
-        },
-        {
+        }),
+        exportedAccount({
           credentials: {
             ...credentials,
             authMethod: "IdC",
             provider: "Enterprise",
             region: "eu-west-1",
           },
-        },
-        {
+        }),
+        exportedAccount({
           userId: "uid",
           profileArn: "arn:profile",
           credentials: {
@@ -480,9 +503,9 @@ describe("buildExportCopy", () => {
             issuerUrl: "https://login.microsoftonline.com/t/v2.0",
             scopes: "openid offline_access",
           },
-        },
+        }),
       ],
-    } as unknown as ExportData;
+    };
     expect(buildExportCopy(data)).toEqual([
       { kiroApiKey: "ksk_1", region: "r", authMethod: "api_key" },
       {
@@ -509,13 +532,13 @@ describe("buildExportCopy", () => {
   });
 
   it("copies a Microsoft sign-in so the credentials import maps it back to Microsoft", () => {
-    const data = {
+    const data: ExportData = {
       version: "2.1.0",
       exportedAt: 0,
       groups: [],
       tags: [],
       accounts: [
-        {
+        exportedAccount({
           userId: "uid",
           credentials: {
             csrfToken: "",
@@ -527,9 +550,9 @@ describe("buildExportCopy", () => {
             provider: "AzureAD",
             tokenEndpoint: "https://login.microsoftonline.com/t/oauth2/v2.0/token",
           },
-        },
+        }),
       ],
-    } as unknown as ExportData;
+    };
     const [item] = JSON.parse(JSON.stringify(buildExportCopy(data)));
     expect(mapCredential(item)).toMatchObject({
       kind: "request",

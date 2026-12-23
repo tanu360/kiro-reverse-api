@@ -17,7 +17,7 @@ import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { accountsQuery } from "@/lib/api/accounts";
 import { heatmapQuery, observeOverviewQuery } from "@/lib/api/observe";
 import { statusQuery } from "@/lib/api/system";
-import type { Account, HeatmapCell } from "@/lib/api/types";
+import type { Account } from "@/lib/api/types";
 import { EMPTY, formatCompact, formatNumber, formatPercent } from "@/lib/format";
 import { fillNodes, type Lang, type TFunction, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -119,31 +119,35 @@ export function Delta({
   );
 }
 
+export interface FailurePill {
+  start: number;
+  value: number;
+}
+
 export function FailurePills({
-  values,
+  pills,
   className,
   emptyLabel,
 }: {
-  values: readonly number[];
+  pills: readonly FailurePill[];
   className?: string;
   emptyLabel?: ReactNode;
 }): JSX.Element {
-  if (values.every((value) => value === 0)) return <KpiTrendFloor label={emptyLabel} />;
-  const peak = Math.max(0, ...values);
+  if (pills.every(({ value }) => value === 0)) return <KpiTrendFloor label={emptyLabel} />;
+  const peak = Math.max(0, ...pills.map(({ value }) => value));
   return (
     <div
       aria-hidden="true"
       className={cn("mt-3.5 flex h-13 gap-1", className)}
       data-slot="kpi-pills"
     >
-      {values.map((value, index) => {
-        const last = index === values.length - 1;
+      {pills.map(({ start, value }, index) => {
+        const last = index === pills.length - 1;
         const share = peak > 0 && value > 0 ? Math.max(0.14, value / peak) : 0;
         return (
           <span
             className="relative flex-1 overflow-hidden rounded-full bg-error-surface"
-            // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length, position-keyed buckets
-            key={index}
+            key={start}
           >
             <span
               className={cn(
@@ -285,15 +289,6 @@ function healthCounts(
   return counts;
 }
 
-function hourBuckets(
-  cells: readonly HeatmapCell[],
-  nowUnix: number,
-  bucketMin: number,
-  value: (point: { succeeded: number; failed: number }) => number,
-): number[] {
-  return bucketGlobal(cells, nowUnix, bucketMin, HOUR).map(value);
-}
-
 function bannedToday(count: number, t: TFunction): ReactNode {
   if (count <= 0) return t("kpi.noneBannedToday");
   return <span className="text-destructive-foreground">{t("kpi.bannedToday", { count })}</span>;
@@ -320,10 +315,13 @@ export function KpiCards(): JSX.Element {
     return {
       requests: hourDelta(cells, requests),
       failures: hourDelta(cells, failures),
-      spark: hourBuckets(cells, nowUnix, SPARK_BUCKET_MIN, (p) => p.succeeded + p.failed).map(
-        (value) => ({ value }),
-      ),
-      pills: hourBuckets(cells, nowUnix, PILL_BUCKET_MIN, (p) => p.failed),
+      spark: bucketGlobal(cells, nowUnix, SPARK_BUCKET_MIN, HOUR).map((point) => ({
+        value: point.succeeded + point.failed,
+      })),
+      pills: bucketGlobal(cells, nowUnix, PILL_BUCKET_MIN, HOUR).map((point) => ({
+        start: point.date.getTime(),
+        value: point.failed,
+      })),
     };
   }, [cells, nowUnix]);
 
@@ -511,7 +509,7 @@ export function KpiCards(): JSX.Element {
             : null
         }
         value={hour ? formatNumber(failed, lang) : EMPTY}
-        visual={hour ? <FailurePills values={hour.pills} /> : null}
+        visual={hour ? <FailurePills pills={hour.pills} /> : null}
       />
     </section>
   );

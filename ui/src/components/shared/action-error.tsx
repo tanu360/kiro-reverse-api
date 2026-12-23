@@ -20,8 +20,12 @@ export function ActionError({
   const { t } = useT();
   const ref = useRef<HTMLDivElement>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per new failure.
+  const shown = useRef<{ error: unknown; message?: string }>(null);
+
   useEffect(() => {
+    const last = shown.current;
+    if (last && last.error === error && last.message === message) return;
+    shown.current = { error, message };
     ref.current?.scrollIntoView?.({ block: "nearest" });
   }, [error, message]);
 

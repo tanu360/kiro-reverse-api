@@ -1,5 +1,3 @@
-import type { Area, Line } from "d3-shape";
-
 // Output must match d3-path 3-digit rounding exactly.
 function formatCoordinate(value: number): string {
   const scaled = Math.round(value * 1000);
@@ -32,7 +30,24 @@ function formatCoordinate(value: number): string {
   return `${head}.${pad}${fraction}`;
 }
 
-class FastPath {
+type PathContext = Pick<
+  CanvasRenderingContext2D,
+  | "arc"
+  | "arcTo"
+  | "bezierCurveTo"
+  | "closePath"
+  | "lineTo"
+  | "moveTo"
+  | "quadraticCurveTo"
+  | "rect"
+>;
+
+interface PathGenerator<Datum> {
+  (data: Datum[]): string | null;
+  context(context: PathContext | null): unknown;
+}
+
+class FastPath implements PathContext {
   d = "";
   unsupported = false;
   private open = false;
@@ -76,15 +91,10 @@ class FastPath {
   }
 }
 
-type Generator<Datum> = Line<Datum> | Area<Datum>;
-
-export function fastShapePath<Datum>(generator: Generator<Datum>, data: Datum[]): string {
+export function fastShapePath<Datum>(generator: PathGenerator<Datum>, data: Datum[]): string {
   const context = new FastPath();
-  generator.context(context as unknown as CanvasRenderingContext2D);
-  (generator as (data: Datum[]) => unknown)(data);
+  generator.context(context);
+  generator(data);
   generator.context(null);
-  if (context.unsupported) {
-    return ((generator as (data: Datum[]) => string | null)(data) ?? "") || "";
-  }
-  return context.d;
+  return context.unsupported ? (generator(data) ?? "") : context.d;
 }

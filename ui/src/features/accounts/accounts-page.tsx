@@ -48,6 +48,7 @@ import { ReloginProvider } from "./relogin-context";
 import { TestAccountDialog } from "./test-account-dialog";
 import { useAccount } from "./use-account";
 
+const NO_ACCOUNTS: Account[] = [];
 const PAGE_SIZES = [10, 25, 50, 100];
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -125,8 +126,7 @@ export function AccountsPage(): JSX.Element {
   );
   const query = useQuery(accountsPageQuery({ ...view, page: search.page, pageSize }));
   const data = query.data;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: dataUpdatedAt marks each fetch; an unchanged answer keeps its object.
-  const rows = useMemo(() => [...(data?.accounts ?? [])], [data, query.dataUpdatedAt]);
+  const rows = data?.accounts ?? NO_ACCOUNTS;
   const total = data?.total ?? 0;
   const allAccounts = data?.allAccounts ?? 0;
   const page = query.isPlaceholderData ? (search.page ?? 1) : (data?.page ?? 1);
@@ -491,6 +491,7 @@ export function AccountsPage(): JSX.Element {
                 ) : null}
                 <AccountsTable
                   accounts={rows}
+                  refreshKey={query.dataUpdatedAt}
                   desc={desc}
                   emptyState={emptyState}
                   filtered={hasFilters && !listEmpty}

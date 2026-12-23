@@ -1,6 +1,5 @@
 import type { ResponseHeaderRule } from "@/lib/api/response-headers";
 import type { TFunction, TParams } from "@/lib/i18n";
-import { isEqual } from "./dirty";
 
 // Mirrors config/response_headers.go: same limits, check order and error codes.
 
@@ -39,8 +38,8 @@ const FORBIDDEN = new Set([
 ]);
 const FORBIDDEN_PREFIX = "access-control-";
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: the point is to find them
-const CONTROL = /[\u0000-\u0008\u000a-\u001f\u007f]/;
+// The server checks bytes, so tabs and the C1 controls pass there too.
+const CONTROL = /(?![\t\u0080-\u009f])\p{Cc}/u;
 
 type ResponseHeaderErrorCode =
   | "response_headers_too_many"
@@ -155,7 +154,29 @@ export function sameResponseHeaders(
   a: readonly ResponseHeaderRule[],
   b: readonly ResponseHeaderRule[],
 ): boolean {
-  return isEqual(a, b);
+  return (
+    a.length === b.length &&
+    a.every(
+      (rule, i) =>
+        rule.name === b[i].name && rule.value === b[i].value && rule.enabled === b[i].enabled,
+    )
+  );
+}
+
+export interface HeaderRow extends ResponseHeaderRule {
+  id: string;
+}
+
+let nextRowId = 0;
+
+// A header name cannot hold a colon, so a new row never shares an id with a saved one.
+export function newHeaderRow(rule: ResponseHeaderRule): HeaderRow {
+  nextRowId += 1;
+  return { ...rule, id: `new:${nextRowId}` };
+}
+
+export function rowsFromHeaders(rules: readonly ResponseHeaderRule[]): HeaderRow[] {
+  return rules.map((rule) => ({ ...rule, id: rule.name.toLowerCase() }));
 }
 
 const PROBLEM_KEYS: Record<ResponseHeaderErrorCode, string> = {

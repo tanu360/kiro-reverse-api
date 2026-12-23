@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { queryKeys } from "@/lib/api/query-keys";
 import { updateSettings } from "@/lib/api/settings";
 import type { Settings, SettingsPatch } from "@/lib/api/types";
@@ -58,10 +58,13 @@ export function useInstantValue<T extends boolean | number | string>(
     },
   );
   const value = pending ?? saved;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the saved value changes.
+  const { error, dismiss } = feedback;
+  const lastSaved = useRef(saved);
   useEffect(() => {
-    if (feedback.error != null) feedback.dismiss();
-  }, [saved]);
+    if (lastSaved.current === saved) return;
+    lastSaved.current = saved;
+    if (error != null) dismiss();
+  }, [saved, error, dismiss]);
   const onChange = (next: T) => {
     if (saving || next === value) return;
     setPending(next);
@@ -72,9 +75,7 @@ export function useInstantValue<T extends boolean | number | string>(
     value,
     onChange,
     failure:
-      feedback.error != null && attempt !== null
-        ? { error: feedback.error, retry: () => onChange(attempt), dismiss: feedback.dismiss }
-        : null,
+      error != null && attempt !== null ? { error, retry: () => onChange(attempt), dismiss } : null,
   };
 }
 

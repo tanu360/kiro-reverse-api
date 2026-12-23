@@ -10,14 +10,11 @@ const TAG_SEPARATOR = /[,，、]/;
 const TAG_SEPARATORS = /[,，、]/g;
 
 function cleanTag(raw: string): string {
-  return (
-    raw
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it strips.
-      .replace(/[\u0000-\u001f\u007f-\u009f]/g, (char) => (/\s/.test(char) ? " " : ""))
-      .replace(TAG_SEPARATORS, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-  );
+  return raw
+    .replace(/\p{Cc}/gu, (char) => (/\s/.test(char) ? " " : ""))
+    .replace(TAG_SEPARATORS, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function codePoints(text: string): number {

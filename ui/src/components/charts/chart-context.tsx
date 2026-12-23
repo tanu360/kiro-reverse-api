@@ -3,12 +3,10 @@
 import {
   type ScaleBand as D3ScaleBand,
   type ScaleLinear as D3ScaleLinear,
-  type ScaleTime as D3ScaleTime,
   scaleLinear,
 } from "d3-scale";
 
 type ScaleLinear<Output, _Input = number> = D3ScaleLinear<Output, Output>;
-type ScaleTime<Output, _Input = Date | number> = D3ScaleTime<Output, Output>;
 type ScaleBand<Domain extends { toString(): string }> = D3ScaleBand<Domain>;
 
 import type { Transition } from "motion/react";
@@ -104,7 +102,6 @@ interface ChartContextValue extends ChartHoverContextValue {
   data: Record<string, unknown>[];
   renderData: Record<string, unknown>[];
 
-  xScale: ScaleTime<number, number>;
   yScale: ScaleLinear<number>;
   yScales: Record<string, ScaleLinear<number>>;
 
@@ -182,7 +179,6 @@ export function ChartProvider({
     () => ({
       data: value.data,
       renderData: value.renderData,
-      xScale: value.xScale,
       yScale: value.yScale,
       yScales: value.yScales,
       width: value.width,
@@ -229,7 +225,6 @@ export function ChartProvider({
     [
       value.data,
       value.renderData,
-      value.xScale,
       value.yScale,
       value.yScales,
       value.width,

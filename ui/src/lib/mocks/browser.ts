@@ -22,7 +22,11 @@ export async function startMockWorker(): Promise<void> {
   const worker = setupWorker(...allHandlers);
   if (!navigator.serviceWorker) {
     const { FetchEventSource } = await import("./fetch-event-source");
-    window.EventSource = FetchEventSource as unknown as typeof EventSource;
+    Object.defineProperty(window, "EventSource", {
+      configurable: true,
+      value: FetchEventSource,
+      writable: true,
+    });
   }
   await worker.start({
     serviceWorker: { url: "/mockServiceWorker.js", options: { scope: "/" } },
