@@ -341,6 +341,8 @@ type KiroStreamCallback struct {
 	OnCredits      func(credits float64)
 	OnContextUsage func(percentage float64)
 	OnStopReason   func(reason string)
+	// OnRefusal gives the details of a turn that ends in a refusal, before OnStopReason.
+	OnRefusal func(refusal kiroRefusal)
 	// OnStopSequence names the stop sequence that ended the answer, after OnStopReason("stop_sequence").
 	OnStopSequence func(sequence string)
 	// OnOutputCut says the output limiter cut the answer, with the output Kiro wrote past the
@@ -668,7 +670,8 @@ endpointLoop:
 				return ctxErr
 			}
 			//! Once a callback ran, the caller holds partial state; only the caller can decide to retry.
-			if emitted || !isRetryableStreamError(err) {
+			//! A client error inside the stream is Kiro's verdict on the request; asking again gets the same.
+			if emitted || isUpstreamClientError(err) || !isRetryableStreamError(err) {
 				return err
 			}
 
@@ -774,6 +777,7 @@ func consumeKiroEvents(source kiroEventSource, callback *KiroStreamCallback) (em
 	var totalCredits float64
 	var contextUsagePercentages []float64
 	var turn streamTurnSignals
+	var refusal kiroRefusal
 	pending := &pendingToolUses{}
 	//! Only for classification: callers still receive raw text and split tags themselves.
 	var inlineThinking thinkingTagSplitter
@@ -834,6 +838,9 @@ func consumeKiroEvents(source kiroEventSource, callback *KiroStreamCallback) (em
 		if reason := eventStopReason(event); reason != "" {
 			turn.stopReason = reason
 		}
+		if details, ok := eventRefusal(event); ok {
+			refusal = details
+		}
 
 		//! Kiro sends pure incremental deltas; de-duplicating them drops legitimately repeated text.
 		switch eventType {
@@ -886,6 +893,15 @@ func consumeKiroEvents(source kiroEventSource, callback *KiroStreamCallback) (em
 		turn.sawContent, turn.sawReasoning, turn.sawInlineThinking, turn.toolCount, turn.stopReason, turn.sawTrailer)
 	if err := classifyStreamIntegrity(turn, config.GetLenientStreamIntegrity()); err != nil {
 		return emitted, err
+	}
+	if isRefusalStop(turn.stopReason) {
+		//! With output already sent another account cannot take over, so it ends as a refusal.
+		if err := refusal.restrictedModelError(); err != nil && !emitted {
+			return false, err
+		}
+		if callback.OnRefusal != nil {
+			callback.OnRefusal(refusal)
+		}
 	}
 	if callback.OnStopReason != nil {
 		callback.OnStopReason(turn.stopReason)

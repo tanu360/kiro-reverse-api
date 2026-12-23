@@ -10,7 +10,6 @@ import type {
   PromptFilterConfig,
   ProxyConfig,
   RequestEndpoint,
-  RequestErrorType,
   RequestRecord,
   Settings,
   ThinkingConfig,
@@ -21,6 +20,7 @@ import {
   createRng,
   DEFAULT_PROFILE,
   defaultModelMappings,
+  type FailureType,
   hashSeed,
   hex,
   int,
@@ -1200,7 +1200,7 @@ interface FailureTemplate {
 }
 
 /** Messages that classify to their type under proxy/request_trace.go classifyRequestError. */
-const FAILURES: Record<RequestErrorType, readonly FailureTemplate[]> = {
+const FAILURES: Record<FailureType, readonly FailureTemplate[]> = {
   client_closed: [
     {
       status: 499,
@@ -1333,7 +1333,7 @@ const FAILURES: Record<RequestErrorType, readonly FailureTemplate[]> = {
   ],
 };
 
-const FAILURE_WEIGHTS: ReadonlyArray<readonly [RequestErrorType, number]> = [
+const FAILURE_WEIGHTS: ReadonlyArray<readonly [FailureType, number]> = [
   ["rate_limit", 22],
   ["upstream", 14],
   ["client_closed", 12],
@@ -1440,7 +1440,7 @@ function successFields(rng: Rng, model: string) {
   };
 }
 
-function failureDuration(rng: Rng, type: RequestErrorType): number {
+function failureDuration(rng: Rng, type: FailureType): number {
   switch (type) {
     case "timeout":
       return rng() < 0.7 ? 300_000 : 120_000 + int(rng, 0, 999);
@@ -1467,7 +1467,7 @@ function makeRequest(
   ageMin: number,
   episode: Episode,
   /** This failure, instead of drawing whether and how the request fails. */
-  forced?: RequestErrorType,
+  forced?: FailureType,
 ): RequestRecord {
   const { rng } = ctx;
   const legacy = ageMin > 25 * 1440 && rng() < 0.3;
@@ -1491,7 +1491,7 @@ function makeRequest(
   }
   const account = traffic?.account;
 
-  let failure: RequestErrorType | null = null;
+  let failure: FailureType | null = null;
   if (forced) failure = forced;
   else if (episode === "keyScan") failure = "auth";
   else if (episode === "drained" || !account)

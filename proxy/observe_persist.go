@@ -290,7 +290,7 @@ func queryPersistedRequestsContext(ctx context.Context, q requestQuery) (request
 		where = append(where, "success = 0")
 	}
 	if q.ErrorType != "" {
-		where = append(where, "success = 0 AND error_type = ?")
+		where = append(where, "error_type = ?")
 		args = append(args, q.ErrorType)
 	}
 	if q.Conversation != "" {

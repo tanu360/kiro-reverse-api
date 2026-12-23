@@ -443,6 +443,8 @@ A chave fica guardada como a senha de administrador, no `kiro.db`; os códigos d
 
 Cada requisição roteada carrega sua conversa: a chave de afinidade de sessão, a mesma em todos os turnos de um chat. O detalhe de uma requisição abre **Conversa**: os turnos em ordem, a conta e o modelo de cada um, as trocas de conta e os totais de tokens, créditos e tempo. **Mostrar no log** filtra a página Requisições por essa conversa.
 
+Uma requisição que o modelo recusou aparece como **Recusado pelo modelo**, com o motivo informado pelo Kiro. O cliente recebe a recusa no formato da própria API: `stop_reason: "refusal"` com `stop_details` em `/v1/messages`, `finish_reason: "content_filter"` com `refusal` em `/v1/chat/completions` e uma resposta `incomplete` com uma parte de recusa em `/v1/responses`. Quando o Kiro diz que o acesso da conta ao modelo é restrito, a requisição passa para outra conta.
+
 **Repetir** roda uma requisição registrada de novo, sem streaming, numa conta e num modelo que você escolher, e mostra a resposta. Ela entra no log como uma requisição nova marcada como repetição e gasta créditos dessa conta. A repetição precisa do corpo da requisição: o servidor guarda os corpos por 30 dias, até 2 MiB cada e 256 MiB no total, com a chave de API do cliente mascarada. Só para administradores.
 
 ---

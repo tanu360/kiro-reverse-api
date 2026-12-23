@@ -98,6 +98,7 @@ type responsesStreamResult struct {
 	signatures     []string
 	redacted       []string
 	stopReason     string
+	refusal        kiroRefusal
 	credits        float64
 	context        []float64
 }
@@ -115,6 +116,7 @@ func runResponsesStream(t *testing.T, stream string) (responsesStreamResult, boo
 		},
 		OnToolUse:           func(tu KiroToolUse) { r.tools = append(r.tools, tu) },
 		OnStopReason:        func(reason string) { r.stopReason = reason },
+		OnRefusal:           func(refusal kiroRefusal) { r.refusal = refusal },
 		OnCredits:           func(c float64) { r.credits = c },
 		OnContextUsage:      func(p float64) { r.context = append(r.context, p) },
 		OnThinkingSignature: func(s string) { r.signatures = append(r.signatures, s) },
@@ -223,8 +225,8 @@ func TestResponsesStreamTextOnlyInDone(t *testing.T) {
 	if err != nil {
 		t.Fatalf("consume: %v", err)
 	}
-	if r.text != "whole answerI cannot." {
-		t.Fatalf("text = %q", r.text)
+	if r.text != "whole answer" || r.refusal.Explanation != "I cannot." {
+		t.Fatalf("text = %q refusal = %+v", r.text, r.refusal)
 	}
 }
 
@@ -240,8 +242,8 @@ func TestResponsesStreamRefusalPartsAreTrackedApart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("consume: %v", err)
 	}
-	if r.text != "No. Still no." {
-		t.Fatalf("text = %q", r.text)
+	if r.refusal.Explanation != "No. Still no." {
+		t.Fatalf("refusal = %+v", r.refusal)
 	}
 }
 

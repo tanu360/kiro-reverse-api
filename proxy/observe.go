@@ -873,7 +873,7 @@ func (s *observeStore) memoryRequestPage(q requestQuery) requestPage {
 		if q.Status == "failed" && rec.Success {
 			continue
 		}
-		if q.ErrorType != "" && (rec.Success || rec.ErrorType != q.ErrorType) {
+		if q.ErrorType != "" && rec.ErrorType != q.ErrorType {
 			continue
 		}
 		if q.Conversation != "" && rec.ConversationID != q.Conversation {

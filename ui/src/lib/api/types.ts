@@ -966,6 +966,7 @@ export type RequestErrorType =
   | "rate_limit"
   | "timeout"
   | "upstream"
+  | "refusal"
   | "unknown";
 /** Every RequestEndpoint, for checking a server value; the Requests page and the user panel share it. */
 export const REQUEST_ENDPOINTS: readonly RequestEndpoint[] = ["claude", "openai", "responses"];
@@ -998,6 +999,7 @@ export const REQUEST_ERROR_TYPES: readonly RequestErrorType[] = [
   "rate_limit",
   "timeout",
   "upstream",
+  "refusal",
   "unknown",
 ];
 export type RequestSort =

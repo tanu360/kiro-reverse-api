@@ -66,6 +66,7 @@ import { CallerLabel, requestCaller } from "./request-client";
 import {
   endpointPath,
   isKnownErrorType,
+  isRefused,
   normalizeApiKeyMask,
   requestTries,
   rowKey,
@@ -470,6 +471,7 @@ const RequestDetailBody = memo(function RequestDetailBody({
   const { t, lang } = useT("requests");
   const maskText = useMaskText();
   const failed = !record.success;
+  const refused = isRefused(record);
   const apiKey = normalizeApiKeyMask(record.apiKeyMasked);
   const message =
     maskText(record.message) || (failed ? t("noErrorMessage") : t("detail.noMessage"));
@@ -512,16 +514,19 @@ const RequestDetailBody = memo(function RequestDetailBody({
   }
 
   // The message as a notice in the sign-in form's soft tag: red with the error's category as
-  // its title for a failure, neutral for a message on a request that succeeded.
+  // its title for a failure, amber for a refusal, neutral for a message on a request that succeeded.
   const type = record.errorType;
   const notice =
     failed || record.message ? (
-      <Alert role="none" variant={failed ? "error" : "default"}>
-        <HugeiconsIcon aria-hidden="true" icon={failed ? AlertCircleIcon : Message01Icon} />
+      <Alert role="none" variant={failed ? "error" : refused ? "warning" : "default"}>
+        <HugeiconsIcon
+          aria-hidden="true"
+          icon={failed || refused ? AlertCircleIcon : Message01Icon}
+        />
         {/* The copy button on the title's line at every width, so a phone keeps it at the top. */}
         <AlertTitle className="flex items-center justify-between gap-2">
           <span className="min-w-0">
-            {failed
+            {failed || refused
               ? type
                 ? isKnownErrorType(type)
                   ? t(`errorType.${type}`)
@@ -585,7 +590,7 @@ const RequestDetailBody = memo(function RequestDetailBody({
   const facts: KeyValueItem[] = [];
   // Without the message notice, a failure's category is the table's pill, without the code:
   // the status code is a fact of its own here.
-  if (failed && !messages) {
+  if ((failed || refused) && !messages) {
     facts.push({
       label: t("error"),
       value: <ErrorPill record={record} status={false} />,

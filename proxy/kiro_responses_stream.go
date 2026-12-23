@@ -43,6 +43,8 @@ type responsesSSEAdapter struct {
 	// refused is whether the answer held a refusal part: the model declined, so the turn ends
 	// with a refusal stop reason rather than END_TURN.
 	refused bool
+	// refusal is that part's text: why the model declined, not an answer.
+	refusal string
 }
 
 // responsesSSESource reads a CreateResponse event stream as generateAssistantResponse events.
@@ -127,12 +129,12 @@ func (a *responsesSSEAdapter) event(event map[string]interface{}) error {
 		a.refused = true
 		if delta, _ := event["delta"].(string); delta != "" {
 			a.textStreamed[responsesPartKey(event)] = true
-			a.emit("assistantResponseEvent", map[string]interface{}{"content": delta})
+			a.refusal += delta
 		}
 	case "response.refusal.done":
 		a.refused = true
 		if refusal, _ := event["refusal"].(string); refusal != "" && !a.textStreamed[responsesPartKey(event)] {
-			a.emit("assistantResponseEvent", map[string]interface{}{"content": refusal})
+			a.refusal += refusal
 		}
 	case "response.reasoning_text.delta", "response.reasoning.delta":
 		if delta, _ := event["delta"].(string); delta != "" {
@@ -302,6 +304,9 @@ func (a *responsesSSEAdapter) completed(eventType string, event map[string]inter
 		stopReason = "REFUSAL"
 	}
 	metadata := map[string]interface{}{"stopReason": stopReason}
+	if a.refusal != "" {
+		metadata["stopDetails"] = map[string]interface{}{"refusal": map[string]interface{}{"explanation": a.refusal}}
+	}
 	usage, _ := response["usage"].(map[string]interface{})
 	if usage != nil {
 		//! Token counts, should Kiro ever send them, are read from here like any other usage map.

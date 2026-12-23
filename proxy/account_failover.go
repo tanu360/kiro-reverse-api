@@ -44,12 +44,14 @@ func endsFailover(err error) bool {
 	return isUpstreamClientError(err) && !isModelRefusal(err)
 }
 
-// isModelRefusal is Kiro's 400 INVALID_MODEL_ID: this account cannot use the requested model.
+// isModelRefusal is Kiro's 400 INVALID_MODEL_ID, or its refusal of a model the account has no
+// access to (restrictedModelError): this account cannot use the requested model.
 // The pool only knows an account's models from its last listing, and lets every model through
 // while that list is unknown, so a refusal can come from one account while others serve it.
 func isModelRefusal(err error) bool {
 	var client *upstreamClientError
-	return errors.As(err, &client) && strings.Contains(client.message, "INVALID_MODEL_ID")
+	return errors.As(err, &client) &&
+		(strings.Contains(client.message, "INVALID_MODEL_ID") || strings.HasPrefix(client.message, restrictedModelText))
 }
 
 func (rp requestRetryPlan) canRetrySameAccount(err error, accountAttempt, totalAttempts int) bool {

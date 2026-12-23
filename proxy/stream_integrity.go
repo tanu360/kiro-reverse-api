@@ -119,6 +119,11 @@ func normalizeStopReason(reason string) string {
 }
 
 func mapClaudeStopReason(reason string, toolCount int) string {
+	switch normalizeStopReason(reason) {
+	//! A refusal beats the turn's tool calls: clients must not run what a refused turn asked for.
+	case "refusal", "content_filter", "content_filtered", "guardrail_intervened":
+		return "refusal"
+	}
 	if toolCount > 0 {
 		return "tool_use"
 	}
@@ -127,8 +132,6 @@ func mapClaudeStopReason(reason string, toolCount int) string {
 		return "max_tokens"
 	case "model_context_window_exceeded", "context_window_exceeded":
 		return "model_context_window_exceeded"
-	case "refusal", "content_filter", "content_filtered", "guardrail_intervened":
-		return "refusal"
 	case "stop_sequence":
 		return "stop_sequence"
 	case "pause_turn":
@@ -139,14 +142,15 @@ func mapClaudeStopReason(reason string, toolCount int) string {
 }
 
 func mapOpenAIFinishReason(reason string, toolCount int) string {
+	if isRefusalStop(reason) {
+		return "content_filter"
+	}
 	if toolCount > 0 {
 		return "tool_calls"
 	}
 	switch normalizeStopReason(reason) {
 	case "max_tokens", "max_output_tokens", "length", "model_context_window_exceeded", "context_window_exceeded":
 		return "length"
-	case "refusal", "content_filter", "content_filtered", "guardrail_intervened":
-		return "content_filter"
 	default:
 		return "stop"
 	}
@@ -154,11 +158,12 @@ func mapOpenAIFinishReason(reason string, toolCount int) string {
 
 func mapResponsesCompletion(reason string) (status, incompleteReason string) {
 	//! mapResponsesCompletion returns the Responses API status and incomplete_details.reason.
+	if isRefusalStop(reason) {
+		return "incomplete", "content_filter"
+	}
 	switch normalizeStopReason(reason) {
 	case "max_tokens", "max_output_tokens", "length", "model_context_window_exceeded", "context_window_exceeded":
 		return "incomplete", "max_output_tokens"
-	case "refusal", "content_filter", "content_filtered", "guardrail_intervened":
-		return "incomplete", "content_filter"
 	default:
 		return "completed", ""
 	}

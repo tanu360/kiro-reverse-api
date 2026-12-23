@@ -34,6 +34,7 @@ const WARNING_TYPES: ReadonlySet<string> = new Set([
   "timeout",
   "rate_limit",
   "upstream",
+  "refusal",
   "unknown",
 ]);
 
@@ -42,6 +43,14 @@ export function errorTypeTone(type: string | undefined): ErrorTone {
   if (type && MUTED_TYPES.has(type)) return "muted";
   if (type && WARNING_TYPES.has(type)) return "warning";
   return "destructive";
+}
+
+/**
+ * A call the model refused: the account answered (HTTP 200, a success), but the client got a
+ * refusal in place of an answer, so the log names it like a failure.
+ */
+export function isRefused(record: RequestRecord): boolean {
+  return record.success && record.errorType === "refusal";
 }
 
 /**

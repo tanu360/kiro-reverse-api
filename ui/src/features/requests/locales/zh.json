@@ -55,6 +55,7 @@
   "errorType.rate_limit": "限流",
   "errorType.timeout": "超时",
   "errorType.upstream": "上游错误",
+  "errorType.refusal": "模型已拒绝",
   "errorType.unknown": "未知",
   "empty.title": "暂无请求",
   "empty.body": "客户端调用代理后，请求会显示在这里。",

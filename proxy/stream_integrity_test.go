@@ -202,6 +202,7 @@ func TestStopReasonMapping(t *testing.T) {
 		{"MAX_TOKENS", 0, "max_tokens", "length", "incomplete", "max_output_tokens"},
 		{"model_context_window_exceeded", 0, "model_context_window_exceeded", "length", "incomplete", "max_output_tokens"},
 		{"content_filtered", 0, "refusal", "content_filter", "incomplete", "content_filter"},
+		{"CONTENT_FILTERED", 1, "refusal", "content_filter", "incomplete", "content_filter"},
 		{"tool_use", 2, "tool_use", "tool_calls", "completed", ""},
 		{"max_tokens", 1, "tool_use", "tool_calls", "incomplete", "max_output_tokens"},
 	}

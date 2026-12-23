@@ -120,6 +120,9 @@ func requestEndpointForPath(path string) string {
 func classifyRequestError(success bool, status int, message string) string {
 	//! Account faults come first: their messages are specific, while statuses are often a generic 500.
 	if success {
+		if strings.HasPrefix(message, refusedRequestPrefix) {
+			return errorTypeRefusal
+		}
 		return ""
 	}
 	lower := strings.ToLower(message)

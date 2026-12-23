@@ -32,7 +32,13 @@ import { type Lang, useT } from "@/lib/i18n";
 import { useMaskText } from "@/lib/privacy";
 import { cn } from "@/lib/utils";
 import { requestProxyText } from "./proxy-failure";
-import { type ErrorTone, errorTypeTone, formatRowDate, isKnownErrorType } from "./request-model";
+import {
+  type ErrorTone,
+  errorTypeTone,
+  formatRowDate,
+  isKnownErrorType,
+  isRefused,
+} from "./request-model";
 
 /*
  * The pieces of a Requests row, shared by the table cells and the narrow-layout row: the status
@@ -44,34 +50,40 @@ export function Muted({ children = EMPTY }: { children?: string }): JSX.Element 
   return <span className="text-muted-foreground">{children}</span>;
 }
 
-/** "Succeeded", or "Failed 429" with the HTTP status the client got. */
+/** "Succeeded", "Refused", or "Failed 429" with the HTTP status the client got. */
 function useStatusText(record: RequestRecord): string {
   const { t } = useT("requests");
+  if (isRefused(record)) return t("errorType.refusal");
   if (record.success) return t("ok");
   return record.status ? `${t("fail")} ${record.status}` : t("fail");
 }
 
+const STATUS_NODE = {
+  success: "bg-success-surface text-success-foreground",
+  refused: "bg-warning-surface text-warning-foreground",
+  failed: "bg-error-surface text-destructive-foreground",
+} as const;
+
 /**
- * The row's status as a round node on the time rail: a tick on green, a cross on red. Screen
- * readers hear the status in words, with the HTTP status of a failure.
+ * The row's status as a round node on the time rail: a tick on green, a cross on amber for a
+ * refusal and on red for a failure. Screen readers hear the status in words, with the HTTP status of a failure.
  */
 export function StatusNode({ record }: { record: RequestRecord }): JSX.Element {
   const label = useStatusText(record);
+  const status = isRefused(record) ? "refused" : record.success ? "success" : "failed";
   return (
     <span
       className={cn(
         "flex size-5 shrink-0 items-center justify-center rounded-full",
-        record.success
-          ? "bg-success-surface text-success-foreground"
-          : "bg-error-surface text-destructive-foreground",
+        STATUS_NODE[status],
       )}
       data-slot="request-status"
-      data-status={record.success ? "success" : "failed"}
+      data-status={status}
     >
       <HugeiconsIcon
         aria-hidden="true"
         className="size-3"
-        icon={record.success ? Tick02Icon : Cancel01Icon}
+        icon={status === "success" ? Tick02Icon : Cancel01Icon}
         strokeWidth={2.5}
       />
       <span className="sr-only">{label}</span>
@@ -519,7 +531,7 @@ export function ErrorPill({
   return (
     <Badge data-tone={errorTypeTone(type)} size="sm" tone={ERROR_BADGE[errorTypeTone(type)]}>
       {label}
-      {status && record.status ? ` · ${record.status}` : ""}
+      {status && !record.success && record.status ? ` · ${record.status}` : ""}
     </Badge>
   );
 }

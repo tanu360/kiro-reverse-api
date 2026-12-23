@@ -443,6 +443,8 @@ Khóa bí mật được lưu như mật khẩu quản trị, trong `kiro.db`; m
 
 Mỗi yêu cầu đã định tuyến đều mang hội thoại của nó: khóa session affinity, giống nhau ở mọi lượt của một cuộc chat. Chi tiết yêu cầu mở được **Hội thoại**: các lượt theo thứ tự, tài khoản và model của từng lượt, các lần chuyển dự phòng, cùng tổng token, credit và thời gian. **Xem trong nhật ký** lọc trang Yêu cầu theo hội thoại đó.
 
+Yêu cầu bị mô hình từ chối được đánh dấu **Mô hình từ chối**, kèm lý do Kiro đưa ra. Client nhận lời từ chối theo đúng định dạng của API: `stop_reason: "refusal"` cùng `stop_details` ở `/v1/messages`, `finish_reason: "content_filter"` cùng `refusal` ở `/v1/chat/completions`, và phản hồi `incomplete` có phần refusal ở `/v1/responses`. Khi Kiro báo quyền truy cập mô hình của tài khoản bị hạn chế, yêu cầu được chuyển sang tài khoản khác.
+
 **Chạy lại** chạy lại một yêu cầu đã ghi, không dùng streaming, trên tài khoản và model bạn chọn, rồi hiện câu trả lời. Lần chạy được ghi thành một yêu cầu mới có đánh dấu chạy lại và tiêu credit của tài khoản đó. Chạy lại cần nội dung yêu cầu: máy chủ giữ nội dung 30 ngày, tối đa 2 MiB mỗi yêu cầu và 256 MiB tổng cộng, với API key của client được che. Chỉ dành cho quản trị.
 
 ---

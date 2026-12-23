@@ -46,6 +46,7 @@ type claudeWebSearchRound struct {
 	outputTokens int
 	credits      float64
 	stopReason   string
+	refusal      kiroRefusal
 }
 
 type webSearchOutcome struct {
@@ -397,7 +398,7 @@ func (h *Handler) handleClaudeDirectWebSearch(w http.ResponseWriter, r *http.Req
 	h.recordSuccessForApiKey(apiKeyReservation, inputTokens, outputTokens, 0)
 	recordFinalRequestForApiKey(r.Context(), apiKeyReservation, account, model, inputTokens, outputTokens, 0, true, 200, "")
 
-	h.writeClaudeWebSearchResponse(w, stream, model, content, "end_turn", inputTokens, outputTokens, 1, promptCacheUsage{})
+	h.writeClaudeWebSearchResponse(w, stream, model, content, "end_turn", kiroRefusal{}, inputTokens, outputTokens, 1, promptCacheUsage{})
 }
 
 func (h *Handler) runClaudeWebSearchLoop(w http.ResponseWriter, r *http.Request, req *ClaudeRequest, thinking bool, thinkingOpts claudeThinkingResponseOptions, estimatedInputTokens int, cacheProfile *promptCacheProfile, apiKeyReservation *apiKeyUsageReservation) {
@@ -454,6 +455,10 @@ func (h *Handler) runClaudeWebSearchLoop(w http.ResponseWriter, r *http.Request,
 		//! The client request is counted once, by recordWebSearchLoop after the last round.
 		h.pool.RecordSuccess(account.ID)
 
+		logMessage := ""
+		if isRefusalStop(round.stopReason) {
+			round.toolUses, logMessage = nil, round.refusal.logMessage()
+		}
 		searchUses, clientUses := splitWebSearchToolUses(round.toolUses)
 		if len(searchUses) > 0 && len(clientUses) == 0 && roundIdx <= maxUses {
 			outcomes := h.runWebSearches(ctx, req.Model, searchUses, &searches, maxUses)
@@ -526,9 +531,9 @@ func (h *Handler) runClaudeWebSearchLoop(w http.ResponseWriter, r *http.Request,
 			h.promptCache.Update(accountID, cacheProfile)
 		}
 		h.recordSuccessForApiKey(apiKeyReservation, usage.inTokens, usage.outTokens, usage.credits)
-		finish(true, http.StatusOK, "")
+		finish(true, http.StatusOK, logMessage)
 
-		h.writeClaudeWebSearchResponse(w, req.Stream, req.Model, content, stopReason, usage.inTokens, usage.outTokens, searches, cacheUsage)
+		h.writeClaudeWebSearchResponse(w, req.Stream, req.Model, content, stopReason, round.refusal, usage.inTokens, usage.outTokens, searches, cacheUsage)
 		return
 	}
 }
@@ -639,6 +644,7 @@ func (h *Handler) callClaudeRound(ctx context.Context, account *config.Account, 
 	var inputTokens, outputTokens, realInputTokens int
 	var credits float64
 	var stopReason string
+	var refusal kiroRefusal
 	callback := &KiroStreamCallback{
 		OnText: func(t string, isThinking bool) {
 			if isThinking {
@@ -654,6 +660,7 @@ func (h *Handler) callClaudeRound(ctx context.Context, account *config.Account, 
 			realInputTokens = int(pct * float64(getContextWindowSize(model)) / 100.0)
 		},
 		OnStopReason: func(reason string) { stopReason = reason },
+		OnRefusal:    func(r kiroRefusal) { refusal = r },
 	}
 	if err := CallKiroAPIContext(ctx, account, payload, callback); err != nil {
 		return nil, err
@@ -675,6 +682,7 @@ func (h *Handler) callClaudeRound(ctx context.Context, account *config.Account, 
 		outputTokens: outputTokens,
 		credits:      credits,
 		stopReason:   stopReason,
+		refusal:      refusal,
 	}, nil
 }
 
@@ -737,11 +745,11 @@ func webSearchUsage(inputTokens, outputTokens, searches int, cache promptCacheUs
 	return usage
 }
 
-func (h *Handler) writeClaudeWebSearchResponse(w http.ResponseWriter, stream bool, model string, content []map[string]interface{}, stopReason string, inputTokens, outputTokens, searches int, cache promptCacheUsage) {
+func (h *Handler) writeClaudeWebSearchResponse(w http.ResponseWriter, stream bool, model string, content []map[string]interface{}, stopReason string, refusal kiroRefusal, inputTokens, outputTokens, searches int, cache promptCacheUsage) {
 	msgID := "msg_" + uuid.New().String()
 	if !stream {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		message := map[string]interface{}{
 			"id":            msgID,
 			"type":          "message",
 			"role":          "assistant",
@@ -750,7 +758,11 @@ func (h *Handler) writeClaudeWebSearchResponse(w http.ResponseWriter, stream boo
 			"stop_reason":   stopReason,
 			"stop_sequence": nil,
 			"usage":         webSearchUsage(inputTokens, outputTokens, searches, cache),
-		})
+		}
+		if details := claudeStopDetails(stopReason, refusal); details != nil {
+			message["stop_details"] = details
+		}
+		json.NewEncoder(w).Encode(message)
 		return
 	}
 
@@ -781,7 +793,7 @@ func (h *Handler) writeClaudeWebSearchResponse(w http.ResponseWriter, stream boo
 	}
 	h.sendSSE(w, flusher, "message_delta", map[string]interface{}{
 		"type":  "message_delta",
-		"delta": map[string]interface{}{"stop_reason": stopReason, "stop_sequence": nil},
+		"delta": claudeStopDelta(stopReason, nil, refusal),
 		//! The whole usage, as the plain stream's message_delta repeats message_start's split.
 		"usage": webSearchUsage(inputTokens, outputTokens, searches, cache),
 	})

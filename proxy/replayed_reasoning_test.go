@@ -175,8 +175,8 @@ data: {"type":"response.completed","sequence_number":3,"response":{"id":"resp_1"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mapClaudeStopReason(r.stopReason, 0) != "refusal" || r.text != "I can't help with that." {
-		t.Fatalf("stop %q text %q, want a refusal with its words", r.stopReason, r.text)
+	if mapClaudeStopReason(r.stopReason, 0) != "refusal" || r.refusal.Explanation != "I can't help with that." || r.text != "" {
+		t.Fatalf("stop %q refusal %+v text %q, want a refusal with its words", r.stopReason, r.refusal, r.text)
 	}
 }
 
@@ -202,8 +202,8 @@ func TestEmptyRefusalHasNoFabricatedAnswer(t *testing.T) {
 
 func TestRefusalIsNamedInTheRequestLog(t *testing.T) {
 	s := newObserveStoreForTest(t)
-	recordObservedSuccess(context.Background(), nil, nil, "claude-opus-5.5", 13787, 0, 0, cacheTokenCounts{}, "refusal")
-	recordObservedSuccess(context.Background(), nil, nil, "claude-opus-5.5", 10, 2, 0, cacheTokenCounts{}, "END_TURN")
+	recordObservedSuccess(context.Background(), nil, nil, "claude-opus-5.5", 13787, 0, 0, cacheTokenCounts{}, "refusal", kiroRefusal{})
+	recordObservedSuccess(context.Background(), nil, nil, "claude-opus-5.5", 10, 2, 0, cacheTokenCounts{}, "END_TURN", kiroRefusal{})
 	reqs := s.RecentRequests(2)
 	if len(reqs) != 2 {
 		t.Fatalf("requests = %+v", reqs)
@@ -215,7 +215,7 @@ func TestRefusalIsNamedInTheRequestLog(t *testing.T) {
 		}
 		byTokens[r.InTokens] = r.Message
 	}
-	if byTokens[13787] != refusedRequestMessage || byTokens[10] != "" {
+	if byTokens[13787] != "The model refused this request." || byTokens[10] != "" {
 		t.Fatalf("messages = %+v, want the refusal named and the answer plain", byTokens)
 	}
 }

@@ -34,7 +34,7 @@ describe("errorTypeTone", () => {
     expect(errorTypeTone(type)).toBe("muted");
   });
 
-  it.each(["proxy", "stream", "timeout", "rate_limit", "upstream", "unknown"])(
+  it.each(["proxy", "stream", "timeout", "rate_limit", "upstream", "refusal", "unknown"])(
     "%s is a warning",
     (type) => {
       expect(errorTypeTone(type)).toBe("warning");

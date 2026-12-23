@@ -55,6 +55,7 @@
   "errorType.rate_limit": "Rate limited",
   "errorType.timeout": "Timeout",
   "errorType.upstream": "Upstream error",
+  "errorType.refusal": "Refused by the model",
   "errorType.unknown": "Unknown",
   "empty.title": "No requests yet",
   "empty.body": "Requests appear here once a client calls the proxy.",

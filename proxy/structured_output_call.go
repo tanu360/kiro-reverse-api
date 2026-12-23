@@ -185,7 +185,7 @@ func (a *structuredAttempt) flush() {
 // and a refusal (the model declined the prompt) would be paid for again and, answered in prose,
 // lose its stop reason.
 func (a *structuredAttempt) canRetry(payload *KiroPayload) bool {
-	if mapClaudeStopReason(a.stopReason, 0) == "refusal" {
+	if isRefusalStop(a.stopReason) {
 		return false
 	}
 	return !isOutputCapStopReason(inferMaxTokensStop(a.stopReason, a.outputTokens, requestedMaxTokens(payload)))

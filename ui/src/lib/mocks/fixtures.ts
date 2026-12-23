@@ -669,7 +669,10 @@ export function mockClient(
   }
 }
 
-const ERROR_TYPES: readonly RequestErrorType[] = [
+/** The types a failed row can carry: a refusal is a success with a type (see seedRequests). */
+export type FailureType = Exclude<RequestErrorType, "refusal">;
+
+const ERROR_TYPES: readonly FailureType[] = [
   "client_closed",
   "api_key_limit",
   "overage",
@@ -686,7 +689,7 @@ const ERROR_TYPES: readonly RequestErrorType[] = [
   "unknown",
 ];
 
-const FAILURES: Record<RequestErrorType, { status: number; message: string }> = {
+const FAILURES: Record<FailureType, { status: number; message: string }> = {
   client_closed: { status: 499, message: "client closed the connection before the response ended" },
   api_key_limit: { status: 429, message: "credit limit exceeded" },
   overage: { status: 402, message: "account {email} reached its overage cap" },
@@ -829,6 +832,13 @@ export function seedRequests(nowUnix: number, count: number): RequestRecord[] {
         // Logged before endpoints were, so before clients were too.
         ...(rowEndpoint ? {} : { client: undefined }),
         durationMs,
+        ...(i === 41
+          ? {
+              errorType: "refusal",
+              message:
+                "The model refused this request (cyber): The selected model cannot continue this conversation.",
+            }
+          : {}),
       }),
     );
   }

@@ -169,6 +169,7 @@ func (h *Handler) handleOpenAIResponsesNonStream(ctx context.Context, w http.Res
 			var realInputTokens int
 			var cut outputCut
 			var upstreamStopReason string
+			var refusal kiroRefusal
 
 			callback := &KiroStreamCallback{
 				OnText: func(text string, isThinking bool) {
@@ -188,6 +189,7 @@ func (h *Handler) handleOpenAIResponsesNonStream(ctx context.Context, w http.Res
 				OnStopReason: func(reason string) {
 					upstreamStopReason = reason
 				},
+				OnRefusal: func(r kiroRefusal) { refusal = r },
 				OnCacheUsage: func(read, write int) {
 					upstreamCache = cacheTokenCounts{Read: read, Write: write}
 				},
@@ -234,11 +236,15 @@ func (h *Handler) handleOpenAIResponsesNonStream(ctx context.Context, w http.Res
 			cacheDetails := resolveOpenAICacheUsage(h.promptCache, account.ID, payload, inputTokens)
 			h.recordSuccessForApiKey(apiKeyReservation, inputTokens, outputTokens, credits)
 			recordObservedSuccess(ctx, apiKeyReservation, account, model, inputTokens, outputTokens, credits,
-				resolveCacheTokens(upstreamCache, cacheTokensFromOpenAIDetails(cacheDetails), inputTokens), upstreamStopReason)
+				resolveCacheTokens(upstreamCache, cacheTokensFromOpenAIDetails(cacheDetails), inputTokens), upstreamStopReason, refusal)
 			h.pool.RecordSuccess(account.ID)
 			h.rememberAccount(ctx, payload, account)
 			h.pool.RecordOutcome(account.ID, true, inputTokens+outputTokens, credits)
 
+			refused := isRefusalStop(upstreamStopReason)
+			if refused {
+				toolUses = nil
+			}
 			var response map[string]interface{}
 			var storedMessages []OpenAIMessage
 			if len(searches.searches) > 0 {
@@ -257,6 +263,9 @@ func (h *Handler) handleOpenAIResponsesNonStream(ctx context.Context, w http.Res
 				upstreamStopReason = inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload))
 			}
 			applyResponsesStopReason(response, upstreamStopReason)
+			if refused && refusal.Explanation != "" {
+				response["output"] = append(response["output"].([]map[string]interface{}), responsesRefusalItem(refusal.Explanation))
+			}
 			storedMessages = withoutEmptyRefusalAnswer(response, storedMessages, upstreamStopReason, finalContent, toolUses)
 			if prepared.Store {
 				if err := saveResponseState(responseStateFromObject(response, storedMessages)); err != nil {
@@ -344,6 +353,7 @@ func (h *Handler) handleOpenAIResponsesStream(ctx context.Context, w http.Respon
 			var realInputTokens int
 			var cut outputCut
 			var upstreamStopReason string
+			var refusal kiroRefusal
 			responseID := "resp_" + uuid.NewString()
 			createdAt := time.Now().Unix()
 			started := false
@@ -645,6 +655,7 @@ func (h *Handler) handleOpenAIResponsesStream(ctx context.Context, w http.Respon
 				OnStopReason: func(reason string) {
 					upstreamStopReason = reason
 				},
+				OnRefusal: func(r kiroRefusal) { refusal = r },
 				OnCacheUsage: func(read, write int) {
 					upstreamCache = cacheTokenCounts{Read: read, Write: write}
 				},
@@ -727,7 +738,7 @@ func (h *Handler) handleOpenAIResponsesStream(ctx context.Context, w http.Respon
 			cacheDetails := resolveOpenAICacheUsage(h.promptCache, account.ID, payload, inputTokens)
 			h.recordSuccessForApiKey(apiKeyReservation, inputTokens, outputTokens, credits)
 			recordObservedSuccess(ctx, apiKeyReservation, account, model, inputTokens, outputTokens, credits,
-				resolveCacheTokens(upstreamCache, cacheTokensFromOpenAIDetails(cacheDetails), inputTokens), upstreamStopReason)
+				resolveCacheTokens(upstreamCache, cacheTokensFromOpenAIDetails(cacheDetails), inputTokens), upstreamStopReason, refusal)
 			h.pool.RecordSuccess(account.ID)
 			h.rememberAccount(ctx, payload, account)
 			h.pool.RecordOutcome(account.ID, true, inputTokens+outputTokens, credits)
@@ -751,6 +762,17 @@ func (h *Handler) handleOpenAIResponsesStream(ctx context.Context, w http.Respon
 			if !messageAdded && len(toolUses) == 0 && !emptyRefusal(upstreamStopReason, finalContent, toolUses) {
 				reserveOutputItem(nextOutputIndex, buildResponsesMessageOutputItem(messageItemID, finalContent))
 				nextOutputIndex++
+			}
+			if isRefusalStop(upstreamStopReason) {
+				//! The calls already streamed stay in the output, but the stored turn must not
+				//! wait for their results.
+				toolUses = nil
+				if refusal.Explanation != "" {
+					item := responsesRefusalItem(refusal.Explanation)
+					sendResponsesRefusal(w, flusher, nextOutputIndex, item)
+					reserveOutputItem(nextOutputIndex, item)
+					nextOutputIndex++
+				}
 			}
 			response, storedMessages := buildResponsesCompletedObjectWithOutput(responseID, createdAt, prepared, outputItems, finalContent, toolUses, inputTokens, outputTokens)
 			addResponsesCacheUsage(response, cacheDetails, reasoningTokenCount(reasoningContent, outputTokens))
@@ -853,7 +875,7 @@ func buildResponsesBaseObject(id string, createdAt int64, status string, prepare
 
 // emptyRefusal reports a refused turn with no words and no tool call: its answer is nothing.
 func emptyRefusal(stopReason, content string, toolUses []KiroToolUse) bool {
-	return content == "" && len(toolUses) == 0 && mapClaudeStopReason(stopReason, 0) == "refusal"
+	return content == "" && len(toolUses) == 0 && isRefusalStop(stopReason)
 }
 
 // withoutEmptyRefusalAnswer drops what an empty refusal would otherwise carry: the output's
@@ -866,7 +888,7 @@ func withoutEmptyRefusalAnswer(response map[string]interface{}, stored []OpenAIM
 	if output, ok := response["output"].([]map[string]interface{}); ok {
 		kept := make([]map[string]interface{}, 0, len(output))
 		for _, item := range output {
-			if item["type"] != "message" {
+			if item["type"] != "message" || isResponsesRefusalItem(item) {
 				kept = append(kept, item)
 			}
 		}

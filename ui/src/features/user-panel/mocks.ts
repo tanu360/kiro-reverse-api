@@ -1140,7 +1140,7 @@ function requestView(record: RequestRecord): UserRequest {
     success: record.success,
     status: record.status ?? (record.success ? 200 : 500),
     durationMs: record.durationMs ?? 0,
-    errorType: record.success ? "" : (record.errorType ?? "unknown"),
+    errorType: record.errorType ?? (record.success ? "" : "unknown"),
     requestId: record.requestId ?? requestIdFor(record),
     tries: recordTries(record),
   };

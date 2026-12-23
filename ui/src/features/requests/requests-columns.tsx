@@ -33,7 +33,7 @@ import {
   WhenStack,
 } from "./request-cells";
 import { CallerLabel, requestCaller } from "./request-client";
-import { isKnownEndpoint, normalizeApiKeyMask } from "./request-model";
+import { isKnownEndpoint, isRefused, normalizeApiKeyMask } from "./request-model";
 
 /*
  * Width caps that keep the table inside a 1024 px desktop with the sidebar open (and a 768-820 px
@@ -74,7 +74,7 @@ export interface RequestViewOptions {
 
 /**
  * A success is quiet (a green dot and a muted label); a failure is the page's one red pill, with
- * the HTTP status in it.
+ * the HTTP status in it. A refusal is an amber pill.
  */
 export function StatusBadge({
   record,
@@ -85,6 +85,13 @@ export function StatusBadge({
   size?: "sm";
 }): JSX.Element {
   const { t } = useT("requests");
+  if (isRefused(record)) {
+    return (
+      <Badge size={size} tone="warning">
+        {t("errorType.refusal")}
+      </Badge>
+    );
+  }
   if (record.success) {
     return (
       // The pill's metrics (24 px, or 20 px small; 12 px medium label), without the pill.
@@ -165,7 +172,7 @@ function TimeCell({
       <span className="flex items-center gap-3">
         <StatusNode record={record} />
         <WhenStack record={record}>
-          {!record.success && record.errorType ? (
+          {record.errorType ? (
             <ErrorTypeLabel
               className={cn("max-w-24 text-meta text-muted-foreground", errorShown)}
               type={record.errorType}
@@ -241,7 +248,7 @@ function ErrorCell({
   showMessage: boolean;
   showStatus: boolean;
 }): JSX.Element {
-  if (record.success) return <Muted />;
+  if (record.success && !isRefused(record)) return <Muted />;
   return (
     <span className="flex min-w-0 max-w-40 flex-col items-start gap-1 @7xl/requests:max-w-64">
       <ErrorPill record={record} status={showStatus} />
@@ -261,7 +268,11 @@ export function useRequestSummary(accounts = true): (record: RequestRecord) => s
     formatItems(
       [
         record.model,
-        record.success ? t("ok") : `${t("fail")}${record.status ? ` ${record.status}` : ""}`,
+        isRefused(record)
+          ? t("errorType.refusal")
+          : record.success
+            ? t("ok")
+            : `${t("fail")}${record.status ? ` ${record.status}` : ""}`,
         accounts ? displayEmail(record.email, record.accountId) : "",
       ].filter(Boolean),
       lang,
@@ -352,7 +363,7 @@ export function RequestCard({
             id={record.accountId}
           />
         ) : null}
-        {record.success ? null : (
+        {record.success && !isRefused(record) ? null : (
           <div className="flex min-w-0 flex-col items-start gap-1">
             <ErrorPill record={record} status />
             {messages ? (

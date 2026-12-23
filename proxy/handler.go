@@ -1204,6 +1204,7 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 			var rawContentBuilder strings.Builder
 			var rawThinkingBuilder strings.Builder
 			var upstreamStopReason string
+			var refusal kiroRefusal
 			var stopSequence *string
 			activeBlockIndex := -1
 			activeBlockType := ""
@@ -1450,6 +1451,7 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 				OnStopReason: func(reason string) {
 					upstreamStopReason = reason
 				},
+				OnRefusal:      func(r kiroRefusal) { refusal = r },
 				OnStopSequence: func(sequence string) { stopSequence = &sequence },
 				OnCacheUsage: func(read, write int) {
 					upstreamCache = cacheTokenCounts{Read: read, Write: write}
@@ -1527,7 +1529,7 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 
 			h.recordSuccessForApiKey(apiKeyReservation, inputTokens, outputTokens, credits)
 			recordObservedSuccess(r.Context(), apiKeyReservation, account, model, inputTokens, outputTokens, credits,
-				resolveCacheTokens(upstreamCache, cacheTokensFromPromptCache(cacheUsage), inputTokens), upstreamStopReason)
+				resolveCacheTokens(upstreamCache, cacheTokensFromPromptCache(cacheUsage), inputTokens), upstreamStopReason, refusal)
 			h.pool.RecordSuccess(account.ID)
 			h.rememberAccount(r.Context(), payload, account)
 			h.pool.RecordOutcome(account.ID, true, inputTokens+outputTokens, credits)
@@ -1537,11 +1539,8 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 
 			ensureMessageStart()
 			h.sendSSE(w, flusher, "message_delta", map[string]interface{}{
-				"type": "message_delta",
-				"delta": map[string]interface{}{
-					"stop_reason":   stopReason,
-					"stop_sequence": claudeStopSequence(stopReason, stopSequence),
-				},
+				"type":  "message_delta",
+				"delta": claudeStopDelta(stopReason, claudeStopSequence(stopReason, stopSequence), refusal),
 				"usage": buildClaudeUsageMap(inputTokens, outputTokens, cacheUsage, cacheProfile != nil),
 			})
 
@@ -1681,6 +1680,7 @@ func (h *Handler) handleClaudeNonStream(w http.ResponseWriter, r *http.Request, 
 			var realInputTokens int
 			var cut outputCut
 			var upstreamStopReason string
+			var refusal kiroRefusal
 			var thinkingSignature string
 			var redactedThinking []string
 			var stopSequence *string
@@ -1715,6 +1715,7 @@ func (h *Handler) handleClaudeNonStream(w http.ResponseWriter, r *http.Request, 
 				OnStopReason: func(reason string) {
 					upstreamStopReason = reason
 				},
+				OnRefusal:      func(r kiroRefusal) { refusal = r },
 				OnStopSequence: func(sequence string) { stopSequence = &sequence },
 				OnCacheUsage: func(read, write int) {
 					upstreamCache = cacheTokenCounts{Read: read, Write: write}
@@ -1768,7 +1769,7 @@ func (h *Handler) handleClaudeNonStream(w http.ResponseWriter, r *http.Request, 
 
 			h.recordSuccessForApiKey(apiKeyReservation, inputTokens, outputTokens, credits)
 			recordObservedSuccess(r.Context(), apiKeyReservation, account, model, inputTokens, outputTokens, credits,
-				resolveCacheTokens(upstreamCache, cacheTokensFromPromptCache(cacheUsage), inputTokens), upstreamStopReason)
+				resolveCacheTokens(upstreamCache, cacheTokensFromPromptCache(cacheUsage), inputTokens), upstreamStopReason, refusal)
 			h.pool.RecordSuccess(account.ID)
 			h.rememberAccount(r.Context(), payload, account)
 			h.pool.RecordOutcome(account.ID, true, inputTokens+outputTokens, credits)
@@ -1792,11 +1793,15 @@ func (h *Handler) handleClaudeNonStream(w http.ResponseWriter, r *http.Request, 
 				}
 			}
 
+			if isRefusalStop(upstreamStopReason) {
+				toolUses = nil
+			}
 			resp := KiroToClaudeResponse(finalContent, responseThinkingContent, includeEmptyThinkingBlock, toolUses, inputTokens, outputTokens, model)
 			resp.Content = applyClaudeThinkingExtras(resp.Content, thinkingSignature, redactedThinking)
 			resp.Content = splitSignedThinking(resp.Content, signedThinking)
 			resp.StopReason = mapClaudeStopReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), len(toolUses))
 			resp.StopSequence = claudeStopSequence(resp.StopReason, stopSequence)
+			resp.StopDetails = claudeStopDetails(resp.StopReason, refusal)
 			resp.Usage.InputTokens = billedClaudeInputTokens(inputTokens, cacheUsage)
 			resp.Usage.CacheCreationInputTokens = cacheUsage.CacheCreationInputTokens
 			resp.Usage.CacheReadInputTokens = cacheUsage.CacheReadInputTokens
@@ -2004,6 +2009,7 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 			var realInputTokens int
 			var cut outputCut
 			var upstreamStopReason string
+			var refusal kiroRefusal
 			var rawContentBuilder strings.Builder
 			var rawReasoningBuilder strings.Builder
 			// streamedContent is the message content as the client got it, which citations index.
@@ -2235,6 +2241,7 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 				OnStopReason: func(reason string) {
 					upstreamStopReason = reason
 				},
+				OnRefusal: func(r kiroRefusal) { refusal = r },
 				OnCacheUsage: func(read, write int) {
 					upstreamCache = cacheTokenCounts{Read: read, Write: write}
 				},
@@ -2300,7 +2307,7 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 			cacheDetails := resolveOpenAICacheUsage(h.promptCache, account.ID, payload, inputTokens)
 			h.recordSuccessForApiKey(apiKeyReservation, inputTokens, outputTokens, credits)
 			recordObservedSuccess(r.Context(), apiKeyReservation, account, model, inputTokens, outputTokens, credits,
-				resolveCacheTokens(upstreamCache, cacheTokensFromOpenAIDetails(cacheDetails), inputTokens), upstreamStopReason)
+				resolveCacheTokens(upstreamCache, cacheTokensFromOpenAIDetails(cacheDetails), inputTokens), upstreamStopReason, refusal)
 			h.pool.RecordSuccess(account.ID)
 			h.rememberAccount(r.Context(), payload, account)
 			h.pool.RecordOutcome(account.ID, true, inputTokens+outputTokens, credits)
@@ -2310,6 +2317,10 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 			if annotations := chatURLAnnotations(searchCitations(streamedContent.String(), searches.searches)); len(annotations) > 0 {
 				//! The cited search results, as OpenAI's search models stream them: in a delta after the text.
 				sendDelta(map[string]interface{}{"annotations": annotations})
+			}
+
+			if isRefusalStop(upstreamStopReason) && refusal.Explanation != "" {
+				sendDelta(map[string]interface{}{"refusal": refusal.Explanation})
 			}
 
 			usage := buildOpenAIUsage(inputTokens, outputTokens, cacheDetails, reasoningTokenCount(reasoningOutput, outputTokens))
@@ -2403,6 +2414,7 @@ func (h *Handler) handleOpenAINonStream(w http.ResponseWriter, r *http.Request, 
 			var realInputTokens int
 			var cut outputCut
 			var upstreamStopReason string
+			var refusal kiroRefusal
 
 			callback := &KiroStreamCallback{
 				OnText: func(text string, isThinking bool) {
@@ -2422,6 +2434,7 @@ func (h *Handler) handleOpenAINonStream(w http.ResponseWriter, r *http.Request, 
 				OnStopReason: func(reason string) {
 					upstreamStopReason = reason
 				},
+				OnRefusal: func(r kiroRefusal) { refusal = r },
 				OnCacheUsage: func(read, write int) {
 					upstreamCache = cacheTokenCounts{Read: read, Write: write}
 				},
@@ -2463,18 +2476,28 @@ func (h *Handler) handleOpenAINonStream(w http.ResponseWriter, r *http.Request, 
 			cacheDetails := resolveOpenAICacheUsage(h.promptCache, account.ID, payload, inputTokens)
 			h.recordSuccessForApiKey(apiKeyReservation, inputTokens, outputTokens, credits)
 			recordObservedSuccess(r.Context(), apiKeyReservation, account, model, inputTokens, outputTokens, credits,
-				resolveCacheTokens(upstreamCache, cacheTokensFromOpenAIDetails(cacheDetails), inputTokens), upstreamStopReason)
+				resolveCacheTokens(upstreamCache, cacheTokensFromOpenAIDetails(cacheDetails), inputTokens), upstreamStopReason, refusal)
 			h.pool.RecordSuccess(account.ID)
 			h.rememberAccount(r.Context(), payload, account)
 			h.pool.RecordOutcome(account.ID, true, inputTokens+outputTokens, credits)
 
 			thinkingFormat := structuredOutputThinkingFormat(payload.StructuredOutput, config.GetThinkingConfig().OpenAIFormat, "reasoning_content")
+			refused := isRefusalStop(upstreamStopReason)
+			if refused {
+				toolUses = nil
+			}
 			resp := KiroToOpenAIResponseWithReasoning(finalContent, reasoningContent, toolUses, inputTokens, outputTokens, model, thinkingFormat)
 			resp["usage"] = buildOpenAIUsage(inputTokens, outputTokens, cacheDetails, reasoningTokenCount(reasoningContent, outputTokens))
 			if choices, ok := resp["choices"].([]map[string]interface{}); ok && len(choices) > 0 {
 				choices[0]["finish_reason"] = chatFinishReason(payload, mapOpenAIFinishReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), len(toolUses)))
 				if message, ok := choices[0]["message"].(map[string]interface{}); ok {
 					withLegacyFunctionCall(payload, message)
+					if refused && refusal.Explanation != "" {
+						message["refusal"] = refusal.Explanation
+						if message["content"] == "" {
+							message["content"] = nil
+						}
+					}
 					if len(searches.searches) > 0 {
 						//! As OpenAI's search models answer: the cited results as url_citation annotations.
 						text, _ := message["content"].(string)

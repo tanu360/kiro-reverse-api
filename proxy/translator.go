@@ -192,6 +192,7 @@ type ClaudeResponse struct {
 	Model        string               `json:"model"`
 	StopReason   string               `json:"stop_reason"`
 	StopSequence *string              `json:"stop_sequence"`
+	StopDetails  *ClaudeStopDetails   `json:"stop_details,omitempty"`
 	Usage        ClaudeUsage          `json:"usage"`
 }
 

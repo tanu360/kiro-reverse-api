@@ -443,6 +443,8 @@ The secret is stored like the admin password, in `kiro.db`; recovery codes only 
 
 Every routed request carries its conversation: the session affinity key, the same for every turn of one chat. A request's detail opens **Conversation**: the turns in order, the account and model each used, failovers, and totals of tokens, credits and time. **Show in the log** filters the Requests page to that conversation.
 
+A request the model refused is marked **Refused by the model**, with the reason Kiro gives. The client gets the refusal in its own API's form: `stop_reason: "refusal"` with `stop_details` on `/v1/messages`, `finish_reason: "content_filter"` with `refusal` on `/v1/chat/completions`, and an `incomplete` response with a refusal part on `/v1/responses`. When Kiro says an account's access to the model is restricted, the request moves on to another account instead.
+
 **Replay** runs a logged request again, without streaming, on an account and model you choose, and shows the answer. It is logged as a new request marked as a replay, and it spends that account's credits. Replay needs the request's body: the server keeps bodies for 30 days, up to 2 MiB each and 256 MiB in all, with the client's API key masked. Admin only.
 
 ---

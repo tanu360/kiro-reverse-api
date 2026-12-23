@@ -74,7 +74,7 @@ function rawKey(record: RequestRecord): string {
 function matches(record: RequestRecord, query: NormalizedQuery): boolean {
   if (query.status === "success" && !record.success) return false;
   if (query.status === "failed" && record.success) return false;
-  if (query.errorType && (record.success || record.errorType !== query.errorType)) return false;
+  if (query.errorType && record.errorType !== query.errorType) return false;
   if (query.conversation && record.conversationId !== query.conversation) return false;
   if (!query.search) return true;
   const needle = query.search.toLowerCase();

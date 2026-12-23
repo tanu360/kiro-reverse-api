@@ -55,6 +55,7 @@
   "errorType.rate_limit": "レート制限",
   "errorType.timeout": "タイムアウト",
   "errorType.upstream": "アップストリームエラー",
+  "errorType.refusal": "モデルが拒否",
   "errorType.unknown": "不明",
   "empty.title": "リクエストはまだありません",
   "empty.body": "クライアントがプロキシを呼び出すと、ここにリクエストが表示されます。",

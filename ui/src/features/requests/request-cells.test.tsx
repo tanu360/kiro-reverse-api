@@ -418,3 +418,25 @@ describe("useRequestColumns", () => {
     );
   });
 });
+
+describe("a refused request", () => {
+  const REFUSED = record({
+    errorType: "refusal",
+    message: "The model refused this request (cyber): It cannot continue this conversation.",
+  });
+
+  it("reads as a refusal, not as a plain success or a failure", () => {
+    const { container } = renderWithProviders(<StatusNode record={REFUSED} />);
+    expect(container.querySelector("[data-slot=request-status]")).toHaveAttribute(
+      "data-status",
+      "refused",
+    );
+    expect(screen.getByText("Refused by the model")).toBeInTheDocument();
+  });
+
+  it("shows why on its card, without the 200 the client got", () => {
+    renderWithProviders(<RequestCard accounts={false} record={REFUSED} />);
+    expect(screen.getByText(/It cannot continue this conversation/)).toBeInTheDocument();
+    expect(screen.queryByText(/· 200/)).not.toBeInTheDocument();
+  });
+});

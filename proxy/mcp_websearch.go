@@ -506,6 +506,9 @@ func callKiroWithHostedSearch(ctx context.Context, account *config.Account, payl
 		if err != nil {
 			return err
 		}
+		if isRefusalStop(stop) {
+			tools = nil
+		}
 		var searches, clientTools []KiroToolUse
 		for _, tu := range tools {
 			if payload.HostedSearchTools[tu.Name] {

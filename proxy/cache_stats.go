@@ -34,19 +34,16 @@ func cacheTokensFromOpenAIDetails(details *OpenAITokenDetails) cacheTokenCounts 
 	return cacheTokenCounts{Read: details.CachedTokens, Write: details.CacheWriteTokens}
 }
 
-// refusedRequestMessage is the request log's message for a call the model refused.
-const refusedRequestMessage = "The model refused this request (stop reason: refusal)."
-
 // recordObservedSuccess records a successful request in the request log,
 // which also counts it once in the observe buckets and model stats, including
 // its cache-read and cache-write share. A content refusal is a successful call (the account is
 // fine), but the log and the server log say so: it looked like an empty answer.
-func recordObservedSuccess(ctx context.Context, apiKeyReservation *apiKeyUsageReservation, account *config.Account, model string, inTokens, outTokens int, credits float64, cache cacheTokenCounts, stopReason string) {
+func recordObservedSuccess(ctx context.Context, apiKeyReservation *apiKeyUsageReservation, account *config.Account, model string, inTokens, outTokens int, credits float64, cache cacheTokenCounts, stopReason string, refusal kiroRefusal) {
 	accountID, email := accountIdentity(account)
 	message := ""
-	if mapClaudeStopReason(stopReason, 0) == "refusal" {
-		message = refusedRequestMessage
-		logger.Warnf("[Request] %s refused the request (upstream stop reason %q, %d output tokens)", model, stopReason, outTokens)
+	if isRefusalStop(stopReason) {
+		message = refusal.logMessage()
+		logger.Warnf("[Request] %s refused the request (upstream stop reason %q, category %q, %d output tokens)", model, stopReason, refusal.Category, outTokens)
 	}
 	getObserveStore().RecordTracedRequestWithCache(requestTraceFromContext(ctx), accountID, apiKeyReservation.apiKeyID(), apiKeyReservation.apiKeyValue(), email, model, inTokens, outTokens, credits, true, 200, message, cache)
 }
