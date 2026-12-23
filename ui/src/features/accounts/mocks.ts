@@ -26,6 +26,7 @@ import {
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
 import { MAX_NOTES, MAX_TAGS, normalizeTag, normalizeTags, tagKey } from "./account-metadata";
 import { isSuspended } from "./account-model";
+import { accountRefs, accountsPage } from "./mock-account-list";
 
 // Accounts endpoints over mockDb, with the Go server's semantics (research area-accounts §1).
 
@@ -339,6 +340,26 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     await mockDelay();
     return HttpResponse.json(mockDb.accounts);
+  }),
+
+  http.get(apiUrl("/accounts/page"), async ({ request }) => {
+    const denied = requireAuth(request);
+    if (denied) return denied;
+    await mockDelay();
+    const { searchParams } = new URL(request.url);
+    return HttpResponse.json(
+      accountsPage(mockDb.accounts, searchParams, mockNowUnix(), mockDb.settings.allowOverUsage),
+    );
+  }),
+
+  http.get(apiUrl("/accounts/refs"), async ({ request }) => {
+    const denied = requireAuth(request);
+    if (denied) return denied;
+    await mockDelay();
+    const { searchParams } = new URL(request.url);
+    return HttpResponse.json(
+      accountRefs(mockDb.accounts, searchParams, mockNowUnix(), mockDb.settings.allowOverUsage),
+    );
   }),
 
   http.get(apiUrl("/accounts/forecast"), async ({ request }) => {
@@ -702,6 +723,15 @@ export const handlers: HttpHandler[] = [
     if (!account) return jsonError(404, "Account not found", { code: "account_not_found" });
     await mockDelay();
     return HttpResponse.json(fullAccount(account));
+  }),
+
+  http.get(apiUrl("/accounts/:id"), async ({ request, params }) => {
+    const denied = requireAuth(request);
+    if (denied) return denied;
+    const account = findAccount(accountId(params));
+    if (!account) return jsonError(404, "Account not found", { code: "account_not_found" });
+    await mockDelay();
+    return HttpResponse.json(account);
   }),
 
   http.put(apiUrl("/accounts/:id"), async ({ request, params }) => {

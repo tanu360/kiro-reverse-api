@@ -4,7 +4,6 @@ import {
   type JSX,
   useCallback,
   useId,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -17,12 +16,10 @@ import { Input } from "@/components/ui/input";
 import { announce } from "@/lib/announce";
 import { batchAccounts } from "@/lib/api/accounts";
 import type {
-  Account,
   AccountActionResult,
   BatchEnableDisableResponse,
   BatchTagAction,
 } from "@/lib/api/types";
-import { compareText } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { useMaskText } from "@/lib/privacy";
 import {
@@ -31,22 +28,10 @@ import {
   MAX_TAG_LENGTH,
   MAX_TAGS,
   parseTagInput,
-  tagKey,
 } from "./account-metadata";
 import { describeFailures } from "./account-model";
-import { failedIdsIn, useAccountNameOf } from "./batch-bar";
+import { failedIdsIn, useAccountNames, useAccountRefs } from "./batch-bar";
 import { useInvalidateAccounts } from "./use-account-actions";
-
-/** Every tag in the list once (ignoring case, first spelling), sorted, as quick picks. */
-function tagsInUse(accounts: readonly Account[]): string[] {
-  const byKey = new Map<string, string>();
-  for (const account of accounts) {
-    for (const tag of account.tags ?? []) {
-      if (!byKey.has(tagKey(tag))) byKey.set(tagKey(tag), tag);
-    }
-  }
-  return [...byKey.values()].sort((a, b) => compareText(a, b));
-}
 
 /**
  * Adds one tag to the selected accounts, or removes it from them. The field takes one tag (the
@@ -60,7 +45,7 @@ export function BatchTagDialog({
   open,
   onOpenChange,
   ids,
-  accounts,
+  tagsInUse,
   onDone,
   finalFocus,
 }: {
@@ -68,8 +53,8 @@ export function BatchTagDialog({
   onOpenChange: (open: boolean) => void;
   /** The selected account ids. */
   ids: string[];
-  /** The whole list: the tags in use, and names for the failed accounts. */
-  accounts: Account[];
+  /** Every tag the accounts have, as quick picks. */
+  tagsInUse: readonly string[];
   /**
    * After a request lands. Nothing failed: the page closes the dialog and clears the selection.
    * Else the failed ids still in the list: the page keeps the dialog on them and selects them.
@@ -100,7 +85,8 @@ export function BatchTagDialog({
   }, []);
   const { t: tc } = useT();
   const invalidate = useInvalidateAccounts();
-  const nameOf = useAccountNameOf(accounts);
+  const readRefs = useAccountRefs();
+  const namesIn = useAccountNames();
   const mask = useMaskText();
   const [draft, setDraft] = useState("");
   // The quick pick in the field: shown masked under privacy (as the chips are) while untouched.
@@ -126,7 +112,6 @@ export function BatchTagDialog({
       setFailure(null);
     }
   }
-  const inUse = useMemo(() => tagsInUse(accounts), [accounts]);
   const shown = picked !== null && draft === picked ? mask(picked) : draft;
 
   /** The one tag typed, or null after showing why it cannot be sent. */
@@ -155,6 +140,7 @@ export function BatchTagDialog({
     setRunning(action);
     setFailure(null);
     try {
+      const accounts = await readRefs();
       const result = (await batchAccounts({
         ids: [...ids],
         action,
@@ -170,7 +156,7 @@ export function BatchTagDialog({
         action === "addTag" ? "metadata.batchAddResult" : "metadata.batchRemoveResult",
         { count: result.count ?? 0 },
       );
-      const details = describeFailures(results, nameOf, t);
+      const details = describeFailures(results, namesIn(accounts), t);
       const message = details ? tc("text.joinSentences", { first: title, second: details }) : title;
       // Failed accounts still in the list stay in the dialog, with the draft, so Try again sends
       // the same tag to them. Accounts gone from the list leave nothing to try again.
@@ -255,13 +241,13 @@ export function BatchTagDialog({
           />
           {error ? <FieldError match>{error}</FieldError> : null}
         </Field>
-        {inUse.length > 0 ? (
+        {tagsInUse.length > 0 ? (
           <fieldset>
             <legend className="mb-2 text-muted-foreground text-xs">
               {t("metadata.batchExisting")}
             </legend>
             <div className="flex flex-wrap gap-1.5">
-              {inUse.map((tag) => (
+              {tagsInUse.map((tag) => (
                 <Badge
                   key={tag}
                   render={

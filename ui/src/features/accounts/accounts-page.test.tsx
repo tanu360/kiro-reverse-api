@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, type MockInstance, vi } from "vitest";
+import type { AccountsPage } from "@/lib/api/types";
 import { mockDb } from "@/lib/mocks/db";
+import { makeAccount } from "@/lib/mocks/fixtures";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { maskEmailsInText } from "@/lib/privacy";
@@ -13,6 +15,16 @@ vi.setConfig({ testTimeout: 15_000 });
 
 const DANA = "dana.whitfield@northwind-labs.com";
 const DANA_MASKED = "da***@no***.com";
+
+const NO_ACCOUNTS_PAGE: AccountsPage = {
+  accounts: [],
+  total: 0,
+  page: 1,
+  pageSize: 25,
+  allAccounts: 0,
+  inRotation: 0,
+  filters: { status: [], plan: [], auth: [], region: [], enabled: [], tag: [] },
+};
 
 /** Records the JSON body of every matching request, then lets the feature mock answer it. */
 function captureBodies(method: "post" | "put" | "delete", path: string): unknown[] {
@@ -276,7 +288,7 @@ describe("AccountsPage", () => {
   });
 
   it("shows the empty state and opens Add account from it", async () => {
-    mockServer.use(http.get(apiUrl("/accounts"), () => HttpResponse.json([])));
+    mockServer.use(http.get(apiUrl("/accounts/page"), () => HttpResponse.json(NO_ACCOUNTS_PAGE)));
     const { user, router } = await renderApp("/accounts");
     const title = await screen.findByText("No accounts yet");
     expect(screen.getByText("Add an account to start serving requests.")).toBeInTheDocument();
@@ -286,7 +298,7 @@ describe("AccountsPage", () => {
   });
 
   it("offers no filters while the list loads: zero counts would read as an empty fleet", async () => {
-    mockServer.use(http.get(apiUrl("/accounts"), () => new Promise<Response>(() => {})));
+    mockServer.use(http.get(apiUrl("/accounts/page"), () => new Promise<Response>(() => {})));
     await renderApp("/accounts?status=banned&plan=power");
     expect(
       await screen.findByRole("searchbox", { name: "Search email, nickname, notes or tags" }),
@@ -312,7 +324,9 @@ describe("AccountsPage", () => {
   });
 
   it("hides the toolbar after the list fails to load", async () => {
-    mockServer.use(http.get(apiUrl("/accounts"), () => HttpResponse.json({}, { status: 500 })));
+    mockServer.use(
+      http.get(apiUrl("/accounts/page"), () => HttpResponse.json({}, { status: 500 })),
+    );
     await renderApp("/accounts");
     expect(await screen.findByText("Could not load accounts")).toBeInTheDocument();
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
@@ -739,12 +753,138 @@ describe("AccountsPage layout", () => {
   });
 
   it("shows only the empty state inside the card when there are no accounts", async () => {
-    mockServer.use(http.get(apiUrl("/accounts"), () => HttpResponse.json([])));
+    mockServer.use(http.get(apiUrl("/accounts/page"), () => HttpResponse.json(NO_ACCOUNTS_PAGE)));
     await renderApp("/accounts");
     await screen.findByText("No accounts yet");
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Refresh models" })).not.toBeInTheDocument();
+  });
+});
+
+describe("AccountsPage over many accounts", () => {
+  /** 60 accounts more, u00@example.com up, every third one off. */
+  function manyAccounts() {
+    for (let i = 0; i < 60; i++) {
+      const n = String(i).padStart(2, "0");
+      mockDb.accounts.push(
+        makeAccount({ id: `many-${n}`, email: `u${n}@example.com`, enabled: i % 3 !== 0 }),
+      );
+    }
+  }
+
+  function capturePages(): URLSearchParams[] {
+    const pages: URLSearchParams[] = [];
+    mockServer.use(
+      http.get(apiUrl("/accounts/page"), ({ request }) => {
+        pages.push(new URL(request.url).searchParams);
+        return undefined;
+      }),
+    );
+    return pages;
+  }
+
+  it("asks the server for one page at a time and never for the whole list", async () => {
+    manyAccounts();
+    let wholeList = 0;
+    mockServer.use(
+      http.get(apiUrl("/accounts"), () => {
+        wholeList++;
+        return undefined;
+      }),
+    );
+    const pages = capturePages();
+    const total = mockDb.accounts.length;
+    const { table, user, router } = await renderAccounts();
+    expect(bodyRows(table)).toHaveLength(25);
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ page: 2 }));
+    await waitFor(() => expect(within(table).queryByText(DANA_MASKED)).not.toBeInTheDocument());
+    expect(Object.fromEntries(pages.at(-1) ?? [])).toEqual({ page: "2", pageSize: "25" });
+    // The tabs count every account, not the page's.
+    expect(screen.getByRole("tab", { name: new RegExp(`^All.*${total}`) })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /^Disabled/ }));
+    await waitFor(() => expect(pages.at(-1)?.get("status")).toBe("disabled"));
+    expect(pages.at(-1)?.has("page")).toBe(false);
+    expect(wholeList).toBe(0);
+  });
+
+  it("asks once the typing pauses, not for every key", async () => {
+    manyAccounts();
+    const pages = capturePages();
+    const { user } = await renderApp("/accounts?page=2");
+    const table = await screen.findByRole("table", { name: "Accounts" });
+    await waitFor(() => expect(bodyRows(table)).toHaveLength(25));
+    const before = pages.length;
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search email, nickname, notes or tags" }),
+      "u4",
+    );
+    await waitFor(() => expect(bodyRows(table)).toHaveLength(10));
+    const searches = pages.slice(before).map((page) => page.get("search"));
+    expect(searches.filter(Boolean)).toEqual(["u4"]);
+  });
+
+  it("shows the last page for a page past the end", async () => {
+    manyAccounts();
+    await renderApp("/accounts?page=99");
+    const table = await screen.findByRole("table", { name: "Accounts" });
+    await waitFor(() => expect(bodyRows(table)).toHaveLength(mockDb.accounts.length - 50));
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  });
+
+  it("offers every matching account once the page is selected, and runs the batch on them", async () => {
+    manyAccounts();
+    const bodies = captureBodies("post", "/accounts/batch");
+    const { user } = await renderApp("/accounts?q=example.com&pageSize=10&sort=account&order=desc");
+    const table = await screen.findByRole("table", { name: "Accounts" });
+    await waitFor(() => expect(bodyRows(table)).toHaveLength(10));
+    const view = screen.getByRole("main");
+    expect(within(view).queryByText(/on this page are selected/)).not.toBeInTheDocument();
+    await user.click(within(table).getByRole("checkbox", { name: "Select all" }));
+    expect(screen.getByText("All 10 accounts on this page are selected.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Select all 60 that match" }));
+    expect(await screen.findByText("60 selected")).toBeInTheDocument();
+    expect(screen.queryByText(/on this page are selected/)).not.toBeInTheDocument();
+    expect(document.activeElement).toHaveAttribute("aria-label", "Select all");
+
+    await user.click(screen.getByRole("button", { name: "Disable selected" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Disable" }),
+    );
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    const { ids } = bodies[0] as { ids: string[] };
+    expect(new Set(ids).size).toBe(60);
+    expect(ids.every((id) => id.startsWith("many-"))).toBe(true);
+  });
+
+  it("drops a selected account of another page once it is gone, and only that one", async () => {
+    manyAccounts();
+    const { table, user, queryClient } = await renderAccounts("/accounts?pageSize=10");
+    await user.click(within(table).getByRole("checkbox", { name: "Select all" }));
+    await user.click(
+      screen.getByRole("button", { name: `Select all ${mockDb.accounts.length} accounts` }),
+    );
+    const all = mockDb.accounts.length;
+    expect(await screen.findByText(`${all} selected`)).toBeInTheDocument();
+    mockDb.accounts = mockDb.accounts.filter((account) => account.id !== "many-55");
+    await queryClient.invalidateQueries();
+    expect(await screen.findByText(`${all - 1} selected`)).toBeInTheDocument();
+  });
+
+  it("keeps the details sheet open when the account's row leaves the page", async () => {
+    const { user, queryClient } = await renderAccounts("/accounts?status=active");
+    const table = screen.getByRole("table", { name: "Accounts" });
+    const row = within(table).getByText(DANA_MASKED).closest("tr") as HTMLElement;
+    await user.click(within(row).getAllByRole("cell")[2]);
+    const sheet = await screen.findByRole("dialog", { name: DANA_MASKED });
+    const dana = mockDb.accounts.find((account) => account.email === DANA);
+    if (!dana) throw new Error("fixture missing");
+    dana.enabled = false;
+    await queryClient.invalidateQueries();
+    await waitFor(() => expect(within(sheet).getByText("Disabled")).toBeInTheDocument());
+    expect(within(table).queryByText(DANA_MASKED)).not.toBeInTheDocument();
   });
 });
 

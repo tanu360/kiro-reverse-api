@@ -2645,6 +2645,10 @@ func (h *Handler) handleAdminAPI(w http.ResponseWriter, r *http.Request) {
 		h.apiGetAccounts(w, r)
 	case path == "/accounts" && r.Method == "POST":
 		h.apiAddAccount(w, r)
+	case path == "/accounts/page" && r.Method == "GET":
+		h.apiAccountsPage(w, r)
+	case path == "/accounts/refs" && r.Method == "GET":
+		h.apiAccountRefs(w, r)
 	case path == "/accounts/batch" && r.Method == "POST":
 		h.apiBatchAccounts(w, r)
 	case path == "/accounts/duplicates" && r.Method == "GET":
@@ -2698,6 +2702,8 @@ func (h *Handler) handleAdminAPI(w http.ResponseWriter, r *http.Request) {
 		h.apiConfirmRelogin(w, r, strings.TrimSuffix(strings.TrimPrefix(path, "/accounts/"), "/relogin/confirm"))
 	case strings.HasPrefix(path, "/accounts/") && strings.HasSuffix(path, "/relogin/discard") && r.Method == "POST":
 		h.apiDiscardRelogin(w, r, strings.TrimSuffix(strings.TrimPrefix(path, "/accounts/"), "/relogin/discard"))
+	case strings.HasPrefix(path, "/accounts/") && r.Method == "GET":
+		h.apiGetAccount(w, r, strings.TrimPrefix(path, "/accounts/"))
 	case strings.HasPrefix(path, "/accounts/") && r.Method == "DELETE":
 		h.apiDeleteAccount(w, r, strings.TrimPrefix(path, "/accounts/"))
 	case strings.HasPrefix(path, "/accounts/") && r.Method == "PUT":
@@ -2855,73 +2861,70 @@ func (h *Handler) handleAdminAPI(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) apiGetAccounts(w http.ResponseWriter, _ *http.Request) {
 	accounts := config.GetAccounts()
-	poolAccounts := h.pool.GetAllAccounts()
-
-	statsMap := make(map[string]config.Account)
-	for _, a := range poolAccounts {
-		statsMap[a.ID] = a
-	}
-
+	poolAccounts := h.poolAccountsByID()
 	result := make([]map[string]interface{}, len(accounts))
 	for i, a := range accounts {
-		stats := accountStats(statsMap, a)
-
-		result[i] = map[string]interface{}{
-			"id":                a.ID,
-			"email":             a.Email,
-			"userId":            a.UserId,
-			"nickname":          a.Nickname,
-			"notes":             a.Notes,
-			"tags":              tagsOrEmpty(a.Tags),
-			"authMethod":        a.AuthMethod,
-			"provider":          a.Provider,
-			"region":            a.Region,
-			"profileArn":        a.ProfileArn,
-			"profileArnPinned":  a.ProfileArnPinned,
-			"activeRegion":      kiroRegionForProfile(&a, ""),
-			"enabled":           a.Enabled,
-			"silent":            a.Silent,
-			"silentReason":      a.SilentReason,
-			"silentTime":        a.SilentTime,
-			"banStatus":         a.BanStatus,
-			"banReason":         a.BanReason,
-			"banTime":           a.BanTime,
-			"expiresAt":         a.ExpiresAt,
-			"hasToken":          a.AccessToken != "",
-			"machineId":         a.MachineId,
-			"weight":            a.Weight,
-			"priority":          a.Priority,
-			"creditLimit":       a.CreditLimit,
-			"creditLimitHit":    h.pool.CreditLimitReached(a),
-			"overageStatus":     a.OverageStatus,
-			"overageCapability": a.OverageCapability,
-			"overageCap":        a.OverageCap,
-			"overageRate":       a.OverageRate,
-			"currentOverages":   a.CurrentOverages,
-			"overageCheckedAt":  a.OverageCheckedAt,
-			"proxyURL":          maskProxyURL(a.ProxyURL),
-			"subscriptionType":  a.SubscriptionType,
-			"subscriptionTitle": a.SubscriptionTitle,
-			"daysRemaining":     a.DaysRemaining,
-			"usageCurrent":      a.UsageCurrent,
-			"usageLimit":        a.UsageLimit,
-			"usagePercent":      a.UsagePercent,
-			"nextResetDate":     a.NextResetDate,
-			"nextResetAt":       a.NextResetAt,
-			"lastRefresh":       a.LastRefresh,
-			"trialUsageCurrent": a.TrialUsageCurrent,
-			"trialUsageLimit":   a.TrialUsageLimit,
-			"trialUsagePercent": a.TrialUsagePercent,
-			"trialStatus":       a.TrialStatus,
-			"trialExpiresAt":    a.TrialExpiresAt,
-			"requestCount":      stats.RequestCount,
-			"errorCount":        stats.ErrorCount,
-			"totalTokens":       stats.TotalTokens,
-			"totalCredits":      stats.TotalCredits,
-			"lastUsed":          stats.LastUsed,
-		}
+		result[i] = h.accountListItem(a, accountStats(poolAccounts, a))
 	}
 	json.NewEncoder(w).Encode(result)
+}
+
+// accountListItem is an account as the admin API shows it, without its secrets.
+func (h *Handler) accountListItem(a, stats config.Account) map[string]interface{} {
+	return map[string]interface{}{
+		"id":                a.ID,
+		"email":             a.Email,
+		"userId":            a.UserId,
+		"nickname":          a.Nickname,
+		"notes":             a.Notes,
+		"tags":              tagsOrEmpty(a.Tags),
+		"authMethod":        a.AuthMethod,
+		"provider":          a.Provider,
+		"region":            a.Region,
+		"profileArn":        a.ProfileArn,
+		"profileArnPinned":  a.ProfileArnPinned,
+		"activeRegion":      kiroRegionForProfile(&a, ""),
+		"enabled":           a.Enabled,
+		"silent":            a.Silent,
+		"silentReason":      a.SilentReason,
+		"silentTime":        a.SilentTime,
+		"banStatus":         a.BanStatus,
+		"banReason":         a.BanReason,
+		"banTime":           a.BanTime,
+		"expiresAt":         a.ExpiresAt,
+		"hasToken":          a.AccessToken != "",
+		"machineId":         a.MachineId,
+		"weight":            a.Weight,
+		"priority":          a.Priority,
+		"creditLimit":       a.CreditLimit,
+		"creditLimitHit":    h.pool.CreditLimitReached(a),
+		"overageStatus":     a.OverageStatus,
+		"overageCapability": a.OverageCapability,
+		"overageCap":        a.OverageCap,
+		"overageRate":       a.OverageRate,
+		"currentOverages":   a.CurrentOverages,
+		"overageCheckedAt":  a.OverageCheckedAt,
+		"proxyURL":          maskProxyURL(a.ProxyURL),
+		"subscriptionType":  a.SubscriptionType,
+		"subscriptionTitle": a.SubscriptionTitle,
+		"daysRemaining":     a.DaysRemaining,
+		"usageCurrent":      a.UsageCurrent,
+		"usageLimit":        a.UsageLimit,
+		"usagePercent":      a.UsagePercent,
+		"nextResetDate":     a.NextResetDate,
+		"nextResetAt":       a.NextResetAt,
+		"lastRefresh":       a.LastRefresh,
+		"trialUsageCurrent": a.TrialUsageCurrent,
+		"trialUsageLimit":   a.TrialUsageLimit,
+		"trialUsagePercent": a.TrialUsagePercent,
+		"trialStatus":       a.TrialStatus,
+		"trialExpiresAt":    a.TrialExpiresAt,
+		"requestCount":      stats.RequestCount,
+		"errorCount":        stats.ErrorCount,
+		"totalTokens":       stats.TotalTokens,
+		"totalCredits":      stats.TotalCredits,
+		"lastUsed":          stats.LastUsed,
+	}
 }
 
 // accountStats picks the live pool copy of an account's counters, else the

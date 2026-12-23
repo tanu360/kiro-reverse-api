@@ -1,14 +1,19 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, type QueryClient, queryOptions } from "@tanstack/react-query";
 import { apiRequest } from "./client";
+import { isApiError } from "./errors";
 import { queryKeys } from "./query-keys";
 import type {
   Account,
   AccountCacheUsageResponse,
   AccountForecastResponse,
   AccountFull,
+  AccountListParams,
   AccountModelsCachedResponse,
   AccountModelsResponse,
   AccountProfilesResponse,
+  AccountRef,
+  AccountsPage,
+  AccountsPageParams,
   BatchAccountsRequest,
   BatchAccountsResponse,
   ExportData,
@@ -29,11 +34,84 @@ function listAccounts(): Promise<Account[]> {
   return apiRequest<Account[] | null>("/accounts").then((list) => list ?? []);
 }
 
+/** Every account. The accounts list reads a page at a time (accountsPageQuery). */
 export function accountsQuery() {
   return queryOptions({
     queryKey: queryKeys.accounts.list(),
     queryFn: listAccounts,
   });
+}
+
+export function accountsPageQuery(params: AccountsPageParams) {
+  return queryOptions({
+    queryKey: queryKeys.accounts.page(params),
+    // The signal lets TanStack cancel a page nobody waits for any more (typing a search).
+    queryFn: ({ signal }) =>
+      apiRequest<AccountsPage>("/accounts/page", { signal, query: { ...params } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Every account a view matches, on all its pages; without params, every account. */
+export function accountRefsQuery(params: AccountListParams = {}) {
+  return queryOptions({
+    queryKey: queryKeys.accounts.refs(params),
+    queryFn: ({ signal }) =>
+      apiRequest<AccountRef[]>("/accounts/refs", { signal, query: { ...params } }),
+  });
+}
+
+/** One account; null once it is gone. */
+export function accountQuery(id: string) {
+  return queryOptions({
+    queryKey: queryKeys.accounts.one(id),
+    queryFn: ({ signal }) =>
+      apiRequest<Account>(accountPath(id), { signal }).catch((error: unknown) => {
+        if (isApiError(error) && error.status === 404) return null;
+        throw error;
+      }),
+  });
+}
+
+/** The newest copy of an account that a list or page in the cache holds. */
+export function cachedAccount(
+  queryClient: QueryClient,
+  id: string,
+): { account: Account; updatedAt: number } | undefined {
+  const pages = queryClient.getQueriesData<AccountsPage>({ queryKey: queryKeys.accounts.pages() });
+  const lists = [
+    ...pages.map(([key, page]) => ({ key, accounts: page?.accounts })),
+    {
+      key: queryKeys.accounts.list(),
+      accounts: queryClient.getQueryData<Account[]>(queryKeys.accounts.list()),
+    },
+  ];
+  let newest: { account: Account; updatedAt: number } | undefined;
+  for (const { key, accounts } of lists) {
+    const account = accounts?.find((item) => item.id === id);
+    const updatedAt = queryClient.getQueryState(key)?.dataUpdatedAt ?? 0;
+    if (account && (!newest || updatedAt > newest.updatedAt)) newest = { account, updatedAt };
+  }
+  return newest;
+}
+
+/** Changes one account wherever the cache holds it: the full list, the pages and its own entry. */
+export function updateCachedAccount(
+  queryClient: QueryClient,
+  id: string,
+  next: (account: Account) => Account,
+): void {
+  const inList = (accounts: Account[]) =>
+    accounts.map((account) => (account.id === id ? next(account) : account));
+  queryClient.setQueryData<Account[]>(queryKeys.accounts.list(), (list) => list && inList(list));
+  queryClient.setQueriesData<AccountsPage>(
+    { queryKey: queryKeys.accounts.pages() },
+    (page) => page && { ...page, accounts: inList(page.accounts) },
+  );
+  queryClient.setQueryData<Account | null>(
+    queryKeys.accounts.one(id),
+    (account) => account && next(account),
+  );
 }
 
 /**

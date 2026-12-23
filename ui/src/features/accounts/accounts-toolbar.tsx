@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useKeyShortcut } from "@/hooks/use-key-shortcut";
-import type { Account } from "@/lib/api/types";
+import type { AccountFilterOption, AccountsPage } from "@/lib/api/types";
 import { formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { useMaskText } from "@/lib/privacy";
@@ -41,14 +41,12 @@ import {
   defaultSortDesc,
   FILTER_DIMENSIONS,
   type FilterDimension,
-  type FilterOption,
   filterOptions,
   STATUS_GROUPS,
   type StatusGroup,
   statusFilterGroup,
   statusGroup,
 } from "./account-model";
-import { useAllowOverUsage } from "./use-allow-over-usage";
 
 /** The dimensions with a "Label: Value" select; status has the tabs (and the Issue select). */
 type FilterSelectDimension = Exclude<FilterDimension, "status">;
@@ -83,7 +81,7 @@ function FilterSelect({
   onValueChange,
 }: {
   label: string;
-  options: FilterOption[];
+  options: AccountFilterOption[];
   /** The set value; undefined is All. */
   value: string | undefined;
   /** The count next to All. */
@@ -140,8 +138,10 @@ function FilterSelect({
 type AccountTab = typeof ALL | StatusGroup;
 
 interface AccountsToolbarProps {
-  /** The whole list: filter values and counts come from it, not from the filtered rows. */
-  accounts: Account[];
+  /** Every account, whatever the filters. */
+  total: number;
+  /** The values each filter offers, with their counts over every account. */
+  filterValues: AccountsPage["filters"] | undefined;
   filters: AccountFilters;
   onFiltersChange: (patch: Partial<AccountFilters>) => void;
   onClearFilters: () => void;
@@ -182,7 +182,8 @@ const STATUS_GROUP_ICON = {
  * an Issue select narrows it to one of them.
  */
 export const AccountsToolbar = memo(function AccountsToolbar({
-  accounts,
+  total,
+  filterValues,
   filters,
   onFiltersChange,
   onClearFilters,
@@ -207,16 +208,16 @@ export const AccountsToolbar = memo(function AccountsToolbar({
     searchRef.current.select();
   });
 
-  const allowOverUsage = useAllowOverUsage();
-  const options = useMemo(() => {
-    const nowSec = Math.floor(Date.now() / 1000);
-    return Object.fromEntries(
-      FILTER_DIMENSIONS.map((dimension) => [
-        dimension,
-        filterOptions(accounts, dimension, t, nowSec, allowOverUsage),
-      ]),
-    ) as Record<FilterDimension, FilterOption[]>;
-  }, [accounts, t, allowOverUsage]);
+  const options = useMemo(
+    () =>
+      Object.fromEntries(
+        FILTER_DIMENSIONS.map((dimension) => [
+          dimension,
+          filterOptions(filterValues?.[dimension] ?? [], dimension, t),
+        ]),
+      ) as Record<FilterDimension, AccountFilterOption[]>,
+    [filterValues, t],
+  );
 
   const groupCounts = useMemo(() => {
     const counts: Record<StatusGroup, number> = { active: 0, attention: 0, disabled: 0 };
@@ -228,7 +229,7 @@ export const AccountsToolbar = memo(function AccountsToolbar({
 
   const tab: AccountTab = statusFilterGroup(filters.status) ?? ALL;
   const tabs: StatusTab<AccountTab>[] = [
-    { value: ALL, label: t("filter.all"), count: accounts.length, icon: UsersIcon },
+    { value: ALL, label: t("filter.all"), count: total, icon: UsersIcon },
     ...STATUS_GROUPS.map((group) => ({
       value: group,
       label: t(group === "attention" ? "filter.attention" : `health.${group}`),
@@ -258,8 +259,8 @@ export const AccountsToolbar = memo(function AccountsToolbar({
     Boolean(filters.q) ||
     SELECT_DIMENSIONS.some((dimension) => filters[dimension] !== undefined) ||
     issue !== undefined;
-  const showTabs = loading || accounts.length > 0 || filters.status !== undefined;
-  const showSort = accounts.length > 1 || sort !== undefined;
+  const showTabs = loading || total > 0 || filters.status !== undefined;
+  const showSort = total > 1 || sort !== undefined;
   const pageSizeControl =
     pageSize !== undefined && pageSizeOptions?.length && onPageSizeChange ? (
       <PageSizeSelect onChange={onPageSizeChange} options={pageSizeOptions} value={pageSize} />
@@ -300,7 +301,7 @@ export const AccountsToolbar = memo(function AccountsToolbar({
               >
                 {t("filter.results", {
                   shown: formatNumber(shown, lang),
-                  total: formatNumber(accounts.length, lang),
+                  total: formatNumber(total, lang),
                 })}
               </span>
             </>
@@ -363,7 +364,7 @@ export const AccountsToolbar = memo(function AccountsToolbar({
                 masked={dimension === "tag"}
                 onValueChange={(value) => onFiltersChange({ [dimension]: value })}
                 options={options[dimension]}
-                total={accounts.length}
+                total={total}
                 // Tag options are keyed in lowercase; a typed ?tag= may differ in case.
                 value={dimension === "tag" ? filters.tag?.toLowerCase() : filters[dimension]}
               />

@@ -4,6 +4,7 @@ import { serverCodeMessage } from "@/lib/api/server-errors";
 import type {
   Account,
   AccountActionResult,
+  AccountFilterOption,
   AccountFull,
   ExportData,
   ModelInfo,
@@ -20,12 +21,10 @@ import {
 import { joinList, type Lang, type TFunction } from "@/lib/i18n";
 import {
   ACCOUNT_STATUSES,
-  type AccountSort,
   type AccountStatus,
   type AccountStatusFilter,
   type AccountsSearch,
 } from "@/routes/-search";
-import { hasTag, tagKey } from "./account-metadata";
 
 const DAY_MS = 86_400_000;
 
@@ -192,11 +191,6 @@ export function statusFilterGroup(
   return filter === "attention" ? "attention" : statusGroup(filter);
 }
 
-/** Whether a row status passes the `status` filter; `attention` takes the whole group. */
-function matchesStatus(status: AccountStatus, filter: AccountStatusFilter): boolean {
-  return filter === "attention" ? statusGroup(status) === "attention" : status === filter;
-}
-
 /** Canonical auth method ids: one per label, so a filter never lists Enterprise twice. */
 const AUTH_IDS: Readonly<Record<string, string>> = {
   idc: "enterprise",
@@ -238,16 +232,6 @@ export function supportsKiroProfiles(account: Pick<Account, "provider" | "authMe
   return !NO_PROFILE_AUTH.has(authKey(account));
 }
 
-/** A plan tier, or the raw subscription type when the tier is unknown. */
-function planKey(account: Pick<Account, "subscriptionType">): string {
-  return subscriptionTier(account.subscriptionType) ?? account.subscriptionType;
-}
-
-/** The OAuth region; an empty one is us-east-1, as the detail sheet shows it. */
-function regionKey(account: Pick<Account, "region">): string {
-  return account.region || "us-east-1";
-}
-
 export type FilterDimension = "status" | "plan" | "auth" | "region" | "enabled" | "tag";
 export const FILTER_DIMENSIONS: readonly FilterDimension[] = [
   "status",
@@ -259,45 +243,9 @@ export const FILTER_DIMENSIONS: readonly FilterDimension[] = [
 ];
 export type AccountFilters = Pick<AccountsSearch, "q" | FilterDimension>;
 
-/** The dimensions with one value per account; an account has any number of tags. */
-type SingleValueDimension = Exclude<FilterDimension, "tag">;
-
-function dimensionValue(
-  account: Account,
-  dimension: SingleValueDimension,
-  nowSec: number,
-  allowOverUsage: boolean,
-): string {
-  switch (dimension) {
-    case "status":
-      return accountStatus(account, nowSec, allowOverUsage);
-    case "plan":
-      return planKey(account);
-    case "auth":
-      return authKey(account);
-    case "region":
-      return regionKey(account);
-    case "enabled":
-      return account.enabled ? "on" : "off";
-  }
-}
-
-function matchesDimension(
-  account: Account,
-  dimension: FilterDimension,
-  filter: string,
-  nowSec: number,
-  allowOverUsage: boolean,
-): boolean {
-  if (dimension === "tag") return hasTag(account, filter);
-  const value = dimensionValue(account, dimension, nowSec, allowOverUsage);
-  return dimension === "status"
-    ? matchesStatus(value as AccountStatus, filter as AccountStatusFilter)
-    : value === filter;
-}
-
 /** The query against the email, nickname, notes and every tag, ignoring case. */
-function matchesQuery(account: Account, needle: string): boolean {
+export function matchesQuery(account: Account, query: string): boolean {
+  const needle = query.trim().toLowerCase();
   return (
     account.email.toLowerCase().includes(needle) ||
     account.nickname.toLowerCase().includes(needle) ||
@@ -307,161 +255,47 @@ function matchesQuery(account: Account, needle: string): boolean {
 }
 
 /**
- * Every set filter must match; the query is a case-insensitive substring of the email, nickname,
- * notes or a tag. A status filter of `attention` matches any problem status, and a tag filter
- * matches the tag in any case.
- */
-export function filterAccounts(
-  accounts: Account[],
-  filters: AccountFilters,
-  nowSec: number,
-  allowOverUsage = false,
-): Account[] {
-  const needle = (filters.q ?? "").trim().toLowerCase();
-  const active = FILTER_DIMENSIONS.filter((dimension) => filters[dimension] !== undefined);
-  return accounts.filter(
-    (account) =>
-      active.every((dimension) =>
-        matchesDimension(account, dimension, filters[dimension] as string, nowSec, allowOverUsage),
-      ) &&
-      (!needle || matchesQuery(account, needle)),
-  );
-}
-
-export interface FilterOption {
-  value: string;
-  label: string;
-  count: number;
-}
-
-/**
- * Every tag across the list, with how many accounts have it. Spellings that differ only in case
- * are one tag: the value is the lowercase key and the label the first spelling met.
- */
-function tagOptions(accounts: Account[]): FilterOption[] {
-  const options = new Map<string, FilterOption>();
-  for (const account of accounts) {
-    const counted = new Set<string>();
-    for (const tag of account.tags ?? []) {
-      const key = tagKey(tag);
-      if (counted.has(key)) continue;
-      counted.add(key);
-      const option = options.get(key);
-      if (option) option.count++;
-      else options.set(key, { value: key, label: tag, count: 1 });
-    }
-  }
-  return [...options.values()].sort((a, b) => compareText(a.label, b.label));
-}
-
-/**
- * The values of one dimension across the whole list, with how many accounts have each. Statuses
- * keep their worst-first order and enabled is On, Off; the rest are sorted by label.
+ * One filter's values as its menu lists them, from the server's (over every account). Statuses go
+ * worst first and enabled is On, Off; the rest are sorted by label.
  */
 export function filterOptions(
-  accounts: Account[],
+  values: readonly AccountFilterOption[],
   dimension: FilterDimension,
   t: TFunction,
-  nowSec: number,
-  allowOverUsage = false,
-): FilterOption[] {
-  if (dimension === "tag") return tagOptions(accounts);
-  const options = new Map<string, FilterOption>();
-  for (const account of accounts) {
-    const value = dimensionValue(account, dimension, nowSec, allowOverUsage);
-    const option = options.get(value);
-    if (option) {
-      option.count++;
-      continue;
-    }
-    options.set(value, { value, label: optionLabel(account, dimension, value, t), count: 1 });
-  }
-  const list = [...options.values()];
+): AccountFilterOption[] {
+  const list = values.map((option) => ({ ...option, label: optionLabel(option, dimension, t) }));
   if (dimension === "status") {
     return list.sort(
       (a, b) => statusRank(a.value as AccountStatus) - statusRank(b.value as AccountStatus),
     );
   }
-  if (dimension === "enabled")
-    return list.sort((a, b) => (a.value === "on" ? -1 : b.value === "on" ? 1 : 0));
+  if (dimension === "enabled") return list.sort((a) => (a.value === "on" ? -1 : 1));
   return list.sort((a, b) => compareText(a.label, b.label));
 }
 
 function optionLabel(
-  account: Account,
-  dimension: SingleValueDimension,
-  value: string,
+  { value, label }: AccountFilterOption,
+  dimension: FilterDimension,
   t: TFunction,
 ): string {
   switch (dimension) {
     case "status":
       return t(`health.${value}`);
     case "plan":
-      return planLabel(account, t);
+      return planLabel({ subscriptionType: value, subscriptionTitle: label }, t);
     case "auth":
-      return authLabel(account, t);
-    case "region":
-      return value;
+      return formatAuthMethod(label, t);
     case "enabled":
       return value === "on" ? t("filter.enabledOn") : t("filter.enabledOff");
+    case "region":
+    case "tag":
+      return label;
   }
-}
-
-/** The usage fraction a row shows: plan credits, else trial credits; -1 without either. */
-function usageFraction(account: Account): number {
-  if (account.usageLimit > 0) return Number(account.usagePercent) || 0;
-  if (account.trialUsageLimit > 0) return Number(account.trialUsagePercent) || 0;
-  return -1;
 }
 
 /** The order a column sorts in on its first click: big numbers and recent use first. */
 export function defaultSortDesc(column: string): boolean {
   return column === "usage" || column === "requests" || column === "lastUsed";
-}
-
-/**
- * Sorted copy of the list. Missing values (no usage limit, never used, no token expiry) stay at
- * the end in both directions, and ties keep the server order.
- */
-export function sortAccounts(
-  accounts: Account[],
-  sort: AccountSort | undefined,
-  desc: boolean,
-  nowSec: number,
-  allowOverUsage = false,
-): Account[] {
-  if (!sort) return accounts;
-  const key = (account: Account): number | string | null => {
-    switch (sort) {
-      case "account":
-        return (account.email || account.id).toLowerCase();
-      case "status":
-        return statusRank(accountStatus(account, nowSec, allowOverUsage));
-      case "usage": {
-        const fraction = usageFraction(account);
-        return fraction < 0 ? null : fraction;
-      }
-      case "requests":
-        return account.requestCount;
-      case "lastUsed":
-        return account.lastUsed || null;
-      case "expiry":
-        return account.expiresAt || null;
-    }
-  };
-  const keyed = accounts.map((account, index) => ({ account, index, key: key(account) }));
-  keyed.sort((a, b) => {
-    if (a.key === null || b.key === null) {
-      if (a.key === b.key) return a.index - b.index;
-      return a.key === null ? 1 : -1;
-    }
-    const order =
-      typeof a.key === "string" && typeof b.key === "string"
-        ? compareText(a.key, b.key)
-        : (a.key as number) - (b.key as number);
-    return (desc ? -order : order) || a.index - b.index;
-  });
-  return keyed.map((entry) => entry.account);
 }
 
 // ---------------------------------------------------------------------------

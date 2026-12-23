@@ -49,7 +49,13 @@ const ACCOUNTS: Account[] = [
 ];
 
 function serveAccounts(list: () => Account[]): void {
-  mockServer.use(http.get(apiUrl("/accounts"), () => HttpResponse.json(list())));
+  mockServer.use(
+    http.get(apiUrl("/accounts"), () => HttpResponse.json(list())),
+    http.get(apiUrl("/accounts/:id"), ({ params }) => {
+      const found = list().find((item) => item.id === params.id);
+      return found ? HttpResponse.json(found) : new HttpResponse(null, { status: 404 });
+    }),
+  );
 }
 
 async function renderCard() {

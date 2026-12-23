@@ -9,6 +9,7 @@ import {
   XIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { type JSX, useState } from "react";
 import { useConfirm } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -16,10 +17,10 @@ import { Toolbar, ToolbarButton, ToolbarGroup, ToolbarSeparator } from "@/compon
 import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIsMobile } from "@/hooks/use-media-query";
 import { announce } from "@/lib/announce";
-import { batchAccounts } from "@/lib/api/accounts";
+import { accountRefsQuery, batchAccounts } from "@/lib/api/accounts";
 import type {
-  Account,
   AccountActionResult,
+  AccountRef,
   BatchAccountsResponse,
   BatchAction,
   BatchDeleteResponse,
@@ -65,10 +66,16 @@ const ACTION_ICONS: Record<BatchAction, IconSvgElement> = {
   delete: Delete02Icon,
 };
 
+/** Reads every account's name and ban: a selection reaches past the page's own rows. */
+export function useAccountRefs(): () => Promise<AccountRef[]> {
+  const queryClient = useQueryClient();
+  return () => queryClient.fetchQuery(accountRefsQuery());
+}
+
 /** The names of failed accounts, as the list shows them (masked under privacy). */
-export function useAccountNameOf(accounts: readonly Account[]): (id: string) => string {
+export function useAccountNames(): (accounts: readonly AccountRef[]) => (id: string) => string {
   const displayEmail = useDisplayEmail();
-  return (id) => {
+  return (accounts) => (id) => {
     const account = accounts.find((item) => item.id === id);
     return account ? displayEmail(account.email, account.id) : id;
   };
@@ -77,7 +84,7 @@ export function useAccountNameOf(accounts: readonly Account[]): (id: string) => 
 /** The ids of a batch answer's failed rows that are still in the list, to select again. */
 export function failedIdsIn(
   results: readonly AccountActionResult[] | undefined,
-  accounts: readonly Account[],
+  accounts: readonly AccountRef[],
 ): string[] {
   const failed = new Set((results ?? []).filter((row) => !row.ok).map((row) => row.id));
   return accounts.filter((account) => failed.has(account.id)).map((account) => account.id);
@@ -92,14 +99,11 @@ export function failedIdsIn(
  * where Try again runs the action on them; a failed request keeps the selection and says why.
  */
 export function useBatchActions({
-  accounts,
   selectedIds,
   select,
   report,
   target,
 }: {
-  /** The whole list, to name failed accounts. */
-  accounts: Account[];
   selectedIds: string[];
   /** Sets the selection; empty clears it (and the bar goes). */
   select: (ids: string[]) => void;
@@ -112,15 +116,17 @@ export function useBatchActions({
   const { t: tc } = useT();
   const confirm = useConfirm();
   const invalidate = useInvalidateAccounts();
-  const nameOf = useAccountNameOf(accounts);
+  const readRefs = useAccountRefs();
+  const namesIn = useAccountNames();
   const [running, setRunning] = useState<BatchAction | null>(null);
 
   const execute = async (action: BatchAction, ids: string[]) => {
     report(null);
     setRunning(action);
     try {
+      const accounts = await readRefs();
       const result = await batchAccounts({ ids, action });
-      const outcome = batchOutcome(action, result, nameOf, t);
+      const outcome = batchOutcome(action, result, namesIn(accounts), t);
       if (outcome.failed) {
         const again = failedIdsIn(result.results, accounts);
         select(again);
@@ -157,20 +163,23 @@ export function useBatchActions({
     if (running || selectedIds.length === 0) return;
     // The row switch never turns a banned account on (signing in again lifts a ban), so Enable
     // leaves the banned ones out too, though the server would clear their ban.
-    const banned = new Set(
-      action === "enable"
-        ? accounts
-            .filter((account) => selectedIds.includes(account.id) && isBanned(account))
-            .map((a) => a.id)
-        : [],
-    );
+    const banned = new Set<string>();
+    if (action === "enable") {
+      try {
+        for (const account of await readRefs()) if (isBanned(account)) banned.add(account.id);
+      } catch (error) {
+        report({ error, retry: () => void run(action), target: () => target(action) });
+        return;
+      }
+    }
     const ids = selectedIds.filter((id) => !banned.has(id));
+    const skipped = selectedIds.length - ids.length;
     if (ids.length === 0) {
       report({
         error: null,
-        message: t("batch.enableAllBanned", { count: banned.size }),
+        message: t("batch.enableAllBanned", { count: skipped }),
         target: () => target(action),
-        accountIds: [...banned],
+        accountIds: selectedIds,
       });
       return;
     }
@@ -179,8 +188,8 @@ export function useBatchActions({
       description:
         action === "delete"
           ? t("confirmDelete.body")
-          : banned.size > 0
-            ? t("batch.enableSkipsBanned", { count: banned.size })
+          : skipped > 0
+            ? t("batch.enableSkipsBanned", { count: skipped })
             : undefined,
       confirmLabel: t(`batch.verb.${action}`),
       variant: action === "disable" || action === "delete" ? "danger" : "default",

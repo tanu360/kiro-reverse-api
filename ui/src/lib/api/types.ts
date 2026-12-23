@@ -588,6 +588,53 @@ export interface Account {
   lastUsed: number;
 }
 
+/** One view of the accounts list (proxy/account_list.go); an absent filter matches every account. */
+export interface AccountListParams {
+  /** In the email, nickname, notes and tags, ignoring case. */
+  search?: string;
+  /** A row status, or "attention" for every one that needs a look. */
+  status?: string;
+  plan?: string;
+  auth?: string;
+  region?: string;
+  enabled?: "on" | "off";
+  tag?: string;
+  /** default: the order the accounts were added in */
+  sort?: string;
+  order?: "asc" | "desc";
+}
+
+export interface AccountsPageParams extends AccountListParams {
+  /** >= 1, default 1; past the end it is the last page */
+  page?: number;
+  /** default 25, clamp 200 */
+  pageSize?: number;
+}
+
+/** A value a filter offers, and how many of all the accounts have it. */
+export interface AccountFilterOption {
+  value: string;
+  /** The account's own text, for a value the UI has no name for. */
+  label: string;
+  count: number;
+}
+
+export interface AccountsPage {
+  accounts: Account[];
+  /** Accounts that match, on every page. */
+  total: number;
+  page: number;
+  pageSize: number;
+  /** Every account, whatever the filters. */
+  allAccounts: number;
+  /** Accounts the pool may pick: on, not silenced and not held back. */
+  inRotation: number;
+  filters: Record<"status" | "plan" | "auth" | "region" | "enabled" | "tag", AccountFilterOption[]>;
+}
+
+/** An account as a selection needs it: its name, and the ban a batch Enable leaves alone. */
+export type AccountRef = Pick<Account, "id" | "email" | "banStatus">;
+
 /** GET /accounts/{id}/full */
 export interface AccountFull extends Omit<Account, "hasToken" | "activeRegion"> {
   accessToken: string;

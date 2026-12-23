@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mapCredential } from "@/features/add-account/lib/credentials-mapping";
-import type { AccountFull, ExportData, ModelInfo } from "@/lib/api/types";
+import type { AccountFilterOption, AccountFull, ExportData, ModelInfo } from "@/lib/api/types";
 import { type TParams, translate } from "@/lib/i18n";
 import { makeAccount, makeAccountFull, makeModelInfo } from "@/lib/mocks/fixtures";
 import {
@@ -10,7 +10,7 @@ import {
   buildExportCopy,
   creditTone,
   describeFailures,
-  filterAccounts,
+  type FilterDimension,
   filterOptions,
   formatAuthMethod,
   formatCreditAmount,
@@ -21,9 +21,9 @@ import {
   isHeld,
   isValidMachineId,
   isValidProxyUrl,
+  matchesQuery,
   planLabel,
   proxyDisplayUrl,
-  sortAccounts,
   sortModels,
   statusFilterGroup,
   statusGroup,
@@ -146,7 +146,7 @@ describe("accountStatus", () => {
   });
 });
 
-describe("filterAccounts / filterOptions", () => {
+describe("filter values and search", () => {
   const accounts = [
     makeAccount({
       id: "a",
@@ -186,41 +186,42 @@ describe("filterAccounts / filterOptions", () => {
       banStatus: "DISABLED",
     }),
   ];
-  const ids = (list: { id: string }[]) => list.map((a) => a.id);
-
-  it("matches every set filter against the value the row shows", () => {
-    expect(ids(filterAccounts(accounts, {}, NOW_SEC))).toEqual(["a", "b", "c", "d", "e"]);
-    expect(ids(filterAccounts(accounts, { enabled: "on" }, NOW_SEC))).toEqual(["a"]);
-    expect(ids(filterAccounts(accounts, { status: "disabled" }, NOW_SEC))).toEqual(["b", "e"]);
-    expect(ids(filterAccounts(accounts, { status: "banned" }, NOW_SEC))).toEqual(["c"]);
-    // Needs attention takes every problem status: banned and suspended here.
-    expect(ids(filterAccounts(accounts, { status: "attention" }, NOW_SEC))).toEqual(["c", "d"]);
-    expect(ids(filterAccounts(accounts, { plan: "pro" }, NOW_SEC))).toEqual(["a"]);
-    // The provider wins over the auth method, and both names of a method share one id.
-    expect(ids(filterAccounts(accounts, { auth: "enterprise" }, NOW_SEC))).toEqual(["a", "b"]);
-    expect(ids(filterAccounts(accounts, { region: "us-east-1", enabled: "off" }, NOW_SEC))).toEqual(
-      ["b", "c", "d", "e"],
+  it("names and orders the server's filter values, statuses worst first", () => {
+    const option = (value: string, label = value, count = 1) => ({ value, label, count });
+    const labels = (dimension: FilterDimension, ...values: AccountFilterOption[]) =>
+      filterOptions(values, dimension, t).map((o) => `${o.value}: ${o.label} (${o.count})`);
+    expect(labels("status", option("active"), option("disabled", "", 2), option("banned"))).toEqual(
+      ["banned: health.banned (1)", "disabled: health.disabled (2)", "active: health.active (1)"],
     );
+    expect(labels("enabled", option("off", "off", 4), option("on"))).toEqual([
+      "on: filter.enabledOn (1)",
+      "off: filter.enabledOff (4)",
+    ]);
+    // A plan the UI has no name for shows the title Kiro gave it.
+    expect(
+      labels("plan", option("proPlus", "KIRO PRO+"), option("KIRO_TEAM", "Kiro Team")),
+    ).toEqual(["KIRO_TEAM: Kiro Team (1)", "proPlus: subscription.proPlus (1)"]);
+    expect(labels("auth", option("okta", "Okta"), option("enterprise", "idc"))).toEqual([
+      "enterprise: auth.enterprise (1)",
+      "okta: Okta (1)",
+    ]);
+    expect(labels("tag", option("team-a", "Team-A"), option("backup"))).toEqual([
+      "backup: backup (1)",
+      "team-a: Team-A (1)",
+    ]);
   });
 
-  it("searches email or nickname, case-insensitively", () => {
-    expect(ids(filterAccounts(accounts, { q: "dana@" }, NOW_SEC))).toEqual(["a"]);
-    expect(ids(filterAccounts(accounts, { q: "PRIM" }, NOW_SEC))).toEqual(["a"]);
-    expect(ids(filterAccounts(accounts, { q: "  bob  " }, NOW_SEC))).toEqual(["b"]);
-    expect(ids(filterAccounts(accounts, { q: "bob", enabled: "on" }, NOW_SEC))).toEqual([]);
-  });
-
-  it("lists each value once with its count, statuses worst first", () => {
-    expect(filterOptions(accounts, "status", t, NOW_SEC)).toEqual([
-      { value: "banned", label: "health.banned", count: 1 },
-      { value: "suspended", label: "health.suspended", count: 1 },
-      { value: "disabled", label: "health.disabled", count: 2 },
-      { value: "active", label: "health.active", count: 1 },
-    ]);
-    expect(filterOptions(accounts, "enabled", t, NOW_SEC).map((o) => [o.value, o.count])).toEqual([
-      ["on", 1],
-      ["off", 4],
-    ]);
+  it("searches the email, nickname, notes and tags, ignoring case", () => {
+    const account = makeAccount({
+      email: "Dana@Example.com",
+      nickname: "Primary",
+      notes: "Owner: Ops\nrotate in May",
+      tags: ["Team-A"],
+    });
+    for (const query of ["", "dana@", "PRIM", "  example  ", "ROTATE", "team-a"]) {
+      expect(matchesQuery(account, query)).toBe(true);
+    }
+    expect(matchesQuery(account, "bob")).toBe(false);
   });
 
   it("gives every name of an auth method one id", () => {
@@ -239,63 +240,12 @@ describe("filterAccounts / filterOptions", () => {
     expect(supportsKiroProfiles({ provider: "", authMethod: "api_key" })).toBe(false);
   });
 
-  it("searches notes and tags too", () => {
-    const tagged = [
-      makeAccount({ id: "n", email: "n@example.com", notes: "Owner: Ops\nrotate in May" }),
-      makeAccount({ id: "t", email: "t@example.com", tags: ["Team-A", "backup"] }),
-      makeAccount({ id: "x", email: "x@example.com" }),
-    ];
-    expect(ids(filterAccounts(tagged, { q: "ROTATE" }, NOW_SEC))).toEqual(["n"]);
-    expect(ids(filterAccounts(tagged, { q: "team-a" }, NOW_SEC))).toEqual(["t"]);
-    expect(ids(filterAccounts(tagged, { q: "back" }, NOW_SEC))).toEqual(["t"]);
-  });
-
-  it("filters by tag ignoring case and counts each tag once per account", () => {
-    const tagged = [
-      makeAccount({ id: "p", tags: ["Team-A", "backup"] }),
-      makeAccount({ id: "q", tags: ["team-a"] }),
-      makeAccount({ id: "r", tags: [] }),
-    ];
-    expect(ids(filterAccounts(tagged, { tag: "TEAM-A" }, NOW_SEC))).toEqual(["p", "q"]);
-    expect(ids(filterAccounts(tagged, { tag: "backup", q: "nobody" }, NOW_SEC))).toEqual([]);
-    expect(filterOptions(tagged, "tag", t, NOW_SEC)).toEqual([
-      { value: "backup", label: "backup", count: 1 },
-      { value: "team-a", label: "Team-A", count: 2 },
-    ]);
-    expect(filterOptions([makeAccount({ id: "s" })], "tag", t, NOW_SEC)).toEqual([]);
-  });
-
   it("knows which accounts are banned, and that DISABLED is not a ban", () => {
     expect(isBanned(accounts[2])).toBe(true);
     expect(isBanned(accounts[3])).toBe(true);
     expect(isBanned(accounts[0])).toBe(false);
     expect(isBanned(accounts[4])).toBe(false);
     expect(isHeld(accounts[4])).toBe(true);
-  });
-});
-
-describe("sortAccounts", () => {
-  const accounts = [
-    makeAccount({ id: "a", email: "b@x.com", requestCount: 5, lastUsed: 0, expiresAt: 0 }),
-    makeAccount({ id: "b", email: "a@x.com", requestCount: 9, lastUsed: 100, usageLimit: 0 }),
-    makeAccount({ id: "c", email: "c@x.com", requestCount: 5, lastUsed: 300, banStatus: "BANNED" }),
-  ];
-  const ids = (list: { id: string }[]) => list.map((a) => a.id);
-
-  it("keeps the server order without a sort", () => {
-    expect(sortAccounts(accounts, undefined, false, NOW_SEC)).toBe(accounts);
-  });
-
-  it("sorts both ways and keeps ties in server order", () => {
-    expect(ids(sortAccounts(accounts, "account", false, NOW_SEC))).toEqual(["b", "a", "c"]);
-    expect(ids(sortAccounts(accounts, "requests", true, NOW_SEC))).toEqual(["b", "a", "c"]);
-    expect(ids(sortAccounts(accounts, "requests", false, NOW_SEC))).toEqual(["a", "c", "b"]);
-    expect(ids(sortAccounts(accounts, "status", false, NOW_SEC))[0]).toBe("c");
-  });
-
-  it("keeps missing values last in both directions", () => {
-    expect(ids(sortAccounts(accounts, "lastUsed", true, NOW_SEC))).toEqual(["c", "b", "a"]);
-    expect(ids(sortAccounts(accounts, "lastUsed", false, NOW_SEC))).toEqual(["b", "c", "a"]);
   });
 });
 

@@ -11,33 +11,26 @@ import { Button } from "@/components/ui/button";
 import { CardPanel } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { announce } from "@/lib/announce";
-import { getAccountOverage, setAccountOverage } from "@/lib/api/accounts";
-import { queryKeys } from "@/lib/api/query-keys";
+import { getAccountOverage, setAccountOverage, updateCachedAccount } from "@/lib/api/accounts";
 import { errorMessage } from "@/lib/api/server-errors";
 import type { Account, OverageResponse } from "@/lib/api/types";
 import { formatUsd } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { overageCapable, overageEnabled } from "../account-model";
 
-/** Merges an overage snapshot (not a full Account) into the cached list row. */
+/** Merges an overage snapshot (not a full Account) into the cached account. */
 function useMergeOverage(accountId: string): (snapshot: OverageResponse) => void {
   const queryClient = useQueryClient();
   return (snapshot) => {
-    queryClient.setQueryData<Account[]>(queryKeys.accounts.list(), (list) =>
-      list?.map((account) =>
-        account.id === accountId
-          ? {
-              ...account,
-              overageStatus: snapshot.overageStatus,
-              overageCapability: snapshot.overageCapability,
-              overageCap: snapshot.overageCap,
-              overageRate: snapshot.overageRate,
-              currentOverages: snapshot.currentOverages,
-              overageCheckedAt: snapshot.overageCheckedAt,
-            }
-          : account,
-      ),
-    );
+    updateCachedAccount(queryClient, accountId, (account) => ({
+      ...account,
+      overageStatus: snapshot.overageStatus,
+      overageCapability: snapshot.overageCapability,
+      overageCap: snapshot.overageCap,
+      overageRate: snapshot.overageRate,
+      currentOverages: snapshot.currentOverages,
+      overageCheckedAt: snapshot.overageCheckedAt,
+    }));
   };
 }
 

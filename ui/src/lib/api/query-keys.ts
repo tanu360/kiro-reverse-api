@@ -1,4 +1,4 @@
-import type { RecentRequestsParams } from "./types";
+import type { AccountListParams, AccountsPageParams, RecentRequestsParams } from "./types";
 
 export const queryKeys = {
   status: ["status"] as const,
@@ -9,7 +9,12 @@ export const queryKeys = {
   firstRun: ["first-run"] as const,
   accounts: {
     all: ["accounts"] as const,
+    /** Every account; also the prefix of the three below, so a change refetches them all. */
     list: () => ["accounts", "list"] as const,
+    pages: () => ["accounts", "list", "page"] as const,
+    page: (p: AccountsPageParams) => ["accounts", "list", "page", p] as const,
+    refs: (p: AccountListParams) => ["accounts", "list", "refs", p] as const,
+    one: (id: string) => ["accounts", "list", "one", id] as const,
     duplicates: () => ["accounts", "duplicates"] as const,
     forecast: () => ["accounts", "forecast"] as const,
     cacheUsage: () => ["accounts", "cache-usage"] as const,
