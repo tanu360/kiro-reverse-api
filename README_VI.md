@@ -85,6 +85,7 @@ Nếu dự án này giúp ích cho bạn, một Star sẽ rất có ý nghĩa.
 - **Chọn endpoint**: chọn một endpoint Kiro hoặc để proxy tự chọn theo tình trạng khả dụng, có thể chuyển sang các endpoint khác khi lỗi.
 - **API trò chuyện mới của Kiro**: Kiro đang chuyển một số tài khoản sang CreateResponse (`/v1/responses` trên `runtime.{region}.kiro.dev`), và các tài khoản này nhận HTTP 429 `USER_REQUEST_RATE_EXCEEDED` từ API cũ dù vẫn còn credit. Giống Kiro IDE, proxy đọc cờ của từng tài khoản từ Kiro (giữ 15 phút, và đọc lại ngay khi API cũ trả về lỗi 429 đó) rồi gửi cuộc trò chuyện của tài khoản tới API mà Kiro đã chọn. **Cài đặt → Endpoint Kiro → API trò chuyện** (`chatApi` trong cấu hình: `auto`, `responses` hoặc `legacy`) có thể cho mọi tài khoản dùng cùng một API. API key Kiro luôn dùng runtime Kiro CLI.
 - **Thu nhỏ hình ảnh** (mặc định bật): ảnh có chiều rộng hoặc chiều cao vượt 1568 px, hoặc nặng hơn 400 KB, được thu nhỏ và mã hóa lại trước khi gửi tới Kiro. Cả hai giới hạn đều chỉnh được trong cài đặt.
+- **Nội dung Kiro không đọc được** (khối `container_upload`, âm thanh, tệp gửi bằng ID hoặc URL) trở thành một ghi chú ngắn trong hội thoại, để mô hình có thể nói rằng nó không thấy nội dung đó. Yêu cầu không còn nội dung nào khác nhận HTTP 400 nêu tên khối đó.
 - **Header phản hồi**: tối đa 20 header tùy chỉnh trên mọi phản hồi API, kể cả stream và lỗi. Giá trị có thể dùng `{request_id}`, `{model}`, `{account_id}`, `{key_id}` và `{client_ip}`; `{request_id}` chính là Mã truy vết trong nhật ký yêu cầu.
 
 ### 👥 Nhóm tài khoản

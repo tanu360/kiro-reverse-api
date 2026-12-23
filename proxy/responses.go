@@ -452,6 +452,11 @@ func responseInputItemToMessages(item interface{}, field string) ([]OpenAIMessag
 			}
 			return []OpenAIMessage{{Role: role, Content: responsesContentToOpenAIContent(obj["content"])}}, nil
 		}
+		if strings.HasSuffix(itemType, "_output") {
+			//! What a client's tool answered is news to the model; as a content part the
+			//! translation cannot read, it becomes a note. Other items replay earlier output.
+			return []OpenAIMessage{{Role: "user", Content: []interface{}{obj}}}, nil
+		}
 		if strings.TrimSpace(itemType) != "" {
 			return nil, nil
 		}

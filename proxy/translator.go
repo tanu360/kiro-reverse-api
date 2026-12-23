@@ -230,6 +230,7 @@ func ClaudeToKiro(req *ClaudeRequest, thinking bool) *KiroPayload {
 
 		switch msg.Role {
 		case "user":
+			msg.Content = withUnreadableNotes(msg.Content)
 			content, images, toolResults := extractClaudeUserContent(msg.Content)
 			documents := extractDocuments(msg.Content)
 			content = normalizeDocumentUserContent(normalizeUserContent(content, len(images) > 0), documents)
@@ -1214,6 +1215,7 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 
 		switch msg.Role {
 		case "user":
+			msg.Content = withUnreadableNotes(msg.Content)
 			content, images := extractOpenAIUserContent(msg.Content)
 			documents := extractDocuments(msg.Content)
 			content = normalizeDocumentUserContent(normalizeUserContent(content, len(images) > 0), documents)
@@ -1259,6 +1261,7 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 			})
 
 		case "tool":
+			msg.Content = withUnreadableNotes(msg.Content)
 			cleanText, toolImages := extractOpenAIUserContent(msg.Content)
 			var content string
 			if len(toolImages) > 0 {

@@ -23,7 +23,8 @@ func TestClaudeDocumentBlocksReachKiro(t *testing.T) {
 	}}
 	payload := ClaudeToKiro(req, false)
 	cur := payload.ConversationState.CurrentMessage.UserInputMessage
-	if cur.Content != "Summarize." {
+	//! The URL and the zip cannot be read, so the model is told that two documents are missing.
+	if !strings.HasSuffix(cur.Content, "Summarize.") || strings.Count(cur.Content, "[document content omitted: this proxy cannot read it]") != 2 {
 		t.Fatalf("content = %q", cur.Content)
 	}
 	if len(cur.Documents) != 2 || len(cur.Images) != 0 {

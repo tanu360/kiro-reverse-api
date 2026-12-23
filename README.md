@@ -85,6 +85,7 @@ If this project helps you, a Star would mean a lot.
 - **Endpoint choice**: pick a Kiro endpoint or let the proxy choose by availability, with optional fallback to the others.
 - **Kiro's newer chat API**: Kiro is moving some accounts to CreateResponse (`/v1/responses` on `runtime.{region}.kiro.dev`), and those accounts get HTTP 429 `USER_REQUEST_RATE_EXCEEDED` from the older API even with credits left. Like the Kiro IDE, the proxy reads each account's flag from Kiro (kept 15 minutes, and read again at once when the older API answers with that 429) and sends the account's chat to the API Kiro picked. **Settings → Kiro endpoint → Chat API** (`chatApi` in the config: `auto`, `responses` or `legacy`) can send every account to one API instead. Kiro API keys always use the Kiro CLI runtime.
 - **Image resizing** (on by default): an image wider or taller than 1568 px, or larger than 400 KB, is scaled down and re-encoded before it goes to Kiro. Both limits are settings.
+- **Content Kiro cannot read** (a `container_upload` block, audio, a file sent by ID or URL) becomes a short note in the conversation, so the model can say that it did not see it. A request with nothing else in it gets HTTP 400 naming the block.
 - **Response headers**: up to 20 custom headers on every API response, streams and errors included. Values can use `{request_id}`, `{model}`, `{account_id}`, `{key_id}` and `{client_ip}`; `{request_id}` is the Trace ID in the request log.
 
 ### 👥 Account pool

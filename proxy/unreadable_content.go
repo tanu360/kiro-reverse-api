@@ -6,10 +6,72 @@ import (
 	"strings"
 )
 
-//! A content block, content part or input item of a type the proxy does not know is skipped, so
-//! a client that sends a newer type next to text keeps working. When nothing readable is left,
-//! the request is refused anyway, and the refusal now names the first item it skipped: "at least
-//! one non-empty user message is required" sent the client looking in the wrong place.
+//! A content block, content part or input item of a type the proxy cannot read is replaced by a
+//! short note, so the model can say that it did not see it. Refusing it, as Anthropic does with
+//! an unknown type, would fail every later turn of the conversation too. When nothing readable is
+//! left, the request is refused, and the refusal names the first item: "at least one non-empty
+//! user message is required" sent the client looking in the wrong place.
+
+// unreadNoteFreeTypes are block types a user turn or tool result can hold that say nothing the
+// model misses: copies of its own turns, tool references (read apart), and Claude Code's edits
+// of Anthropic's prompt cache.
+var unreadNoteFreeTypes = map[string]bool{
+	"tool_use": true, "server_tool_use": true, "web_search_tool_result": true,
+	"tool_reference": true, "cache_edits": true,
+}
+
+// withUnreadableNotes is content with a text note in place of each block the proxy cannot read,
+// in tool results too. The caller's content is left as it is.
+func withUnreadableNotes(content interface{}) interface{} {
+	blocks, ok := content.([]interface{})
+	if !ok {
+		return content
+	}
+	out := make([]interface{}, len(blocks))
+	for i, b := range blocks {
+		out[i] = b
+		block, ok := b.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		if block["type"] == "tool_result" {
+			result := make(map[string]interface{}, len(block))
+			for key, value := range block {
+				result[key] = value
+			}
+			result["content"] = withUnreadableNotes(block["content"])
+			out[i] = result
+		} else if text := textForUnreadableBlock(block); text != "" {
+			out[i] = map[string]interface{}{"type": "text", "text": text}
+		}
+	}
+	return out
+}
+
+// textForUnreadableBlock is the text the model gets for a block no translation reads: the words
+// it holds, else a note. "" when the block is read, or not worth a note.
+func textForUnreadableBlock(block map[string]interface{}) string {
+	kind, _ := block["type"].(string)
+	switch {
+	case kind == "" || unreadNoteFreeTypes[kind] || isReasoningPartType(kind):
+		return ""
+	case kind == "document" || kind == "file" || kind == "input_file":
+		//! A file ID or a URL names a file only the client's own provider can open.
+		if extractImageFromOpenAIPart(block) != nil || kiroDocumentFromBlock(block) != nil {
+			return ""
+		}
+	case claudeReadableBlocks[kind] || openAIReadableParts[kind] || extractImageFromClaudeBlock(block) != nil:
+		return ""
+	case kind == "search_result":
+		text, _ := extractToolResultContent(block["content"])
+		return fmt.Sprintf("\n[Search result: %s (%s)]\n%s\n", firstString(block["title"]), firstString(block["source"]), text)
+	default:
+		if text, _ := block["text"].(string); strings.TrimSpace(text) != "" {
+			return text
+		}
+	}
+	return fmt.Sprintf("\n[%s content omitted: this proxy cannot read it]\n", kind)
+}
 
 // claudeReadableBlocks are the content block types the Messages translation reads.
 var claudeReadableBlocks = map[string]bool{
