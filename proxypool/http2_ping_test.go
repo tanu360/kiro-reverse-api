@@ -1,6 +1,7 @@
 package proxypool
 
 import (
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -156,5 +157,12 @@ func TestPingDropsADeadIdleConnection(t *testing.T) {
 	}
 	if n := hole.dialed.Load(); n != 2 {
 		t.Fatalf("%d connections, want a second one", n)
+	}
+}
+
+func TestAConnectionTheServerClosedIsLost(t *testing.T) {
+	err := errors.New(`http2: server sent GOAWAY and closed the connection; LastStreamID=1, ErrCode=ENHANCE_YOUR_CALM, debug="too_many_pings"`)
+	if !IsLostHTTP2Connection(err) || IsLostHTTP2Connection(errors.New("http2: stream error")) {
+		t.Fatal("only a closed connection is a lost one")
 	}
 }

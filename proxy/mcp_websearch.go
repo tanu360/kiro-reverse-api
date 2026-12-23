@@ -311,11 +311,12 @@ func postMCP(ctx context.Context, url string, account *config.Account, body []by
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
+	//! The status first: it is Kiro's answer even when the connection died inside the body.
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("MCP %w", &kiroHTTPError{status: resp.StatusCode, body: strings.TrimSpace(string(data))})
+	}
+	if err != nil {
+		return nil, err
 	}
 	return data, nil
 }

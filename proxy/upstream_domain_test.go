@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"kiro-proxy/config"
 	"net/http"
@@ -497,5 +498,25 @@ func TestAdminUpstreamGetPost(t *testing.T) {
 	}
 	if got := config.GetAPIDomain(); got != "amazonaws" {
 		t.Fatalf("unauthenticated POST changed the domain to %q", got)
+	}
+}
+
+type brokenBody struct{}
+
+func (brokenBody) Read([]byte) (int, error) { return 0, io.ErrUnexpectedEOF }
+func (brokenBody) Close() error             { return nil }
+
+// Kiro's verdict on the account stands when the connection dies inside the answer's body.
+func TestMCPKeepsTheStatusOfABrokenBody(t *testing.T) {
+	newStreamTestHandler(t, func(http.ResponseWriter, *http.Request) {})
+	calls := 0
+	stubRestTransport(t, func(*http.Request) (*http.Response, error) {
+		calls++
+		return &http.Response{StatusCode: http.StatusTooManyRequests, Header: http.Header{}, Body: brokenBody{}}, nil
+	})
+	_, err := performKiroWebSearch(t.Context(), &config.Account{ID: "a", AccessToken: "t", ProfileArn: upstreamTestUSArn}, "kiro", 0)
+	var answer *kiroHTTPError
+	if !errors.As(err, &answer) || answer.status != http.StatusTooManyRequests || calls != 1 {
+		t.Fatalf("calls %d, err %v; want one call and its 429", calls, err)
 	}
 }

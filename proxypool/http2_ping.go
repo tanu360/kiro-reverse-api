@@ -25,7 +25,9 @@ func PingHTTP2(t *http.Transport) {
 }
 
 // IsLostHTTP2Connection reports whether err is a request that ended because its connection did not
-// answer a PING. net/http has no typed error for it.
+// answer a PING, or because the server closed it (GOAWAY), which it also does to a client it
+// thinks sends too many. net/http has no typed error for either.
 func IsLostHTTP2Connection(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "http2: client connection lost")
+	return err != nil && (strings.Contains(err.Error(), "http2: client connection lost") ||
+		strings.Contains(err.Error(), "http2: server sent GOAWAY and closed the connection"))
 }
