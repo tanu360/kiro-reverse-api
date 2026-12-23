@@ -3,16 +3,18 @@ package config
 import "errors"
 
 // Routing modes: how the pool picks the account for a new request.
+//   - least_busy: the account with the fewest requests in flight for its weight;
+//     ties follow the weighted rotation, so an idle pool still takes turns by
+//     weight. The default: requests to a model run from seconds to minutes, and
+//     only this mode sees how long each account is held.
 //   - weighted: round-robin over the enabled accounts, an account with weight N
-//     taking N slots of the rotation. The default.
+//     taking N slots of the rotation. It promises each account its share of the
+//     requests, which least_busy gives up.
 //   - priority: the first account that can serve, in descending Account.Priority
 //     order (ties keep the account-list order). Weight is ignored.
 //   - reset_first: the account whose credits reset soonest (NextResetDate),
 //     among those with credits left; ties go to the one with more credits
 //     left, then to the account-list order. Weight and priority are ignored.
-//   - least_busy: the account with the fewest requests in flight for its weight;
-//     ties follow the weighted rotation. It is a mode of its own because weighted
-//     promises each account its share of the requests, which this gives up.
 const (
 	RoutingModeWeighted   = "weighted"
 	RoutingModePriority   = "priority"
@@ -30,13 +32,13 @@ const (
 
 var ErrInvalidRoutingMode = errors.New(`routingMode must be "weighted", "priority", "reset_first" or "least_busy"`)
 
-// GetRoutingMode returns the routing mode, weighted when it is unset or not a
+// GetRoutingMode returns the routing mode, least_busy when it is unset or not a
 // known mode (a hand-edited config), so a typo never strands the pool.
 func GetRoutingMode() string {
 	cfgLock.RLock()
 	defer cfgLock.RUnlock()
 	if cfg == nil || !ValidRoutingMode(cfg.RoutingMode) {
-		return RoutingModeWeighted
+		return RoutingModeLeastBusy
 	}
 	return cfg.RoutingMode
 }

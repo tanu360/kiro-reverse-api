@@ -43,8 +43,8 @@ func TestAdminSettingsRoutingModeRoundTrip(t *testing.T) {
 	initRoutingAdminConfig(t)
 	h := &Handler{}
 
-	if got := getSettingsMap(t, h)["routingMode"]; got != config.RoutingModeWeighted {
-		t.Fatalf("default routingMode = %#v, want weighted", got)
+	if got := getSettingsMap(t, h)["routingMode"]; got != config.RoutingModeLeastBusy {
+		t.Fatalf("default routingMode = %#v, want least_busy", got)
 	}
 	for _, mode := range []string{config.RoutingModePriority, config.RoutingModeWeighted, config.RoutingModePriority} {
 		rec := postSettings(h, `{"routingMode":"`+mode+`"}`)
@@ -85,7 +85,7 @@ func TestAdminSettingsRejectsInvalidRoutingMode(t *testing.T) {
 	if rec := postSettings(h, `{"routingMode":2}`); rec.Code != http.StatusBadRequest {
 		t.Fatalf("a non-string routingMode: status=%d, want 400", rec.Code)
 	}
-	if config.GetRoutingMode() != config.RoutingModeWeighted {
+	if config.GetRoutingMode() != config.RoutingModeLeastBusy {
 		t.Fatalf("a rejected patch changed the routing mode to %s", config.GetRoutingMode())
 	}
 	if !config.GetSessionAffinity() {

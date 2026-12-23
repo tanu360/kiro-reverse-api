@@ -3,6 +3,7 @@ import { ROW_DESCRIPTION, SettingsRow } from "@/components/shared/settings-rows"
 import { RadioGroupPrimitive, RadioPrimitive } from "@/components/ui/radio-group";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import {
+  DEFAULT_ROUTING_MODE,
   isRoutingMode,
   ROUTING_MODE_LABEL,
   ROUTING_MODES,
@@ -14,14 +15,14 @@ import { useInstantValue } from "./general-settings";
 import { Hint, RowActionError } from "./settings-section";
 
 /**
- * Weighted round-robin, strict priority order, the credits that reset first, or the account with
- * the fewest requests running, for new requests. A missing or unknown mode (an older server) reads as weighted, the server's default.
+ * The account with the fewest requests running, weighted round-robin, strict priority order, or
+ * the credits that reset first, for new requests. A missing or unknown mode reads as the default.
  * It saves as it is picked, like the affinity switch under it (useInstantValue).
  */
 export function RoutingModeRow({ settings }: { settings: Settings }): JSX.Element {
   const { t } = useT("settings");
   const mode = useInstantValue(
-    isRoutingMode(settings.routingMode) ? settings.routingMode : "weighted",
+    isRoutingMode(settings.routingMode) ? settings.routingMode : DEFAULT_ROUTING_MODE,
     (routingMode) => ({ routingMode }),
   );
   const ownModeKeys = useKeysWithOwnRoutingMode().length;

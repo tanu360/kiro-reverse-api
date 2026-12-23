@@ -6,11 +6,14 @@ import type { Account, ApiKey, RoutingMode, Settings } from "@/lib/api/types";
 import { hasTag } from "./account-metadata";
 
 export const ROUTING_MODES: readonly RoutingMode[] = [
+  "least_busy",
   "weighted",
   "priority",
   "reset_first",
-  "least_busy",
 ];
+
+/** The server's default (config/routing_mode.go). */
+export const DEFAULT_ROUTING_MODE: RoutingMode = "least_busy";
 
 /** The full locale key of each mode's label, for any namespace. */
 export const ROUTING_MODE_LABEL: Readonly<Record<RoutingMode, string>> = {
@@ -25,16 +28,16 @@ export function isRoutingMode(value: unknown): value is RoutingMode {
 }
 
 function selectRoutingMode(settings: Settings): RoutingMode {
-  return isRoutingMode(settings.routingMode) ? settings.routingMode : "weighted";
+  return isRoutingMode(settings.routingMode) ? settings.routingMode : DEFAULT_ROUTING_MODE;
 }
 
 /**
- * The server's routing mode, from the cached GET /settings. Weighted, the server's default, until
+ * The server's routing mode, from the cached GET /settings. The server's default until
  * the settings load or when they fail, so the list never shows priorities that do not apply.
  */
 export function useRoutingMode(): RoutingMode {
   const { data } = useQuery({ ...settingsQuery(), select: selectRoutingMode });
-  return data ?? "weighted";
+  return data ?? DEFAULT_ROUTING_MODE;
 }
 
 /**

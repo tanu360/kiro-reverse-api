@@ -13,10 +13,10 @@ export const MAX_KEY_TAGS = 10;
 
 export const KEY_ROUTING_MODES: readonly ApiKeyRoutingMode[] = [
   "inherit",
+  "least_busy",
   "weighted",
   "priority",
   "reset_first",
-  "least_busy",
 ];
 
 /** Every account, or only the picked ones. */

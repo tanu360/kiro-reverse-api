@@ -6,19 +6,19 @@ import (
 	"testing"
 )
 
-func TestRoutingModeDefaultsToWeighted(t *testing.T) {
+func TestRoutingModeDefaultsToLeastBusy(t *testing.T) {
 	if err := Init(filepath.Join(t.TempDir(), "kiro.db")); err != nil {
 		t.Fatalf("init config: %v", err)
 	}
-	if got := GetRoutingMode(); got != RoutingModeWeighted {
-		t.Fatalf("fresh config routing mode = %q, want weighted", got)
+	if got := GetRoutingMode(); got != RoutingModeLeastBusy {
+		t.Fatalf("fresh config routing mode = %q, want least_busy", got)
 	}
-	// A hand-edited config with an unknown mode still routes, as weighted.
+	// A hand-edited config with an unknown mode still routes, as least_busy.
 	cfgLock.Lock()
 	cfg.RoutingMode = "fastest"
 	cfgLock.Unlock()
-	if got := GetRoutingMode(); got != RoutingModeWeighted {
-		t.Fatalf("unknown stored mode reads as %q, want weighted", got)
+	if got := GetRoutingMode(); got != RoutingModeLeastBusy {
+		t.Fatalf("unknown stored mode reads as %q, want least_busy", got)
 	}
 }
 

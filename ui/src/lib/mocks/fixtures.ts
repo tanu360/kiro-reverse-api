@@ -1494,7 +1494,7 @@ export function defaultSettings(): Settings {
     lenientStreamIntegrity: false,
     stopRepetition: false,
     sessionAffinity: true,
-    routingMode: "weighted",
+    routingMode: "least_busy",
     accountRpmLimit: 0,
     autoContinue: false,
     autoContinueMax: 3,

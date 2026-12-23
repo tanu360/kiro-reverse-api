@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { delay, HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { Settings } from "@/lib/api/types";
 import { mockDb } from "@/lib/mocks/db";
@@ -34,6 +34,10 @@ async function renderCard() {
 }
 
 describe("RoutingModeRow", () => {
+  beforeEach(() => {
+    mockDb.settings.routingMode = "weighted";
+  });
+
   it("shows the saved mode with its hint", async () => {
     mockDb.settings.routingMode = "priority";
     const { group } = await renderCard();
