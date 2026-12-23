@@ -98,7 +98,7 @@ export function TrafficCard(): JSX.Element {
   const bars = useMemo((): TrafficBar[] => {
     if (past) {
       return past.buckets.map((start, index) => {
-        const counts = past.series[index];
+        const counts = past.series.at(index);
         return {
           date: new Date(start * 1000),
           succeeded: counts?.succeeded ?? 0,

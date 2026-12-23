@@ -1,3 +1,4 @@
+import { noop } from "@/lib/utils";
 import { apiRequest } from "./client";
 import { isApiError } from "./errors";
 import type {
@@ -15,12 +16,11 @@ export function confirmRelogin(id: string, pendingId: string): Promise<AddAccoun
 }
 
 export async function discardRelogin(id: string, pendingId: string): Promise<void> {
-  try {
-    await apiRequest<SuccessResponse>(reloginPath(id, "discard"), {
-      method: "POST",
-      body: { pendingId },
-    });
-  } catch {}
+  // Best effort: the server drops an unconfirmed login by itself after a while.
+  await apiRequest<SuccessResponse>(reloginPath(id, "discard"), {
+    method: "POST",
+    body: { pendingId },
+  }).catch(noop);
 }
 
 export function reloginMismatch(error: unknown): ReloginMismatchBody | null {

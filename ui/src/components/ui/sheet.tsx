@@ -160,8 +160,7 @@ export function SheetFooter({
         ? "flex-row items-center justify-between"
         : "flex-col-reverse sm:flex-row sm:justify-end",
       variant !== "bare" && "border-t border-border-subtle bg-surface-inset py-4",
-      variant === "bare" &&
-        "in-[[data-slot=sheet-popup]:has([data-slot=sheet-panel])]:pt-3 pt-4 pb-4",
+      variant === "bare" && "in-[[data-slot=sheet-popup]:has([data-slot=sheet-panel])]:pt-3 py-4",
       className,
     ),
     "data-slot": "sheet-footer",
@@ -196,7 +195,7 @@ export function SheetDescription({
 }: SheetPrimitive.Description.Props): React.ReactElement {
   return (
     <SheetPrimitive.Description
-      className={cn("text-pretty text-muted-foreground text-sm leading-relaxed", className)}
+      className={cn("text-pretty text-muted-foreground text-sm/relaxed", className)}
       data-slot="sheet-description"
       {...props}
     />

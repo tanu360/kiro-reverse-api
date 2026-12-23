@@ -4,6 +4,6 @@ export function bandKeys(labels: readonly string[]): string[] {
   return labels.map((label) => {
     const count = seen.get(label) ?? 0;
     seen.set(label, count + 1);
-    return count === 0 ? label : `${label}\u0000${count}`;
+    return count === 0 ? label : `${label}\u0000${String(count)}`;
   });
 }

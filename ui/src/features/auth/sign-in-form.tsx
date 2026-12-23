@@ -1,6 +1,6 @@
 import { CircleXIcon, Clock01Icon, LogInIcon } from "@hugeicons/core-free-icons";
 import { useNavigate } from "@tanstack/react-router";
-import { type FormEvent, type JSX, useEffect, useRef, useState } from "react";
+import { type JSX, type SubmitEvent, useRef, useState } from "react";
 import { AnimatedIcon } from "@/components/shared/animated-icon";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -82,7 +82,7 @@ export function SignInForm({
     setFormError(notice ?? null);
   };
 
-  const onSubmitCode = async (event: FormEvent<HTMLFormElement>) => {
+  const onSubmitCode = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending || locked || !challenge) return;
     setFormError(null);
@@ -126,12 +126,14 @@ export function SignInForm({
     await finish();
   };
 
-  useEffect(() => {
-    // The default can arrive after mount (slow first-run fetch); never overwrite typed text.
-    if (defaultPassword) setPassword((current) => current || defaultPassword);
-  }, [defaultPassword]);
+  // The default can arrive after mount (slow first-run fetch); never overwrite typed text.
+  const [seenDefault, setSeenDefault] = useState(defaultPassword);
+  if (defaultPassword !== seenDefault) {
+    setSeenDefault(defaultPassword);
+    if (defaultPassword && !password) setPassword(defaultPassword);
+  }
 
-  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending || locked) return;
     setFormError(null);
@@ -167,7 +169,12 @@ export function SignInForm({
 
   if (challenge) {
     return (
-      <form autoComplete="on" className="flex flex-col gap-4" noValidate onSubmit={onSubmitCode}>
+      <form
+        autoComplete="on"
+        className="flex flex-col gap-4"
+        noValidate
+        onSubmit={(event) => void onSubmitCode(event)}
+      >
         <p className="text-muted-foreground text-sm">
           {recovery ? t("recoveryPrompt") : t("codePrompt")}
         </p>
@@ -186,7 +193,7 @@ export function SignInForm({
           {locked ? (
             <>
               <span className="sr-only">{lockNotice}</span>
-              <Alert aria-hidden="true" role="none" variant="warning">
+              <Alert aria-hidden="true" variant="warning">
                 <AnimatedIcon icon={Clock01Icon} aria-hidden="true" playOnMount />
                 <AlertDescription className="tabular-nums">{retryNotice}</AlertDescription>
               </Alert>
@@ -223,7 +230,14 @@ export function SignInForm({
           >
             {recovery ? t("useCode") : t("useRecovery")}
           </Button>
-          <Button onClick={() => backToPassword()} size="sm" type="button" variant="ghost">
+          <Button
+            onClick={() => {
+              backToPassword();
+            }}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
             {t("backToPassword")}
           </Button>
         </div>
@@ -232,7 +246,12 @@ export function SignInForm({
   }
 
   return (
-    <form autoComplete="on" className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
+    <form
+      autoComplete="on"
+      className="flex flex-col gap-4"
+      noValidate
+      onSubmit={(event) => void onSubmit(event)}
+    >
       {/* Lets password managers file the saved password under a user name. */}
       <input autoComplete="username" hidden name="username" readOnly value="admin" />
       <PasswordField
@@ -245,7 +264,12 @@ export function SignInForm({
         value={password}
       />
       <Label className="-my-3 self-start" variant="option">
-        <Checkbox checked={remember} onCheckedChange={(checked) => setRemember(checked === true)} />
+        <Checkbox
+          checked={remember}
+          onCheckedChange={(checked) => {
+            setRemember(checked);
+          }}
+        />
         {t("remember")}
       </Label>
       {/* Always rendered, so the live region announces the notice. */}
@@ -253,7 +277,7 @@ export function SignInForm({
         {locked ? (
           <>
             <span className="sr-only">{lockNotice}</span>
-            <Alert aria-hidden="true" role="none" variant="warning">
+            <Alert aria-hidden="true" variant="warning">
               <AnimatedIcon icon={Clock01Icon} aria-hidden="true" playOnMount />
               <AlertDescription className="tabular-nums">{retryNotice}</AlertDescription>
             </Alert>

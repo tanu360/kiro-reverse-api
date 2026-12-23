@@ -41,7 +41,7 @@ export default function ModelMixDonut({
     return slices.map((slice) => {
       const count = (seen.get(slice.label) ?? 0) + 1;
       seen.set(slice.label, count);
-      const key = count === 1 ? slice.label : `${slice.label}#${count}`;
+      const key = count === 1 ? slice.label : `${slice.label}#${String(count)}`;
       return { label: slice.label, value: slice.value, color: slice.color, key };
     });
   }, [slices]);

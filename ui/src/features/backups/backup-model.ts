@@ -31,7 +31,7 @@ export interface ScheduleForm {
 const pad = (value: number) => String(value).padStart(2, "0");
 
 export function manualNote(date: Date): string {
-  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const day = `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   const time = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
   return `manual backup ${day} ${time}`;
 }

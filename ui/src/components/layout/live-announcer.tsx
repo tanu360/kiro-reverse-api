@@ -25,7 +25,9 @@ export function LiveAnnouncer(): JSX.Element {
       set("");
       later(() => {
         set(text);
-        later(() => set((current) => (current === text ? "" : current)), CLEAR_MS);
+        later(() => {
+          set((current) => (current === text ? "" : current));
+        }, CLEAR_MS);
       }, FILL_MS);
     });
     return () => {

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Dialog,
   DialogDescription,
@@ -9,11 +9,13 @@ import {
   DialogPopup,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useLatest } from "@/hooks/use-latest";
 import { refreshAccount } from "@/lib/api/accounts";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { Account, AddedAccountRef } from "@/lib/api/types";
 import { useT } from "@/lib/i18n";
 import { useDisplayEmail } from "@/lib/privacy";
+import { noop } from "@/lib/utils";
 import {
   type FinishOptions,
   type FlowContextValue,
@@ -93,18 +95,19 @@ export function AddAccountDialog({
 
   useEffect(() => {
     if (!open) return;
-    return () => sessions.reset();
+    return () => {
+      sessions.reset();
+    };
   }, [open, sessions]);
 
-  const latest = useRef({ onOpenChange, onAdded, relogin });
-  latest.current = { onOpenChange, onAdded, relogin };
+  const latestRef = useLatest({ onOpenChange, onAdded, relogin });
 
   const handleOpenChange = useCallback(
     (next: boolean) => {
       if (!next) sessions.reset();
-      latest.current.onOpenChange(next);
+      latestRef.current.onOpenChange(next);
     },
-    [sessions],
+    [latestRef, sessions],
   );
 
   const finishAdd = useCallback(
@@ -117,23 +120,21 @@ export function AddAccountDialog({
         }
       } else {
         sessions.reset({ cancelMicrosoft: false });
-        latest.current.onOpenChange(false);
+        latestRef.current.onOpenChange(false);
       }
       const ids = refs.map((ref) => ref.id).filter(Boolean);
-      latest.current.onAdded?.(ids);
+      latestRef.current.onAdded?.(ids);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.status }),
       ]);
-      if (ids.length === 0 || latest.current.relogin) return;
+      if (ids.length === 0 || latestRef.current.relogin) return;
       for (const id of ids) {
-        try {
-          await refreshAccount(id);
-        } catch {}
+        await refreshAccount(id).catch(noop);
       }
       await queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
     },
-    [queryClient, sessions],
+    [latestRef, queryClient, sessions],
   );
 
   const selectMethod = useCallback(
@@ -147,7 +148,9 @@ export function AddAccountDialog({
     [sessions],
   );
 
-  const cancel = useCallback(() => handleOpenChange(false), [handleOpenChange]);
+  const cancel = useCallback(() => {
+    handleOpenChange(false);
+  }, [handleOpenChange]);
 
   const context = useMemo<FlowContextValue>(
     () => ({

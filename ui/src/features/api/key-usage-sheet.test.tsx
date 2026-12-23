@@ -6,6 +6,7 @@ import type { ApiKeyUsageResponse, ApiKeyUsageTotals } from "@/lib/api/api-key-u
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { ApiPage } from "./api-page";
 import { EMPTY_TOTALS } from "./key-usage-model";
@@ -79,7 +80,12 @@ function Harness() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button onClick={() => setOpen(true)} type="button">
+      <button
+        onClick={() => {
+          setOpen(true);
+        }}
+        type="button"
+      >
         open
       </button>
       <ApiKeyUsageSheet
@@ -99,20 +105,24 @@ describe("ApiKeyUsageSheet", () => {
       <ApiKeyUsageSheet
         entryRef="key:a"
         identity={{ kind: "key", name: "alpha", keyMasked: "sk-alp****0001" }}
-        onOpenChange={() => {}}
+        onOpenChange={noop}
         open
       />,
     );
     const sheet = await screen.findByRole("dialog", { name: "alpha" });
     expect(within(sheet).getByText("sk-alp****0001")).toBeInTheDocument();
-    await waitFor(() => expect(release).not.toBeNull());
+    await waitFor(() => {
+      expect(release).not.toBeNull();
+    });
     expect(within(legend(sheet)).getByText("Succeeded")).toBeInTheDocument();
     expect(within(legend(sheet)).queryByText("3")).toBeNull();
     expect(sheet.querySelectorAll('[aria-busy="true"]').length).toBeGreaterThan(0);
 
     release?.();
     expect(await within(legend(sheet)).findByText("3")).toBeInTheDocument();
-    await waitFor(() => expect(sheet.querySelectorAll('[aria-busy="true"]')).toHaveLength(0));
+    await waitFor(() => {
+      expect(sheet.querySelectorAll('[aria-busy="true"]')).toHaveLength(0);
+    });
     expect(within(legend(sheet)).getByText("Failed")).toBeInTheDocument();
     expect(within(legend(sheet)).getByText("2")).toBeInTheDocument();
     expect(within(sheet).getByText("Per hour, last 24 hours")).toBeInTheDocument();
@@ -137,7 +147,7 @@ describe("ApiKeyUsageSheet", () => {
       <ApiKeyUsageSheet
         entryRef="key:a"
         identity={{ kind: "key", name: "alpha", keyMasked: "sk-alp****0001" }}
-        onOpenChange={() => {}}
+        onOpenChange={noop}
         open
       />,
     );
@@ -192,7 +202,7 @@ describe("ApiKeyUsageSheet", () => {
       <ApiKeyUsageSheet
         entryRef="key:a"
         identity={{ kind: "key", name: "alpha", keyMasked: "sk-alp****0001" }}
-        onOpenChange={() => {}}
+        onOpenChange={noop}
         open
       />,
     );
@@ -216,7 +226,7 @@ describe("ApiKeyUsageSheet", () => {
       <ApiKeyUsageSheet
         entryRef="key:quiet"
         identity={{ kind: "key", keyMasked: "sk-qui****0002" }}
-        onOpenChange={() => {}}
+        onOpenChange={noop}
         open
       />,
     );
@@ -250,7 +260,7 @@ describe("ApiKeyUsageSheet", () => {
       <ApiKeyUsageSheet
         entryRef="key:a"
         identity={{ kind: "key", name: "alpha", keyMasked: "sk-alp****0001" }}
-        onOpenChange={() => {}}
+        onOpenChange={noop}
         open
       />,
     );
@@ -259,14 +269,14 @@ describe("ApiKeyUsageSheet", () => {
     const before = within(sheet).queryAllByText("No usage in this range").length;
 
     await user.click(within(sheet).getByRole("radio", { name: "Credits" }));
-    await waitFor(() =>
-      expect(within(sheet).queryAllByText("No usage in this range")).toHaveLength(before + 1),
-    );
+    await waitFor(() => {
+      expect(within(sheet).queryAllByText("No usage in this range")).toHaveLength(before + 1);
+    });
 
     await user.click(within(sheet).getByRole("radio", { name: "Requests" }));
-    await waitFor(() =>
-      expect(within(sheet).queryAllByText("No usage in this range")).toHaveLength(before),
-    );
+    await waitFor(() => {
+      expect(within(sheet).queryAllByText("No usage in this range")).toHaveLength(before);
+    });
   });
 
   it("names the no-key group and fetches nothing while closed", async () => {
@@ -283,7 +293,9 @@ describe("ApiKeyUsageSheet", () => {
     await user.click(screen.getByRole("button", { name: "open" }));
     const sheet = await screen.findByRole("dialog", { name: "No API key" });
     expect(within(sheet).getByText("Requests sent without an API key")).toBeInTheDocument();
-    await waitFor(() => expect(calls).toBe(1));
+    await waitFor(() => {
+      expect(calls).toBe(1);
+    });
   });
 
   it("opens from the row menu", async () => {
@@ -297,7 +309,9 @@ describe("ApiKeyUsageSheet", () => {
     await user.click(await screen.findByRole("menuitem", { name: "View usage" }));
     const sheet = await screen.findByRole("dialog", { name: "team-a" });
     expect(await within(legend(sheet)).findByText("Succeeded")).toBeInTheDocument();
-    await waitFor(() => expect(within(sheet).queryByText("No usage in this range")).toBeNull());
+    await waitFor(() => {
+      expect(within(sheet).queryByText("No usage in this range")).toBeNull();
+    });
   });
   it("splits the key's usage by model and account and shows the key's details", async () => {
     serveUsage();
@@ -357,7 +371,7 @@ describe("ApiKeyUsageSheet", () => {
       <ApiKeyUsageSheet
         entryRef="key:quiet"
         identity={{ kind: "key", name: "quiet key", keyMasked: "sk-qui****0002" }}
-        onOpenChange={() => {}}
+        onOpenChange={noop}
         open
       />,
     );
@@ -405,7 +419,7 @@ describe("ApiKeyUsageSheet", () => {
       <ApiKeyUsageSheet
         entryRef="key:tagged"
         identity={{ kind: "key", name: "tagged key", keyMasked: "sk-tag****0003" }}
-        onOpenChange={() => {}}
+        onOpenChange={noop}
         open
       />,
     );

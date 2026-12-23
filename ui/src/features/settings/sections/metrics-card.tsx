@@ -58,18 +58,11 @@ function MetricsPanel({ settings }: { settings: MetricsSettings }): JSX.Element 
       queryClient.setQueryData(queryKeys.settings.metrics(), next);
       announce(body.regenerate ? t("metrics.regenerated") : t("common:form.saved"));
     },
-    onSettled: () => setPending(null),
+    onSettled: () => {
+      setPending(null);
+    },
   });
   const failed = save.isError ? save.variables : undefined;
-  const failure = (retry: () => void, focusTarget?: typeof regenerateRef) =>
-    save.isError ? (
-      <RowActionError
-        error={save.error}
-        focusTarget={focusTarget}
-        onDismiss={save.reset}
-        onRetry={retry}
-      />
-    ) : null;
   const setEnabled = (next: boolean) => {
     setPending(next);
     save.mutate({ enabled: next });
@@ -98,7 +91,15 @@ function MetricsPanel({ settings }: { settings: MetricsSettings }): JSX.Element 
         description={<Hint more={t("metrics.more")}>{t("metrics.switchHint")}</Hint>}
         disabled={save.isPending}
         notice={
-          failed?.enabled !== undefined ? failure(() => setEnabled(failed.enabled === true)) : null
+          failed?.enabled !== undefined ? (
+            <RowActionError
+              error={save.error}
+              onDismiss={save.reset}
+              onRetry={() => {
+                setEnabled(failed.enabled === true);
+              }}
+            />
+          ) : null
         }
         onCheckedChange={setEnabled}
         title={t("metrics.switch")}
@@ -141,9 +142,16 @@ function MetricsPanel({ settings }: { settings: MetricsSettings }): JSX.Element 
             }
             description={t("metrics.tokenHint")}
             notice={
-              failed?.regenerate
-                ? failure(() => save.mutate({ regenerate: true }), regenerateRef)
-                : null
+              failed?.regenerate ? (
+                <RowActionError
+                  error={save.error}
+                  focusTarget={regenerateRef}
+                  onDismiss={save.reset}
+                  onRetry={() => {
+                    save.mutate({ regenerate: true });
+                  }}
+                />
+              ) : null
             }
             title={<span id={tokenLabel}>{t("metrics.token")}</span>}
           />

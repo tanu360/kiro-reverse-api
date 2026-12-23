@@ -12,15 +12,15 @@ export const Route = createFileRoute("/setup")({
   beforeLoad: ({ search }) => {
     if (isAuthenticated()) {
       const target = redirectTarget(search.redirect);
-      throw redirect({ to: target.to, search: () => target.search });
+      redirect({ throw: true, to: target.to, search: () => target.search });
     }
   },
   loaderDeps: ({ search }) => ({ redirect: search.redirect }),
   loader: async ({ context, deps }) => {
     try {
       // Fetch fresh, not from cache: someone else may have signed in since.
-      const { password } = await context.queryClient.fetchQuery(firstRunQuery());
-      if (!password) throw redirect({ to: "/login", search: { redirect: deps.redirect } });
+      const { password } = await context.queryClient.query(firstRunQuery());
+      if (!password) redirect({ throw: true, to: "/login", search: { redirect: deps.redirect } });
     } catch (error) {
       if (isRedirect(error)) throw error;
     }

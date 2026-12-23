@@ -1,12 +1,13 @@
 import { screen } from "@testing-library/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { describe, expect, it } from "vitest";
 import { renderWithProviders } from "@/test/render";
 import { PasswordField } from "./password-field";
 
 function Harness() {
   const [value, setValue] = useState("");
-  return <PasswordField onChange={setValue} value={value} />;
+  const ref = useRef<HTMLInputElement>(null);
+  return <PasswordField onChange={setValue} ref={ref} value={value} />;
 }
 
 describe("PasswordField", () => {

@@ -1,6 +1,7 @@
 import { Time04Icon } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import type { JSX, MouseEvent } from "react";
+import { useMinuteClock } from "@/components/shared/relative-time";
 import { StatStrip } from "@/components/shared/stat-strip";
 import { UnlimitedMark } from "@/components/shared/unlimited-mark";
 import { BadgeIcon, type BadgeProps, badgeVariants } from "@/components/ui/badge";
@@ -45,7 +46,9 @@ function activitySentence(activity: AccountActivityView, t: TFunction, lang: Lan
 }
 
 // Stop propagation so the hint does not also open the account sheet under it.
-const keepToHint = (event: MouseEvent) => event.stopPropagation();
+const keepToHint = (event: MouseEvent) => {
+  event.stopPropagation();
+};
 
 function SkipHint({
   label,
@@ -97,7 +100,8 @@ export function LiveStatusPill({
   const { t, lang } = useT("accounts");
   const activity = useAccountActivity(account.id).data;
   const allowOverUsage = useAllowOverUsage();
-  const active = accountStatus(account, Math.floor(Date.now() / 1000), allowOverUsage) === "active";
+  const now = useMinuteClock() / 1000;
+  const active = accountStatus(account, now, allowOverUsage) === "active";
   if (activity && activity.cooldownSeconds > 0 && active) {
     return (
       <SkipHint

@@ -1,4 +1,4 @@
-import { type FormEvent, type JSX, useRef, useState } from "react";
+import { type JSX, type SubmitEvent, useRef, useState } from "react";
 import { ChoiceCard } from "@/components/shared/choice-card";
 import { Code } from "@/components/shared/code";
 import { Field, FieldDescription, FieldError, FieldItem, FieldLabel } from "@/components/ui/field";
@@ -13,6 +13,7 @@ import {
 import { serverCodeMessage } from "@/lib/api/server-errors";
 import type { KiroProfile, MicrosoftSelectProfileResponse } from "@/lib/api/types";
 import { fillNodes, useT } from "@/lib/i18n";
+import { nonEmpty } from "@/lib/utils";
 import {
   FlowError,
   type FlowFailure,
@@ -55,7 +56,7 @@ export function MicrosoftFlow(): JSX.Element {
   const step = async <T,>(
     request: () => Promise<T>,
     apply: (res: T) => void,
-    onError: () => void = () => {},
+    onError?: () => void,
   ) => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -85,7 +86,7 @@ export function MicrosoftFlow(): JSX.Element {
         return;
       }
       setFailure({ error });
-      onError();
+      onError?.();
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -93,8 +94,7 @@ export function MicrosoftFlow(): JSX.Element {
   };
 
   const done = (res: MicrosoftSelectProfileResponse) => {
-    sessions.microsoftSessionId = "";
-    sessions.microsoftSelectionId = "";
+    sessions.endMicrosoft();
     const detail = { detail: res.warningDetail };
     const warning = res.warning
       ? (serverCodeMessage(res.warningCode, detail, t) ?? res.warning)
@@ -106,7 +106,7 @@ export function MicrosoftFlow(): JSX.Element {
     step(
       () => startMicrosoftSso({ reloginAccountId: relogin.accountId }),
       (res) => {
-        sessions.microsoftSessionId = res.sessionId;
+        sessions.startMicrosoft(res.sessionId);
         setAuthorizeUrl(res.authorizeUrl);
         setCallbackUrl("");
         setStage("kiro");
@@ -128,9 +128,9 @@ export function MicrosoftFlow(): JSX.Element {
         if (res.stage === "complete") {
           done(res);
         } else if (res.stage === "profile") {
-          sessions.microsoftSelectionId = res.selectionId;
-          setProfiles(res.profiles ?? []);
-          setSelectedArn(res.profiles?.[0]?.arn ?? "");
+          sessions.selectMicrosoftProfile(res.selectionId);
+          setProfiles(res.profiles);
+          setSelectedArn(res.profiles.at(0)?.arn ?? "");
           setStage("profile");
           focusAfter(focusProfile);
         } else {
@@ -140,7 +140,9 @@ export function MicrosoftFlow(): JSX.Element {
           focusAfter(stepFocus(formId, callbackRef));
         }
       },
-      () => focusAfter(callbackRef),
+      () => {
+        focusAfter(callbackRef);
+      },
     );
   };
 
@@ -158,11 +160,13 @@ export function MicrosoftFlow(): JSX.Element {
           profileArn: selectedArn,
         }),
       done,
-      () => focusAfter(focusProfile),
+      () => {
+        focusAfter(focusProfile);
+      },
     );
   };
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busyRef.current) return;
     setFailure(null);
@@ -193,7 +197,9 @@ export function MicrosoftFlow(): JSX.Element {
           autoComplete="off"
           disabled={busy}
           inputMode="url"
-          onChange={(event) => setCallbackUrl(event.target.value)}
+          onChange={(event) => {
+            setCallbackUrl(event.target.value);
+          }}
           placeholder="http://localhost:3128/…"
           ref={callbackRef}
           spellCheck={false}
@@ -210,7 +216,9 @@ export function MicrosoftFlow(): JSX.Element {
         aria-label={t("microsoft.profileLabel")}
         className="w-full gap-2"
         disabled={busy}
-        onValueChange={(value) => setSelectedArn(String(value))}
+        onValueChange={(value) => {
+          setSelectedArn(String(value));
+        }}
         ref={profilesRef}
         value={selectedArn}
       >
@@ -219,7 +227,7 @@ export function MicrosoftFlow(): JSX.Element {
             <ChoiceCard
               control={(id) => <Radio id={id} value={profile.arn} />}
               description={profile.region}
-              title={profile.name || t("microsoft.unnamedProfile")}
+              title={nonEmpty(profile.name) ?? t("microsoft.unnamedProfile")}
             >
               <span className="break-all font-mono text-meta text-muted-foreground">
                 {profile.arn}

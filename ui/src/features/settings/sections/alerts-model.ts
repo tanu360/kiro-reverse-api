@@ -28,7 +28,7 @@ export function parseThresholds(text: string): ThresholdParse {
     if (!/^\d{1,3}$/.test(cleaned)) return { ok: false };
     const value = Number(cleaned);
     if (value < 1 || value > 100) return { ok: false };
-    const previous = values[values.length - 1];
+    const previous = values.at(-1);
     if (previous !== undefined && value <= previous) return { ok: false };
     values.push(value);
   }
@@ -54,8 +54,6 @@ export interface RulesForm {
   dailySummary: boolean;
   dailySummaryMinute: number;
 }
-
-const DEFAULT_SUMMARY_MINUTE = 9 * 60;
 
 export function summaryTimeOptions(stored: number, day: Date = new Date()): number[] {
   const minutes = new Set<number>();
@@ -89,11 +87,11 @@ export function rulesForm(config: AlertsConfig): RulesForm {
     poolUsage: config.poolUsage,
     accountBanned: config.accountBanned,
     allUnavailable: config.allUnavailable,
-    accountThresholds: formatThresholds(config.accountThresholds ?? []),
-    poolThresholds: formatThresholds(config.poolThresholds ?? []),
+    accountThresholds: formatThresholds(config.accountThresholds),
+    poolThresholds: formatThresholds(config.poolThresholds),
     poolCooldownMinutes: config.poolCooldownMinutes,
-    dailySummary: config.dailySummary ?? false,
-    dailySummaryMinute: config.dailySummaryMinute ?? DEFAULT_SUMMARY_MINUTE,
+    dailySummary: config.dailySummary,
+    dailySummaryMinute: config.dailySummaryMinute,
   };
 }
 
@@ -226,7 +224,7 @@ function isHttpUrl(value: string): boolean {
 
 export function validateChannelDraft(draft: ChannelDraft, saved?: AlertChannel): ChannelErrors {
   const errors: ChannelErrors = {};
-  const sameType = saved !== undefined && saved.type === draft.type;
+  const sameType = saved?.type === draft.type;
   if (draft.name.trim().length > NAME_MAX) errors.name = "nameTooLong";
   if (draft.type === "telegram") {
     const token = draft.botToken.trim();

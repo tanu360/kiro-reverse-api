@@ -304,7 +304,9 @@ function HealStatusRow({
             error={resume.error}
             focusTarget={resumeRef}
             onDismiss={resume.reset}
-            onRetry={() => resume.mutate()}
+            onRetry={() => {
+              resume.mutate();
+            }}
           />
         ) : null
       }
@@ -315,7 +317,9 @@ function HealStatusRow({
               <AlertAction>
                 <Button
                   loading={resume.isPending}
-                  onClick={() => resume.mutate()}
+                  onClick={() => {
+                    resume.mutate();
+                  }}
                   ref={resumeRef}
                   size="xs"
                   variant="tone"

@@ -8,7 +8,7 @@ export function SidebarStage(): JSX.Element {
     >
       <svg
         aria-hidden="true"
-        className="h-full w-full"
+        className="size-full"
         data-stage-art="kiro-stars"
         fill="none"
         preserveAspectRatio="xMinYMin slice"
@@ -16,7 +16,7 @@ export function SidebarStage(): JSX.Element {
         xmlns="http://www.w3.org/2000/svg"
       >
         {[0, TILE].map((offset) => (
-          <g key={offset} transform={`translate(${offset} 0)`}>
+          <g key={offset} transform={`translate(${String(offset)} 0)`}>
             <g style={{ fill: "var(--stage-star)" }}>
               {DOTS.map((dot) => (
                 <circle
@@ -24,7 +24,7 @@ export function SidebarStage(): JSX.Element {
                   cx={dot.cx}
                   cy={dot.cy}
                   fillOpacity={dot.opacity}
-                  key={`${dot.cx}-${dot.cy}`}
+                  key={`${String(dot.cx)}-${String(dot.cy)}`}
                   r={dot.r}
                   style={dot.twinkle ? twinkle(dot.twinkle) : undefined}
                 />
@@ -35,7 +35,7 @@ export function SidebarStage(): JSX.Element {
                 <path
                   className="sidebar-stage-twinkle sidebar-stage-sparkle"
                   d={sparklePath(sparkle)}
-                  key={`${sparkle.x}-${sparkle.y}`}
+                  key={`${String(sparkle.x)}-${String(sparkle.y)}`}
                   style={twinkle(sparkle.twinkle)}
                 />
               ))}
@@ -82,10 +82,13 @@ const SPARKLES: { x: number; y: number; s: number; twinkle: Twinkle }[] = [
 
 // Custom properties: inline animation styles would beat the reduced-motion CSS rule.
 function twinkle({ duration, delay }: Twinkle): CSSProperties {
-  return { "--twinkle-delay": `${delay}s`, "--twinkle-duration": `${duration}s` } as CSSProperties;
+  return {
+    "--twinkle-delay": `${String(delay)}s`,
+    "--twinkle-duration": `${String(duration)}s`,
+  } as CSSProperties;
 }
 
 function sparklePath({ x, y, s }: { x: number; y: number; s: number }): string {
   const k = s * 0.22;
-  return `M${x} ${y - s}C${x + k} ${y - k} ${x + k} ${y - k} ${x + s} ${y}C${x + k} ${y + k} ${x + k} ${y + k} ${x} ${y + s}C${x - k} ${y + k} ${x - k} ${y + k} ${x - s} ${y}C${x - k} ${y - k} ${x - k} ${y - k} ${x} ${y - s}Z`;
+  return `M${String(x)} ${String(y - s)}C${String(x + k)} ${String(y - k)} ${String(x + k)} ${String(y - k)} ${String(x + s)} ${String(y)}C${String(x + k)} ${String(y + k)} ${String(x + k)} ${String(y + k)} ${String(x)} ${String(y + s)}C${String(x - k)} ${String(y + k)} ${String(x - k)} ${String(y + k)} ${String(x - s)} ${String(y)}C${String(x - k)} ${String(y - k)} ${String(x - k)} ${String(y - k)} ${String(x)} ${String(y - s)}Z`;
 }

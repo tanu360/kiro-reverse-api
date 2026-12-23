@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { RequestRecord } from "@/lib/api/types";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { RequestDetailSheet } from "./request-detail-sheet";
 
@@ -94,7 +95,7 @@ function renderHolderSheet(record: RequestRecord) {
       count={1}
       details
       messages={false}
-      onOpenChange={() => {}}
+      onOpenChange={noop}
       open
       position={1}
       record={record}
@@ -104,13 +105,13 @@ function renderHolderSheet(record: RequestRecord) {
 
 function labels(dialog: HTMLElement, label: string): HTMLElement[] {
   return [...dialog.querySelectorAll<HTMLElement>("dt")].filter(
-    (term) => term.textContent?.trim() === label,
+    (term) => term.textContent.trim() === label,
   );
 }
 
 function fact(dialog: HTMLElement, label: string): HTMLElement {
   const [term, ...more] = labels(dialog, label);
-  const value = term?.nextElementSibling;
+  const value = term.nextElementSibling;
   if (more.length > 0 || !(value instanceof HTMLElement)) throw new Error(`no one ${label}`);
   return value;
 }
@@ -119,7 +120,7 @@ describe("RequestDetailSheet for a key holder", () => {
   it("drops the account, key, message, attempts chain, conversation and replay", async () => {
     renderHolderSheet(FAILED);
     const dialog = await screen.findByRole("dialog");
-    const text = dialog.textContent ?? "";
+    const text = dialog.textContent;
     for (const secret of ["owner@example.com", "other@example.com", "acc-secret", "sk-abc1"]) {
       expect(text).not.toContain(secret);
     }
@@ -181,7 +182,7 @@ describe("RequestDetailSheet for a key holder", () => {
     renderWithProviders(
       <RequestDetailSheet
         count={1}
-        onOpenChange={() => {}}
+        onOpenChange={noop}
         open
         position={1}
         record={{ ...FAILED, id: 7 }}

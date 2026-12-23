@@ -7,6 +7,7 @@ import type { Account } from "@/lib/api/types";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { AddAccountDialog, type AddAccountMethod } from "./add-account-dialog";
 
@@ -58,7 +59,12 @@ function Reopenable({ account }: { account: Account }) {
   const [open, setOpen] = useState(true);
   return (
     <>
-      <button onClick={() => setOpen(true)} type="button">
+      <button
+        onClick={() => {
+          setOpen(true);
+        }}
+        type="button"
+      >
         Reopen
       </button>
       <AddAccountDialog
@@ -72,9 +78,9 @@ function Reopenable({ account }: { account: Account }) {
 }
 
 async function expectClosed(): Promise<void> {
-  await waitFor(() =>
-    expect(document.querySelector('[data-slot="dialog-popup"]')).not.toBeInTheDocument(),
-  );
+  await waitFor(() => {
+    expect(document.querySelector('[data-slot="dialog-popup"]')).not.toBeInTheDocument();
+  });
 }
 
 async function expectAnnounced(text: string | RegExp): Promise<void> {
@@ -136,7 +142,9 @@ describe("AddAccountDialog in re-login mode", () => {
     expect(screen.getByText("Sign in again with Kiro API Key.")).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "Kiro API Key" }), "ksk_fresh");
     await user.click(screen.getByRole("button", { name: "Sign in again" }));
-    await waitFor(() => expect(imports.count).toBe(1));
+    await waitFor(() => {
+      expect(imports.count).toBe(1);
+    });
     expect(imports.bodies[0]).toMatchObject({
       kiroApiKey: "ksk_fresh",
       region: "eu-central-1",
@@ -156,12 +164,16 @@ describe("AddAccountDialog in re-login mode", () => {
         "Kiro API keys work in us-east-1 and eu-central-1 only, not us-west-2.",
       ),
     ).toBeInTheDocument();
-    await waitFor(() => expect(region).toHaveFocus());
+    await waitFor(() => {
+      expect(region).toHaveFocus();
+    });
     expect(imports.count).toBe(0);
 
     await user.type(screen.getByRole("textbox", { name: "Kiro API Key" }), "|eu-central-1");
     await user.click(screen.getByRole("button", { name: "Sign in again" }));
-    await waitFor(() => expect(imports.count).toBe(1));
+    await waitFor(() => {
+      expect(imports.count).toBe(1);
+    });
     expect(imports.bodies[0]).toMatchObject({ kiroApiKey: "ksk_fresh|eu-central-1", region: "" });
   });
 
@@ -275,7 +287,9 @@ describe("AddAccountDialog in re-login mode", () => {
     if (!footer) throw new Error("no dialog footer");
     const buttons = within(footer).getAllByRole("button");
     expect(buttons.map((button) => button.textContent)).toEqual(["Close"]);
-    await waitFor(() => expect(buttons[0]).toHaveFocus());
+    await waitFor(() => {
+      expect(buttons[0]).toHaveFocus();
+    });
     await user.click(buttons[0]);
     await expectClosed();
   });
@@ -306,7 +320,7 @@ describe("AddAccountDialog in re-login mode", () => {
   });
 
   it("drops a replace that answers after Cancel, leaving a reopened dialog open", async () => {
-    let answer: () => void = () => {};
+    let answer: () => void = noop;
     const answered = new Promise<void>((resolve) => {
       answer = resolve;
     });
@@ -323,8 +337,12 @@ describe("AddAccountDialog in re-login mode", () => {
       name: "Switch this account to another user?",
     });
     await user.click(within(ask).getByRole("button", { name: "Switch user" }));
-    await waitFor(() => expect(applies).toBe(1));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(applies).toBe(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
 
     const footer = document.querySelector<HTMLElement>('[data-slot="dialog-footer"]');
     if (!footer) throw new Error("no dialog footer");
@@ -384,7 +402,9 @@ describe("AddAccountDialog in re-login mode", () => {
     });
     await user.click(within(ask).getByRole("button", { name: "Cancel" }));
 
-    await waitFor(() => expect(discards.count).toBe(1));
+    await waitFor(() => {
+      expect(discards.count).toBe(1);
+    });
     expect(confirms.count).toBe(0);
     await expectAnnounced("Nothing changed. The new sign-in was discarded.");
     expect(document.querySelector('[data-slot="action-error"]')).not.toBeInTheDocument();
@@ -432,7 +452,7 @@ describe("Builder ID re-login", () => {
 
   it("keeps the first step busy while a mismatch is confirmed and applied", async () => {
     const starts = logRequests("/auth/builderid/start");
-    let answer: () => void = () => {};
+    let answer: () => void = noop;
     const answered = new Promise<void>((resolve) => {
       answer = resolve;
     });
@@ -468,7 +488,9 @@ describe("Builder ID re-login", () => {
       name: "Switch this account to another user?",
     });
     await user.click(within(ask).getByRole("button", { name: "Switch user" }));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
 
     const submit = screen.getByRole("button", { name: "Start sign-in" });
     expect(submit).toHaveAttribute("aria-busy", "true");

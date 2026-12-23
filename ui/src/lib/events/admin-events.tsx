@@ -1,13 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  createContext,
-  type JSX,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { createContext, type JSX, type ReactNode, useContext, useEffect, useState } from "react";
+import { useLatest } from "@/hooks/use-latest";
 import { API_BASE } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/query-keys";
 import { createTicket } from "@/lib/api/session";
@@ -98,12 +91,12 @@ function parsePayload(event: MessageEvent): string | undefined {
   if (typeof event.data !== "string" || !event.data) return undefined;
   try {
     const data: unknown = JSON.parse(event.data);
-    if (typeof data === "object" && data !== null) {
-      const payload = (data as { payload?: unknown }).payload;
-      return typeof payload === "string" && payload ? payload : undefined;
-    }
-  } catch {}
-  return undefined;
+    if (typeof data !== "object" || data === null) return undefined;
+    const { payload } = data as { payload?: unknown };
+    return typeof payload === "string" && payload ? payload : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function defaultEventSource(): ((url: string) => EventSourceLike) | null {
@@ -122,8 +115,7 @@ export function AdminEventsProvider(props: {
   const token = useSession()?.token ?? null;
   const [status, setStatus] = useState<AdminEventsStatus>("closed");
   const [registry] = useState<Registry>(() => new Map());
-  const factoryRef = useRef(createEventSource);
-  factoryRef.current = createEventSource;
+  const factoryRef = useLatest(createEventSource);
 
   useEffect(() => {
     const factory = factoryRef.current ?? defaultEventSource();
@@ -133,6 +125,7 @@ export function AdminEventsProvider(props: {
     }
 
     let disposed = false;
+    const isDisposed = () => disposed;
     let source: EventSourceLike | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let observeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -210,13 +203,13 @@ export function AdminEventsProvider(props: {
       try {
         ticket = (await createTicket()).ticket;
       } catch {
-        if (!disposed) {
+        if (!isDisposed()) {
           setStatus("closed");
           scheduleReconnect();
         }
         return;
       }
-      if (disposed) return;
+      if (isDisposed()) return;
       const es = factory(`${API_BASE}/events?ticket=${encodeURIComponent(ticket)}`);
       source = es;
       observeSeq = undefined;
@@ -262,7 +255,7 @@ export function AdminEventsProvider(props: {
       source?.close();
       source = null;
     };
-  }, [token, reconnectDelayMs, queryClient, registry]);
+  }, [token, reconnectDelayMs, queryClient, registry, factoryRef]);
 
   return (
     <RegistryContext.Provider value={registry}>
@@ -277,12 +270,15 @@ export function useAdminEventsStatus(): AdminEventsStatus {
 
 export function useAdminEvent(type: AdminEventType, handler: (event: AdminEvent) => void): void {
   const registry = useContext(RegistryContext);
-  const handlerRef = useRef(handler);
-  handlerRef.current = handler;
+  const handlerRef = useLatest(handler);
 
   useEffect(() => {
     if (!registry) return;
-    const entry = { current: (event: AdminEvent) => handlerRef.current(event) };
+    const entry = {
+      current: (event: AdminEvent) => {
+        handlerRef.current(event);
+      },
+    };
     let set = registry.get(type);
     if (!set) {
       set = new Set();
@@ -292,5 +288,5 @@ export function useAdminEvent(type: AdminEventType, handler: (event: AdminEvent)
     return () => {
       set.delete(entry);
     };
-  }, [registry, type]);
+  }, [registry, type, handlerRef]);
 }

@@ -1,6 +1,7 @@
 import { UsersIcon } from "@hugeicons/core-free-icons";
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { FilterBar, PageSizeSelect, StatusTabs } from "./table-toolbar";
 
@@ -10,7 +11,7 @@ describe("StatusTabs", () => {
       <StatusTabs
         label="Status"
         loading={false}
-        onValueChange={() => {}}
+        onValueChange={noop}
         tabs={[
           { value: "all", label: "All", count: 3, icon: UsersIcon },
           { value: "none", label: "Plain" },
@@ -38,7 +39,7 @@ describe("FilterBar", () => {
             <span>3 of 9</span>
           </>
         }
-        pageSize={<PageSizeSelect onChange={() => {}} options={[10, 25]} value={25} />}
+        pageSize={<PageSizeSelect onChange={noop} options={[10, 25]} value={25} />}
         search={<input aria-label="Search" />}
       >
         <button type="button">Plan</button>

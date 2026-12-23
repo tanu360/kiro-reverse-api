@@ -1,47 +1,20 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { queryKeys } from "@/lib/api/query-keys";
 import { REMEMBER_KEY, setSession, TOKEN_KEY } from "@/lib/auth/session";
 import { mockDb } from "@/lib/mocks/db";
 import { seedModelMappings } from "@/lib/mocks/fixtures";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
+import { mockMatchMedia } from "@/test/match-media";
 import { renderWithProviders } from "@/test/render";
+import { trackWrites } from "@/test/requests";
 import { SECTION_ID, type SettingsPageId } from "./sections/sections";
 import { SettingsPage } from "./settings-page";
 
-interface Recorded {
-  method: string;
-  path: string;
-  body: unknown;
-}
-
-let recorded: Promise<Recorded>[] = [];
-
-function onRequestStart({ request }: { request: Request }): void {
-  const path = new URL(request.url).pathname.replace(/^\/admin\/api/, "");
-  recorded.push(
-    request
-      .clone()
-      .text()
-      .then((text) => ({ method: request.method, path, body: text ? JSON.parse(text) : null })),
-  );
-}
-
-async function writes(path?: string): Promise<Recorded[]> {
-  const all = await Promise.all(recorded);
-  return all.filter((r) => r.method !== "GET" && (path === undefined || r.path === path));
-}
-
-beforeEach(() => {
-  recorded = [];
-  mockServer.events.on("request:start", onRequestStart);
-});
-
-afterEach(() => {
-  mockServer.events.removeListener("request:start", onRequestStart);
-});
+const writes = trackWrites();
 
 function section(id: string): HTMLElement {
   const element = document.getElementById(id);
@@ -88,23 +61,13 @@ describe("SettingsPage", () => {
     await renderPage("security");
     const nav = screen.getByRole("navigation", { name: "Settings sections" });
     const link = within(nav).getByRole("link", { name: /Prompt filter/ });
-    await waitFor(() => expect(link).toHaveTextContent("On"));
+    await waitFor(() => {
+      expect(link).toHaveTextContent("On");
+    });
   });
 
   it("shows a cut section name whole when the keyboard reaches its link, not only on hover", async () => {
-    vi.spyOn(window, "matchMedia").mockImplementation(
-      (query: string) =>
-        ({
-          matches: query.includes("min-width: 1280px"),
-          media: query,
-          onchange: null,
-          addListener: () => {},
-          removeListener: () => {},
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          dispatchEvent: () => false,
-        }) as MediaQueryList,
-    );
+    mockMatchMedia((query) => query.includes("min-width: 1280px"));
     const cut = (element: Element) =>
       element.classList.contains("truncate") && element.textContent === "Stream integrity";
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (
@@ -122,14 +85,16 @@ describe("SettingsPage", () => {
         tabs += 1;
       }
       expect(link).toHaveFocus();
-      await waitFor(() =>
+      await waitFor(() => {
         expect(document.querySelector("[data-slot=tooltip-popup]")).toHaveTextContent(
           "Stream integrity",
-        ),
-      );
+        );
+      });
 
       await user.tab();
-      await waitFor(() => expect(document.querySelector("[data-slot=tooltip-popup]")).toBeNull());
+      await waitFor(() => {
+        expect(document.querySelector("[data-slot=tooltip-popup]")).toBeNull();
+      });
     } finally {
       vi.restoreAllMocks();
     }
@@ -169,7 +134,9 @@ describe("SettingsPage", () => {
     expect(await within(section(SECTION_ID.routing)).findByRole("alert")).toHaveTextContent(
       "settings store unavailable",
     );
-    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
+    await waitFor(() => {
+      expect(toggle).toHaveAttribute("aria-checked", "true");
+    });
   });
 
   it("sends only the Auto-continue fields on its Save", async () => {
@@ -301,7 +268,7 @@ describe("SettingsPage", () => {
       card: HTMLElement,
       n: number,
     ) {
-      await user.click(within(card).getByRole("button", { name: `Mapping ${n} actions` }));
+      await user.click(within(card).getByRole("button", { name: `Mapping ${String(n)} actions` }));
     }
 
     it("adds a mapping at the top through the editor", async () => {
@@ -317,7 +284,9 @@ describe("SettingsPage", () => {
       expect(apply).toBeDisabled();
       await user.type(within(dialog).getByLabelText("Map to"), "claude-opus-5");
       await user.click(apply);
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
 
       const texts = mappingTexts(card);
       expect(texts).toHaveLength(seedModelMappings().length + 1);
@@ -334,17 +303,19 @@ describe("SettingsPage", () => {
       const dialog = await screen.findByRole("dialog", { name: "Add mapping" });
       await user.type(within(dialog).getByLabelText("Model name contains"), "GPT-5");
       await user.type(within(dialog).getByLabelText("Map to"), "claude-opus-5{Enter}");
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
       await user.click(within(card).getByRole("button", { name: "Save" }));
 
       const reason = "gpt-5 is mapped more than once.";
       expect(await within(card).findByText(reason)).toBeInTheDocument();
       expect(card.querySelector('[data-slot="action-error"]')).toBeNull();
-      await waitFor(() =>
+      await waitFor(() => {
         expect(
           document.querySelector('[data-slot="live-announcer"] [aria-live="assertive"]'),
-        ).toHaveTextContent(reason),
-      );
+        ).toHaveTextContent(reason);
+      });
 
       const [write] = await writes("/model-mappings");
       const sent = (write.body as { mappings: unknown[] }).mappings;
@@ -354,9 +325,9 @@ describe("SettingsPage", () => {
       const rows = within(card).getAllByRole("listitem");
       expect(rows[5]).toHaveAttribute("data-error", "true");
       expect(rows[5]).toHaveTextContent("gpt-5");
-      await waitFor(() =>
-        expect(within(rows[5]).getByRole("button", { name: "Mapping 6 actions" })).toHaveFocus(),
-      );
+      await waitFor(() => {
+        expect(within(rows[5]).getByRole("button", { name: "Mapping 6 actions" })).toHaveFocus();
+      });
     });
 
     it("saves the order changed through Move down", async () => {
@@ -583,9 +554,9 @@ describe("SettingsPage", () => {
           body: { proxyURL: "socks5://us%40r:p%3Ass@proxy.example:1080" },
         },
       ]);
-      await waitFor(() =>
-        expect(screen.queryByRole("dialog", { name: "Edit proxy" })).not.toBeInTheDocument(),
-      );
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog", { name: "Edit proxy" })).not.toBeInTheDocument();
+      });
       expect(within(card).getByText("proxy.example:1080")).toBeInTheDocument();
       expect(within(card).getByText("Signs in as us@r")).toBeInTheDocument();
     });
@@ -601,9 +572,9 @@ describe("SettingsPage", () => {
       await expectAnnounced("Your settings were saved.");
       expect(await writes()).toEqual([{ method: "POST", path: "/proxy", body: { proxyURL: "" } }]);
       expect(await within(card).findByText("Direct connection")).toBeInTheDocument();
-      await waitFor(() =>
-        expect(within(card).getByRole("button", { name: "Set up proxy" })).toHaveFocus(),
-      );
+      await waitFor(() => {
+        expect(within(card).getByRole("button", { name: "Set up proxy" })).toHaveFocus();
+      });
     });
 
     it("moves focus to Set up once a removal goes through, from Try again too", async () => {
@@ -624,7 +595,9 @@ describe("SettingsPage", () => {
       await user.click(within(notice).getByRole("button", { name: "Try again" }));
 
       const setUp = await within(card).findByRole("button", { name: "Set up proxy" });
-      await waitFor(() => expect(setUp).toHaveFocus());
+      await waitFor(() => {
+        expect(setUp).toHaveFocus();
+      });
     });
 
     it("drops a failed removal's notice once the route is removed elsewhere", async () => {
@@ -647,7 +620,7 @@ describe("SettingsPage", () => {
     });
 
     it("keeps a save on its way busy when the dialog is closed and opened again", async () => {
-      let land: () => void = () => {};
+      let land: () => void = noop;
       mockServer.use(
         http.post(apiUrl("/proxy"), async () => {
           await new Promise<void>((resolve) => {
@@ -661,9 +634,9 @@ describe("SettingsPage", () => {
       await user.click(within(dialog).getByRole("button", { name: "Save" }));
       expect(await within(dialog).findByRole("button", { name: /Saving/ })).toBeInTheDocument();
       await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-      await waitFor(() =>
-        expect(screen.queryByRole("dialog", { name: "Edit proxy" })).not.toBeInTheDocument(),
-      );
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog", { name: "Edit proxy" })).not.toBeInTheDocument();
+      });
 
       dialog = await openEditor(user);
       expect(within(dialog).getByRole("button", { name: /Saving/ })).toBeInTheDocument();
@@ -689,7 +662,9 @@ describe("SettingsPage", () => {
       within(dialog).getByText("This regex does not compile; the proxy skips it."),
     ).toBeInTheDocument();
     await user.click(apply);
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
     expect(await writes("/prompt-filter")).toHaveLength(0);
 
     const rules = within(card).getAllByRole("listitem");
@@ -735,7 +710,9 @@ describe("SettingsPage", () => {
     const name = within(dialog).getByLabelText("Rule name");
     await user.clear(name);
     await user.type(name, "Hosts{Enter}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
     expect(within(card).getAllByRole("listitem")[0]).toHaveTextContent("Hosts");
 
     await user.click(
@@ -845,11 +822,11 @@ describe("SettingsPage", () => {
     await act(async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.settings.general() });
     });
-    await waitFor(() =>
+    await waitFor(() => {
       expect(screen.getByRole("switch", { name: "Allow overage" })).toHaveAttribute(
         "aria-checked",
         "true",
-      ),
-    );
+      );
+    });
   });
 });

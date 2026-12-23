@@ -25,7 +25,7 @@ export function backupsQuery() {
 
 async function getBackupSchedule(): Promise<BackupSchedule> {
   const res = await apiRequest<BackupScheduleResponse>("/backups/schedule");
-  return res.schedule ?? {};
+  return res.schedule;
 }
 
 export function backupScheduleQuery() {
@@ -47,7 +47,7 @@ export async function updateBackupSchedule(
 
 // Always send a JSON body: the server answers an empty one with 400.
 export function createBackup(body: BackupCreateRequest): Promise<BackupCreateResponse> {
-  return apiRequest("/backups", { method: "POST", body: body ?? {} });
+  return apiRequest("/backups", { method: "POST", body });
 }
 
 export async function downloadBackup(id: string): Promise<{ blob: Blob; filename: string }> {

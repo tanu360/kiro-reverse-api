@@ -79,43 +79,8 @@ export interface PoolProxyInput {
   enabled?: boolean;
 }
 
-const EMPTY_COUNTS: ProxyPoolCounts = {
-  healthy: 0,
-  unhealthy: 0,
-  autoDisabled: 0,
-  off: 0,
-  unknown: 0,
-};
-
-function normalizeProxy(proxy: PoolProxy): PoolProxy {
-  const enabled = proxy.enabled !== false;
-  if (proxy.state) return { ...proxy, enabled };
-  const status = proxy.health?.status;
-  const state: PoolProxyState = !enabled
-    ? "off"
-    : status === "failed"
-      ? "auto_disabled"
-      : status === "ok"
-        ? "healthy"
-        : "unknown";
-  return { ...proxy, enabled, state };
-}
-
-async function getProxyPool(): Promise<ProxyPoolView> {
-  return normalizeView(await apiRequest<Partial<ProxyPoolView>>("/proxy-pool"));
-}
-
-function normalizeView(res: Partial<ProxyPoolView>): ProxyPoolView {
-  return {
-    mode: res.mode === "on" ? "on" : "off",
-    directFallback: res.directFallback === true,
-    checkIntervalMin: res.checkIntervalMin ?? 10,
-    maxFailures: res.maxFailures ?? 3,
-    proxies: (res.proxies ?? []).map(normalizeProxy),
-    detected: res.detected ?? [],
-    counts: res.counts ?? EMPTY_COUNTS,
-    assignments: res.assignments ?? {},
-  };
+function getProxyPool(): Promise<ProxyPoolView> {
+  return apiRequest("/proxy-pool");
 }
 
 export function proxyPoolQuery() {
@@ -125,10 +90,8 @@ export function proxyPoolQuery() {
 const proxyPath = (id: string, suffix = "") =>
   `/proxy-pool/proxies/${encodeURIComponent(id)}${suffix}`;
 
-export async function updateProxyPoolSettings(
-  body: ProxyPoolSettingsPatch,
-): Promise<ProxyPoolView> {
-  return normalizeView(await apiRequest("/proxy-pool/settings", { method: "PUT", body }));
+export function updateProxyPoolSettings(body: ProxyPoolSettingsPatch): Promise<ProxyPoolView> {
+  return apiRequest("/proxy-pool/settings", { method: "PUT", body });
 }
 
 export function addPoolProxy(body: PoolProxyInput): Promise<{ proxy: PoolProxy }> {
@@ -152,11 +115,11 @@ export function setPoolProxyEnabled(id: string, enabled: boolean): Promise<{ pro
 }
 
 export async function checkAllPoolProxies(): Promise<{ view: ProxyPoolView; finished: boolean }> {
-  const res = await apiRequest<Partial<ProxyPoolView> & { finished?: boolean }>(
+  const { finished, ...view } = await apiRequest<ProxyPoolView & { finished: boolean }>(
     "/proxy-pool/check",
     { method: "POST" },
   );
-  return { view: normalizeView(res), finished: res.finished === true };
+  return { view, finished };
 }
 
 const detectedPath = (id: string, suffix: string) =>

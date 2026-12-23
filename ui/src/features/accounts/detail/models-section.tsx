@@ -31,10 +31,12 @@ export function ModelsSection({ accountId }: { accountId: string }): JSX.Element
 
   const refresh = useMutation({
     mutationFn: () => refreshAccountModels(accountId),
-    onMutate: () => refreshed.clear(),
+    onMutate: () => {
+      refreshed.clear();
+    },
     onSuccess: (result) => {
       refreshed.flash();
-      announce(t("detail.modelsRefreshed", { count: result.count ?? 0 }));
+      announce(t("detail.modelsRefreshed", { count: result.count }));
     },
   });
 
@@ -49,7 +51,9 @@ export function ModelsSection({ accountId }: { accountId: string }): JSX.Element
                 <Button
                   aria-label={t("detail.refreshModelCache")}
                   loading={refresh.isPending}
-                  onClick={() => refresh.mutate()}
+                  onClick={() => {
+                    refresh.mutate();
+                  }}
                   ref={refreshRef}
                   size="icon-sm"
                   variant="secondary"
@@ -70,7 +74,9 @@ export function ModelsSection({ accountId }: { accountId: string }): JSX.Element
           </Tooltip>
           <Button
             loading={load.isPending}
-            onClick={() => load.mutate()}
+            onClick={() => {
+              load.mutate();
+            }}
             size="sm"
             variant="secondary"
           >
@@ -110,7 +116,7 @@ export function ModelsSection({ accountId }: { accountId: string }): JSX.Element
               {t("detail.loadFailed", { reason: errorMessage(load.error, t) })}
             </span>
           </SettingsEmptyRow>
-        ) : models && models.length === 0 ? (
+        ) : models?.length === 0 ? (
           <SettingsEmptyRow>{t("detail.noModels")}</SettingsEmptyRow>
         ) : models ? (
           <ul aria-label={t("detail.models")} className="divide-y divide-border-subtle">

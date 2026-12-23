@@ -62,8 +62,9 @@ describe("mock database", () => {
     const now = mockNowUnix();
     const accounts = mockDb.accounts;
     expect(accounts).toHaveLength(8);
-    const find = (predicate: (a: (typeof accounts)[number]) => boolean) =>
+    const find = (predicate: (a: (typeof accounts)[number]) => boolean) => {
       expect(accounts.some(predicate)).toBe(true);
+    };
     find((a) => a.authMethod === "idc" && a.provider === "Enterprise" && a.usagePercent === 0.45);
     find(
       (a) =>
@@ -498,8 +499,9 @@ describe("full dataset (the browser default, polished for screenshots)", () => {
     ]) {
       expect(values(accounts, (a) => a.region)).toContain(region);
     }
-    const some = (predicate: (a: (typeof accounts)[number]) => boolean) =>
+    const some = (predicate: (a: (typeof accounts)[number]) => boolean) => {
       expect(accounts.some(predicate)).toBe(true);
+    };
     some((a) => !a.enabled && a.banStatus === "");
     some((a) => a.silent && a.silentReason.length > 100);
     some((a) => !a.hasToken);

@@ -22,7 +22,7 @@ function ToolHistoryForm({ settings }: { settings: Settings }): JSX.Element {
   const { t } = useT("settings");
   const structuredToolHistory = useInstantSetting(
     "structuredToolHistory",
-    settings.structuredToolHistory !== false,
+    settings.structuredToolHistory,
   );
 
   return (

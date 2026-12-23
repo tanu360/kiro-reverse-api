@@ -102,7 +102,7 @@ function OutboundProxyPanel({ config }: { config: ProxyConfig }): JSX.Element {
   const { t } = useT("settings");
   const queryClient = useQueryClient();
   const confirm = useConfirm();
-  const server = useMemo(() => parseProxyUrl(config.proxyURL ?? ""), [config.proxyURL]);
+  const server = useMemo(() => parseProxyUrl(config.proxyURL), [config.proxyURL]);
   const direct = server.type === "none";
   const pool = useQuery(proxyPoolQuery()).data;
   const poolInUse = pool?.mode === "on" && pool.proxies.length > 0;
@@ -111,7 +111,9 @@ function OutboundProxyPanel({ config }: { config: ProxyConfig }): JSX.Element {
   const [editor, setEditor] = useState({ open: false, session: 0 });
   const editRef = useRef<HTMLButtonElement>(null);
   const removeRef = useRef<HTMLButtonElement>(null);
-  const savedClose = useSavedThenClose(() => setEditor((prev) => ({ ...prev, open: false })));
+  const savedClose = useSavedThenClose(() => {
+    setEditor((prev) => ({ ...prev, open: false }));
+  });
   const { save, saving, feedback } = useSectionSave(
     (proxyURL: string) => updateProxyConfig({ proxyURL }),
     {
@@ -199,7 +201,9 @@ function OutboundProxyPanel({ config }: { config: ProxyConfig }): JSX.Element {
               error={feedback.error}
               focusTarget={removeRef}
               onDismiss={feedback.dismiss}
-              onRetry={() => send("")}
+              onRetry={() => {
+                send("");
+              }}
             />
           ) : null
         }
@@ -263,7 +267,9 @@ function ProxyEditor({
     setModel(next);
   };
 
-  const onHostChange = (value: string) => update(applyHostInput(model, value));
+  const onHostChange = (value: string) => {
+    update(applyHostInput(model, value));
+  };
 
   const kind = kindOf(model);
   const kindHint = KINDS.find((item) => item.value === kind)?.hint ?? "proxySocks5Hint";
@@ -300,7 +306,9 @@ function ProxyEditor({
               <Label id={`${id}-type`}>{t("proxyType")}</Label>
               <OptionSelect
                 aria-labelledby={`${id}-type`}
-                onChange={(next) => update(withKind(model, next))}
+                onChange={(next) => {
+                  update(withKind(model, next));
+                }}
                 options={KINDS.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
                 value={kind}
               />
@@ -310,12 +318,14 @@ function ProxyEditor({
               <Input
                 aria-describedby={tipId}
                 autoComplete="off"
-                onChange={(event) => onHostChange(event.target.value)}
+                onChange={(event) => {
+                  onHostChange(event.target.value);
+                }}
                 placeholder={t("proxyHostPlaceholder")}
                 spellCheck={false}
                 value={model.host}
               />
-              {hostInvalid && hostProblem ? (
+              {hostInvalid ? (
                 <FieldError match>{t(PROXY_HOST_PROBLEM_KEYS[hostProblem])}</FieldError>
               ) : null}
             </Field>
@@ -325,7 +335,9 @@ function ProxyEditor({
                 autoComplete="off"
                 inputMode="numeric"
                 maxLength={5}
-                onChange={(event) => update({ ...model, port: digitsOnly(event.target.value, 5) })}
+                onChange={(event) => {
+                  update({ ...model, port: digitsOnly(event.target.value, 5) });
+                }}
                 placeholder={t("proxyPortPlaceholder")}
                 value={model.port}
               />
@@ -346,7 +358,9 @@ function ProxyEditor({
                 <Input
                   maxLength={255}
                   autoComplete="off"
-                  onChange={(event) => update({ ...model, username: event.target.value })}
+                  onChange={(event) => {
+                    update({ ...model, username: event.target.value });
+                  }}
                   spellCheck={false}
                   value={model.username}
                 />
@@ -357,7 +371,9 @@ function ProxyEditor({
                   maxLength={255}
                   autoComplete="new-password"
                   disabled={model.username.trim() === ""}
-                  onChange={(password) => update({ ...model, password })}
+                  onChange={(password) => {
+                    update({ ...model, password });
+                  }}
                   value={model.password}
                 />
                 {model.username.trim() === "" ? (
@@ -367,7 +383,7 @@ function ProxyEditor({
             </div>
           </Fieldset>
 
-          <ul className="flex flex-col gap-2 text-muted-foreground text-xs leading-normal">
+          <ul className="flex flex-col gap-2 text-muted-foreground text-xs/normal">
             <li className="flex gap-2">
               <HugeiconsIcon
                 icon={InformationCircleIcon}

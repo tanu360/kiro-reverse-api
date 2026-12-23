@@ -28,8 +28,7 @@ import {
   type ComponentProps,
   type ForwardRefExoticComponent,
   type RefAttributes,
-  useEffect,
-  useRef,
+  useState,
 } from "react";
 import { ChevronDownIcon as ChevronDownMotion } from "@/components/animated-icons/chevron-down";
 import { CircleXIcon as CircleXMotion } from "@/components/animated-icons/circle-x";
@@ -49,7 +48,7 @@ import { Sun03Icon as Sun03Motion } from "@/components/animated-icons/sun-03";
 import { Tick02Icon as TickMotion } from "@/components/animated-icons/tick-02";
 import { UserIcon as UserMotion } from "@/components/animated-icons/user";
 import type { AnimatedIconHandle, AnimatedIconProps } from "@/lib/use-icon-animation";
-import { cn } from "@/lib/utils";
+import { cn, omit } from "@/lib/utils";
 import "./animated-icon.css";
 
 type MotionIcon = ForwardRefExoticComponent<AnimatedIconProps & RefAttributes<AnimatedIconHandle>>;
@@ -89,6 +88,10 @@ type Props = ComponentProps<typeof HugeiconsIcon> & {
   playOnSwap?: boolean;
 };
 
+function MotionGlyph({ glyph: Glyph, ...props }: AnimatedIconProps & { glyph: MotionIcon }) {
+  return <Glyph {...props} />;
+}
+
 export function AnimatedIcon({
   icon,
   className,
@@ -96,13 +99,11 @@ export function AnimatedIcon({
   playOnSwap = true,
   ...props
 }: Props) {
-  const mounted = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-  }, []);
+  const [shown, setShown] = useState({ icon, swapped: false });
+  if (icon !== shown.icon) setShown({ icon, swapped: true });
 
-  const Motion = MOTION_ICONS.get(icon);
-  if (!Motion) {
+  const glyph = MOTION_ICONS.get(icon);
+  if (!glyph) {
     return (
       <HugeiconsIcon
         {...props}
@@ -112,21 +113,21 @@ export function AnimatedIcon({
       />
     );
   }
-  const {
-    size = 24,
-    altIcon: _altIcon,
-    showAlt: _showAlt,
-    strokeWidth: _strokeWidth,
-    absoluteStrokeWidth: _absoluteStrokeWidth,
-    color: _color,
-    ref: _ref,
-    ...svgProps
-  } = props;
+  const { size = 24, ...svgProps } = omit(
+    props,
+    "altIcon",
+    "showAlt",
+    "strokeWidth",
+    "absoluteStrokeWidth",
+    "color",
+    "ref",
+  );
   return (
-    <Motion
+    <MotionGlyph
       {...svgProps}
+      glyph={glyph}
       className={className}
-      playOnMount={playOnMount || (playOnSwap && mounted.current)}
+      playOnMount={playOnMount || (playOnSwap && shown.swapped)}
       size={Number(size)}
     />
   );

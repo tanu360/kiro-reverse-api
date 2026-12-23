@@ -453,7 +453,9 @@ export function KeyUsageCard(): JSX.Element {
           identity={sheet.identity}
           initialRange={sheet.range}
           key={sheet.session}
-          onOpenChange={(open) => setSheet((current) => (current ? { ...current, open } : null))}
+          onOpenChange={(open) => {
+            setSheet((current) => (current ? { ...current, open } : null));
+          }}
           open={sheet.open}
         />
       ) : null}

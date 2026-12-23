@@ -24,7 +24,10 @@ type BabelNode =
 
 export type NodeOf<T extends BabelNode["type"]> = Extract<BabelNode, { type: T }>;
 
-export type AstNode = { type: string; loc?: Program["loc"] };
+export interface AstNode {
+  type: string;
+  loc?: Program["loc"];
+}
 
 export function isAstNode(value: unknown): value is AstNode {
   return (
@@ -40,5 +43,5 @@ export function isNode<T extends BabelNode["type"]>(
 }
 
 export function fields(node: AstNode): [string, unknown][] {
-  return Object.entries<unknown>(node);
+  return Object.entries(node);
 }

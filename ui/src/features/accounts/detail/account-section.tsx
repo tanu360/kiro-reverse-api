@@ -89,7 +89,16 @@ function NicknameRow({ account }: { account: Account }): JSX.Element {
         setOpen(true);
       }}
       onOpenChange={setOpen}
-      onSubmit={() => save.mutate({ nickname: draft.trim() }, { onSuccess: () => setOpen(false) })}
+      onSubmit={() => {
+        save.mutate(
+          { nickname: draft.trim() },
+          {
+            onSuccess: () => {
+              setOpen(false);
+            },
+          },
+        );
+      }}
       open={open}
       save={save}
       title={t("detail.nickname")}
@@ -99,7 +108,9 @@ function NicknameRow({ account }: { account: Account }): JSX.Element {
         <FieldLabel className="sr-only">{t("detail.nickname")}</FieldLabel>
         <Input
           maxLength={200}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            setDraft(event.target.value);
+          }}
           placeholder={t("detail.nicknamePlaceholder")}
           value={draft}
         />

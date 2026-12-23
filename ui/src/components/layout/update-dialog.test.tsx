@@ -2,6 +2,8 @@ import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VersionResponse } from "@/lib/api/types";
 import { copyText } from "@/lib/clipboard";
+import { noop } from "@/lib/utils";
+import { mockMatchMedia } from "@/test/match-media";
 import { renderWithProviders } from "@/test/render";
 import type { SelfUpdate } from "./self-update";
 import {
@@ -45,7 +47,7 @@ function renderDialog({
     <UpdateDialog
       current="2.1.0"
       latest={{ version: "v2.2.0", changelog, download }}
-      onOpenChange={() => {}}
+      onOpenChange={noop}
       open
       server={server}
     />,
@@ -159,19 +161,7 @@ describe("preferredMethod", () => {
 });
 
 function asPhone() {
-  vi.spyOn(window, "matchMedia").mockImplementation(
-    (query: string) =>
-      ({
-        matches: query === "(max-width: 639px)",
-        media: query,
-        onchange: null,
-        addListener: () => {},
-        removeListener: () => {},
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        dispatchEvent: () => false,
-      }) as MediaQueryList,
-  );
+  mockMatchMedia((query) => query === "(max-width: 639px)");
 }
 
 function listTexts(list: HTMLElement): (string | null)[] {
@@ -370,7 +360,7 @@ function renderSelfUpdate(update: SelfUpdate, changelog = "") {
     <UpdateDialog
       current="2.1.0"
       latest={{ version: "v2.2.0", changelog, download: RELEASES }}
-      onOpenChange={() => {}}
+      onOpenChange={noop}
       open
       selfUpdate={update}
       server={LINUX}

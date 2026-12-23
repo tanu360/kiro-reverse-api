@@ -72,7 +72,9 @@ export function ModelPicks({
                   checked={checked}
                   disabled={!checked && selected.length >= MAX_KEY_MODELS}
                   id={id}
-                  onCheckedChange={() => toggle(model)}
+                  onCheckedChange={() => {
+                    toggle(model);
+                  }}
                 />
               )}
               key={lower(model)}
@@ -104,7 +106,9 @@ export function ModelPicks({
           autoCapitalize="off"
           autoComplete="off"
           autoCorrect="off"
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+          }}
           placeholder={t("form.modelsSearch")}
           ref={searchRef}
           spellCheck={false}
@@ -113,7 +117,7 @@ export function ModelPicks({
         />
       </InputGroup>
       {invalid ? (
-        <p className="text-destructive-foreground text-xs leading-normal" id={errorId} role="alert">
+        <p className="text-destructive-foreground text-xs/normal" id={errorId} role="alert">
           {invalid}
         </p>
       ) : null}
@@ -121,7 +125,7 @@ export function ModelPicks({
       {models.data !== undefined ? (
         <div
           aria-live="polite"
-          className="flex flex-col gap-1 text-muted-foreground text-xs leading-normal"
+          className="flex flex-col gap-1 text-muted-foreground text-xs/normal"
         >
           <p className="tabular-nums">
             {t("form.accountsSelectedCount", {

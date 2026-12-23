@@ -219,10 +219,10 @@ function SegmentedControlIndicator(): React.ReactElement {
       ref={ref}
       style={
         {
-          "--active-item-height": `${rect?.height ?? 0}px`,
-          "--active-item-left": `${rect?.left ?? 0}px`,
-          "--active-item-top": `${rect?.top ?? 0}px`,
-          "--active-item-width": `${rect?.width ?? 0}px`,
+          "--active-item-height": `${String(rect?.height ?? 0)}px`,
+          "--active-item-left": `${String(rect?.left ?? 0)}px`,
+          "--active-item-top": `${String(rect?.top ?? 0)}px`,
+          "--active-item-width": `${String(rect?.width ?? 0)}px`,
         } as React.CSSProperties
       }
     />

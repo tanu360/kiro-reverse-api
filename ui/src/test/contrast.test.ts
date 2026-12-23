@@ -169,7 +169,12 @@ function parseColour(input: string): RGBA {
   if (text === "transparent") return [0, 0, 0, 0];
   if (text.startsWith("#")) {
     const hex = text.slice(1);
-    const full = hex.length <= 4 ? [...hex].map((digit) => digit + digit).join("") : hex;
+    const full =
+      hex.length <= 4
+        ? Array.from(hex)
+            .map((digit) => digit + digit)
+            .join("")
+        : hex;
     const values = full.match(/../g)?.map((pair) => Number.parseInt(pair, 16) / 255) ?? [];
     return [values[0], values[1], values[2], values[3] ?? 1];
   }
@@ -207,13 +212,10 @@ function colorMix(args: string): RGBA {
     return { colour: parseColour(colour), weight: percent ? number(percent[1]) : undefined };
   });
   const [first, second] = parsed;
-  let w1 = first.weight;
-  let w2 = second.weight;
-  if (w1 === undefined && w2 === undefined) [w1, w2] = [0.5, 0.5];
-  else if (w1 === undefined) w1 = 1 - (w2 as number);
-  else if (w2 === undefined) w2 = 1 - w1;
-  const total = (w1 as number) + (w2 as number);
-  const [p1, p2] = [(w1 as number) / total, (w2 as number) / total];
+  const w1 = first.weight ?? (second.weight === undefined ? 0.5 : 1 - second.weight);
+  const w2 = second.weight ?? 1 - w1;
+  const total = w1 + w2;
+  const [p1, p2] = [w1 / total, w2 / total];
   const convert = (rgba: RGBA): [number, number, number] =>
     space.endsWith("oklab") ? rgbToOklab([rgba[0], rgba[1], rgba[2]]) : [rgba[0], rgba[1], rgba[2]];
   const [c1, c2] = [convert(first.colour), convert(second.colour)];

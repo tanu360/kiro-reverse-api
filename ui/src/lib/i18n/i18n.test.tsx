@@ -78,7 +78,12 @@ function Greeting() {
     <div>
       <p data-testid="text">{t("greeting", { name: "Ada" })}</p>
       <p data-testid="lang">{lang}</p>
-      <button type="button" onClick={() => setLang("zh")}>
+      <button
+        type="button"
+        onClick={() => {
+          setLang("zh");
+        }}
+      >
         zh
       </button>
     </div>
@@ -94,7 +99,13 @@ function Switcher() {
   return (
     <>
       {LANGUAGES.map((option) => (
-        <button key={option.code} onClick={() => setLang(option.code)} type="button">
+        <button
+          key={option.code}
+          onClick={() => {
+            setLang(option.code);
+          }}
+          type="button"
+        >
           {option.code}
         </button>
       ))}
@@ -105,7 +116,7 @@ function Switcher() {
 describe("I18nProvider", () => {
   it("renders with the initial language and switches with setLang", async () => {
     render(
-      <I18nProvider initialLang="en">
+      <I18nProvider>
         <Greeting />
       </I18nProvider>,
     );
@@ -121,7 +132,7 @@ describe("I18nProvider", () => {
 
   it("sets <html lang> for every language", async () => {
     render(
-      <I18nProvider initialLang="en">
+      <I18nProvider>
         <Switcher />
       </I18nProvider>,
     );
@@ -135,7 +146,7 @@ describe("I18nProvider", () => {
   it("defaults to the common namespace", () => {
     registerMessages("en", "common", { "fixture.commonKey": "From common" });
     render(
-      <I18nProvider initialLang="en">
+      <I18nProvider>
         <Common />
       </I18nProvider>,
     );

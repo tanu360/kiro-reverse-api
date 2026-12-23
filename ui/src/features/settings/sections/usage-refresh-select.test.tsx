@@ -18,7 +18,7 @@ function onRequestStart({ request }: { request: Request }): void {
     request
       .clone()
       .text()
-      .then((text) => (text ? JSON.parse(text) : null)),
+      .then((text) => (text ? (JSON.parse(text) as unknown) : null)),
   );
 }
 
@@ -72,7 +72,9 @@ describe("UsageRefreshRow", () => {
     await user.click(select);
     await user.click(await screen.findByRole("option", { name: "Every 24 hours" }));
 
-    await waitFor(() => expect(mockDb.settings.usageRefreshIntervalMinutes).toBe(1440));
+    await waitFor(() => {
+      expect(mockDb.settings.usageRefreshIntervalMinutes).toBe(1440);
+    });
     expect(select).toHaveTextContent("Every 24 hours");
   });
 
@@ -112,7 +114,9 @@ describe("UsageRefreshRow", () => {
     await user.click(await screen.findByRole("option", { name: "Every 2 hours" }));
 
     expect(await within(card).findByRole("alert")).toHaveTextContent("settings store unavailable");
-    await waitFor(() => expect(select).toHaveTextContent("Every 30 minutes"));
+    await waitFor(() => {
+      expect(select).toHaveTextContent("Every 30 minutes");
+    });
     expect(mockDb.settings.usageRefreshIntervalMinutes).toBe(30);
   });
 

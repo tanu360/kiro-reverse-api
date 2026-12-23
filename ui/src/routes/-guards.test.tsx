@@ -8,6 +8,7 @@ import { USER_API_BASE } from "@/lib/api/user-panel";
 import { isAuthenticated, type Session, type SessionChangeReason } from "@/lib/auth/session";
 import { USER_TOKEN_KEY } from "@/lib/auth/user-session";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderApp } from "@/test/render";
 
 type SessionListener = (session: Session | null, reason: SessionChangeReason) => void;
@@ -27,7 +28,7 @@ vi.mock("@/lib/auth/session", async (importOriginal) => {
 
 vi.mock("@/lib/api/session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api/session")>();
-  const getFirstRunMock = vi.fn();
+  const getFirstRunMock = vi.fn<typeof actual.getFirstRun>();
   return {
     ...actual,
     getFirstRun: getFirstRunMock,
@@ -52,7 +53,7 @@ vi.mock("@/lib/api/system", async (importOriginal) => {
         queryFn: () => Promise.resolve({ version: "v2.1.0" }),
         staleTime: Number.POSITIVE_INFINITY,
       }),
-    fetchRemoteVersion: () => new Promise(() => {}),
+    fetchRemoteVersion: () => new Promise(noop),
   };
 });
 
@@ -79,7 +80,9 @@ describe("route guards", () => {
     mockServer.use(http.get(`${USER_API_BASE}/*`, () => HttpResponse.json({})));
     for (const path of ["/", "/accounts"]) {
       const { router } = await renderApp(path, { authed: false });
-      await waitFor(() => expect(router.state.location.pathname).toBe("/user"));
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe("/user");
+      });
     }
   });
 
@@ -155,7 +158,9 @@ describe("route guards", () => {
     act(() => {
       for (const listener of sessionListeners) listener(null, "expired");
     });
-    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/login");
+    });
     expect(router.state.location.search).toEqual({ redirect: "/accounts" });
     const notice = await screen.findByText("Your session expired. Sign in again.");
     expect(notice.closest("[role=alert]")).not.toBeNull();
@@ -169,7 +174,9 @@ describe("route guards", () => {
     act(() => {
       for (const listener of sessionListeners) listener(null, "restored");
     });
-    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/login");
+    });
     expect(router.state.location.search).toEqual({});
     const notice = await screen.findByText(
       "Backup restored. Sign in with the password stored in the backup.",
@@ -177,7 +184,7 @@ describe("route guards", () => {
     expect(notice.closest("[role=alert]")).not.toBeNull();
     expect(screen.queryByText("Your session expired. Sign in again.")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(screen.queryByText(notice.textContent ?? "")).toBeNull();
+    expect(screen.queryByText(notice.textContent)).toBeNull();
   });
 
   it("says nothing about an expired session after a sign-out", async () => {
@@ -187,7 +194,9 @@ describe("route guards", () => {
     act(() => {
       for (const listener of sessionListeners) listener(null, "signout");
     });
-    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/login");
+    });
     await screen.findByRole("button", { name: "Sign in" });
     expect(screen.queryByText("Your session expired. Sign in again.")).toBeNull();
   });

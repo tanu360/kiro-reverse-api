@@ -1,7 +1,7 @@
 import {
   type ComponentProps,
-  type FormEvent,
   type JSX,
+  type SubmitEvent,
   useCallback,
   useId,
   useRef,
@@ -126,18 +126,18 @@ export function BatchTagDialog({
         action,
         tag,
       })) as BatchEnableDisableResponse;
-      const results: AccountActionResult[] = (result.results ?? []).map((row) =>
+      const results: AccountActionResult[] = result.results.map((row) =>
         row.status === "tag_limit"
           ? { ...row, error: t("metadata.tagLimit", { max: MAX_TAGS }) }
           : row,
       );
       const title = t(
         action === "addTag" ? "metadata.batchAddResult" : "metadata.batchRemoveResult",
-        { count: result.count ?? 0 },
+        { count: result.count },
       );
       const details = describeFailures(results, namesIn(accounts), t);
       const message = details ? tc("text.joinSentences", { first: title, second: details }) : title;
-      const again = (result.failed ?? 0) > 0 ? failedIdsIn(result.results, accounts) : [];
+      const again = result.failed > 0 ? failedIdsIn(result.results, accounts) : [];
       if (again.length > 0) {
         setFailure({ action, error: null, message });
         onDone(again);
@@ -155,7 +155,7 @@ export function BatchTagDialog({
     }
   };
 
-  const onSubmit = (event: FormEvent) => {
+  const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
     void run("addTag");
   };

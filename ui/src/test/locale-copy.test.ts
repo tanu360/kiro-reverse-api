@@ -13,7 +13,7 @@ function entries(lang: string): [string, string][] {
 }
 
 function missingSpaces(text: string): string[] {
-  const chars = [...text];
+  const chars = Array.from(text);
   const found: string[] = [];
   for (let i = 0; i + 1 < chars.length; i += 1) {
     const [a, b] = [chars[i], chars[i + 1]];
@@ -101,7 +101,7 @@ describe("Chinese copy", () => {
 
   it("writes in-progress text as 正在…", () => {
     expect(
-      zh.filter(([, text]) => /中…$/.test(text) && !/^正在/.test(text)).map(([key]) => key),
+      zh.filter(([, text]) => text.endsWith("中…") && !text.startsWith("正在")).map(([key]) => key),
     ).toEqual([]);
   });
 });

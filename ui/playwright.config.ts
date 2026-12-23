@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Never reuse a running server: it could serve another checkout's code.
 const PORT = Number(process.env.E2E_PORT ?? 6391);
-const origin = `http://127.0.0.1:${PORT}`;
+const origin = `http://127.0.0.1:${String(PORT)}`;
 const CI = Boolean(process.env.CI);
 
 export default defineConfig({
@@ -33,7 +33,7 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `vite --mode mock --host 127.0.0.1 --port ${PORT} --strictPort`,
+    command: `vite --mode mock --host 127.0.0.1 --port ${String(PORT)} --strictPort`,
     url: `${origin}/`,
     reuseExistingServer: false,
     // Empty overrides a VITE_MOCK_PASSWORD pinned in .env.mock.local.

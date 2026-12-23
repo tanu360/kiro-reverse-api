@@ -1,43 +1,15 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { mockDb, mockNowUnix } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { renderWithProviders } from "@/test/render";
+import { trackWrites } from "@/test/requests";
 import { SECTION_ID } from "./sections";
 import { SelfHealCard } from "./self-heal-card";
 
-interface Recorded {
-  method: string;
-  path: string;
-  body: unknown;
-}
-
-let recorded: Promise<Recorded>[] = [];
-
-function onRequestStart({ request }: { request: Request }): void {
-  const path = new URL(request.url).pathname.replace(/^\/admin\/api/, "");
-  recorded.push(
-    request
-      .clone()
-      .text()
-      .then((text) => ({ method: request.method, path, body: text ? JSON.parse(text) : null })),
-  );
-}
-
-async function writes(): Promise<Recorded[]> {
-  return (await Promise.all(recorded)).filter((r) => r.method !== "GET");
-}
-
-beforeEach(() => {
-  recorded = [];
-  mockServer.events.on("request:start", onRequestStart);
-});
-
-afterEach(() => {
-  mockServer.events.removeListener("request:start", onRequestStart);
-});
+const writes = trackWrites();
 
 async function renderCard() {
   const result = renderWithProviders(<SelfHealCard />);
@@ -127,7 +99,9 @@ describe("SelfHealCard", () => {
     expect(interval).toHaveAttribute("aria-invalid", "true");
     expect(rounds).toHaveAttribute("aria-invalid", "true");
     expect(await writes()).toEqual([]);
-    await waitFor(() => expect(interval).toHaveFocus());
+    await waitFor(() => {
+      expect(interval).toHaveFocus();
+    });
   });
 
   it("saves the switch and both numbers in one patch; 0 rounds means no limit", async () => {
@@ -229,7 +203,9 @@ describe("SelfHealCard", () => {
     ]);
     expect(await within(card).findByText(/0 of 5 heals used/)).toBeInTheDocument();
     expect(within(card).queryByRole("button", { name: "Resume" })).not.toBeInTheDocument();
-    await waitFor(() => expect(within(card).getByRole("button", { name: "Save" })).toHaveFocus());
+    await waitFor(() => {
+      expect(within(card).getByRole("button", { name: "Save" })).toHaveFocus();
+    });
   });
 
   it("shows a failed Resume under the warning, and Try again resumes", async () => {

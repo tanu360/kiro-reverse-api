@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, type JSX, type ReactNode, type Ref, useRef, useState } from "react";
+import { type JSX, type ReactNode, type Ref, type SubmitEvent, useRef, useState } from "react";
 import { Code } from "@/components/shared/code";
 import { OptionSelect } from "@/components/shared/option-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -70,7 +70,7 @@ export function ApiKeyFlow(): JSX.Element {
       ? t("apikey.regionUnsupported", { regions: formatList(regions, lang), region: value })
       : undefined;
 
-  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending) return;
     const requests = parseApiKeyLines(keys, region);
@@ -148,7 +148,12 @@ export function ApiKeyFlow(): JSX.Element {
   };
 
   return (
-    <form className="flex flex-col gap-4" id={formId} noValidate onSubmit={onSubmit}>
+    <form
+      className="flex flex-col gap-4"
+      id={formId}
+      noValidate
+      onSubmit={(event) => void onSubmit(event)}
+    >
       <FlowNote>{t("apikey.help")}</FlowNote>
       <FormField
         error={errors.keys}
@@ -160,7 +165,9 @@ export function ApiKeyFlow(): JSX.Element {
         <Textarea
           autoComplete="off"
           disabled={pending}
-          onChange={(event) => setKeys(event.target.value)}
+          onChange={(event) => {
+            setKeys(event.target.value);
+          }}
           ref={keysRef}
           placeholder={relogin.target ? "ksk_…" : "ksk_…\nksk_…|eu-central-1"}
           spellCheck={false}

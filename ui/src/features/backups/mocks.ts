@@ -87,7 +87,7 @@ function wireSchedule(schedule: BackupSchedule): BackupSchedule {
   const out: BackupSchedule = {};
   if (schedule.enabled) out.enabled = true;
   if (schedule.cadence) out.cadence = schedule.cadence;
-  out.keep = schedule.keep || KEEP_DEFAULT;
+  out.keep = schedule.keep ?? KEEP_DEFAULT;
   if (schedule.lastRun) out.lastRun = schedule.lastRun;
   const next = nextRun(schedule);
   if (next) out.nextRun = next;
@@ -166,7 +166,7 @@ export const handlers: HttpHandler[] = [
       !Number.isInteger(keep) ||
       ((keep < KEEP_MIN || keep > KEEP_MAX) && !legacyKeep)
     ) {
-      return jsonError(400, `keep must be between ${KEEP_MIN} and ${KEEP_MAX}`, {
+      return jsonError(400, `keep must be between ${String(KEEP_MIN)} and ${String(KEEP_MAX)}`, {
         code: "invalid_keep",
       });
     }

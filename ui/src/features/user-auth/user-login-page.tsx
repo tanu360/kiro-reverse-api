@@ -1,6 +1,6 @@
 import { CircleXIcon, Clock01Icon, LogInIcon } from "@hugeicons/core-free-icons";
 import { useNavigate } from "@tanstack/react-router";
-import { type FormEvent, type JSX, type ReactNode, useRef, useState } from "react";
+import { type JSX, type ReactNode, type SubmitEvent, useRef, useState } from "react";
 import { AnimatedIcon } from "@/components/shared/animated-icon";
 import { PasswordInput } from "@/components/shared/password-input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { AuthHeader, AuthLayout, AuthSwitchLink } from "@/features/auth/auth-layout";
 import { retrySeconds, useRetryCountdown } from "@/features/auth/rate-limit";
 import { SignInReasonNotice, useSignInReason } from "@/features/auth/sign-in-reason";
+import { useFocusOnMount } from "@/hooks/use-focus-on-mount";
 import { isApiError } from "@/lib/api/errors";
 import { errorMessage, serverErrorCode } from "@/lib/api/server-errors";
 import { signInWithKey } from "@/lib/api/user-panel";
@@ -53,6 +54,7 @@ function UserSignInForm({
   const [lockSeconds, setLockSeconds] = useState(0);
   const lockNotice = t("auth:rateLimited", { time: formatDuration(lockSeconds, lang) });
   const inputRef = useRef<HTMLInputElement>(null);
+  useFocusOnMount(inputRef);
   const signInReason = useSignInReason("user");
 
   const signIn = async (typed: string) => {
@@ -104,7 +106,7 @@ function UserSignInForm({
       setPending(false);
     }
   };
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     void signIn(key);
   };
@@ -122,7 +124,6 @@ function UserSignInForm({
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            autoFocus
             hideLabel={t("hideKey")}
             invalid={Boolean(fieldError)}
             lockIcon
@@ -142,7 +143,9 @@ function UserSignInForm({
         <Label className="-my-3 self-start" variant="option">
           <Checkbox
             checked={remember}
-            onCheckedChange={(checked) => setRemember(checked === true)}
+            onCheckedChange={(checked) => {
+              setRemember(checked);
+            }}
           />
           {t("auth:remember")}
         </Label>
@@ -151,7 +154,7 @@ function UserSignInForm({
           {locked ? (
             <>
               <span className="sr-only">{lockNotice}</span>
-              <Alert aria-hidden="true" role="none" variant="warning">
+              <Alert aria-hidden="true" variant="warning">
                 <AnimatedIcon icon={Clock01Icon} aria-hidden="true" playOnMount />
                 <AlertDescription className="tabular-nums">{retryNotice}</AlertDescription>
               </Alert>

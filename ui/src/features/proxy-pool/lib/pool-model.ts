@@ -15,6 +15,7 @@ import type {
 } from "@/lib/api/proxy-pool";
 import { errorMessage, serverErrorCode } from "@/lib/api/server-errors";
 import type { TFunction } from "@/lib/i18n";
+import { nonEmpty } from "@/lib/utils";
 
 export const MAX_LABEL = 64;
 
@@ -58,7 +59,7 @@ export function countChips(counts: ProxyPoolCounts): { key: string; count: numbe
 }
 
 export function proxyName(proxy: Pick<PoolProxy, "label" | "url">): string {
-  return proxy.label?.trim() || proxy.url;
+  return nonEmpty(proxy.label?.trim()) ?? proxy.url;
 }
 
 export function assignedProxy(view: ProxyPoolView, accountId: string): PoolProxy | undefined {
@@ -67,7 +68,7 @@ export function assignedProxy(view: ProxyPoolView, accountId: string): PoolProxy
 }
 
 export function routesThroughPool(view: ProxyPoolView | undefined): view is ProxyPoolView {
-  return view !== undefined && view.mode === "on" && view.proxies.length > 0;
+  return view?.mode === "on" && view.proxies.length > 0;
 }
 
 export function poolHasEligibleProxy(view: ProxyPoolView): boolean {
@@ -106,7 +107,7 @@ export function editorErrors(model: EditorModel): EditorErrors {
   return {
     host: proxyHostProblem(model.proxy.host),
     port: !isValidProxyPort(model.proxy.port.trim()),
-    label: [...model.label.trim()].length > MAX_LABEL,
+    label: Array.from(model.label.trim()).length > MAX_LABEL,
   };
 }
 

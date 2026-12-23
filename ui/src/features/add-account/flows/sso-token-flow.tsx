@@ -1,4 +1,4 @@
-import { type FormEvent, type JSX, useRef, useState } from "react";
+import { type JSX, type SubmitEvent, useRef, useState } from "react";
 import { AwsLogo } from "@/components/shared/brand-logos";
 import { Code } from "@/components/shared/code";
 import { Textarea } from "@/components/ui/textarea";
@@ -39,7 +39,7 @@ export function SsoTokenFlow(): JSX.Element {
   const tokensRef = useRef<HTMLTextAreaElement>(null);
   const regionRef = useRef<HTMLInputElement>(null);
 
-  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending) return;
     const parsed = parseRegion(region);
@@ -103,7 +103,12 @@ export function SsoTokenFlow(): JSX.Element {
   };
 
   return (
-    <form className="flex flex-col gap-4" id={formId} noValidate onSubmit={onSubmit}>
+    <form
+      className="flex flex-col gap-4"
+      id={formId}
+      noValidate
+      onSubmit={(event) => void onSubmit(event)}
+    >
       <FlowGuide title={t("sso.howToGet")}>
         <li>
           {fillNodes(t("sso.step1"), {
@@ -121,7 +126,9 @@ export function SsoTokenFlow(): JSX.Element {
         <Textarea
           autoComplete="off"
           disabled={pending}
-          onChange={(event) => setTokens(event.target.value)}
+          onChange={(event) => {
+            setTokens(event.target.value);
+          }}
           ref={tokensRef}
           spellCheck={false}
           value={tokens}

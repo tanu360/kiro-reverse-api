@@ -1,4 +1,4 @@
-import { type FormEvent, type JSX, useRef, useState } from "react";
+import { type JSX, type SubmitEvent, useRef, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { announce } from "@/lib/announce";
 import { importCredentials } from "@/lib/api/auth-flows";
@@ -29,7 +29,7 @@ export function CredentialsFlow(): JSX.Element {
   const focusAfter = useFocusAfter(pending);
   const jsonRef = useRef<HTMLTextAreaElement>(null);
 
-  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending) return;
     setFailure(null);
@@ -126,7 +126,12 @@ export function CredentialsFlow(): JSX.Element {
   };
 
   return (
-    <form className="flex flex-col gap-4" id={formId} noValidate onSubmit={onSubmit}>
+    <form
+      className="flex flex-col gap-4"
+      id={formId}
+      noValidate
+      onSubmit={(event) => void onSubmit(event)}
+    >
       <FlowGuide list title={t("credentials.formatTitle")}>
         <li>{t("credentials.formats")}</li>
         <li>{t("credentials.required")}</li>
@@ -136,7 +141,9 @@ export function CredentialsFlow(): JSX.Element {
         <Textarea
           autoComplete="off"
           disabled={pending}
-          onChange={(event) => setJson(event.target.value)}
+          onChange={(event) => {
+            setJson(event.target.value);
+          }}
           ref={jsonRef}
           placeholder='[{"refreshToken":"xxx","provider":"BuilderID"}]'
           spellCheck={false}

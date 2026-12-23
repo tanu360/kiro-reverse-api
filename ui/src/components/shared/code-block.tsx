@@ -4,6 +4,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -11,7 +12,7 @@ import {
 import type { ThemedToken } from "shiki/core";
 import { CopyButton } from "@/components/shared/copy-button";
 import { type CodeLanguage, highlightCode } from "@/lib/highlight";
-import { cn, keyByText } from "@/lib/utils";
+import { cn, keyByText, noop } from "@/lib/utils";
 
 function overflowsBox(element: HTMLElement): boolean {
   return element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight;
@@ -19,16 +20,22 @@ function overflowsBox(element: HTMLElement): boolean {
 
 function useScrolls(ref: RefObject<HTMLElement | null>): boolean {
   const [scrolls, setScrolls] = useState(false);
+  const measure = useEffectEvent(() => {
+    if (ref.current) setScrolls(overflowsBox(ref.current));
+  });
   useLayoutEffect(() => {
-    const element = ref.current;
-    if (element) setScrolls(overflowsBox(element));
+    measure();
   });
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    const observer = new ResizeObserver(() => setScrolls(overflowsBox(element)));
+    const observer = new ResizeObserver(() => {
+      measure();
+    });
     observer.observe(element);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+    };
   }, [ref]);
   return scrolls;
 }
@@ -45,17 +52,14 @@ function useHighlightedLines(
   useEffect(() => {
     if (!language) return;
     let live = true;
-    highlightCode(code, language).then(
-      (lines) => {
-        if (live) setResult({ code, language, lines });
-      },
-      () => {},
-    );
+    highlightCode(code, language).then((lines) => {
+      if (live) setResult({ code, language, lines });
+    }, noop);
     return () => {
       live = false;
     };
   }, [code, language]);
-  return result && result.code === code && result.language === language ? result.lines : null;
+  return result?.code === code && result.language === language ? result.lines : null;
 }
 
 // Shiki's FontStyle.Italic bit.
@@ -132,7 +136,7 @@ export function CodeBlock({
   const preRef = useRef<HTMLPreElement>(null);
   const scrolls = useScrolls(preRef);
   const preClassName = cn(
-    "max-w-full overflow-x-auto p-3 font-mono text-foreground text-meta leading-relaxed focus-outline-inset",
+    "max-w-full overflow-x-auto p-3 font-mono text-foreground text-meta/relaxed focus-outline-inset",
     wrap && "whitespace-pre-wrap wrap-anywhere",
     (capHeight || fillHeight) && "max-h-72 overflow-y-auto",
     fillHeight && "xl:max-h-none xl:min-h-72 xl:flex-1 xl:basis-0",

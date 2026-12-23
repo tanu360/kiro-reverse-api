@@ -53,7 +53,9 @@ describe("Routing card RPM limit", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await expectAnnounced("Your settings were saved.");
-    await waitFor(() => expect(writes).toEqual([{ accountRpmLimit: 20 }]));
+    await waitFor(() => {
+      expect(writes).toEqual([{ accountRpmLimit: 20 }]);
+    });
     expect(mockDb.settings.accountRpmLimit).toBe(20);
   });
 
@@ -104,14 +106,18 @@ describe("Routing card RPM limit", () => {
     expect(input).toHaveValue("45");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(writes).toEqual([{ accountRpmLimit: 0 }]));
+    await waitFor(() => {
+      expect(writes).toEqual([{ accountRpmLimit: 0 }]);
+    });
     expect(mockDb.settings.accountRpmLimit).toBe(0);
   });
 
   it("keeps session affinity an instant switch next to the limit", async () => {
     const { user } = await renderCard();
     await user.click(screen.getByRole("switch", { name: "Keep conversations on one account" }));
-    await waitFor(() => expect(writes).toEqual([{ sessionAffinity: false }]));
+    await waitFor(() => {
+      expect(writes).toEqual([{ sessionAffinity: false }]);
+    });
     expect(mockDb.settings.sessionAffinity).toBe(false);
     expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
   });

@@ -48,13 +48,22 @@ export function OverageSection({ account }: { account: Account }): JSX.Element {
 
   const sync = useMutation({
     mutationFn: () => getAccountOverage(account.id),
-    onMutate: () => setFailure(null),
+    onMutate: () => {
+      setFailure(null);
+    },
     onSuccess: (snapshot) => {
       merge(snapshot);
       announce(t("detail.saved"));
     },
-    onError: (error) =>
-      setFailure({ error, retry: () => sync.mutate(), target: () => syncRef.current }),
+    onError: (error) => {
+      setFailure({
+        error,
+        retry: () => {
+          sync.mutate();
+        },
+        target: () => syncRef.current,
+      });
+    },
   });
 
   const toggle = useMutation({
@@ -67,18 +76,23 @@ export function OverageSection({ account }: { account: Account }): JSX.Element {
       merge(snapshot);
       announce(t("detail.saved"));
     },
-    onError: (error, enabled) =>
+    onError: (error, enabled) => {
       setFailure({
         error,
-        retry: () => toggle.mutate(enabled),
+        retry: () => {
+          toggle.mutate(enabled);
+        },
         target: () => switchRef.current,
         fallback: "accounts:detail.overageSwitchFailed",
-      }),
-    onSettled: () => setPending(null),
+      });
+    },
+    onSettled: () => {
+      setPending(null);
+    },
   });
 
   const capable = overageCapable(account);
-  const status = (account.overageStatus ?? "").toUpperCase();
+  const status = account.overageStatus.toUpperCase();
   const statusLabel =
     status === "ENABLED"
       ? t("detail.overageEnabled")
@@ -105,7 +119,9 @@ export function OverageSection({ account }: { account: Account }): JSX.Element {
       actions={
         <Button
           loading={sync.isPending}
-          onClick={() => sync.mutate()}
+          onClick={() => {
+            sync.mutate();
+          }}
           ref={syncRef}
           size="sm"
           variant="secondary"
@@ -139,7 +155,9 @@ export function OverageSection({ account }: { account: Account }): JSX.Element {
         description={t("detail.overageHint")}
         // The server refuses only enabling; an incapable account can still turn overage off.
         disabled={(!capable && !overageEnabled(account)) || toggle.isPending}
-        onCheckedChange={(checked) => toggle.mutate(checked)}
+        onCheckedChange={(checked) => {
+          toggle.mutate(checked);
+        }}
         status={
           toggle.isPending ? (
             <span className="inline-flex items-center gap-1.5 text-meta text-muted-foreground">

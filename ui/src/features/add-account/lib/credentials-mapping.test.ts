@@ -35,7 +35,7 @@ describe("parseCredentialsJson", () => {
         notes: "Owner: ops",
         creditLimit: 250,
         tags: ["Team-A", "kept-as-is", "5"],
-      }),
+      }) as unknown,
     });
   });
 

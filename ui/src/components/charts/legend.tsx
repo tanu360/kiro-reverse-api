@@ -179,8 +179,12 @@ export function LegendItem({ className, children }: LegendItemProps) {
       data-faded={isFaded ? "" : undefined}
       data-hovered={isHovered ? "" : undefined}
       data-slot="chart-legend-item"
-      onPointerEnter={() => setHoveredIndex(hidden ? null : index)}
-      onPointerLeave={() => setHoveredIndex(null)}
+      onPointerEnter={() => {
+        setHoveredIndex(hidden ? null : index);
+      }}
+      onPointerLeave={() => {
+        setHoveredIndex(null);
+      }}
     >
       {onToggle ? (
         <button

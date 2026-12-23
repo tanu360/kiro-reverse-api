@@ -14,8 +14,8 @@ export function newRule(
   now: number = Date.now(),
 ): PromptFilterRule {
   let stamp = now;
-  while (existing.some((rule) => rule.id === `rule-${stamp}`)) stamp += 1;
-  return { id: `rule-${stamp}`, name: "", type, match: "", replace: "", enabled: true };
+  while (existing.some((rule) => rule.id === `rule-${String(stamp)}`)) stamp += 1;
+  return { id: `rule-${String(stamp)}`, name: "", type, match: "", replace: "", enabled: true };
 }
 
 export function regexFails(match: string): boolean {

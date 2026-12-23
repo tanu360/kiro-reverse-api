@@ -1,6 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import { type JSX, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { noop } from "@/lib/utils";
+import { findIn } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
 import { DataTable, type DataTableColumn, type DataTableSort } from "./data-table";
 import { DataTableCard } from "./data-table-card";
@@ -24,7 +26,7 @@ const COLUMNS: DataTableColumn<Row>[] = [
     id: "actions",
     header: "Actions",
     cell: (row) => (
-      <button onClick={() => {}} type="button">
+      <button onClick={noop} type="button">
         Open {row.name}
       </button>
     ),
@@ -86,14 +88,21 @@ function RerenderingPage({
   const [count, setCount] = useState(0);
   return (
     <>
-      <button onClick={() => setCount((n) => n + 1)} type="button">
+      <button
+        onClick={() => {
+          setCount((n) => n + 1);
+        }}
+        type="button"
+      >
         Bump {count}
       </button>
       <DataTable
         columns={columns}
         data={ROWS}
         getRowId={(row) => row.id}
-        onRowClick={(row) => onClick(`${row.name} ${count}`)}
+        onRowClick={(row) => {
+          onClick(`${row.name} ${String(count)}`);
+        }}
         renderCard={renderCard}
         rowLabel={(row) => `Open ${row.name}`}
       />
@@ -106,10 +115,20 @@ function RefetchingPage({ columns }: { columns: DataTableColumn<Row>[] }) {
   const [fetchedAt, setFetchedAt] = useState(1);
   return (
     <>
-      <button onClick={() => setRenders((n) => n + 1)} type="button">
+      <button
+        onClick={() => {
+          setRenders((n) => n + 1);
+        }}
+        type="button"
+      >
         Render {renders}
       </button>
-      <button onClick={() => setFetchedAt((n) => n + 1)} type="button">
+      <button
+        onClick={() => {
+          setFetchedAt((n) => n + 1);
+        }}
+        type="button"
+      >
         Refetch
       </button>
       <DataTable columns={columns} data={ROWS} getRowId={(row) => row.id} refreshKey={fetchedAt} />
@@ -119,7 +138,6 @@ function RefetchingPage({ columns }: { columns: DataTableColumn<Row>[] }) {
 
 function headerCheckbox(): HTMLElement {
   const [first] = screen.getAllByRole("checkbox");
-  if (!first) throw new Error("no checkbox rendered");
   return first;
 }
 
@@ -188,7 +206,7 @@ describe("DataTable", () => {
   });
 
   it("shows the indeterminate header state for a partial selection", () => {
-    renderWithProviders(<SelectableTable data={ROWS} initial={["b"]} onChange={() => {}} />);
+    renderWithProviders(<SelectableTable data={ROWS} initial={["b"]} onChange={noop} />);
     expect(headerCheckbox()).toHaveAttribute("aria-checked", "mixed");
   });
 
@@ -312,7 +330,7 @@ describe("DataTable", () => {
   });
 
   it("makes the whole header height the sort button's target", () => {
-    renderWithProviders(<SortedTable onSortChange={() => {}} />);
+    renderWithProviders(<SortedTable onSortChange={noop} />);
     expect(screen.getByRole("button", { name: "Name" }).className).toContain("h-10");
   });
 
@@ -340,10 +358,10 @@ describe("DataTable", () => {
         data={[]}
         getRowId={(row) => row.id}
         loading
-        selection={{ selected: new Set(), onChange: () => {}, rowLabel: (row) => row.name }}
+        selection={{ selected: new Set(), onChange: noop, rowLabel: (row) => row.name }}
       />,
     );
-    const row = container.querySelector('tbody tr[aria-hidden="true"]') as HTMLElement;
+    const row = findIn(container, 'tbody tr[aria-hidden="true"]');
     const cells = row.querySelectorAll("td");
     expect(cells).toHaveLength(3);
     expect(cells[0]).toHaveClass("w-px", "pe-0");
@@ -358,7 +376,7 @@ describe("DataTable", () => {
     const placeholders = container.querySelectorAll('tbody tr[aria-hidden="true"]');
     expect(placeholders).toHaveLength(10);
     expect(
-      placeholders[0]?.querySelector("td")?.querySelectorAll('[data-slot="skeleton"]'),
+      placeholders[0].querySelector("td")?.querySelectorAll('[data-slot="skeleton"]'),
     ).toHaveLength(2);
   });
 
@@ -368,7 +386,7 @@ describe("DataTable", () => {
         columns={COLUMNS}
         data={ROWS}
         getRowId={(row) => row.id}
-        onRowClick={() => {}}
+        onRowClick={noop}
         rowLabel={(row) => `Open details for ${row.name}`}
       />,
     );
@@ -484,7 +502,7 @@ describe("DataTable", () => {
         selection={{ selected: new Set(["b"]), onChange, rowLabel: (row) => row.name }}
       />,
     );
-    const cards = container.querySelector('[data-slot="data-table-cards"]') as HTMLElement;
+    const cards = findIn(container, '[data-slot="data-table-cards"]');
     const all = within(cards).getByRole("checkbox", { name: "Select all" });
     expect(all).toHaveAttribute("aria-checked", "mixed");
     await user.click(within(cards).getByText("Select all"));
@@ -503,7 +521,7 @@ describe("DataTable", () => {
         renderCard={(row) => <div>Card {row.name}</div>}
       />,
     );
-    const cards = container.querySelector('[data-slot="data-table-cards"]') as HTMLElement;
+    const cards = findIn(container, '[data-slot="data-table-cards"]');
     expect(cards.querySelectorAll('[data-slot="list-card-skeleton"]')).toHaveLength(10);
     unmount();
     renderWithProviders(

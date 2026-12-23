@@ -100,7 +100,7 @@ function LoadingSweepMask({
         height="1"
         id={`${chartId}-pattern`}
         patternContentUnits="objectBoundingBox"
-        patternTransform={`rotate(${SWEEP_ANGLE_DEG})`}
+        patternTransform={`rotate(${String(SWEEP_ANGLE_DEG)})`}
         patternUnits="objectBoundingBox"
         width={3}
         x="0"
@@ -303,7 +303,7 @@ function SkeletonBars({
             fill={fill}
             fillOpacity={fillOpacity}
             height={barH}
-            key={`${x.toFixed(2)}-${value}`}
+            key={`${x.toFixed(2)}-${String(value)}`}
             rx={cornerRadius}
             width={barW}
             x={x}
@@ -340,7 +340,9 @@ export function BarLoadingSkeleton({
   const reactId = useId();
   const chartId = `bar-sweep-${reactId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const [tick, setTick] = useState(0);
-  const onSweepComplete = useCallback(() => setTick((prev) => prev + 1), []);
+  const onSweepComplete = useCallback(() => {
+    setTick((prev) => prev + 1);
+  }, []);
   const heights = useMemo(() => getSkeletonHeights(barCount, tick), [barCount, tick]);
   const signs = useMemo(() => getSkeletonSigns(barCount, tick), [barCount, tick]);
 

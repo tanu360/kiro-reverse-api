@@ -22,7 +22,8 @@ async function noticeGaps(page: Page, title: string): Promise<{ above: number; b
   await expect(card.locator('[data-slot="empty"]')).toBeVisible();
   return card.evaluate((section) => {
     const kids = [...section.children].filter((kid) => kid.getBoundingClientRect().height > 0);
-    const notice = section.querySelector('[data-slot="empty"]') as HTMLElement;
+    const notice = section.querySelector('[data-slot="empty"]');
+    if (!notice) throw new Error("no empty notice");
     const holder = kids.findIndex((kid) => kid.contains(notice));
     let top = section.getBoundingClientRect().top;
     let bottom = section.getBoundingClientRect().bottom;

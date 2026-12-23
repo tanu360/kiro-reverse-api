@@ -7,6 +7,7 @@ import type { RequestAttempt } from "@/lib/api/types";
 import { EMPTY, formatDurationMs, formatNumber } from "@/lib/format";
 import { type TFunction, useT } from "@/lib/i18n";
 import { useMaskText } from "@/lib/privacy";
+import { nonEmpty } from "@/lib/utils";
 import { ErrorTypeLabel } from "./error-type-badge";
 import { attemptProxyText } from "./proxy-failure";
 
@@ -116,7 +117,7 @@ function Rail({ tone }: { tone: "success" | "destructive" | "muted" }): JSX.Elem
 function AttemptResult({ attempt }: { attempt: RequestAttempt }): JSX.Element {
   const { t } = useT("requests");
   if (attempt.success) return <span>{t("ok")}</span>;
-  const status = attempt.status ? ` ${attempt.status}` : "";
+  const status = attempt.status ? ` ${String(attempt.status)}` : "";
   return (
     <span className="inline-flex min-w-0 items-center gap-1 tabular-nums">
       {attempt.errorType ? <ErrorTypeLabel type={attempt.errorType} /> : t("fail")}
@@ -127,7 +128,7 @@ function AttemptResult({ attempt }: { attempt: RequestAttempt }): JSX.Element {
 
 function attemptEndpoint(endpoint: string | undefined, t: TFunction): string {
   if (endpoint === WEB_SEARCH) return t("attempts.webSearch");
-  return endpoint || EMPTY;
+  return nonEmpty(endpoint) ?? EMPTY;
 }
 
 function attemptNotes(

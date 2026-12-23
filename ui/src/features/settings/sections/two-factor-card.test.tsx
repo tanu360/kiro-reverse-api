@@ -44,8 +44,12 @@ describe("TwoFactorCard", () => {
     expect(
       await screen.findByText("10 unused codes left. Each code signs in once without the app."),
     ).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.getByRole("button", { name: "Turn off" })).toHaveFocus());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Turn off" })).toHaveFocus();
+    });
   });
 
   it("retries a setup that failed to start, and leaves the code field unfocused", async () => {
@@ -84,9 +88,15 @@ describe("TwoFactorCard", () => {
     await user.clear(within(dialog).getByLabelText("Admin password"));
     await user.type(within(dialog).getByLabelText("Admin password"), "12345678");
     await user.click(within(dialog).getByRole("button", { name: "Turn off" }));
-    await waitFor(() => expect(mockDb.twoFactor.enabled).toBe(false));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.getByRole("button", { name: "Turn on" })).toHaveFocus());
+    await waitFor(() => {
+      expect(mockDb.twoFactor.enabled).toBe(false);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Turn on" })).toHaveFocus();
+    });
   });
 
   it("says why setup is off while ADMIN_RESET_2FA is set", async () => {

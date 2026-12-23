@@ -15,12 +15,12 @@ export async function startMockWorker(): Promise<void> {
   applyUpdatedVersion();
   const ms = Math.round(performance.now() - started);
   console.info(
-    `[mock] ${scenario} dataset in ${ms} ms: ${mockDb.accounts.length} accounts, ` +
-      `${mockDb.requests.length} requests, ${mockDb.apiKeys.length} API keys, ` +
-      `${mockDb.backups.length} backups. Switch with ?mock=full|small|empty; server ${mockDb.server} (?server=binary|docker|windows|readonly|fail).`,
+    `[mock] ${scenario} dataset in ${String(ms)} ms: ${String(mockDb.accounts.length)} accounts, ` +
+      `${String(mockDb.requests.length)} requests, ${String(mockDb.apiKeys.length)} API keys, ` +
+      `${String(mockDb.backups.length)} backups. Switch with ?mock=full|small|empty; server ${mockDb.server} (?server=binary|docker|windows|readonly|fail).`,
   );
   const worker = setupWorker(...allHandlers);
-  if (!navigator.serviceWorker) {
+  if (!("serviceWorker" in navigator)) {
     const { FetchEventSource } = await import("./fetch-event-source");
     Object.defineProperty(window, "EventSource", {
       configurable: true,
@@ -41,7 +41,7 @@ const RELOAD_KEY = "kiro_mock_worker_reload";
 
 // A hard reload bypasses the service worker; reload once, and the session flag stops loops.
 function reloadIfUncontrolled(): void {
-  if (!navigator.serviceWorker) return;
+  if (!("serviceWorker" in navigator)) return;
   if (navigator.serviceWorker.controller) {
     sessionStorage.removeItem(RELOAD_KEY);
     return;

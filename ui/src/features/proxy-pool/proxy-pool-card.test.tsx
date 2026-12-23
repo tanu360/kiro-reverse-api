@@ -1,35 +1,16 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
+import { trackWrites } from "@/test/requests";
 import { resetProxyPoolMock, seedProxyPoolMock } from "./mocks";
 import { ProxyPoolCard } from "./proxy-pool-card";
 
-interface Recorded {
-  method: string;
-  path: string;
-  body: unknown;
-}
-
-let recorded: Promise<Recorded>[] = [];
-
-function onRequestStart({ request }: { request: Request }): void {
-  const path = new URL(request.url).pathname.replace(/^\/admin\/api/, "");
-  recorded.push(
-    request
-      .clone()
-      .text()
-      .then((text) => ({ method: request.method, path, body: text ? JSON.parse(text) : null })),
-  );
-}
-
-async function writes(): Promise<Recorded[]> {
-  const all = await Promise.all(recorded);
-  return all.filter((r) => r.method !== "GET");
-}
+const writes = trackWrites();
 
 const frankfurt = {
   id: "px_1",
@@ -44,12 +25,6 @@ const frankfurt = {
 beforeEach(() => {
   mockDb.proxy.proxyURL = "";
   resetProxyPoolMock();
-  recorded = [];
-  mockServer.events.on("request:start", onRequestStart);
-});
-
-afterEach(() => {
-  mockServer.events.removeListener("request:start", onRequestStart);
 });
 
 async function expectAnnounced(text: string): Promise<void> {
@@ -104,7 +79,9 @@ describe("ProxyPoolCard", () => {
 
     expect(await within(dialog).findByRole("button", { name: "Saved" })).toBeInTheDocument();
     expect(await screen.findByText("Home")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
     await expectAnnounced("The proxy was added and is being checked.");
     expect(await writes()).toEqual([
       {
@@ -186,7 +163,17 @@ describe("ProxyPoolCard", () => {
     const { user } = await renderCard();
     mockServer.use(
       http.post(apiUrl("/proxy-pool/check"), () =>
-        HttpResponse.json({ mode: "on", proxies: [], finished: false }),
+        HttpResponse.json({
+          mode: "on",
+          directFallback: false,
+          checkIntervalMin: 5,
+          maxFailures: 3,
+          proxies: [],
+          detected: [],
+          counts: { healthy: 0, unhealthy: 0, autoDisabled: 0, off: 0, unknown: 0 },
+          assignments: {},
+          finished: false,
+        }),
       ),
     );
     await user.click(await screen.findByRole("button", { name: "Check all" }));
@@ -237,7 +224,9 @@ describe("ProxyPoolCard", () => {
     await user.click(toggle);
 
     await expectAnnounced("Your settings were saved.");
-    await waitFor(() => expect(toggle).toBeChecked());
+    await waitFor(() => {
+      expect(toggle).toBeChecked();
+    });
     expect(await writes()).toEqual([
       { method: "PUT", path: "/proxy-pool/settings", body: { mode: "on" } },
     ]);
@@ -252,7 +241,9 @@ describe("ProxyPoolCard", () => {
 
     expect(await screen.findByText(/No proxies yet/)).toBeInTheDocument();
     await expectAnnounced("The proxy was removed.");
-    await waitFor(() => expect(document.activeElement).toHaveAccessibleName("Add proxy"));
+    await waitFor(() => {
+      expect(document.activeElement).toHaveAccessibleName("Add proxy");
+    });
   });
 
   it("moves focus to the next row's Remove after a remove", async () => {
@@ -264,10 +255,12 @@ describe("ProxyPoolCard", () => {
     const confirm = await screen.findByRole("alertdialog");
     await user.click(within(confirm).getByRole("button", { name: "Remove" }));
 
-    await waitFor(() => expect(screen.queryByText("Frankfurt")).not.toBeInTheDocument());
-    await waitFor(() =>
-      expect(document.activeElement).toHaveAttribute("aria-description", "Tokyo"),
-    );
+    await waitFor(() => {
+      expect(screen.queryByText("Frankfurt")).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toHaveAttribute("aria-description", "Tokyo");
+    });
     expect(document.activeElement).toHaveAccessibleName("Remove");
   });
 
@@ -308,14 +301,16 @@ describe("ProxyPoolCard", () => {
     await user.click(toggle);
 
     const notice = await actionError();
-    await waitFor(() => expect(toggle).toBeChecked());
+    await waitFor(() => {
+      expect(toggle).toBeChecked();
+    });
     await user.click(within(notice).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(document.activeElement).toBe(toggle);
   });
 
   it("keeps a proxy's switch at its new state, disabled, while it saves", async () => {
-    let release: () => void = () => {};
+    let release: () => void = noop;
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
@@ -330,11 +325,15 @@ describe("ProxyPoolCard", () => {
     const toggle = await screen.findByRole("switch", { name: "Use Frankfurt" });
     await user.click(toggle);
 
-    await waitFor(() => expect(toggle).not.toBeChecked());
+    await waitFor(() => {
+      expect(toggle).not.toBeChecked();
+    });
     expect(toggle).toHaveAttribute("aria-disabled", "true");
     release();
     expect(await screen.findByText("Off")).toBeInTheDocument();
-    await waitFor(() => expect(toggle).not.toHaveAttribute("aria-disabled"));
+    await waitFor(() => {
+      expect(toggle).not.toHaveAttribute("aria-disabled");
+    });
     expect(toggle).not.toBeChecked();
   });
 
@@ -352,7 +351,7 @@ describe("ProxyPoolCard", () => {
   });
 
   it("never closes the next editor when an earlier one's save ends", async () => {
-    let release: () => void = () => {};
+    let release: () => void = noop;
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
@@ -369,7 +368,9 @@ describe("ProxyPoolCard", () => {
     await user.type(within(dialog).getByLabelText("Port"), "1080");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
     await user.click(screen.getByRole("button", { name: "Add proxy" }));
     dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByLabelText("Host")).toHaveValue("");
@@ -414,7 +415,9 @@ describe("ProxyPoolCard", () => {
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
     await expectAnnounced("Your settings were saved.");
-    await waitFor(() => expect(toggle).toBeChecked());
+    await waitFor(() => {
+      expect(toggle).toBeChecked();
+    });
     const saves = (await writes()).filter((w) => w.path === "/proxy-pool/settings");
     expect(saves).toHaveLength(2);
   });
@@ -422,7 +425,7 @@ describe("ProxyPoolCard", () => {
   it("shows a failed switch only once the switch is back, so Try again can't overlap it", async () => {
     let hold = false;
     let held = 0;
-    let release: () => void = () => {};
+    let release: () => void = noop;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
@@ -443,7 +446,9 @@ describe("ProxyPoolCard", () => {
     const toggle = screen.getByRole("switch", { name: "Use Frankfurt" });
     await user.click(toggle);
 
-    await waitFor(() => expect(held).toBe(1));
+    await waitFor(() => {
+      expect(held).toBe(1);
+    });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(toggle).toHaveAttribute("aria-disabled", "true");
     release();
@@ -469,7 +474,9 @@ describe("ProxyPoolCard", () => {
     expect(await screen.findByText(/No proxies yet/)).toBeInTheDocument();
     await expectAnnounced("The proxy was removed.");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    await waitFor(() => expect(document.activeElement).toHaveAccessibleName("Add proxy"));
+    await waitFor(() => {
+      expect(document.activeElement).toHaveAccessibleName("Add proxy");
+    });
     expect((await writes()).filter((w) => w.method === "DELETE")).toHaveLength(1);
   });
 
@@ -489,7 +496,9 @@ describe("ProxyPoolCard", () => {
 
     seedProxyPoolMock({ proxies: [tokyo] });
     await queryClient.invalidateQueries();
-    await waitFor(() => expect(screen.queryByText("Frankfurt")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByText("Frankfurt")).not.toBeInTheDocument();
+    });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(document.activeElement).toHaveAccessibleName("Add proxy");
   });
@@ -512,11 +521,11 @@ describe("ProxyPoolCard", () => {
     const paris = { ...frankfurt, id: "px_3", label: "Paris", url: "http://10.0.0.3:3128" };
     seedProxyPoolMock({ proxies: [frankfurt, tokyo, paris] });
     let started = 0;
-    let failFrankfurt: () => void = () => {};
+    let failFrankfurt: () => void = noop;
     const frankfurtGate = new Promise<void>((resolve) => {
       failFrankfurt = resolve;
     });
-    let passTokyo: () => void = () => {};
+    let passTokyo: () => void = noop;
     const tokyoGate = new Promise<void>((resolve) => {
       passTokyo = resolve;
     });
@@ -537,17 +546,23 @@ describe("ProxyPoolCard", () => {
       await user.click(button);
       const confirm = await screen.findByRole("alertdialog");
       await user.click(within(confirm).getByRole("button", { name: "Remove" }));
-      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      });
     }
-    await waitFor(() => expect(started).toBe(2));
+    await waitFor(() => {
+      expect(started).toBe(2);
+    });
 
     failFrankfurt();
     await actionError();
     passTokyo();
-    await waitFor(() => expect(screen.queryByText("Tokyo")).not.toBeInTheDocument());
-    await waitFor(() =>
-      expect(document.activeElement).toHaveAttribute("aria-description", "Paris"),
-    );
+    await waitFor(() => {
+      expect(screen.queryByText("Tokyo")).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toHaveAttribute("aria-description", "Paris");
+    });
   });
 
   it("takes a proxy out after three failed checks in a row", async () => {
@@ -582,9 +597,9 @@ describe("ProxyPoolCard", () => {
     expect(await writes()).toEqual([
       { method: "PUT", path: "/proxy-pool/proxies/px_1", body: { enabled: false } },
     ]);
-    await waitFor(() =>
-      expect(screen.getByRole("switch", { name: "Use Frankfurt" })).not.toBeChecked(),
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("switch", { name: "Use Frankfurt" })).not.toBeChecked();
+    });
   });
 
   it("lists detected proxies and adds only an unauthenticated one to the pool", async () => {
@@ -605,12 +620,12 @@ describe("ProxyPoolCard", () => {
 
     expect(await screen.findByText("Also in the pool")).toBeInTheDocument();
     await expectAnnounced("http://open.example:8080 was added to the pool and is being checked.");
-    await waitFor(() =>
+    await waitFor(() => {
       expect(document.activeElement).toHaveAttribute(
         "aria-description",
         "http://open.example:8080",
-      ),
-    );
+      );
+    });
     expect(document.activeElement).toHaveAccessibleName("Test");
     const adoptWrites = (await writes()).filter((w) => w.path.endsWith("/adopt"));
     expect(adoptWrites).toHaveLength(1);
@@ -631,7 +646,9 @@ describe("ProxyPoolCard settings the pool's state turns off", () => {
     expect(fallback).toHaveAccessibleDescription("Only used while the pool is on and has a proxy.");
 
     await user.click(screen.getByRole("switch", { name: "Use the proxy pool" }));
-    await waitFor(() => expect(fallback).not.toHaveAttribute("data-disabled"));
+    await waitFor(() => {
+      expect(fallback).not.toHaveAttribute("data-disabled");
+    });
   });
 
   it("turns the health check off while there is no proxy to check", async () => {

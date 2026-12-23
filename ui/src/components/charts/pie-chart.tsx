@@ -93,10 +93,8 @@ function isPieSlice(child: ReactNode): boolean {
 }
 
 function isDefsComponent(child: ReactElement): boolean {
-  const displayName =
-    (child.type as { displayName?: string })?.displayName ||
-    (child.type as { name?: string })?.name ||
-    "";
+  const type = child.type as { displayName?: string; name?: string };
+  const displayName = type.displayName ?? type.name ?? "";
   return (
     displayName.includes("Gradient") ||
     displayName.includes("Pattern") ||
@@ -180,7 +178,7 @@ const PieChartCore = memo(function PieChartCore({
 
   const getColor = useCallback(
     (index: number) => {
-      const item = data[index];
+      const item = data.at(index);
       if (item?.color) {
         return item.color;
       }
@@ -191,7 +189,7 @@ const PieChartCore = memo(function PieChartCore({
 
   const getFill = useCallback(
     (index: number) => {
-      const item = data[index];
+      const item = data.at(index);
       if (item?.fill) {
         return item.fill;
       }
@@ -254,7 +252,9 @@ const PieChartCore = memo(function PieChartCore({
     const timer = setTimeout(() => {
       setIsLoaded(true);
     }, 100);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [enterKey]);
 
   const { svgChildren, centerChildren, defsChildren } = useMemo(() => {
@@ -368,7 +368,7 @@ const PieChartCore = memo(function PieChartCore({
         >
           {defsChildren.length > 0 && <defs>{defsChildren}</defs>}
 
-          <g transform={`translate(${center}, ${center})`}>
+          <g transform={`translate(${String(center)}, ${String(center)})`}>
             {scrubSlicePaths && scrubSliceFills
               ? scrubSlicePaths.map((d, index) =>
                   d ? (

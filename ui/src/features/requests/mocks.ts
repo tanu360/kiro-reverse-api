@@ -3,6 +3,7 @@ import type { Conversation, ConversationTotals } from "@/lib/api/requests";
 import type { RecentRequestsResponse, RequestRecord, RequestSort } from "@/lib/api/types";
 import { mockDb, mockNowUnix } from "@/lib/mocks/db";
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
+import { nonEmpty, omit } from "@/lib/utils";
 
 const SORTS: readonly RequestSort[] = [
   "time",
@@ -177,7 +178,7 @@ export function inMemoryRequestsHandler(): HttpHandler {
     await mockDelay();
     const query = normalizeQuery(new URL(request.url));
     indexKeys();
-    const ring = mockDb.requests.slice(0, MEMORY_RING_SIZE).map(({ id: _id, ...rest }) => rest);
+    const ring = mockDb.requests.slice(0, MEMORY_RING_SIZE).map((record) => omit(record, "id"));
     return page(ring, query, (a, b) => sign(a.ts, b.ts), false);
   });
 }
@@ -243,7 +244,8 @@ export const handlers: HttpHandler[] = [
     }
     const input: unknown = await request.json().catch(() => null);
     const { accountId, model } = (input ?? {}) as { accountId?: unknown; model?: unknown };
-    const account = mockDb.accounts.find((item) => item.id === (accountId || original.accountId));
+    const wanted = typeof accountId === "string" && accountId ? accountId : original.accountId;
+    const account = mockDb.accounts.find((item) => item.id === wanted);
     if (!account) {
       return jsonError(400, "choose an account that exists", { code: "replay_account_invalid" });
     }
@@ -324,7 +326,7 @@ function summarize(turns: RequestRecord[]): ConversationTotals {
     totals.cacheReadTokens += turn.cacheReadTokens;
     totals.credits += turn.credits;
     totals.durationMs += turn.durationMs ?? 0;
-    const account = turn.email || turn.accountId;
+    const account = nonEmpty(turn.email) ?? turn.accountId;
     if (account) {
       if (!totals.accounts.includes(account)) totals.accounts.push(account);
       if (last && last !== account) totals.accountMoves++;
@@ -355,7 +357,7 @@ function mockAnswer(record: RequestRecord): Record<string, unknown> {
   const text = "The loop now tries each endpoint once and moves on after the first failure.";
   if (record.endpoint === "openai") {
     return {
-      id: `chatcmpl-${record.id}`,
+      id: `chatcmpl-${String(record.id)}`,
       object: "chat.completion",
       model: record.model,
       choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" }],
@@ -364,14 +366,14 @@ function mockAnswer(record: RequestRecord): Record<string, unknown> {
   }
   if (record.endpoint === "responses") {
     return {
-      id: `resp_${record.id}`,
+      id: `resp_${String(record.id)}`,
       object: "response",
       model: record.model,
       output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text }] }],
     };
   }
   return {
-    id: `msg_${record.id}`,
+    id: `msg_${String(record.id)}`,
     type: "message",
     role: "assistant",
     model: record.model,

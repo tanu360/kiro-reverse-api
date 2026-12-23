@@ -13,7 +13,7 @@ const LEFT_OVER_MIN = 1;
 export function useAccountForecast(accountId: string): AccountForecast | undefined {
   // A stable select runs once per fetch, not on every render of every row.
   const select = useCallback(
-    (res: AccountForecastResponse) => res.forecasts?.[accountId],
+    (res: AccountForecastResponse) => res.forecasts[accountId],
     [accountId],
   );
   const { data } = useQuery({ ...accountForecastQuery(), select });

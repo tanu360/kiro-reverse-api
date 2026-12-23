@@ -5,6 +5,7 @@ import { TOKEN_KEY } from "@/lib/auth/session";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl, jsonError } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { closestTo } from "@/test/dom";
 import { renderApp } from "@/test/render";
 
 const PASSWORD = "12345678";
@@ -14,7 +15,7 @@ function storedToken(): { local: string | null; session: string | null } {
 }
 
 function passwordInput(): HTMLInputElement {
-  return screen.getByLabelText("Password") as HTMLInputElement;
+  return screen.getByLabelText<HTMLInputElement>("Password");
 }
 
 function submitButton(): HTMLElement {
@@ -42,7 +43,7 @@ describe("LoginPage", () => {
         .map((item) => item.textContent),
     ).toEqual(["Claude API/v1/messages", "OpenAI API/v1/chat/completions", "Codex/v1/responses"]);
     expect(screen.getByRole("contentinfo")).toHaveTextContent(
-      `© ${new Date().getFullYear()}·Kiro Proxy`,
+      `© ${String(new Date().getFullYear())}·Kiro Proxy`,
     );
     expect(screen.queryByText("Self-hosted · No telemetry")).not.toBeInTheDocument();
     expect(
@@ -148,25 +149,20 @@ describe("LoginPage", () => {
       const notice = await screen.findByText("Too many attempts. Try again in 3s.", {
         selector: ".tabular-nums",
       });
-      const live = notice.closest<HTMLElement>("[aria-live='polite']");
-      expect(live).not.toBeNull();
+      const live = closestTo(notice, "[aria-live='polite']");
       expect(notice.closest("[aria-hidden='true']")).not.toBeNull();
       expect(submitButton()).toHaveAttribute("aria-disabled", "true");
       expect(submitButton()).toHaveFocus();
 
-      await act(async () => {
-        vi.advanceTimersByTime(1_000);
-      });
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
       expect(screen.getByText("Too many attempts. Try again in 2s.")).toBeInTheDocument();
-      expect(
-        within(live as HTMLElement).getByText("Too many attempts. Try again in 3s."),
-      ).toHaveClass("sr-only");
+      expect(within(live).getByText("Too many attempts. Try again in 3s.")).toHaveClass("sr-only");
       expect(submitButton()).toHaveAttribute("aria-disabled", "true");
 
-      await act(async () => {
-        vi.advanceTimersByTime(2_000);
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      await waitFor(() => {
+        expect(submitButton()).not.toHaveAttribute("aria-disabled");
       });
-      await waitFor(() => expect(submitButton()).not.toHaveAttribute("aria-disabled"));
       expect(screen.queryByText(/Too many attempts/)).not.toBeInTheDocument();
     });
 
@@ -199,7 +195,9 @@ describe("LoginPage", () => {
     await user.click(screen.getByRole("checkbox", { name: "Stay signed in" }));
     await user.type(passwordInput(), PASSWORD);
     await user.click(submitButton());
-    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/");
+    });
     const { local, session } = storedToken();
     expect(local).toMatch(/^mock-/);
     expect(session).toBeNull();
@@ -209,7 +207,9 @@ describe("LoginPage", () => {
     const { user, router } = await renderApp("/login", { authed: false });
     await user.type(passwordInput(), PASSWORD);
     await user.click(submitButton());
-    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/");
+    });
     const { local, session } = storedToken();
     expect(session).toMatch(/^mock-/);
     expect(local).toBeNull();
@@ -219,7 +219,9 @@ describe("LoginPage", () => {
     const { user, router } = await renderApp("/login?redirect=%2Fbackups", { authed: false });
     await user.type(passwordInput(), PASSWORD);
     await user.click(submitButton());
-    await waitFor(() => expect(router.state.location.pathname).toBe("/backups"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/backups");
+    });
   });
 
   it("toggles password visibility with the eye button", async () => {

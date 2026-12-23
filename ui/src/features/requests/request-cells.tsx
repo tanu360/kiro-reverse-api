@@ -48,7 +48,7 @@ function useStatusText(record: RequestRecord): string {
   const { t } = useT("requests");
   if (isRefused(record)) return t("errorType.refusal");
   if (record.success) return t("ok");
-  return record.status ? `${t("fail")} ${record.status}` : t("fail");
+  return record.status ? `${t("fail")} ${String(record.status)}` : t("fail");
 }
 
 const STATUS_NODE = {
@@ -84,7 +84,7 @@ export function Rail({ variant }: { variant: "table" | "card" }): JSX.Element {
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute inset-y-0 start-6.5 flex w-px flex-col"
+      className="pointer-events-none absolute inset-y-0 inset-s-6.5 flex w-px flex-col"
       data-slot="request-rail"
     >
       <span className={cn("w-px bg-border", variant === "table" ? "flex-1" : "h-3.5")} />
@@ -147,8 +147,8 @@ function tokenParts(record: RequestRecord): TokenParts {
   return {
     input: record.inTokens,
     output: record.outTokens,
-    cacheRead: record.cacheReadTokens ?? 0,
-    cacheWrite: record.cacheWriteTokens ?? 0,
+    cacheRead: record.cacheReadTokens,
+    cacheWrite: record.cacheWriteTokens,
     total: record.inTokens + record.outTokens,
   };
 }
@@ -384,7 +384,7 @@ export function SpeedChip({ record }: { record: RequestRecord }): JSX.Element {
 // Cache read is part of the input (proxy/cache_stats.go), so divide by input alone.
 export function cacheHitShare(record: RequestRecord): number | undefined {
   if (!(record.inTokens > 0)) return undefined;
-  return Math.min(Math.max(record.cacheReadTokens ?? 0, 0) / record.inTokens, 1);
+  return Math.min(Math.max(record.cacheReadTokens, 0) / record.inTokens, 1);
 }
 
 export function CacheHit({
@@ -457,7 +457,7 @@ export function ErrorPill({
   return (
     <Badge data-tone={errorTypeTone(type)} size="sm" tone={ERROR_BADGE[errorTypeTone(type)]}>
       {label}
-      {status && !record.success && record.status ? ` · ${record.status}` : ""}
+      {status && !record.success && record.status ? ` · ${String(record.status)}` : ""}
     </Badge>
   );
 }

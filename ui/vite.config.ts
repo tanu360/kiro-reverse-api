@@ -55,7 +55,7 @@ function serveMockWorker(): Plugin {
     name: "kiro:serve-mock-worker",
     apply: "serve",
     configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
+      server.middlewares.use((req, res, next) => {
         const pathname = (req.url ?? "").split("?")[0];
         // Security: mock tokens must never reach the real backend.
         if (pathname.startsWith("/admin/api/") || pathname.startsWith("/user/api/")) {
@@ -75,16 +75,15 @@ function serveMockWorker(): Plugin {
           next();
           return;
         }
-        try {
-          const body = await readFile(workerPath);
-          res.statusCode = 200;
-          res.setHeader("Content-Type", "text/javascript");
-          res.setHeader("Service-Worker-Allowed", "/");
-          res.setHeader("Cache-Control", "no-store");
-          res.end(body);
-        } catch (error) {
-          next(error);
-        }
+        readFile(workerPath)
+          .then((body) => {
+            res.statusCode = 200;
+            res.setHeader("Content-Type", "text/javascript");
+            res.setHeader("Service-Worker-Allowed", "/");
+            res.setHeader("Cache-Control", "no-store");
+            res.end(body);
+          })
+          .catch(next);
       });
     },
   };

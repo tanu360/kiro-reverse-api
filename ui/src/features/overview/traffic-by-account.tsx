@@ -79,7 +79,7 @@ export function TrafficByAccount(): JSX.Element {
 
   const view = useMemo(() => {
     if (!data) return null;
-    const busiest = busyAccounts(data.accounts ?? [], HOUR, TOP_ACCOUNTS).map((account) => ({
+    const busiest = busyAccounts(data.accounts, HOUR, TOP_ACCOUNTS).map((account) => ({
       account,
       totals: hourTotals(account.cells),
     }));
@@ -232,7 +232,7 @@ export function TrafficByAccount(): JSX.Element {
                   <span className="min-w-0 truncate">{row.label}</span>
                 </div>
                 <div aria-hidden="true" className="h-3 [grid-area:bar]" data-slot="account-bar">
-                  <div className="flex h-full gap-0.5" style={{ width: `${width}%` }}>
+                  <div className="flex h-full gap-0.5" style={{ width: `${String(width)}%` }}>
                     {passed > 0 ? (
                       <span
                         className="h-full rounded-xs"

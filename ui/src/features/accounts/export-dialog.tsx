@@ -68,7 +68,9 @@ const ExportRow = memo(function ExportRow({
           aria-labelledby={`${id}-name`}
           checked={checked}
           id={id}
-          onCheckedChange={() => onToggle(account.id)}
+          onCheckedChange={() => {
+            onToggle(account.id);
+          }}
         />
         <AuthIcon account={account} />
         <span className="min-w-0 flex-1">
@@ -180,18 +182,16 @@ export const ExportDialog = memo(function ExportDialog({
   const allVisible = visible.length > 0 && visibleSelected === visible.length;
   const someVisible = visibleSelected > 0 && !allVisible;
 
-  const toggle = useCallback(
-    (id: string) =>
-      setChosen((current) => {
-        const next = new Set(current);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        return next;
-      }),
-    [],
-  );
+  const toggle = useCallback((id: string) => {
+    setChosen((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
 
-  const toggleVisible = () =>
+  const toggleVisible = () => {
     setChosen((current) => {
       const next = new Set(current);
       for (const account of visible) {
@@ -200,6 +200,7 @@ export const ExportDialog = memo(function ExportDialog({
       }
       return next;
     });
+  };
 
   const selectedIds = () => accounts.filter((a) => selected.has(a.id)).map((a) => a.id);
   const selectedCount = useMemo(
@@ -284,7 +285,13 @@ export const ExportDialog = memo(function ExportDialog({
       description={t("export.pickDescription")}
       footer={
         <div className="flex gap-2 sm:contents">
-          <Button className="max-sm:flex-1" onClick={() => onOpenChange(false)} variant="ghost">
+          <Button
+            className="max-sm:flex-1"
+            onClick={() => {
+              onOpenChange(false);
+            }}
+            variant="ghost"
+          >
             {tc("actions.cancel")}
           </Button>
           {footerAction(
@@ -343,10 +350,12 @@ export const ExportDialog = memo(function ExportDialog({
               taskControl(failure.task)?.focus();
               setFailure(null);
             }}
-            onRetry={() => retry(failure.task)}
+            onRetry={() => {
+              retry(failure.task);
+            }}
           />
         ) : null}
-        <div className="flex min-h-0 flex-1 flex-col gap-3 sm:h-[26rem] sm:flex-initial">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 sm:h-104 sm:flex-initial">
           <InputGroup>
             <InputGroupAddon>
               <HugeiconsIcon icon={Search01Icon} aria-hidden="true" />
@@ -354,7 +363,9 @@ export const ExportDialog = memo(function ExportDialog({
             <InputGroupInput
               aria-label={t("export.search")}
               autoComplete="off"
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+              }}
               placeholder={t("export.search")}
               type="search"
               value={query}

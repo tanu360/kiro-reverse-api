@@ -59,7 +59,7 @@ const ACTION_ICONS: Record<BatchAction, IconSvgElement> = {
 
 export function useAccountRefs(): () => Promise<AccountRef[]> {
   const queryClient = useQueryClient();
-  return () => queryClient.fetchQuery(accountRefsQuery());
+  return () => queryClient.query(accountRefsQuery());
 }
 
 export function useAccountNames(): (accounts: readonly AccountRef[]) => (id: string) => string {
@@ -235,7 +235,9 @@ export function BatchBar({
       data-batch-action={action}
       disabled={busy && running !== action}
       key={action}
-      onClick={() => run(action)}
+      onClick={() => {
+        run(action);
+      }}
       render={
         <Button
           loading={running === action}
@@ -280,7 +282,14 @@ export function BatchBar({
     </Tooltip>
   );
   const iconAction = (action: BatchAction, name: string) =>
-    iconButton(name, ACTION_ICONS[action], () => run(action), action);
+    iconButton(
+      name,
+      ACTION_ICONS[action],
+      () => {
+        run(action);
+      },
+      action,
+    );
 
   const clearButton = (
     <Tooltip>

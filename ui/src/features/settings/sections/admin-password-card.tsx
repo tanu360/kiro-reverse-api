@@ -35,7 +35,7 @@ export function AdminPasswordCard(): JSX.Element {
       return;
     }
     // Count code points, like the server's rune count.
-    if ([...password].length < MIN_PASSWORD_LENGTH) {
+    if (Array.from(password).length < MIN_PASSWORD_LENGTH) {
       setError(t("passwordTooShort"));
       return;
     }
@@ -81,7 +81,9 @@ export function AdminPasswordCard(): JSX.Element {
           {failure !== null ? (
             <FooterSaveError
               error={failure}
-              onDismiss={() => setFailure(null)}
+              onDismiss={() => {
+                setFailure(null);
+              }}
               saveRef={submitRef}
             />
           ) : null}

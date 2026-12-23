@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { mediaQueryList } from "@/test/match-media";
 import { THEME_COLORS, THEME_STORAGE_KEY, ThemeProvider, useTheme } from "./theme-provider";
 
 function Probe() {
@@ -10,10 +11,20 @@ function Probe() {
       <p data-testid="state">
         {theme}/{resolvedTheme}
       </p>
-      <button onClick={() => setTheme("dark")} type="button">
+      <button
+        onClick={() => {
+          setTheme("dark");
+        }}
+        type="button"
+      >
         dark
       </button>
-      <button onClick={() => setTheme("system")} type="button">
+      <button
+        onClick={() => {
+          setTheme("system");
+        }}
+        type="button"
+      >
         system
       </button>
     </>
@@ -23,25 +34,17 @@ function Probe() {
 function mockColorScheme(initialDark: boolean) {
   const listeners = new Set<(event: MediaQueryListEvent) => void>();
   let dark = initialDark;
-  vi.stubGlobal(
-    "matchMedia",
-    (query: string): MediaQueryList => ({
-      get matches() {
-        return query.includes("dark") ? dark : false;
-      },
-      media: query,
-      onchange: null,
-      addListener: () => {},
-      removeListener: () => {},
-      addEventListener: (_type: string, listener: EventListenerOrEventListenerObject) => {
-        listeners.add(listener as (event: MediaQueryListEvent) => void);
-      },
-      removeEventListener: (_type: string, listener: EventListenerOrEventListenerObject) => {
-        listeners.delete(listener as (event: MediaQueryListEvent) => void);
-      },
-      dispatchEvent: () => false,
-    }),
-  );
+  vi.stubGlobal("matchMedia", (query: string) => {
+    const list = mediaQueryList(query, false);
+    Object.defineProperty(list, "matches", { get: () => query.includes("dark") && dark });
+    list.addEventListener = (_type: string, listener: EventListenerOrEventListenerObject) => {
+      listeners.add(listener as (event: MediaQueryListEvent) => void);
+    };
+    list.removeEventListener = (_type: string, listener: EventListenerOrEventListenerObject) => {
+      listeners.delete(listener as (event: MediaQueryListEvent) => void);
+    };
+    return list;
+  });
   return (next: boolean) => {
     dark = next;
     for (const listener of listeners) listener({ matches: next } as MediaQueryListEvent);
@@ -124,11 +127,15 @@ describe("ThemeProvider", () => {
     );
     expect(document.documentElement).not.toHaveClass("dark");
 
-    act(() => setSystemDark(true));
+    act(() => {
+      setSystemDark(true);
+    });
     expect(screen.getByTestId("state")).toHaveTextContent("system/dark");
     expect(document.documentElement).toHaveClass("dark");
 
-    act(() => setSystemDark(false));
+    act(() => {
+      setSystemDark(false);
+    });
     expect(document.documentElement).not.toHaveClass("dark");
   });
 
@@ -158,7 +165,9 @@ describe("ThemeProvider", () => {
     await user.click(screen.getByRole("button", { name: "dark" }));
     expect(startViewTransition).toHaveBeenCalledTimes(1);
     expect(document.documentElement).toHaveClass("dark");
-    await vi.waitFor(() => expect(animate).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => {
+      expect(animate).toHaveBeenCalledTimes(1);
+    });
     expect(animate.mock.calls[0]?.[1]).toMatchObject({
       pseudoElement: "::view-transition-new(root)",
     });

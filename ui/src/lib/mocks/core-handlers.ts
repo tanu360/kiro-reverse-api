@@ -229,7 +229,7 @@ function twoFactorHandlers(): HttpHandler[] {
         });
       }
       Object.assign(tf, { enabled: false, enabledAt: 0, secret: "", recovery: [], lastStep: 0 });
-      tf.challenges = {};
+      tf.challenges = new Map();
       return HttpResponse.json(twoFactorStatus());
     }),
 
@@ -430,9 +430,9 @@ export const coreHandlers: HttpHandler[] = [
     const body = await readJson(request);
     const tf = mockDb.twoFactor;
     if (typeof body.challenge === "string" && body.challenge) {
-      const challenge = tf.challenges[body.challenge];
+      const challenge = tf.challenges.get(body.challenge);
       if (!tf.enabled || !challenge || Date.now() > challenge.expiresAt) {
-        delete tf.challenges[body.challenge];
+        tf.challenges.delete(body.challenge);
         return jsonError(401, "The sign-in expired; enter the password again", {
           code: "totp_challenge_expired",
         });
@@ -440,10 +440,10 @@ export const coreHandlers: HttpHandler[] = [
       const failed = await checkSecondFactor(body.code, body.recoveryCode);
       if (failed) {
         challenge.failures += 1;
-        if (challenge.failures >= CHALLENGE_TRIES) delete tf.challenges[body.challenge];
+        if (challenge.failures >= CHALLENGE_TRIES) tf.challenges.delete(body.challenge);
         return failed;
       }
-      delete tf.challenges[body.challenge];
+      tf.challenges.delete(body.challenge);
       return issueSession();
     }
     const limited = guessLimited(
@@ -467,7 +467,7 @@ export const coreHandlers: HttpHandler[] = [
       }
       const challenge = randomHex(64);
       const expiresAt = Date.now() + CHALLENGE_TTL_MS;
-      tf.challenges[challenge] = { expiresAt, failures: 0 };
+      tf.challenges.set(challenge, { expiresAt, failures: 0 });
       return HttpResponse.json({ twoFactorRequired: true, challenge, expiresAt });
     }
     return issueSession();
@@ -480,7 +480,7 @@ export const coreHandlers: HttpHandler[] = [
     return HttpResponse.json({ success: true });
   }),
 
-  http.post(apiUrl("/session/ticket"), async ({ request }) => {
+  http.post(apiUrl("/session/ticket"), ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
     return HttpResponse.json({
@@ -508,7 +508,7 @@ export const coreHandlers: HttpHandler[] = [
     return HttpResponse.json(buildStatus(mockDb));
   }),
 
-  http.get(apiUrl("/version"), async ({ request }) => {
+  http.get(apiUrl("/version"), ({ request }) => {
     if (mockRestarting()) return HttpResponse.error();
     const denied = requireAuth(request);
     if (denied) return denied;
@@ -530,7 +530,7 @@ export const coreHandlers: HttpHandler[] = [
     }),
   ),
 
-  http.get(apiUrl("/generate-machine-id"), async ({ request }) => {
+  http.get(apiUrl("/generate-machine-id"), ({ request }) => {
     const denied = requireAuth(request);
     if (denied) return denied;
     return HttpResponse.json({ machineId: crypto.randomUUID() });

@@ -21,7 +21,7 @@ export function UsageCard(): JSX.Element {
 
 function UsageForm({ settings }: { settings: Settings }): JSX.Element {
   const { t } = useT("settings");
-  const allowOverUsage = useInstantSetting("allowOverUsage", settings.allowOverUsage === true);
+  const allowOverUsage = useInstantSetting("allowOverUsage", settings.allowOverUsage);
 
   return (
     <SettingsSection id={SECTION_ID.usage} title={t("usageSettings")}>
@@ -40,7 +40,7 @@ function UsageForm({ settings }: { settings: Settings }): JSX.Element {
         onCheckedChange={allowOverUsage.onCheckedChange}
         title={t("allowOverUsage")}
       />
-      <UsageRefreshRow saved={settings.usageRefreshIntervalMinutes ?? 30} />
+      <UsageRefreshRow saved={settings.usageRefreshIntervalMinutes} />
     </SettingsSection>
   );
 }

@@ -53,10 +53,9 @@ export function AccountDetailSheet({
   const meta = account ? accountMeta(account, t) : "";
   const [test, setTest] = useState<{ open: boolean; session: number } | null>(null);
   const [relogin, setRelogin] = useState<{ open: boolean; session: number } | null>(null);
-  const openRelogin = useCallback(
-    () => setRelogin((current) => ({ open: true, session: (current?.session ?? 0) + 1 })),
-    [],
-  );
+  const openRelogin = useCallback(() => {
+    setRelogin((current) => ({ open: true, session: (current?.session ?? 0) + 1 }));
+  }, []);
   const [failure, setFailure] = useState<AccountFailure | null>(null);
   const parent = useAccountFailurePlace();
   const openRef = useRef(open);
@@ -115,9 +114,9 @@ export function AccountDetailSheet({
                 <AccountSheetActions
                   account={account}
                   className="-me-8 max-sm:me-0"
-                  onTest={() =>
-                    setTest((current) => ({ open: true, session: (current?.session ?? 0) + 1 }))
-                  }
+                  onTest={() => {
+                    setTest((current) => ({ open: true, session: (current?.session ?? 0) + 1 }));
+                  }}
                 />
                 {failure ? (
                   <div className="-me-8 max-sm:me-0">
@@ -149,20 +148,20 @@ export function AccountDetailSheet({
       {test && account ? (
         <TestAccountDialog
           account={account}
-          key={`test-${test.session}`}
-          onOpenChange={(next) =>
-            setTest((current) => (current ? { ...current, open: next } : null))
-          }
+          key={`test-${String(test.session)}`}
+          onOpenChange={(next) => {
+            setTest((current) => (current ? { ...current, open: next } : null));
+          }}
           open={test.open}
         />
       ) : null}
       {relogin && account ? (
         <Suspense fallback={null}>
           <AddAccountDialog
-            key={`relogin-${relogin.session}`}
-            onOpenChange={(next) =>
-              setRelogin((current) => (current ? { ...current, open: next } : null))
-            }
+            key={`relogin-${String(relogin.session)}`}
+            onOpenChange={(next) => {
+              setRelogin((current) => (current ? { ...current, open: next } : null));
+            }}
             open={relogin.open}
             relogin={account}
           />

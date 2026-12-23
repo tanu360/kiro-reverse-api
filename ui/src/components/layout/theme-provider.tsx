@@ -4,13 +4,15 @@ import {
   type ReactNode,
   useCallback,
   useContext,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { prefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
+import { readStorage, writeStorage } from "@/lib/storage";
+import { noop } from "@/lib/utils";
 import "./theme-transitions.css";
 
 export type Theme = "system" | "light" | "dark";
@@ -45,17 +47,8 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function readStoredTheme(): Theme {
-  try {
-    const stored = localStorage.getItem(THEME_STORAGE_KEY);
-    if (stored === "light" || stored === "dark" || stored === "system") return stored;
-  } catch {}
-  return "system";
-}
-
-function writeStoredTheme(theme: Theme): void {
-  try {
-    localStorage.setItem(THEME_STORAGE_KEY, theme);
-  } catch {}
+  const stored = readStorage(THEME_STORAGE_KEY);
+  return stored === "light" || stored === "dark" ? stored : "system";
 }
 
 function systemPrefersDark(): boolean {
@@ -82,7 +75,12 @@ function revealFrom(x: number, y: number, update: () => void): void {
         Math.max(y, window.innerHeight - y),
       );
       root.animate(
-        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        {
+          clipPath: [
+            `circle(0px at ${String(x)}px ${String(y)}px)`,
+            `circle(${String(radius)}px at ${String(x)}px ${String(y)}px)`,
+          ],
+        },
         {
           duration: REVEAL_MS,
           easing: "ease-in-out",
@@ -91,26 +89,15 @@ function revealFrom(x: number, y: number, update: () => void): void {
       );
     })
     // Rejects when another theme change skips this transition; the update still ran.
-    .catch(() => {});
-  void transition.finished.finally(() => root.classList.remove(REVEAL_CLASS));
+    .catch(noop);
+  void transition.finished.finally(() => {
+    root.classList.remove(REVEAL_CLASS);
+  });
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }): JSX.Element {
   const [theme, setThemeState] = useState<Theme>(readStoredTheme);
-  const [systemDark, setSystemDark] = useState<boolean>(systemPrefersDark);
-
-  useEffect(() => {
-    let mql: MediaQueryList;
-    try {
-      mql = window.matchMedia(DARK_QUERY);
-    } catch {
-      return;
-    }
-    const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
-    setSystemDark(mql.matches);
-    mql.addEventListener("change", onChange);
-    return () => mql.removeEventListener("change", onChange);
-  }, []);
+  const systemDark = useMediaQuery(DARK_QUERY);
 
   const resolvedTheme: ResolvedTheme = theme === "system" ? (systemDark ? "dark" : "light") : theme;
 
@@ -120,7 +107,9 @@ export function ThemeProvider({ children }: { children: ReactNode }): JSX.Elemen
     root.classList.toggle("dark", resolvedTheme === "dark");
     root.style.colorScheme = resolvedTheme;
     writeThemeColor(resolvedTheme);
-    const frame = requestAnimationFrame(() => root.classList.remove(NO_TRANSITIONS_CLASS));
+    const frame = requestAnimationFrame(() => {
+      root.classList.remove(NO_TRANSITIONS_CLASS);
+    });
     return () => {
       cancelAnimationFrame(frame);
       root.classList.remove(NO_TRANSITIONS_CLASS);
@@ -128,7 +117,7 @@ export function ThemeProvider({ children }: { children: ReactNode }): JSX.Elemen
   }, [resolvedTheme]);
 
   const setTheme = useCallback((next: Theme, origin?: Element | null) => {
-    writeStoredTheme(next);
+    writeStorage(THEME_STORAGE_KEY, next);
     const nextDark = next === "dark" || (next === "system" && systemPrefersDark());
     const changes = nextDark !== document.documentElement.classList.contains("dark");
     if (!changes || !canReveal()) {
@@ -140,7 +129,11 @@ export function ThemeProvider({ children }: { children: ReactNode }): JSX.Elemen
     const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
     const y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
     // flushSync: the .dark class must flip inside the view transition update.
-    revealFrom(x, y, () => flushSync(() => setThemeState(next)));
+    revealFrom(x, y, () => {
+      flushSync(() => {
+        setThemeState(next);
+      });
+    });
   }, []);
 
   const value = useMemo(

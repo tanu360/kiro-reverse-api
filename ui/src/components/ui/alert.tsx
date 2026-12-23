@@ -12,8 +12,8 @@ const alertVariants = cva(
     variants: {
       size: {
         default:
-          "py-2 text-sm leading-5 [--alert-icon:--spacing(4.5)] sm:has-data-[slot=alert-action]:py-1.5 [&>svg]:mt-px sm:has-data-[slot=alert-action]:[&>svg]:mt-0",
-        sm: "py-2 text-xs leading-4 [--alert-icon:--spacing(3.5)] sm:has-data-[slot=alert-action]:py-1.5 [&>svg]:mt-px sm:has-data-[slot=alert-action]:[&>svg]:mt-0",
+          "py-2 text-sm/5 [--alert-icon:--spacing(4.5)] sm:has-data-[slot=alert-action]:py-1.5 [&>svg]:mt-px sm:has-data-[slot=alert-action]:[&>svg]:mt-0",
+        sm: "py-2 text-xs/4 [--alert-icon:--spacing(3.5)] sm:has-data-[slot=alert-action]:py-1.5 [&>svg]:mt-px sm:has-data-[slot=alert-action]:[&>svg]:mt-0",
       },
       variant: {
         default:
@@ -41,7 +41,7 @@ export function Alert({
       className={cn(alertVariants({ size, variant }), className)}
       data-size={size ?? "default"}
       data-slot="alert"
-      role="alert"
+      role={props["aria-hidden"] ? undefined : "alert"}
       {...props}
     />
   );

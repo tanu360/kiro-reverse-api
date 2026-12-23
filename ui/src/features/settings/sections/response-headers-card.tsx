@@ -124,7 +124,6 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
   const [pendingFocus, setPendingFocus] = useState<{ index: number | null }>();
   useLayoutEffect(() => {
     if (!pendingFocus) return;
-    setPendingFocus(undefined);
     if (pendingFocus.index === null) addButton.current?.focus();
     else menuButtons.current.get(pendingFocus.index)?.focus();
   }, [pendingFocus]);
@@ -161,8 +160,9 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
     },
   );
 
-  const setRow = (index: number, patch: Partial<ResponseHeaderRule>) =>
+  const setRow = (index: number, patch: Partial<ResponseHeaderRule>) => {
     draft.set((prev) => prev.map((rule, i) => (i === index ? { ...rule, ...patch } : rule)));
+  };
   const removeRow = (index: number) => {
     setRowError(null);
     draft.set((prev) => prev.filter((_, i) => i !== index));
@@ -176,13 +176,14 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
     rule: NEW_RULE,
     session: 0,
   });
-  const openEditor = (index: number | null) =>
+  const openEditor = (index: number | null) => {
     setEditor((prev) => ({
       open: true,
       index,
       rule: (index === null ? undefined : rows[index]) ?? NEW_RULE,
       session: prev.session + 1,
     }));
+  };
   const applyEditor = (rule: ResponseHeaderRule) => {
     const { index } = editor;
     if (index !== null && rowError?.index === index) setRowError(null);
@@ -261,9 +262,15 @@ function ResponseHeadersForm({ data }: { data: ResponseHeadersResponse }): JSX.E
               error={rowError?.index === index ? rowError.message : null}
               index={index}
               key={rule.id}
-              onDelete={() => removeRow(index)}
-              onEdit={() => openEditor(index)}
-              onToggle={(enabled) => setRow(index, { enabled })}
+              onDelete={() => {
+                removeRow(index);
+              }}
+              onEdit={() => {
+                openEditor(index);
+              }}
+              onToggle={(enabled) => {
+                setRow(index, { enabled });
+              }}
               register={register(index)}
               rule={rule}
             />
@@ -390,14 +397,13 @@ function HeaderEditor({
   const [name, setName] = useState(initial.name);
   const [value, setValue] = useState(initial.value);
   const valueInput = useRef<HTMLInputElement>(null);
-  const [caret, setCaret] = useState<number | null>(null);
+  const [caret, setCaret] = useState<{ at: number } | null>(null);
 
   useLayoutEffect(() => {
     if (caret === null) return;
     const input = valueInput.current;
     input?.focus();
-    input?.setSelectionRange(caret, caret);
-    setCaret(null);
+    input?.setSelectionRange(caret.at, caret.at);
   }, [caret]);
 
   const problem = headerProblem({ name, value }, others);
@@ -418,7 +424,7 @@ function HeaderEditor({
       variable,
     );
     setValue(next.value);
-    setCaret(next.caret);
+    setCaret({ at: next.caret });
   };
 
   return (
@@ -449,7 +455,9 @@ function HeaderEditor({
             <Input
               maxLength={MAX_HEADER_NAME_LENGTH}
               autoComplete="off"
-              onChange={(event) => setName(headerNameChars(event.target.value))}
+              onChange={(event) => {
+                setName(headerNameChars(event.target.value));
+              }}
               placeholder={EXAMPLE_NAME}
               spellCheck={false}
               value={name}
@@ -468,7 +476,9 @@ function HeaderEditor({
             <Input
               maxLength={MAX_HEADER_VALUE_BYTES}
               autoComplete="off"
-              onChange={(event) => setValue(event.target.value)}
+              onChange={(event) => {
+                setValue(event.target.value);
+              }}
               placeholder={EXAMPLE_VALUE}
               ref={valueInput}
               spellCheck={false}
@@ -491,7 +501,9 @@ function HeaderEditor({
                   <TooltipTrigger
                     render={
                       <Button
-                        onClick={() => insert(variable)}
+                        onClick={() => {
+                          insert(variable);
+                        }}
                         size="xs"
                         translate="no"
                         type="button"

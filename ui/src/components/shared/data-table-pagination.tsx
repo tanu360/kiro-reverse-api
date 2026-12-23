@@ -132,7 +132,9 @@ export function DataTablePagination({
                 direction="previous"
                 disabled={page <= 1}
                 label={t("table.previous")}
-                onClick={() => onPageChange(page - 1)}
+                onClick={() => {
+                  onPageChange(page - 1);
+                }}
               />
             </PaginationItem>
             <PaginationItem className="sm:hidden">
@@ -153,7 +155,9 @@ export function DataTablePagination({
                         <Button
                           aria-label={t("table.page", { n: formatNumber(n, lang) })}
                           className={cn(PAGE, n === page && PAGE_ACTIVE)}
-                          onClick={() => onPageChange(n)}
+                          onClick={() => {
+                            onPageChange(n);
+                          }}
                           variant="quiet"
                         />
                       }
@@ -169,7 +173,9 @@ export function DataTablePagination({
                 direction="next"
                 disabled={page >= pageCount}
                 label={t("table.next")}
-                onClick={() => onPageChange(page + 1)}
+                onClick={() => {
+                  onPageChange(page + 1);
+                }}
               />
             </PaginationItem>
           </PaginationContent>

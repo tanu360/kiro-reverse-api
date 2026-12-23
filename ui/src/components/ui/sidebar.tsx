@@ -18,17 +18,16 @@ import {
 } from "@/components/ui/sheet";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSidebarIsSheet } from "@/hooks/use-media-query";
+import { readStorage, writeStorage } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 
 // localStorage, not the Cookie Store API: Firefox lacks it.
 const SIDEBAR_STORAGE_KEY = "kiro_sidebar_open";
 
 function readStoredSidebarOpen(fallback: boolean): boolean {
-  try {
-    const stored = localStorage.getItem(SIDEBAR_STORAGE_KEY);
-    if (stored === "true") return true;
-    if (stored === "false") return false;
-  } catch {}
+  const stored = readStorage(SIDEBAR_STORAGE_KEY);
+  if (stored === "true") return true;
+  if (stored === "false") return false;
   return fallback;
 }
 const SIDEBAR_WIDTH = "16rem";
@@ -112,15 +111,14 @@ export function SidebarProvider({
         _setOpen(openState);
       }
 
-      try {
-        localStorage.setItem(SIDEBAR_STORAGE_KEY, String(openState));
-      } catch {}
+      writeStorage(SIDEBAR_STORAGE_KEY, String(openState));
     },
     [setOpenProp, open],
   );
 
   const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open);
+    if (isMobile) setOpenMobile((open) => !open);
+    else setOpen((open) => !open);
   }, [isMobile, setOpen]);
 
   React.useEffect(() => {
@@ -132,7 +130,9 @@ export function SidebarProvider({
     };
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [toggleSidebar]);
 
   const state = open ? "expanded" : "collapsed";
@@ -228,7 +228,7 @@ export function Sidebar({
             <SheetTitle>{sheetTitle ?? t("sidebar.title")}</SheetTitle>
             <SheetDescription>{sheetDescription ?? t("sidebar.description")}</SheetDescription>
           </SheetHeader>
-          <div className="relative isolate flex h-full w-full flex-col">{children}</div>
+          <div className="relative isolate flex size-full flex-col">{children}</div>
         </SheetPopup>
       </Sheet>
     );
@@ -269,7 +269,7 @@ export function Sidebar({
         {...props}
       >
         <div
-          className="relative isolate flex h-full w-full flex-col bg-sidebar surface-grain text-sidebar-foreground group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border"
+          className="relative isolate flex size-full flex-col bg-sidebar surface-grain text-sidebar-foreground group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border"
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
         >
@@ -512,7 +512,7 @@ export function SidebarMenuSubItem({
     <li
       className={cn(
         "group/menu-sub-item relative",
-        "before:pointer-events-none before:absolute before:-inset-s-3.5 before:top-1/2 before:z-10 before:size-1.5 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-sidebar-muted-foreground/45 before:ring-2 before:ring-sidebar before:transition-colors hover:before:bg-sidebar-muted-foreground has-data-[active=true]:before:bg-sidebar-foreground",
+        "before:pointer-events-none before:absolute before:-inset-s-3.5 before:top-1/2 before:z-10 before:size-1.5 before:-translate-1/2 before:rounded-full before:bg-sidebar-muted-foreground/45 before:ring-2 before:ring-sidebar before:transition-colors hover:before:bg-sidebar-muted-foreground has-data-[active=true]:before:bg-sidebar-foreground",
         className,
       )}
       data-sidebar="menu-sub-item"

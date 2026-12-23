@@ -19,9 +19,7 @@ for (const lang of ["vi", "pt-BR", "ja"]) {
     test.beforeEach(async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.addInitScript((stored) => {
-        try {
-          localStorage.setItem("kiro_lang", stored);
-        } catch {}
+        if (location.protocol.startsWith("http")) localStorage.setItem("kiro_lang", stored);
       }, lang);
       await page.route("https://raw.githubusercontent.com/**", (route) => route.abort());
     });

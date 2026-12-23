@@ -24,7 +24,7 @@ export function ShareBar({ value, max = 1, color, className }: ShareBarProps) {
     >
       <span
         className="block h-full rounded-full transition-[width] duration-500 ease-out"
-        style={{ width: `${width}%`, backgroundColor: color }}
+        style={{ width: `${String(width)}%`, backgroundColor: color }}
       />
     </span>
   );

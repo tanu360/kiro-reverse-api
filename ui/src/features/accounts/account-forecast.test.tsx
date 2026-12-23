@@ -56,7 +56,6 @@ describe("forecast copy", () => {
 describe("mock forecast", () => {
   it("follows the server's states", () => {
     const base = mockDb.accounts[0];
-    if (!base) throw new Error("missing seeded account");
     const resetIn = (days: number) => ({ nextResetAt: nowSec + days * DAY });
     const short = accountForecast(
       { ...base, usageCurrent: 400, usageLimit: 500, lastUsed: nowSec, ...resetIn(10) },
@@ -79,7 +78,6 @@ describe("mock forecast", () => {
 describe("ForecastLine", () => {
   it("renders the account's forecast in the warning colour when it runs out", async () => {
     const account = mockDb.accounts[0];
-    if (!account) throw new Error("missing seeded account");
     const now = Math.floor(Date.now() / 1000);
     Object.assign(account, {
       usageCurrent: 450,

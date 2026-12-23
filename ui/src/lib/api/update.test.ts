@@ -103,7 +103,9 @@ describe("updateErrorText", () => {
 });
 
 describe("restartAndWait", () => {
-  afterEach(() => clearSession("signout"));
+  afterEach(() => {
+    clearSession("signout");
+  });
 
   it("waits for the release the server restarts into, not the newer one that failed", async () => {
     setSession({ token: "t", expiresAt: Date.now() + 3_600_000, remember: false }, "signin");

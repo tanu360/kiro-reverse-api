@@ -10,6 +10,7 @@ import type {
 import { mockDb } from "@/lib/mocks/db";
 import { makeAccount, makeAccountFull } from "@/lib/mocks/fixtures";
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
+import { nonEmpty, omit } from "@/lib/utils";
 
 const REGION_RE = /^[a-z]{2}(?:-[a-z0-9]+)+-[0-9]+$/;
 const API_KEY_REGIONS = ["us-east-1", "eu-central-1"];
@@ -86,7 +87,7 @@ function replaceLogin(
   const held = Boolean(account.banStatus) && account.banStatus !== "ACTIVE";
   Object.assign(account, {
     ...overrides,
-    email: overrides.email || account.email,
+    email: nonEmpty(overrides.email) ?? account.email,
     expiresAt: overrides.expiresAt ?? Math.floor(Date.now() / 1000) + 3600,
     hasToken: true,
     ...(held ? { enabled: true, banStatus: "ACTIVE", banReason: "", banTime: 0 } : {}),
@@ -134,7 +135,7 @@ function saveLogin(
 }
 
 function newEmail(prefix: string): string {
-  return `${prefix}.${sequence + 1}@northwind-labs.dev`;
+  return `${prefix}.${String(sequence + 1)}@northwind-labs.dev`;
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
@@ -170,7 +171,7 @@ function microsoftLogin(profileArn = ""): Partial<Account> {
 }
 
 function importApiKey(body: CredentialsImportRequest): Response {
-  const raw = (body.kiroApiKey || body.accessToken || "").trim();
+  const raw = (nonEmpty(body.kiroApiKey) ?? body.accessToken ?? "").trim();
   if (!raw) return jsonError(400, "kiroApiKey is empty", { code: "kiro_api_key_empty" });
   const parts = raw.split("|");
   if (parts.length > 2)
@@ -182,7 +183,7 @@ function importApiKey(body: CredentialsImportRequest): Response {
     return jsonError(400, "kiroApiKey contains invalid characters", {
       code: "kiro_api_key_invalid",
     });
-  const region = normalizeRegion(body.region || suffix);
+  const region = normalizeRegion(nonEmpty(body.region) ?? suffix);
   if (!region)
     return jsonError(400, "invalid Kiro API key region", { code: "kiro_api_key_region" });
   if (!API_KEY_REGIONS.includes(region)) {
@@ -220,7 +221,7 @@ function importRefreshToken(body: CredentialsImportRequest): Response {
   const region = normalizeRegion(body.region);
   if (!region) return jsonError(400, "invalid region", { code: "invalid_region" });
   const hint = (body.authMethod ?? "").toLowerCase();
-  const microsoft = hint === "external_idp" || Boolean(body.tokenEndpoint || body.issuerUrl);
+  const microsoft = hint === "external_idp" || [body.tokenEndpoint, body.issuerUrl].some(Boolean);
   const authMethod: AuthMethod = microsoft
     ? "external_idp"
     : hint === "idc" || (body.clientId && body.clientSecret)
@@ -231,7 +232,7 @@ function importRefreshToken(body: CredentialsImportRequest): Response {
     {
       email: newEmail(authMethod === "social" ? "social.user" : "idc.user"),
       authMethod,
-      provider: body.provider || (authMethod === "social" ? "Google" : "BuilderId"),
+      provider: nonEmpty(body.provider) ?? (authMethod === "social" ? "Google" : "BuilderId"),
       region,
       activeRegion: region,
       userId: body.userId ?? "",
@@ -280,7 +281,7 @@ export const handlers: HttpHandler[] = [
     if (!callbackUrl.includes("code=") || !callbackUrl.includes("state=")) {
       return jsonError(400, "invalid callback URL", { code: "invalid_callback_url" });
     }
-    delete mockDb.pending.iam[text(body.sessionId)];
+    mockDb.pending.iam = omit(mockDb.pending.iam, text(body.sessionId));
     return saveLogin(session.reloginAccountId ?? "", {
       email: newEmail("enterprise.user"),
       authMethod: "idc",
@@ -339,7 +340,7 @@ export const handlers: HttpHandler[] = [
         authorizeUrl: `https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=mock&redirect_uri=http%3A%2F%2Flocalhost%3A3128%2Foauth%2Fcallback&state=${sessionId}`,
       });
     }
-    delete mockDb.pending.microsoft[sessionId];
+    mockDb.pending.microsoft = omit(mockDb.pending.microsoft, sessionId);
     if (callbackUrl.includes("profiles=2")) {
       const selectionId = newId();
       const selection: MicrosoftSelection = {
@@ -397,7 +398,7 @@ export const handlers: HttpHandler[] = [
         code: "profile_not_available",
       });
     }
-    delete mockDb.pending.microsoft[selectionId];
+    mockDb.pending.microsoft = omit(mockDb.pending.microsoft, selectionId);
     return saveLogin(selection.reloginAccountId ?? "", microsoftLogin(profileArn), undefined, {
       stage: "complete",
     });
@@ -408,7 +409,7 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     const body = (await readJson(request)) ?? {};
     for (const id of [text(body.sessionId), text(body.selectionId)]) {
-      if (id) delete mockDb.pending.microsoft[id];
+      if (id) mockDb.pending.microsoft = omit(mockDb.pending.microsoft, id);
     }
     return HttpResponse.json({ success: true });
   }),
@@ -449,14 +450,14 @@ export const handlers: HttpHandler[] = [
       });
     }
     if (session.region === BUILDER_ID_EXPIRED_REGION) {
-      delete mockDb.pending.builderId[sessionId];
+      mockDb.pending.builderId = omit(mockDb.pending.builderId, sessionId);
       return jsonError(400, "authorization expired", { success: false, code: "sso_timeout" });
     }
     session.polls += 1;
     if (session.polls <= BUILDER_ID_PENDING_POLLS) {
       return HttpResponse.json({ success: true, completed: false, status: "pending", interval: 1 });
     }
-    delete mockDb.pending.builderId[sessionId];
+    mockDb.pending.builderId = omit(mockDb.pending.builderId, sessionId);
     return saveLogin(
       session.reloginAccountId ?? "",
       {

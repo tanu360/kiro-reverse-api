@@ -46,7 +46,7 @@ export function BarChartSkeleton({ className }: { className?: string }): JSX.Ele
         <div
           className="flex-1 rounded-sm bg-skeleton"
           key={height}
-          style={{ height: `${height}%` }}
+          style={{ height: `${String(height)}%` }}
         />
       ))}
     </div>

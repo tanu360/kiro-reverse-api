@@ -102,7 +102,7 @@ function TrendLine({ dataKey }: { dataKey: string }): JSX.Element | null {
     return line<Record<string, unknown>>()
       .curve(curveMonotoneX)
       .x(centre)
-      .y((datum) => yScale(Number(datum[dataKey] ?? 0)) ?? 0)(data);
+      .y((datum) => yScale(Number(datum[dataKey] ?? 0)))(data);
   }, [data, barScale, bandWidth, barXAccessor, yScale, dataKey]);
   if (!path) return null;
   return (
@@ -118,7 +118,7 @@ function TrendLine({ dataKey }: { dataKey: string }): JSX.Element | null {
 }
 TrendLine.displayName = "TrendLine";
 
-const partKey = (index: number) => `part${index}`;
+const partKey = (index: number) => `part${String(index)}`;
 
 export default function TrafficChart({
   bars,

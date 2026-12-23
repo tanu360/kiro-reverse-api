@@ -100,11 +100,11 @@ describe("UpstreamCard", () => {
     expect(posts).toHaveLength(0);
 
     await user.type(input, "1");
-    await waitFor(() =>
+    await waitFor(() => {
       expect(
         within(card).queryByText("Enter an AWS region code, such as us-east-1."),
-      ).not.toBeInTheDocument(),
-    );
+      ).not.toBeInTheDocument();
+    });
   });
 
   it("shows the server error for an invalid domain", async () => {

@@ -1,5 +1,7 @@
 import { screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { noop } from "@/lib/utils";
+import { present } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
 import { InlineEditRow } from "./property-list";
 
@@ -11,9 +13,9 @@ function renderRow() {
       <InlineEditRow
         editing={false}
         label="Proxy"
-        onCancel={() => {}}
-        onEdit={() => {}}
-        onSubmit={() => {}}
+        onCancel={noop}
+        onEdit={noop}
+        onSubmit={noop}
         saving={false}
         value={LONG}
       >
@@ -36,7 +38,9 @@ describe("InlineEditRow", () => {
     });
     const { user } = renderRow();
     await user.hover(screen.getByRole("button", { name: "Edit Proxy" }));
-    await vi.waitFor(() => expect(screen.getAllByText(LONG)).toHaveLength(2));
+    await vi.waitFor(() => {
+      expect(screen.getAllByText(LONG)).toHaveLength(2);
+    });
   });
 
   it("shows no tooltip when the value fits", async () => {
@@ -53,9 +57,9 @@ describe("InlineEditRow", () => {
           editing
           label="Proxy"
           notice={<p>Could not save.</p>}
-          onCancel={() => {}}
-          onEdit={() => {}}
-          onSubmit={() => {}}
+          onCancel={noop}
+          onEdit={noop}
+          onSubmit={noop}
           saving={false}
           value={LONG}
         >
@@ -63,7 +67,7 @@ describe("InlineEditRow", () => {
         </InlineEditRow>
       </dl>,
     );
-    const notice = screen.getByText("Could not save.").parentElement as HTMLElement;
+    const notice = present(screen.getByText("Could not save.").parentElement, "notice");
     expect(notice).toHaveClass("col-span-full");
     expect(notice.parentElement).toHaveAttribute("data-editing");
     expect(notice.closest("form")).toBeNull();

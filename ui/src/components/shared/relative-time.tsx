@@ -6,19 +6,14 @@ import { cn } from "@/lib/utils";
 
 const TICK_MS = 60_000;
 
-let nowMs = Date.now();
 let timer: ReturnType<typeof setInterval> | null = null;
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  if (timer === null) {
-    nowMs = Date.now();
-    timer = setInterval(() => {
-      nowMs = Date.now();
-      for (const notify of listeners) notify();
-    }, TICK_MS);
-  }
+  timer ??= setInterval(() => {
+    for (const notify of listeners) notify();
+  }, TICK_MS);
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0 && timer !== null) {
@@ -28,12 +23,13 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+// Whole seconds: the value must stay equal between two reads of one render.
 function getNow(): number {
-  return nowMs;
+  return Math.floor(Date.now() / 1000) * 1000;
 }
 
 export function useMinuteClock(): number {
-  return useSyncExternalStore(subscribe, getNow, getNow);
+  return useSyncExternalStore(subscribe, getNow);
 }
 
 export function RelativeTime({
@@ -46,7 +42,7 @@ export function RelativeTime({
   className?: string;
 }): JSX.Element {
   const { lang } = useT();
-  useMinuteClock();
+  const now = useMinuteClock();
   if (!value) return <span className={cn("text-muted-foreground", className)}>{EMPTY}</span>;
   return (
     <Tooltip>
@@ -58,7 +54,7 @@ export function RelativeTime({
           />
         }
       >
-        {formatRelativeTime(value, lang, Date.now(), style)}
+        {formatRelativeTime(value, lang, now, style)}
       </TooltipTrigger>
       <TooltipPopup>{formatDateTime(value, lang)}</TooltipPopup>
     </Tooltip>

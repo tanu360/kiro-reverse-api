@@ -2,6 +2,7 @@ import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ApiKeyUsageTotals } from "@/lib/api/api-key-usage";
 import type { UserKey, UserUsage, UserUsageRange } from "@/lib/api/user-panel";
+import { closestTo, findIn } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
 import { KeyFacts } from "./key-facts";
 import { limitShare, mergePills, UsageKpis } from "./usage-kpis";
@@ -84,7 +85,7 @@ function renderCards(
 
 function card(label: string): HTMLElement {
   const heading = screen.getByText(label, { selector: "span" });
-  return heading.closest('[data-slot="kpi-card"]') as HTMLElement;
+  return closestTo(heading, '[data-slot="kpi-card"]');
 }
 
 describe("limitShare", () => {
@@ -211,8 +212,7 @@ describe("usage cards", () => {
       }),
       usage(totals({ requests: 1 })),
     );
-    const footer = (label: string) =>
-      card(label).querySelector('[data-slot="card-footer"]') as HTMLElement;
+    const footer = (label: string) => findIn(card(label), '[data-slot="card-footer"]');
     expect(footer("Requests")).toHaveAttribute("data-limit", "default");
     expect(footer("Requests")).toHaveTextContent("370 of 50074% of key limit");
     expect(footer("Credits")).toHaveAttribute("data-limit", "warning");

@@ -67,7 +67,9 @@ describe("AccountActivityLine", () => {
     serve(activity({}));
     const view = renderWithProviders(<AccountActivityLine accountId="new" />);
     expect(view.container).toHaveTextContent(EMPTY);
-    await waitFor(() => expect(view.container).not.toHaveTextContent(EMPTY));
+    await waitFor(() => {
+      expect(view.container).not.toHaveTextContent(EMPTY);
+    });
     const line = view.container.querySelector('[data-slot="account-activity"]');
     expect(line).toHaveAttribute("aria-hidden", "true");
     expect(line?.textContent).toBe("\u00a0");
@@ -80,13 +82,14 @@ describe("AccountActivityLine", () => {
       ),
     );
     const view = renderWithProviders(<AccountActivityLine accountId="a" />);
-    await waitFor(() => expect(view.container).toBeEmptyDOMElement());
+    await waitFor(() => {
+      expect(view.container).toBeEmptyDOMElement();
+    });
   });
 
   it("counts the mock request log's last minute and today", async () => {
     const account = mockDb.accounts[0];
     const template = mockDb.requests[0];
-    if (!account || !template) throw new Error("fixture missing");
     const now = mockNowUnix();
     const times = [now - 5, now - 30, now - 61];
     mockDb.requests = times.map((ts) => ({ ...template, accountId: account.id, ts }));
@@ -96,7 +99,9 @@ describe("AccountActivityLine", () => {
     const rpm = times.filter((ts) => ts > now - 60).length;
 
     renderWithProviders(<AccountActivityLine accountId={account.id} />);
-    expect(await screen.findByText(`${rpm}/min · ${today} today`)).toBeInTheDocument();
+    expect(
+      await screen.findByText(`${String(rpm)}/min · ${String(today)} today`),
+    ).toBeInTheDocument();
   });
 });
 
@@ -168,7 +173,9 @@ describe("account hold hints", () => {
       /^This account is at its limit of 1 request per minute\./,
     );
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
     await user.click(trigger);
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });

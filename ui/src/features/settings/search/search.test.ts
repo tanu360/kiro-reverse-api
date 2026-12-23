@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { translate } from "@/lib/i18n";
+import { present } from "@/test/dom";
 import { SETTINGS_SECTIONS } from "../sections/sections";
 import {
   buildSettingsIndex,
   matchesResult,
   matchRanges,
-  type SettingsResult,
   searchSettings,
   searchTerms,
 } from "./search";
@@ -71,7 +71,10 @@ describe("searchSettings", () => {
   const index = buildSettingsIndex(t);
 
   it("needs every word in the title, never in the description", () => {
-    const allow = index.find((result) => result.title === "Allow overage") as SettingsResult;
+    const allow = present(
+      index.find((result) => result.title === "Allow overage"),
+      "Allow overage",
+    );
     expect(matchesResult(allow, searchTerms("allow overage"))).toBe(true);
     expect(matchesResult(allow, searchTerms("credits run"))).toBe(false);
     expect(matchesResult(allow, searchTerms("allow proxy"))).toBe(false);

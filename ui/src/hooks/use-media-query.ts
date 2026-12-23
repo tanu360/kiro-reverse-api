@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 
 const BREAKPOINTS = {
   "2xl": 1536,
@@ -18,12 +18,12 @@ type BreakpointQuery = Breakpoint | `max-${Breakpoint}` | `${Breakpoint}:max-${B
 
 function resolveMin(value: Breakpoint | number): string {
   const px = typeof value === "number" ? value : BREAKPOINTS[value];
-  return `(min-width: ${px}px)`;
+  return `(min-width: ${String(px)}px)`;
 }
 
 function resolveMax(value: Breakpoint | number): string {
   const px = typeof value === "number" ? value : BREAKPOINTS[value];
-  return `(max-width: ${px - 1}px)`;
+  return `(max-width: ${String(px - 1)}px)`;
 }
 
 function parseQuery(query: BreakpointQuery | MediaQueryInput | (string & {})): string {
@@ -52,51 +52,27 @@ function parseQuery(query: BreakpointQuery | MediaQueryInput | (string & {})): s
   return parts.length > 0 ? parts.join(" and ") : query;
 }
 
-function getServerSnapshot(): boolean {
-  return false;
-}
-
 interface MediaQueryInput {
   min?: Breakpoint | number;
   max?: Breakpoint | number;
   pointer?: "coarse" | "fine";
 }
 
-const mediaQueryLists = new Map<string, MediaQueryList>();
-let listsFrom: typeof window.matchMedia | null = null;
-
-function mediaQueryList(query: string): MediaQueryList {
-  if (listsFrom !== window.matchMedia) {
-    listsFrom = window.matchMedia;
-    mediaQueryLists.clear();
-  }
-  let mql = mediaQueryLists.get(query);
-  if (!mql) {
-    mql = window.matchMedia(query);
-    mediaQueryLists.set(query, mql);
-  }
-  return mql;
-}
-
 export function useMediaQuery(query: BreakpointQuery | MediaQueryInput | (string & {})): boolean {
   const mediaQuery = parseQuery(query);
+  const list = useMemo(() => window.matchMedia(mediaQuery), [mediaQuery]);
 
   const subscribe = useCallback(
     (callback: () => void) => {
-      if (typeof window === "undefined") return () => {};
-      const mql = mediaQueryList(mediaQuery);
-      mql.addEventListener("change", callback);
-      return () => mql.removeEventListener("change", callback);
+      list.addEventListener("change", callback);
+      return () => {
+        list.removeEventListener("change", callback);
+      };
     },
-    [mediaQuery],
+    [list],
   );
 
-  const getSnapshot = useCallback(() => {
-    if (typeof window === "undefined") return false;
-    return mediaQueryList(mediaQuery).matches;
-  }, [mediaQuery]);
-
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  return useSyncExternalStore(subscribe, () => list.matches);
 }
 
 export function useIsMobile(): boolean {

@@ -98,7 +98,7 @@ describe("buildLocalCachePayload", () => {
       ok: true,
       payload: {
         refreshToken: "r",
-        accessToken: expect.any(String),
+        accessToken: expect.any(String) as unknown,
         clientId: CLIENT_ID,
         authMethod: "external_idp",
         provider: "AzureAD",

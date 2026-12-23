@@ -21,11 +21,15 @@ describe("sidebar tree", () => {
 
   it("moves the unfolded tree to the page it goes to", async () => {
     const { user, router } = await renderApp("/accounts");
-    await waitFor(() => expect(treeRow("Accounts")).toHaveAttribute("aria-expanded", "true"));
+    await waitFor(() => {
+      expect(treeRow("Accounts")).toHaveAttribute("aria-expanded", "true");
+    });
     expect(treeRow("Settings")).toHaveAttribute("aria-expanded", "false");
 
     await user.click(treeRow("Settings"));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/settings"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/settings");
+    });
     expect(treeRow("Settings")).toHaveAttribute("aria-expanded", "true");
     expect(treeRow("Accounts")).toHaveAttribute("aria-expanded", "false");
   });

@@ -196,7 +196,7 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
   const dateLabels = dateLabelsProp ?? contextDateLabels;
 
   const isHorizontal = orientation === "horizontal";
-  const showCrosshair = showCrosshairProp ?? !(barXAccessor || nearestPointHover);
+  const showCrosshair = showCrosshairProp ?? (barXAccessor === undefined && !nearestPointHover);
   const discreteInteraction = dateLabels.length > DISCRETE_INTERACTION_LABEL_THRESHOLD;
 
   const resolvedDotSize = useMemo(() => {
@@ -254,7 +254,7 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
     const rows: TooltipRow[] = rowLines.map((line) => ({
       color: line.stroke,
       label: line.dataKey,
-      value: (tooltipData.point[line.dataKey] as number) ?? 0,
+      value: (tooltipData.point[line.dataKey] as number | undefined) ?? 0,
     }));
     for (const band of tooltipBands) {
       const value = formatBandRange(tooltipData.point, band.upperKey, band.lowerKey);
@@ -330,7 +330,7 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
           height="100%"
           width="100%"
         >
-          <g transform={`translate(${margin.left},${margin.top})`}>
+          <g transform={`translate(${String(margin.left)},${String(margin.top)})`}>
             <TooltipIndicator
               animate={!discreteInteraction}
               bottom={indicatorBottom}
@@ -358,7 +358,7 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
           height="100%"
           width="100%"
         >
-          <g transform={`translate(${margin.left},${margin.top})`}>
+          <g transform={`translate(${String(margin.left)},${String(margin.top)})`}>
             {nearestPointHover
               ? activePoint && (
                   <TooltipDot
@@ -393,12 +393,12 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
                     strokeWidth={dotStrokeWidth}
                     variant={dotVariant}
                     visible={visible}
-                    x={tooltipData?.xPositions?.[line.dataKey] ?? x}
-                    y={tooltipData?.yPositions[line.dataKey] ?? 0}
+                    x={tooltipData.xPositions?.[line.dataKey] ?? x}
+                    y={tooltipData.yPositions[line.dataKey] ?? 0}
                   />
                 ))}
             {bandDots.map((dot) => {
-              const y = tooltipData?.yPositions[dot.key];
+              const y = tooltipData.yPositions[dot.key];
               if (y == null) {
                 return null;
               }
@@ -534,9 +534,13 @@ function DatePillTrackerInner({
     if (!pill) return;
     pillWidth.set(pill.offsetWidth);
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => pillWidth.set(pill.offsetWidth));
+    const observer = new ResizeObserver(() => {
+      pillWidth.set(pill.offsetWidth);
+    });
     observer.observe(pill);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+    };
   }, [pillWidth]);
   const left = useTransform(() =>
     clampPillCenter(

@@ -36,6 +36,7 @@ import {
   DEFAULT_CHART_LIFECYCLE,
   resolveRestingChartPhase,
 } from "./chart-phase";
+import { chartChildName } from "./child-name";
 import { BarLoadingSkeleton } from "./loading-sweep";
 import { localPoint } from "./local-point";
 import { extractReferenceAreaConfigs } from "./reference-area-config";
@@ -77,27 +78,19 @@ interface BarChartProps {
 const DEFAULT_MARGIN: Margin = { top: 40, right: 40, bottom: 40, left: 40 };
 
 function isSeriesOverlayComponent(child: ReactElement): boolean {
-  const childType = child.type as { displayName?: string; name?: string };
-  const componentName =
-    typeof child.type === "function" ? childType.displayName || childType.name || "" : "";
-  return componentName === "TrendLine";
+  return chartChildName(child) === "TrendLine";
 }
 
 function extractBarConfigs(children: ReactNode): LineConfig[] {
   const configs: LineConfig[] = [];
 
   forEachChartChild(children, (child) => {
-    const childType = child.type as {
-      displayName?: string;
-      name?: string;
-      __isBarDepthLayer?: boolean;
-    };
+    const childType = child.type as { __isBarDepthLayer?: boolean };
     // Bar-depth layers carry a dataKey but are not series: counting them shrinks the bars.
     if (childType.__isBarDepthLayer) {
       return;
     }
-    const componentName =
-      typeof child.type === "function" ? childType.displayName || childType.name || "" : "";
+    const componentName = chartChildName(child);
     if (componentName === "TrendLine") {
       return;
     }
@@ -109,7 +102,7 @@ function extractBarConfigs(children: ReactNode): LineConfig[] {
       (props && typeof props.dataKey === "string" && props.dataKey.length > 0);
 
     if (isBarComponent && props?.dataKey) {
-      const dotColor = props.stroke || props.fill || "var(--chart-line-primary)";
+      const dotColor = props.stroke ?? props.fill ?? "var(--chart-line-primary)";
       configs.push({
         dataKey: props.dataKey,
         stroke: dotColor,
@@ -184,7 +177,7 @@ const ChartCore = memo(function ChartCore({
   const isHorizontal = orientation === "horizontal";
 
   const lines = useMemo(() => extractBarConfigs(children), [children]);
-  const effectiveLoadingFill = loadingFill ?? lines[0]?.stroke ?? "var(--foreground)";
+  const effectiveLoadingFill = loadingFill ?? lines.at(0)?.stroke ?? "var(--foreground)";
 
   const innerWidth = width - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
@@ -195,7 +188,7 @@ const ChartCore = memo(function ChartCore({
       if (value instanceof Date) {
         return shortDateFmt.format(value);
       }
-      return String(value ?? "");
+      return typeof value === "string" || typeof value === "number" ? String(value) : "";
     },
     [xDataKey],
   );
@@ -251,7 +244,6 @@ const ChartCore = memo(function ChartCore({
     }
     return buildYScalesForLines({
       lines,
-      data,
       innerHeight,
       resolveDomain: (dataKeys) =>
         resolveBarValueDomain(collectBarValueExtents(data, dataKeys, stacked)),
@@ -265,11 +257,7 @@ const ChartCore = memo(function ChartCore({
       return undefined;
     }
     const offsets = new Map<number, Map<string, number>>();
-    for (let i = 0; i < data.length; i++) {
-      const d = data[i];
-      if (!d) {
-        continue;
-      }
+    for (const [i, d] of data.entries()) {
       const pointOffsets = new Map<string, number>();
       let cumulative = 0;
       for (const line of lines) {
@@ -316,7 +304,9 @@ const ChartCore = memo(function ChartCore({
     const timer = setTimeout(() => {
       setIsLoaded(true);
     }, duration + staggerMs);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [revealKey, staggered]);
 
   useEffect(() => {
@@ -325,7 +315,7 @@ const ChartCore = memo(function ChartCore({
 
   const buildTooltipAt = useCallback(
     (clampedIndex: number): TooltipData | null => {
-      const d = data[clampedIndex];
+      const d = data.at(clampedIndex);
 
       if (!d) {
         return null;
@@ -348,7 +338,7 @@ const ChartCore = memo(function ChartCore({
             if (typeof value === "number") {
               cumulative += value;
               const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? valueScale;
-              xPositions[line.dataKey] = axisScale(cumulative) ?? 0;
+              xPositions[line.dataKey] = axisScale(cumulative);
               yPositions[line.dataKey] = barPos + bandWidth / 2;
             }
           }
@@ -357,7 +347,7 @@ const ChartCore = memo(function ChartCore({
             const value = d[line.dataKey];
             if (typeof value === "number") {
               const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? valueScale;
-              xPositions[line.dataKey] = axisScale(value) ?? 0;
+              xPositions[line.dataKey] = axisScale(value);
               yPositions[line.dataKey] =
                 barPos + idx * (individualBarHeight + groupGap) + individualBarHeight / 2;
             }
@@ -372,7 +362,7 @@ const ChartCore = memo(function ChartCore({
             cumulative += value;
             const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? primaryYScale;
             const gapOffset = seriesIdx * stackGap;
-            yPositions[line.dataKey] = (axisScale(cumulative) ?? 0) - gapOffset;
+            yPositions[line.dataKey] = axisScale(cumulative) - gapOffset;
             seriesIdx++;
           }
         }
@@ -386,11 +376,11 @@ const ChartCore = memo(function ChartCore({
           const value = d[line.dataKey];
           if (typeof value === "number") {
             const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? primaryYScale;
-            const baselineY = axisScale(0) ?? innerHeight;
-            const valueY = axisScale(value) ?? 0;
+            const baselineY = axisScale(0);
+            const valueY = axisScale(value);
             const barLengthPx = baselineY - valueY;
 
-            if (squareSnap && !isHorizontal && value > 0) {
+            if (squareSnap && value > 0) {
               yPositions[line.dataKey] = topSquareCenterY({
                 baselineY,
                 barLengthPx,
@@ -410,7 +400,7 @@ const ChartCore = memo(function ChartCore({
 
       let tooltipX: number;
       if (isHorizontal) {
-        const maxX = Math.max(...Object.values(xPositions), valueScale(0) ?? 0);
+        const maxX = Math.max(...Object.values(xPositions), valueScale(0));
         tooltipX = maxX;
       } else {
         tooltipX = barPos + bandWidth / 2;
@@ -437,7 +427,6 @@ const ChartCore = memo(function ChartCore({
       yScales,
       primaryYScale,
       squareSnap,
-      innerHeight,
     ],
   );
 
@@ -581,7 +570,7 @@ const ChartCore = memo(function ChartCore({
         <g
           ref={plotRef}
           style={{ cursor: canInteract ? "crosshair" : "default" }}
-          transform={`translate(${margin.left},${margin.top})`}
+          transform={`translate(${String(margin.left)},${String(margin.top)})`}
         >
           <rect fill="transparent" height={innerHeight} width={innerWidth} x={0} y={0} />
 

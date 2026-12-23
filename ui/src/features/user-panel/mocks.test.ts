@@ -69,7 +69,7 @@ describe("user panel mock", () => {
   it("answers a missing key with 400 and a wrong one with 401, then locks out", async () => {
     expect(code(await rejection(signInWithKey("", false)))).toBe("user_key_required");
     for (let i = 0; i < 5; i++) {
-      const error = await rejection(signInWithKey(`sk-wrong-${i}`, false));
+      const error = await rejection(signInWithKey(`sk-wrong-${String(i)}`, false));
       expect([error.status, code(error)]).toEqual([401, "user_key_invalid"]);
     }
     const locked = await rejection(signInWithKey(mockDb.apiKeys[0].key, false));
@@ -465,7 +465,7 @@ describe("user panel mock demo keys", () => {
 
   it("heavy: a long unicode name, huge numbers, long model names and many pages", async () => {
     const view = await demo("heavy");
-    expect([...view.name].length).toBeGreaterThan(100);
+    expect(Array.from(view.name).length).toBeGreaterThan(100);
     expect(view.name).toMatch(/🚀/u);
     expect(view.name).toMatch(/\p{Script=Han}/u);
     expect(view.tokensUsed).toBeGreaterThan(1e9);

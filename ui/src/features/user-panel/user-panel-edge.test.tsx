@@ -6,6 +6,8 @@ import { getUserToken, setUserToken, USER_TOKEN_KEY } from "@/lib/auth/user-sess
 import { jsonError } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { queryClient } from "@/lib/query-client";
+import { nonEmpty } from "@/lib/utils";
+import { closestTo, findIn } from "@/test/dom";
 import { renderApp } from "@/test/render";
 
 const TOKEN = "t".repeat(64);
@@ -135,7 +137,9 @@ function region(name: string): HTMLElement {
 
 async function tableRows(): Promise<HTMLElement[]> {
   const table = await screen.findByRole("table", { name: "Recent requests" });
-  await waitFor(() => expect(within(table).getAllByRole("row").length).toBeGreaterThan(1));
+  await waitFor(() => {
+    expect(within(table).getAllByRole("row").length).toBeGreaterThan(1);
+  });
   return within(table).getAllByRole("row").slice(1);
 }
 
@@ -212,7 +216,7 @@ describe("data at the edges", () => {
 
   it("lists one or forty allowed models, an 80-character ID included", async () => {
     const long = `claude-${"x".repeat(73)}`;
-    const models = [long, ...Array.from({ length: 39 }, (_, index) => `model-${index}`)];
+    const models = [long, ...Array.from({ length: 39 }, (_, index) => `model-${String(index)}`)];
     serve({ key: keyBody({ allowedModels: models }) });
     await renderPanel();
     const list = within(region("Key details")).getByRole("list", { name: "Allowed models" });
@@ -270,7 +274,7 @@ describe("data at the edges", () => {
           inTokens: 0,
           outTokens: 0,
           totalTokens: 0,
-          requestId: `req_e${index}`,
+          requestId: `req_e${String(index)}`,
         }),
       ),
     ];
@@ -287,9 +291,9 @@ describe("data at the edges", () => {
     expect(cells(3).queryByText("grpc")).not.toBeInTheDocument();
     expect(cells(4).getAllByText("—").length).toBeGreaterThanOrEqual(2);
     errorTypes.forEach(([, label], index) => {
-      expect(cells(5 + index).getByText(`Failed ${400 + index}`)).toHaveClass("sr-only");
+      expect(cells(5 + index).getByText(`Failed ${String(400 + index)}`)).toHaveClass("sr-only");
       expect(cells(5 + index).getByText(label)).toBeInTheDocument();
-      expect(cells(5 + index).getByText(`${label} · ${400 + index}`)).toBeInTheDocument();
+      expect(cells(5 + index).getByText(`${label} · ${String(400 + index)}`)).toBeInTheDocument();
       expect(body[5 + index].querySelector("[data-slot=http-status]")).toBeNull();
     });
   });
@@ -332,7 +336,9 @@ describe("empty and partial data", () => {
     serve({ usage: usageBody(null) });
     await renderPanel();
     const usage = region("Usage");
-    await waitFor(() => expect(within(usage).getAllByText("0").length).toBeGreaterThan(0));
+    await waitFor(() => {
+      expect(within(usage).getAllByText("0").length).toBeGreaterThan(0);
+    });
     expect(within(usage).getByText("0.00")).toBeInTheDocument();
     expect(await screen.findAllByText("No usage in this range")).not.toHaveLength(0);
   });
@@ -341,11 +347,11 @@ describe("empty and partial data", () => {
     serve({ usage: { ...usageBody(totals()), previous: totals({ requests: 4, succeeded: 4 }) } });
     await renderPanel();
     const usage = region("Usage");
-    await waitFor(() =>
+    await waitFor(() => {
       expect(within(usage).getByText(/vs previous 24 hours/).parentElement).toHaveTextContent(
         "−100% vs previous 24 hours",
-      ),
-    );
+      );
+    });
     expect(within(usage).getByText("Nothing failed")).toBeInTheDocument();
     expect(within(usage).queryByText(/\d failed$/)).not.toBeInTheDocument();
   });
@@ -417,7 +423,9 @@ describe("empty and partial data", () => {
   });
 
   it("offers the first page when a page past the end comes back empty", async () => {
-    const all = Array.from({ length: 23 }, (_, index) => row({ requestId: `req_${index}` }));
+    const all = Array.from({ length: 23 }, (_, index) =>
+      row({ requestId: `req_${String(index)}` }),
+    );
     serve({
       requests: (request) => {
         const url = new URL(request.url);
@@ -431,13 +439,17 @@ describe("empty and partial data", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText("No requests on this page")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Go to first page" }));
-    await waitFor(() => expect(screen.getByText("1–10 of 23")).toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.getByText("1–10 of 23")).toBeInTheDocument();
+    });
     const statusTabs = screen.getByRole("tablist", { name: "Status" });
     expect(within(statusTabs).getByRole("tab", { selected: true })).toHaveFocus();
   });
 
   it("pages only as deep as the server reads, and says so", async () => {
-    const rows = Array.from({ length: 10 }, (_, index) => row({ requestId: `req_${index}` }));
+    const rows = Array.from({ length: 10 }, (_, index) =>
+      row({ requestId: `req_${String(index)}` }),
+    );
     serve({ requests: requestsBody(rows, 25_000) });
     await renderPanel();
     await tableRows();
@@ -451,7 +463,9 @@ describe("empty and partial data", () => {
   });
 
   it("says nothing of the paging depth while every request fits in it", async () => {
-    const rows = Array.from({ length: 10 }, (_, index) => row({ requestId: `req_${index}` }));
+    const rows = Array.from({ length: 10 }, (_, index) =>
+      row({ requestId: `req_${String(index)}` }),
+    );
     serve({ requests: requestsBody(rows, 10_000) });
     await renderPanel();
     await tableRows();
@@ -466,10 +480,10 @@ describe("empty and partial data", () => {
     await renderPanel();
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    await act(async () => {
-      vi.advanceTimersByTime(11_000);
+    await act(() => vi.advanceTimersByTimeAsync(11_000));
+    await waitFor(() => {
+      expect(screen.getByText("Expired")).toBeInTheDocument();
     });
-    await waitFor(() => expect(screen.getByText("Expired")).toBeInTheDocument());
     expect(screen.queryByText("Active")).not.toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(/^This key expired on /);
   });
@@ -516,14 +530,20 @@ describe("empty and partial data", () => {
     });
     const { user } = await renderPanel();
     const refresh = screen.getByRole("button", { name: "Refresh" });
-    const kpis = document.querySelector("[data-slot=usage-kpis]") as HTMLElement;
+    const kpis = findIn(document, "[data-slot=usage-kpis]");
     expect(kpis).toHaveAttribute("aria-busy", "true");
     expect(refresh).not.toHaveAttribute("aria-busy");
-    await waitFor(() => expect(kpis).not.toHaveAttribute("aria-busy"));
+    await waitFor(() => {
+      expect(kpis).not.toHaveAttribute("aria-busy");
+    });
     expect(refresh).not.toHaveAttribute("aria-disabled");
     await user.click(refresh);
-    await waitFor(() => expect(refresh).toHaveAttribute("aria-busy", "true"));
-    await waitFor(() => expect(refresh).not.toHaveAttribute("aria-busy"));
+    await waitFor(() => {
+      expect(refresh).toHaveAttribute("aria-busy", "true");
+    });
+    await waitFor(() => {
+      expect(refresh).not.toHaveAttribute("aria-busy");
+    });
     expect(refresh).not.toHaveAttribute("aria-disabled");
   });
 });
@@ -558,7 +578,7 @@ describe("one request failing", () => {
       });
       setUserToken(TOKEN, false);
       const { user } = await renderApp("/user", { authed: false });
-      const alert = (await screen.findByText(title)).closest("[role=alert]") as HTMLElement;
+      const alert = closestTo(await screen.findByText(title), "[role=alert]");
       expect(alert).not.toBeNull();
       if (route === "key") {
         expect(screen.getByRole("heading", { level: 1, name: "API key" })).toBeInTheDocument();
@@ -571,7 +591,9 @@ describe("one request failing", () => {
       }
       fail = false;
       await user.click(within(alert).getByRole("button", { name: "Try again" }));
-      await waitFor(() => expect(screen.queryByText(title)).not.toBeInTheDocument());
+      await waitFor(() => {
+        expect(screen.queryByText(title)).not.toBeInTheDocument();
+      });
     },
   );
 
@@ -587,11 +609,13 @@ describe("one request failing", () => {
       const healthy = { usage: usageBody(), breakdown: breakdownBody() }[route];
       serve({ [route]: () => (fail ? busy() : HttpResponse.json(healthy)) });
       const { user } = await renderPanel();
-      const alert = (await screen.findByText(title)).closest("[role=alert]") as HTMLElement;
+      const alert = closestTo(await screen.findByText(title), "[role=alert]");
       expect(within(alert).getByText(BUSY)).toBeInTheDocument();
       fail = false;
       await user.click(within(alert).getByRole("button", { name: "Try again" }));
-      await waitFor(() => expect(screen.queryByText(title)).not.toBeInTheDocument());
+      await waitFor(() => {
+        expect(screen.queryByText(title)).not.toBeInTheDocument();
+      });
     },
   );
 
@@ -599,7 +623,7 @@ describe("one request failing", () => {
     serve({ [route]: () => HttpResponse.error() });
     setUserToken(TOKEN, false);
     await renderApp("/user", { authed: false });
-    const alert = (await screen.findByText(title)).closest("[role=alert]") as HTMLElement;
+    const alert = closestTo(await screen.findByText(title), "[role=alert]");
     expect(within(alert).getByText("Could not connect to the proxy.")).toBeInTheDocument();
   });
 
@@ -629,7 +653,9 @@ describe("one request failing", () => {
       });
       setUserToken(TOKEN, false);
       const { router } = await renderApp("/user", { authed: false });
-      await waitFor(() => expect(router.state.location.pathname).toBe("/user/login"));
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe("/user/login");
+      });
       expect(getUserToken()).toBeNull();
       expect(
         await screen.findByRole("heading", { level: 1, name: "Check your API key" }),
@@ -657,8 +683,12 @@ describe("the session in another tab", () => {
     const { router } = await renderApp("/user", { authed: false });
     await screen.findByRole("heading", { level: 1, name: "edge" });
     localStorage.removeItem(USER_TOKEN_KEY);
-    act(() => storageEvent(TOKEN, null));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/user/login"));
+    act(() => {
+      storageEvent(TOKEN, null);
+    });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/user/login");
+    });
     await screen.findByRole("heading", { level: 1, name: "Check your API key" });
     expect(screen.queryByText("Your session expired. Sign in again.")).toBeNull();
   });
@@ -670,8 +700,12 @@ describe("the session in another tab", () => {
     await screen.findByRole("heading", { level: 1, name: "edge" });
     const other = "o".repeat(64);
     localStorage.setItem(USER_TOKEN_KEY, other);
-    act(() => storageEvent(TOKEN, other));
-    await waitFor(() => expect(tokens).toContain(other));
+    act(() => {
+      storageEvent(TOKEN, other);
+    });
+    await waitFor(() => {
+      expect(tokens).toContain(other);
+    });
   });
 
   it("ignores another tab's change while this tab keeps its own session-only token", async () => {
@@ -681,7 +715,9 @@ describe("the session in another tab", () => {
     await screen.findByRole("heading", { level: 1, name: "edge" });
     const before = tokens.length;
     localStorage.setItem(USER_TOKEN_KEY, "o".repeat(64));
-    act(() => storageEvent(null, "o".repeat(64)));
+    act(() => {
+      storageEvent(null, "o".repeat(64));
+    });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(tokens.slice(before)).not.toContain("o".repeat(64));
     expect(router.state.location.pathname).toBe("/user");
@@ -689,7 +725,7 @@ describe("the session in another tab", () => {
 });
 
 function accessibleName(element: Element | null): string {
-  return element?.getAttribute("aria-label") || element?.textContent?.trim() || "";
+  return nonEmpty(element?.getAttribute("aria-label")) ?? element?.textContent.trim() ?? "";
 }
 
 describe("keyboard and screen readers", () => {
@@ -735,12 +771,16 @@ describe("keyboard and screen readers", () => {
     const range = screen.getByRole("radiogroup", { name: "Time range" });
     within(range).getByRole("radio", { name: "24h" }).focus();
     await user.keyboard("{ArrowRight}");
-    await waitFor(() => expect(ranges.at(-1)).toBe("7d"));
+    await waitFor(() => {
+      expect(ranges.at(-1)).toBe("7d");
+    });
     expect(within(range).getByRole("radio", { name: "7d" })).toBeChecked();
 
     screen.getByRole("tab", { name: "All" }).focus();
     await user.keyboard("{ArrowRight}{Enter}");
-    await waitFor(() => expect(statuses.at(-1)).toBe("success"));
+    await waitFor(() => {
+      expect(statuses.at(-1)).toBe("success");
+    });
     expect(screen.getByRole("tab", { name: "Succeeded" })).toHaveAttribute("aria-selected", "true");
   });
 });

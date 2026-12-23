@@ -41,7 +41,7 @@ export function ExpiryPicker({
   const presets = [
     { key: "never", label: t("form.expiryNever"), value: 0 },
     ...PRESET_DAYS.map((days) => ({
-      key: `d${days}`,
+      key: `d${String(days)}`,
       label: t("form.expiryDays", { count: days }),
       value: expiryInDays(days, now),
     })),
@@ -86,7 +86,9 @@ export function ExpiryPicker({
                 aria-pressed={value === preset.value}
                 className="justify-start max-sm:justify-center"
                 key={preset.key}
-                onClick={() => pick(preset.value)}
+                onClick={() => {
+                  pick(preset.value);
+                }}
                 size="sm"
                 variant="quiet"
               >

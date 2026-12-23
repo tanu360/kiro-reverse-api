@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { RequestRecord } from "@/lib/api/types";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { RequestDetailSheet } from "./request-detail-sheet";
 import { RequestCard } from "./requests-columns";
@@ -43,13 +44,7 @@ const PROXY_ERROR: RequestRecord = {
 describe("a Proxy error request", () => {
   it("leads the details with the plain sentence and keeps the client's error behind Details", async () => {
     const { user } = renderWithProviders(
-      <RequestDetailSheet
-        count={1}
-        onOpenChange={() => {}}
-        open
-        position={1}
-        record={PROXY_ERROR}
-      />,
+      <RequestDetailSheet count={1} onOpenChange={noop} open position={1} record={PROXY_ERROR} />,
     );
     const dialog = await screen.findByRole("dialog");
     const message = within(dialog).getByTestId("request-message");
@@ -60,20 +55,20 @@ describe("a Proxy error request", () => {
   });
 
   it("shows the plain sentence on the phone card", () => {
-    renderWithProviders(<RequestCard onOpen={() => {}} record={PROXY_ERROR} />);
+    renderWithProviders(<RequestCard onOpen={noop} record={PROXY_ERROR} />);
     expect(screen.getByText(PLAIN)).toBeInTheDocument();
     expect(screen.queryByText(RAW)).toBeNull();
   });
 
   it("keeps the client's error for a row logged before the server named the proxy", () => {
     renderWithProviders(
-      <RequestCard onOpen={() => {}} record={{ ...PROXY_ERROR, attempts: undefined }} />,
+      <RequestCard onOpen={noop} record={{ ...PROXY_ERROR, attempts: undefined }} />,
     );
     expect(screen.getByText(RAW)).toBeInTheDocument();
   });
 
   it("words the sentence in the viewer's language", () => {
-    renderWithProviders(<RequestCard onOpen={() => {}} record={PROXY_ERROR} />, { lang: "pt-BR" });
+    renderWithProviders(<RequestCard onOpen={noop} record={PROXY_ERROR} />, { lang: "pt-BR" });
     expect(
       screen.getByText("Não foi possível conectar pelo proxy da conta. O proxy recusou a conexão."),
     ).toBeInTheDocument();

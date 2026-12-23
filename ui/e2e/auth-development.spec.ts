@@ -17,7 +17,8 @@ test("mock sign-in survives reloads and new tabs, and re-login returns to Accoun
     headers: { "X-Admin-Token": "mock-probe" },
   });
   expect(fallback.status()).toBe(503);
-  expect((await fallback.json()).error).toContain("Mock worker");
+  const body = (await fallback.json()) as { error: string };
+  expect(body.error).toContain("Mock worker");
   await page.reload();
   await expect(page.getByRole("table", { name: "Accounts" })).toBeVisible();
   await expect(page).toHaveURL(/\/accounts\?plan=pro$/);
@@ -27,7 +28,9 @@ test("mock sign-in survives reloads and new tabs, and re-login returns to Accoun
   await expect(other.getByRole("table", { name: "Accounts" })).toBeVisible();
   await other.close();
 
-  await page.evaluate(() => localStorage.setItem("kiro_admin_token", "invalid-token"));
+  await page.evaluate(() => {
+    localStorage.setItem("kiro_admin_token", "invalid-token");
+  });
   await page.reload();
   await expect(page).toHaveURL(/\/login\?redirect=/);
   expect(new URL(page.url()).searchParams.get("redirect")).toBe("/accounts?plan=pro");

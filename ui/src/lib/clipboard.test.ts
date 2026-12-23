@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { copyText } from "./clipboard";
 
 const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
-const originalExecCommand = document.execCommand;
 
 function setClipboard(value: Partial<Clipboard> | undefined): void {
   Object.defineProperty(navigator, "clipboard", { value, configurable: true });
@@ -10,14 +9,14 @@ function setClipboard(value: Partial<Clipboard> | undefined): void {
 
 function setExecCommand(impl: (command: string) => boolean): ReturnType<typeof vi.fn> {
   const fn = vi.fn(impl);
-  document.execCommand = fn;
+  Object.defineProperty(document, "execCommand", { value: fn, configurable: true });
   return fn;
 }
 
 afterEach(() => {
   if (originalClipboard) Object.defineProperty(navigator, "clipboard", originalClipboard);
   else Reflect.deleteProperty(navigator, "clipboard");
-  document.execCommand = originalExecCommand;
+  Reflect.deleteProperty(document, "execCommand");
   vi.unstubAllGlobals();
 });
 

@@ -27,7 +27,14 @@ export function ProxyRow({ account }: { account: Account }): JSX.Element {
       return;
     }
     setError(null);
-    save.mutate({ proxyURL }, { onSuccess: () => setOpen(false) });
+    save.mutate(
+      { proxyURL },
+      {
+        onSuccess: () => {
+          setOpen(false);
+        },
+      },
+    );
   };
 
   return (
@@ -81,7 +88,7 @@ function ProxyValue({ accountId, proxyURL }: { accountId: string; proxyURL: stri
   if (routesThroughPool(pool) && !fallback) {
     return <PoolProxyValue accountId={accountId} view={pool} />;
   }
-  if (fallback && !pool?.directFallback) {
+  if (fallback && !pool.directFallback) {
     return <span className="min-w-0 text-destructive-foreground">{t("detail.proxyPoolNone")}</span>;
   }
   return (

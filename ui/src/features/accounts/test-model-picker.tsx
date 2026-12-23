@@ -113,7 +113,7 @@ export function TestModelPicker({
 }: {
   models: readonly string[];
   picked: ReadonlySet<string>;
-  runs: Readonly<Record<string, PickerRun>>;
+  runs: Readonly<Partial<Record<string, PickerRun>>>;
   onToggle: (model: string, checked: boolean) => void;
   onSet: (models: readonly string[], checked: boolean) => void;
   onAdd: (model: string) => void;
@@ -147,7 +147,7 @@ export function TestModelPicker({
   const allInViewPicked = inView.every((model) => picked.has(model));
   const options = [...inView, ...(canAdd ? [null] : [])];
   const activeIndex = Math.min(active, options.length - 1);
-  const domId = (index: number) => `${optionId}-${index}`;
+  const domId = (index: number) => `${optionId}-${String(index)}`;
 
   const search = (value: string) => {
     setQuery(value);
@@ -159,11 +159,11 @@ export function TestModelPicker({
   };
   const highlight = (next: number) => {
     setActive(next);
-    document.getElementById(domId(next))?.scrollIntoView?.({ block: "nearest" });
+    document.getElementById(domId(next))?.scrollIntoView({ block: "nearest" });
   };
 
   const choose = (index: number) => {
-    const option = options[index];
+    const option = options.at(index);
     if (option === undefined) return;
     if (option === null) {
       onAdd(typed);
@@ -191,10 +191,8 @@ export function TestModelPicker({
     }
   };
 
-  let index = -1;
   const option = (model: string) => {
-    index += 1;
-    const at = index;
+    const at = inView.indexOf(model);
     const selected = picked.has(model);
     return (
       <div
@@ -207,10 +205,14 @@ export function TestModelPicker({
         data-model={model}
         id={domId(at)}
         key={model}
-        onClick={() => choose(at)}
+        onClick={() => {
+          choose(at);
+        }}
         onKeyDown={onKeyDown}
         onMouseDown={keepSearchFocus}
-        onPointerMove={() => setActive(at)}
+        onPointerMove={() => {
+          setActive(at);
+        }}
         role="option"
         tabIndex={-1}
       >
@@ -243,7 +245,9 @@ export function TestModelPicker({
           aria-label={t("test.searchModels")}
           autoComplete="off"
           className="h-full min-w-0 flex-1 bg-transparent p-0 text-foreground text-sm outline-none placeholder:text-muted-foreground"
-          onChange={(event) => search(event.target.value)}
+          onChange={(event) => {
+            search(event.target.value);
+          }}
           onKeyDown={onKeyDown}
           placeholder={t("test.searchModels")}
           ref={searchRef}
@@ -273,7 +277,9 @@ export function TestModelPicker({
                     : "text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-accent hover:text-foreground",
                 )}
                 key={group.key ?? "all"}
-                onClick={() => narrow(group.key)}
+                onClick={() => {
+                  narrow(group.key);
+                }}
                 onMouseDown={keepSearchFocus}
                 type="button"
               >
@@ -304,15 +310,14 @@ export function TestModelPicker({
           <fieldset aria-label={group.name} className="m-0 min-w-0 border-0 p-0" key={group.key}>
             <div className="px-2 pt-2.5 pb-1 text-meta text-muted-foreground">
               <span className="font-medium text-foreground">{group.name}</span>
-              <span className="tabular-nums">{` · ${group.models.length}`}</span>
+              <span className="tabular-nums">{` · ${String(group.models.length)}`}</span>
             </div>
             {group.models.map(option)}
           </fieldset>
         ))}
         {canAdd
           ? (() => {
-              index += 1;
-              const at = index;
+              const at = inView.length;
               return (
                 <div
                   aria-selected={false}
@@ -321,10 +326,14 @@ export function TestModelPicker({
                     at === activeIndex && "bg-accent",
                   )}
                   id={domId(at)}
-                  onClick={() => choose(at)}
+                  onClick={() => {
+                    choose(at);
+                  }}
                   onKeyDown={onKeyDown}
                   onMouseDown={keepSearchFocus}
-                  onPointerMove={() => setActive(at)}
+                  onPointerMove={() => {
+                    setActive(at);
+                  }}
                   role="option"
                   tabIndex={-1}
                 >
@@ -351,7 +360,9 @@ export function TestModelPicker({
         </span>
         <Button
           disabled={allInViewPicked}
-          onClick={() => onSet(inView, true)}
+          onClick={() => {
+            onSet(inView, true);
+          }}
           onMouseDown={keepSearchFocus}
           size="xs"
           variant="ghost"
@@ -360,7 +371,9 @@ export function TestModelPicker({
         </Button>
         <Button
           disabled={picked.size === 0}
-          onClick={() => onSet([...picked], false)}
+          onClick={() => {
+            onSet([...picked], false);
+          }}
           onMouseDown={keepSearchFocus}
           size="xs"
           variant="ghost"

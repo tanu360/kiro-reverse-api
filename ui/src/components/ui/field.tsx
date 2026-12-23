@@ -36,7 +36,7 @@ export function FieldDescription({
 }: FieldPrimitive.Description.Props): React.ReactElement {
   return (
     <FieldPrimitive.Description
-      className={cn("text-muted-foreground text-xs leading-normal", className)}
+      className={cn("text-muted-foreground text-xs/normal", className)}
       data-slot="field-description"
       {...props}
     />
@@ -46,10 +46,7 @@ export function FieldDescription({
 export function FieldHint({ className, ...props }: React.ComponentProps<"p">): React.ReactElement {
   return (
     <p
-      className={cn(
-        "max-w-2xl text-pretty text-muted-foreground text-xs leading-normal",
-        className,
-      )}
+      className={cn("max-w-2xl text-pretty text-muted-foreground text-xs/normal", className)}
       data-slot="field-hint"
       {...props}
     />
@@ -66,7 +63,7 @@ export function FieldError({
 }: FieldPrimitive.Error.Props): React.ReactElement {
   return (
     <FieldPrimitive.Error
-      className={cn("text-destructive-foreground text-xs leading-normal", className)}
+      className={cn("text-destructive-foreground text-xs/normal", className)}
       data-slot="field-error"
       {...props}
     />

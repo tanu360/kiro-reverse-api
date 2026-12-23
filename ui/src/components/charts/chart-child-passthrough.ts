@@ -7,6 +7,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { chartChildName } from "./child-name";
 
 const CHART_CLIP_PASSTHROUGH = "__chartClipPassthrough" as const;
 
@@ -109,8 +110,6 @@ const UNDERLAY_COMPONENT_NAMES = new Set([
 
 export function isPostOverlayComponent(child: ReactElement): boolean {
   const childType = child.type as {
-    displayName?: string;
-    name?: string;
     __isChartMarkers?: boolean;
     __isPostOverlay?: boolean;
   };
@@ -119,8 +118,7 @@ export function isPostOverlayComponent(child: ReactElement): boolean {
     return true;
   }
 
-  const componentName =
-    typeof child.type === "function" ? childType.displayName || childType.name || "" : "";
+  const componentName = chartChildName(child);
 
   return (
     componentName === "ChartMarkers" ||
@@ -130,21 +128,15 @@ export function isPostOverlayComponent(child: ReactElement): boolean {
 }
 
 export function isUnderlayComponent(child: ReactElement): boolean {
-  const childType = child.type as { displayName?: string; name?: string };
-  const componentName =
-    typeof child.type === "function" ? childType.displayName || childType.name || "" : "";
-  return UNDERLAY_COMPONENT_NAMES.has(componentName);
+  return UNDERLAY_COMPONENT_NAMES.has(chartChildName(child));
 }
 
 export function isClipExcludedComponent(child: ReactElement): boolean {
-  const childType = child.type as { displayName?: string; name?: string };
-  const componentName =
-    typeof child.type === "function" ? childType.displayName || childType.name || "" : "";
-  return CLIP_EXCLUDED_COMPONENT_NAMES.has(componentName);
+  return CLIP_EXCLUDED_COMPONENT_NAMES.has(chartChildName(child));
 }
 
 export function renderKeyedChartLayers(children: ReactElement[]) {
   return children.map((child, index) =>
-    cloneElement(child, { key: child.key ?? `chart-layer-${index}` }),
+    cloneElement(child, { key: child.key ?? `chart-layer-${String(index)}` }),
   );
 }

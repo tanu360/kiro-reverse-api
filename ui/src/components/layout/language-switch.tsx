@@ -53,7 +53,12 @@ export function LanguageSwitch({
       <MenuPopup align="end">
         <MenuGroup>
           <MenuGroupLabel>{label}</MenuGroupLabel>
-          <MenuRadioGroup onValueChange={(value) => setLang(value as SupportedLang)} value={lang}>
+          <MenuRadioGroup
+            onValueChange={(value) => {
+              setLang(value as SupportedLang);
+            }}
+            value={lang}
+          >
             {LANGUAGES.map((option) => (
               <MenuRadioItem key={option.code} lang={option.code} value={option.code}>
                 <FlagIcon code={option.code} />
@@ -74,7 +79,12 @@ function LanguageSelect({ className }: { className?: string }): JSX.Element {
   const triggerLabel = t("shell.languageCurrent", { name: current.nativeLabel });
 
   return (
-    <Select onValueChange={(value) => setLang(value as SupportedLang)} value={current.code}>
+    <Select
+      onValueChange={(value) => {
+        if (value) setLang(value);
+      }}
+      value={current.code}
+    >
       <Tooltip>
         <TooltipTrigger
           render={

@@ -27,12 +27,16 @@ describe("RefusalFallbackCard", () => {
 
     await user.click(select);
     await user.click(await screen.findByRole("option", { name: "claude-opus-4.8" }));
-    await waitFor(() => expect(mockDb.settings.refusalFallbackModel).toBe("claude-opus-4.8"));
+    await waitFor(() => {
+      expect(mockDb.settings.refusalFallbackModel).toBe("claude-opus-4.8");
+    });
     expect(select).toHaveTextContent("claude-opus-4.8");
 
     await user.click(select);
     await user.click(await screen.findByRole("option", { name: /^Off/ }));
-    await waitFor(() => expect(mockDb.settings.refusalFallbackModel).toBe(""));
+    await waitFor(() => {
+      expect(mockDb.settings.refusalFallbackModel).toBe("");
+    });
   });
 
   it("keeps a saved model listed after every account dropped it", async () => {

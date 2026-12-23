@@ -61,7 +61,9 @@ export function EnabledSwitch({ account }: { account: Account }): JSX.Element {
       aria-label={label}
       checked={inRotation(account)}
       disabled={toggle.isPending}
-      onCheckedChange={(checked) => toggle.mutate(checked)}
+      onCheckedChange={(checked) => {
+        toggle.mutate(checked);
+      }}
       ref={switchRef}
     />
   );
@@ -81,7 +83,7 @@ function useManageActions() {
   };
 }
 
-type ManageActions = ReturnType<typeof useManageActions>;
+type ManageActions = Omit<ReturnType<typeof useManageActions>, "triggerRef">;
 
 function MenuTriggerIcon({ busy, copied }: { busy: boolean; copied: boolean }): JSX.Element {
   if (busy) return <Spinner aria-hidden="true" />;
@@ -105,7 +107,11 @@ function ManageMenuItems({
   return (
     <>
       {openRelogin ? (
-        <MenuItem onClick={() => openRelogin(account)}>
+        <MenuItem
+          onClick={() => {
+            openRelogin(account);
+          }}
+        >
           <HugeiconsIcon icon={Login03Icon} aria-hidden="true" />
           {t("actions.relogin")}
         </MenuItem>
@@ -177,9 +183,9 @@ export function AccountRowActions({
   const { t: tc } = useT();
   const name = useAccountName()(account).text;
   const refreshRef = useRef<HTMLButtonElement | null>(null);
-  const manage = useManageActions();
+  const { triggerRef, ...manage } = useManageActions();
   const refresh = useRefreshAccount(account.id, () =>
-    variant === "menu" ? manage.triggerRef.current : refreshRef.current,
+    variant === "menu" ? triggerRef.current : refreshRef.current,
   );
   const menuItems = <ManageMenuItems account={account} manage={manage} />;
 
@@ -194,7 +200,7 @@ export function AccountRowActions({
               aria-description={name}
               aria-label={t("actions.more")}
               data-account-menu=""
-              ref={manage.triggerRef}
+              ref={triggerRef}
               size="icon"
               variant="quiet"
             />
@@ -203,15 +209,28 @@ export function AccountRowActions({
           <MenuTriggerIcon busy={refresh.isPending || manage.busy} copied={manage.copied} />
         </MenuTrigger>
         <MenuPopup align="end">
-          <MenuItem disabled={refresh.isPending} onClick={() => refresh.mutate()}>
+          <MenuItem
+            disabled={refresh.isPending}
+            onClick={() => {
+              refresh.mutate();
+            }}
+          >
             <HugeiconsIcon icon={Refresh01Icon} aria-hidden="true" />
             {t("actions.refreshUsage")}
           </MenuItem>
-          <MenuItem onClick={() => onTest(account)}>
+          <MenuItem
+            onClick={() => {
+              onTest(account);
+            }}
+          >
             <HugeiconsIcon icon={FlaskConicalIcon} aria-hidden="true" />
             {t("actions.test")}
           </MenuItem>
-          <MenuItem onClick={() => onDetails(account)}>
+          <MenuItem
+            onClick={() => {
+              onDetails(account);
+            }}
+          >
             <HugeiconsIcon icon={PanelRightOpenIcon} aria-hidden="true" />
             {t("actions.details")}
           </MenuItem>
@@ -227,12 +246,20 @@ export function AccountRowActions({
         busy={refresh.isPending}
         description={name}
         label={t("actions.refreshUsage")}
-        onClick={() => refresh.mutate()}
+        onClick={() => {
+          refresh.mutate();
+        }}
         ref={refreshRef}
       >
         <HugeiconsIcon icon={Refresh01Icon} aria-hidden="true" />
       </IconAction>
-      <IconAction description={name} label={t("actions.test")} onClick={() => onTest(account)}>
+      <IconAction
+        description={name}
+        label={t("actions.test")}
+        onClick={() => {
+          onTest(account);
+        }}
+      >
         <HugeiconsIcon icon={FlaskConicalIcon} aria-hidden="true" />
       </IconAction>
       <Menu>
@@ -246,7 +273,7 @@ export function AccountRowActions({
                     aria-description={name}
                     aria-label={t("actions.more")}
                     data-account-menu=""
-                    ref={manage.triggerRef}
+                    ref={triggerRef}
                     size="icon"
                     variant="quiet"
                   />
@@ -259,7 +286,11 @@ export function AccountRowActions({
           <TooltipPopup>{manage.copied ? tc("copy.copied") : t("actions.more")}</TooltipPopup>
         </Tooltip>
         <MenuPopup align="end">
-          <MenuItem onClick={() => onDetails(account)}>
+          <MenuItem
+            onClick={() => {
+              onDetails(account);
+            }}
+          >
             <HugeiconsIcon icon={PanelRightOpenIcon} aria-hidden="true" />
             {t("actions.details")}
           </MenuItem>
@@ -283,7 +314,7 @@ export function AccountSheetActions({
   const { t: tc } = useT();
   const refreshRef = useRef<HTMLButtonElement | null>(null);
   const refresh = useRefreshAccount(account.id, () => refreshRef.current);
-  const manage = useManageActions();
+  const { triggerRef, ...manage } = useManageActions();
   return (
     <CompactOnPhone>
       <div className={cn("flex flex-wrap items-center gap-2", className)}>
@@ -293,7 +324,9 @@ export function AccountSheetActions({
         </Button>
         <Button
           loading={refresh.isPending}
-          onClick={() => refresh.mutate()}
+          onClick={() => {
+            refresh.mutate();
+          }}
           ref={refreshRef}
           size="sm"
           variant="secondary"
@@ -316,7 +349,7 @@ export function AccountSheetActions({
                         aria-busy={manage.busy || undefined}
                         aria-label={t("actions.more")}
                         className={ICON_BUTTON_PULL["icon-sm"].end}
-                        ref={manage.triggerRef}
+                        ref={triggerRef}
                         size="icon-sm"
                         variant="quiet"
                       />

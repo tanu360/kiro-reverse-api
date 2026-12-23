@@ -127,7 +127,7 @@ function AnimatedSliceTranslate({
       d={animatedPath}
       fill={fill}
       initial={false}
-      key={`slice-${animationKey}-${index}`}
+      key={`slice-${String(animationKey)}-${String(index)}`}
       pointerEvents="none"
       style={{
         filter: showGlow && isHovered ? `drop-shadow(0 0 12px ${glowColor})` : "none",
@@ -244,7 +244,7 @@ function AnimatedSliceGrow({
       d={animatedPath}
       fill={fill}
       initial={false}
-      key={`slice-${animationKey}-${index}`}
+      key={`slice-${String(animationKey)}-${String(index)}`}
       pointerEvents="none"
       style={{
         filter: showGlow && isHovered ? `drop-shadow(0 0 12px ${glowColor})` : "none",
@@ -281,13 +281,13 @@ export const PieSlice = memo(function PieSlice({
 
   const hoverOffset = hoverOffsetProp ?? contextHoverOffset;
 
-  const arcData = arcs[index];
+  const arcData = arcs.at(index);
   if (!arcData) {
     return null;
   }
 
-  const color = colorProp || getColor(index);
-  const fill = fillProp || getFill(index);
+  const color = colorProp ?? getColor(index);
+  const fill = fillProp ?? getFill(index);
 
   if (geometryScrubbing) {
     const scrubPath = scrubSlicePaths?.[index];

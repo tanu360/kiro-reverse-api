@@ -56,13 +56,13 @@ interface RowAria {
 }
 
 type InvalidField = "cadence" | "keep";
-const INVALID_FIELDS: Readonly<Record<string, InvalidField>> = {
+const INVALID_FIELDS: Readonly<Partial<Record<string, InvalidField>>> = {
   invalid_cadence: "cadence",
   invalid_keep: "keep",
 };
 
 function seedKey(form: ScheduleForm): string {
-  return `${form.enabled}-${form.cadence}-${form.keep}`;
+  return `${String(form.enabled)}-${form.cadence}-${String(form.keep)}`;
 }
 
 function KeepField({
@@ -85,7 +85,9 @@ function KeepField({
       id={id}
       max={max}
       min={KEEP_MIN}
-      onValueChange={(next) => onValueChange(next)}
+      onValueChange={(next) => {
+        onValueChange(next);
+      }}
       step={1}
       value={value}
     >
@@ -298,8 +300,14 @@ function ScheduleFormCard({
           <CardPanel>
             <ActionError
               error={failure}
-              onDismiss={() => dismiss(() => setFailure(null))}
-              onRetry={() => retry()}
+              onDismiss={() => {
+                dismiss(() => {
+                  setFailure(null);
+                });
+              }}
+              onRetry={() => {
+                retry();
+              }}
             />
           </CardPanel>
         ) : null}
@@ -307,8 +315,14 @@ function ScheduleFormCard({
           <CardPanel>
             <PruneFailedNotice
               detail={pruneError}
-              onDismiss={() => dismiss(() => setPruneError(null))}
-              onRetry={() => retry(initial)}
+              onDismiss={() => {
+                dismiss(() => {
+                  setPruneError(null);
+                });
+              }}
+              onRetry={() => {
+                retry(initial);
+              }}
             />
           </CardPanel>
         ) : null}

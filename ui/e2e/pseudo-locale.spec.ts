@@ -43,8 +43,10 @@ function collectLeaks(markers: { open: string; close: string }): Leak[] {
   const leaks: Leak[] = [];
   const visible = (el: Element | null): boolean =>
     Boolean(el?.checkVisibility({ visibilityProperty: true }));
-  const describeElement = (el: Element) =>
-    `<${el.tagName.toLowerCase()}${el.getAttribute("data-slot") ? ` data-slot=${el.getAttribute("data-slot")}` : ""}>`;
+  const describeElement = (el: Element) => {
+    const slot = el.getAttribute("data-slot");
+    return `<${el.tagName.toLowerCase()}${slot ? ` data-slot=${slot}` : ""}>`;
+  };
 
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let depth = 0;
@@ -114,9 +116,7 @@ function collectServerStrings(page: Page): Set<string> {
   page.on("response", async (response) => {
     if (!response.url().includes("/admin/api/")) return;
     if (!(response.headers()["content-type"] ?? "").includes("json")) return;
-    try {
-      visit(await response.json());
-    } catch {}
+    visit(await response.json().catch(() => null));
   });
   return strings;
 }
@@ -155,10 +155,9 @@ async function mockDbStrings(page: Page): Promise<string[]> {
         Object.values(value).forEach(visit);
       }
     };
-    try {
-      const path = "/src/lib/mocks/db.ts";
-      visit((await import(/* @vite-ignore */ path)).mockDb);
-    } catch {}
+    const path = "/src/lib/mocks/db.ts";
+    const db = (await import(/* @vite-ignore */ path).catch(() => ({}))) as { mockDb?: unknown };
+    visit(db.mockDb);
     return strings.filter(Boolean);
   });
 }
@@ -194,9 +193,7 @@ test.describe("pseudo locale", () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.addInitScript(() => {
-      try {
-        localStorage.setItem("kiro_lang", "pseudo");
-      } catch {}
+      if (location.protocol.startsWith("http")) localStorage.setItem("kiro_lang", "pseudo");
     });
     await page.route("https://raw.githubusercontent.com/**", (route) => route.abort());
   });

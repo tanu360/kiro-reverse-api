@@ -1,45 +1,19 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AlertsConfig } from "@/lib/api/alerts";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
+import { closestTo } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
+import { trackWrites } from "@/test/requests";
 import { AlertsCard } from "./alerts-card";
 
 vi.setConfig({ testTimeout: 15_000 });
 
-interface Recorded {
-  method: string;
-  path: string;
-  body: unknown;
-}
-
-let recorded: Promise<Recorded>[] = [];
-
-function onRequestStart({ request }: { request: Request }): void {
-  const path = new URL(request.url).pathname.replace(/^\/admin\/api/, "");
-  recorded.push(
-    request
-      .clone()
-      .text()
-      .then((text) => ({ method: request.method, path, body: text ? JSON.parse(text) : null })),
-  );
-}
-
-async function writes(): Promise<Recorded[]> {
-  return (await Promise.all(recorded)).filter((r) => r.method !== "GET");
-}
-
-beforeEach(() => {
-  recorded = [];
-  mockServer.events.on("request:start", onRequestStart);
-});
-
-afterEach(() => {
-  mockServer.events.removeListener("request:start", onRequestStart);
-});
+const writes = trackWrites();
 
 const SAVED: AlertsConfig = {
   accountUsage: true,
@@ -90,7 +64,7 @@ describe("AlertsCard", () => {
     mockServer.use(http.get(apiUrl("/alerts"), () => HttpResponse.json(SAVED)));
     await renderCard();
 
-    const row = (await screen.findByText("Ops hook")).closest("li") as HTMLElement;
+    const row = closestTo(await screen.findByText("Ops hook"), "li");
     expect(within(row).getByText("https://hooks.example.com/…")).toBeInTheDocument();
     expect(within(row).getByText("Webhook")).toBeInTheDocument();
     expect(within(row).getByText("Failed")).toBeInTheDocument();
@@ -111,14 +85,14 @@ describe("AlertsCard", () => {
     );
     const { container } = await renderCard();
     const selector = `time[datetime="${new Date(sent * 1000).toISOString()}"]`;
-    await waitFor(() =>
-      expect(container.querySelector(selector)?.parentElement).toHaveTextContent(/Last sent/),
-    );
+    await waitFor(() => {
+      expect(container.querySelector(selector)?.parentElement).toHaveTextContent(/Last sent/);
+    });
   });
 
   it("keeps each channel's test spinner while tests overlap", async () => {
     const second = { ...SAVED.channels[0], id: "ch_two", name: "Second hook" };
-    let release = () => {};
+    let release: () => void = noop;
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
@@ -141,7 +115,9 @@ describe("AlertsCard", () => {
     );
     expect(first).toHaveAttribute("aria-busy", "true");
     release();
-    await waitFor(() => expect(first).not.toHaveAttribute("aria-busy", "true"));
+    await waitFor(() => {
+      expect(first).not.toHaveAttribute("aria-busy", "true");
+    });
   });
 
   it("masks emails in a channel's name and error under privacy", async () => {
@@ -165,7 +141,7 @@ describe("AlertsCard", () => {
     mockServer.use(http.get(apiUrl("/alerts"), () => HttpResponse.json(named)));
     const { container } = renderWithProviders(<AlertsCard />, { privacy: true });
 
-    const row = (await screen.findByText("Pager op***@ex***.com")).closest("li") as HTMLElement;
+    const row = closestTo(await screen.findByText("Pager op***@ex***.com"), "li");
     expect(within(row).getByText("rejected for op***@ex***.com")).toBeInTheDocument();
     expect(
       within(row).getByRole("button", { name: "Send test to Pager op***@ex***.com" }),
@@ -211,9 +187,9 @@ describe("AlertsCard", () => {
         },
       },
     ]);
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Add channel" })).not.toBeInTheDocument(),
-    );
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Add channel" })).not.toBeInTheDocument();
+    });
     expect(screen.getByText("https://hooks.example.com/…")).toBeInTheDocument();
     expect(screen.queryByText(/secret-path/)).not.toBeInTheDocument();
     expect(screen.getByText("No alert sent yet.")).toBeInTheDocument();
@@ -230,27 +206,27 @@ describe("AlertsCard", () => {
     await user.type(within(dialog).getByLabelText("Webhook URL"), "https://hooks.example.com/x");
     await user.type(within(dialog).getByLabelText("Signing secret"), "s3cret");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Add channel" })).not.toBeInTheDocument(),
-    );
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Add channel" })).not.toBeInTheDocument();
+    });
 
     await user.click(screen.getByRole("button", { name: "Edit Receiver" }));
     dialog = await screen.findByRole("dialog", { name: "Edit channel" });
     const secret = within(dialog).getByLabelText("Signing secret");
     expect(secret).toHaveAttribute("placeholder", "Saved. Leave empty to keep it.");
-    recorded = [];
+    const before = (await writes()).length;
     await user.click(within(dialog).getByRole("checkbox", { name: "Remove the saved secret" }));
     expect(secret).toBeDisabled();
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Edit channel" })).not.toBeInTheDocument(),
-    );
-    const sent = await writes();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Edit channel" })).not.toBeInTheDocument();
+    });
+    const sent = (await writes()).slice(before);
     expect(sent).toHaveLength(1);
     expect(sent[0]?.body).toEqual({
       channels: [
         {
-          id: expect.stringMatching(/^ch_/),
+          id: expect.stringMatching(/^ch_/) as unknown,
           type: "webhook",
           name: "Receiver",
           enabled: true,
@@ -312,9 +288,9 @@ describe("AlertsCard", () => {
         },
       },
     ]);
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Add channel" })).not.toBeInTheDocument(),
-    );
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Add channel" })).not.toBeInTheDocument();
+    });
     expect(screen.queryByText(/tok-secret/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Edit Feishu / Lark" }));
@@ -364,17 +340,17 @@ describe("AlertsCard", () => {
     await user.type(within(dialog).getByLabelText("Name"), "Receiver");
     await user.type(within(dialog).getByLabelText("Webhook URL"), "https://hooks.example.com/x");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Add channel" })).not.toBeInTheDocument(),
-    );
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Add channel" })).not.toBeInTheDocument();
+    });
 
-    recorded = [];
+    const before = (await writes()).length;
     await user.click(screen.getByRole("button", { name: "Send test to Receiver" }));
     await expectAnnounced("Test alert sent to Receiver.");
-    const writesSent = await writes();
+    const writesSent = (await writes()).slice(before);
     expect(writesSent).toHaveLength(1);
     expect(writesSent[0]?.path).toBe("/alerts/test");
-    expect(writesSent[0]?.body).toEqual({ channelId: expect.stringMatching(/^ch_/) });
+    expect(writesSent[0]?.body).toEqual({ channelId: expect.stringMatching(/^ch_/) as unknown });
     expect(await screen.findByText("Delivered")).toBeInTheDocument();
     expect(screen.getByText("Test")).toBeInTheDocument();
   });
@@ -420,7 +396,9 @@ describe("AlertsCard", () => {
         },
       },
     ]);
-    await waitFor(() => expect(thresholds).toHaveValue("50, 75, 100"));
+    await waitFor(() => {
+      expect(thresholds).toHaveValue("50, 75, 100");
+    });
   });
 });
 
@@ -504,17 +482,17 @@ describe("AlertsCard daily summary", () => {
     await user.click(time);
     const options = await screen.findAllByRole("option");
     expect(options).toHaveLength(24);
-    const target = options.find((option) => option.textContent?.includes("(06:00 UTC)"));
+    const target = options.find((option) => option.textContent.includes("(06:00 UTC)"));
     if (!target) throw new Error("no 06:00 UTC option");
     await user.click(target);
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(async () =>
+    await waitFor(async () => {
       expect((await writes()).at(-1)?.body).toMatchObject({
         dailySummary: true,
         dailySummaryMinute: 360,
-      }),
-    );
+      });
+    });
   });
 
   it("sends a test summary to the channels that are on and reports the result", async () => {
@@ -539,7 +517,9 @@ describe("AlertsCard daily summary", () => {
     );
     const { user } = await renderCard();
     await user.click(screen.getByRole("button", { name: "Send test" }));
-    await waitFor(() => expect(screen.getAllByText("Summary sent to 1 channel.")).toHaveLength(2));
+    await waitFor(() => {
+      expect(screen.getAllByText("Summary sent to 1 channel.")).toHaveLength(2);
+    });
     const lines = screen.getAllByText("Summary sent to 1 channel.");
     expect(lines.filter((line) => line.closest('[data-slot="live-announcer"]'))).toHaveLength(1);
     expect(
@@ -573,11 +553,13 @@ describe("AlertsCard daily summary", () => {
 
     await expectAnnounced("Channel saved.");
     expect(within(dialog).getByRole("button", { name: "Saved" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 
   it("keeps a save on its way busy when the dialog is closed and opened again", async () => {
-    let land: () => void = () => {};
+    let land: () => void = noop;
     mockServer.use(
       http.get(apiUrl("/alerts"), () => HttpResponse.json(SAVED)),
       http.post(apiUrl("/alerts"), async () => {
@@ -593,7 +575,9 @@ describe("AlertsCard daily summary", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await within(dialog).findByRole("button", { name: /Saving/ })).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
 
     await user.click(screen.getByRole("button", { name: "Edit Ops hook" }));
     dialog = await screen.findByRole("dialog", { name: "Edit channel" });
@@ -614,7 +598,9 @@ describe("AlertsCard daily summary", () => {
 
     await expectAnnounced("Channel removed.");
     expect(screen.queryByText("Ops hook")).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Add channel" })).toHaveFocus());
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Add channel" })).toHaveFocus();
+    });
   });
 
   it("shows a failed test under its row, and Try again sends it again", async () => {
@@ -634,7 +620,7 @@ describe("AlertsCard daily summary", () => {
       ),
     );
     const { user } = await renderCard();
-    const row = (await screen.findByText("Ops hook")).closest("li") as HTMLElement;
+    const row = closestTo(await screen.findByText("Ops hook"), "li");
     const send = within(row).getByRole("button", { name: "Send test to Ops hook" });
 
     await user.click(send);

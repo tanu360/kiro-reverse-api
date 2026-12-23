@@ -74,10 +74,8 @@ function fold(text: string): Folded {
       .normalize("NFC")
       .toLowerCase()
       .replace(/đ/g, "d");
-    for (let unit = 0; unit < plain.length; unit++) {
-      starts.push(match.index);
-      ends.push(match.index + cluster.length);
-    }
+    starts.push(...Array<number>(plain.length).fill(match.index));
+    ends.push(...Array<number>(plain.length).fill(match.index + cluster.length));
     folded += plain;
   }
   return { text: folded, starts, ends };
@@ -102,7 +100,7 @@ export function matchRanges(text: string, terms: readonly string[]): Range[] {
   ranges.sort((a, b) => a[0] - b[0]);
   const merged: [number, number][] = [];
   for (const range of ranges) {
-    const last = merged[merged.length - 1];
+    const last = merged.at(-1);
     if (last && range[0] <= last[1]) last[1] = Math.max(last[1], range[1]);
     else merged.push([...range]);
   }

@@ -48,7 +48,7 @@ describe("EndpointCard", () => {
       chatApi: "auto",
     });
     const order = [...card.querySelectorAll('[data-slot="settings-row"]')].map(
-      (row) => row.textContent ?? "",
+      (row) => row.textContent,
     );
     expect(order[0]).toContain("Chat API");
     expect(order[1]).toContain("Preferred endpoint");

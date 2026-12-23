@@ -1,6 +1,6 @@
 import { Upload01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { type ChangeEvent, type FormEvent, type JSX, type Ref, useRef, useState } from "react";
+import { type ChangeEvent, type JSX, type Ref, type SubmitEvent, useRef, useState } from "react";
 import { Code } from "@/components/shared/code";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -68,7 +68,9 @@ function JsonFileInput({
         <InputGroupTextarea
           autoComplete="off"
           disabled={disabled}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => {
+            onChange(event.target.value);
+          }}
           placeholder={placeholder}
           ref={textareaRef}
           spellCheck={false}
@@ -120,7 +122,7 @@ export function LocalCacheFlow(): JSX.Element {
   const clientRef = useRef<HTMLTextAreaElement>(null);
   const showClient = !isSocialProvider(provider);
 
-  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending) return;
     setFailure(null);
@@ -164,23 +166,23 @@ export function LocalCacheFlow(): JSX.Element {
     : null;
   const fieldError = (field: "token" | "client") =>
     unreadable === field ? t("local.readFailed") : problemField === field ? problemText : null;
-  const onRead = (field: "token" | "client", set: (value: string) => void) => ({
-    onChange: (value: string) => {
-      set(value);
-      if (unreadable === field) setUnreadable(null);
-    },
-    onReadFailed: () => {
-      setUnreadable(field);
-      focusAfter(field === "token" ? tokenRef : clientRef);
-    },
-  });
+  const edit = (field: "token" | "client", value: string) => {
+    if (field === "token") setTokenJson(value);
+    else setClientJson(value);
+    if (unreadable === field) setUnreadable(null);
+  };
   const items = LOCAL_PROVIDERS.map((value) => ({
     value,
     label: t(`local.providers.${value}`),
   }));
 
   return (
-    <form className="flex flex-col gap-4" id={formId} noValidate onSubmit={onSubmit}>
+    <form
+      className="flex flex-col gap-4"
+      id={formId}
+      noValidate
+      onSubmit={(event) => void onSubmit(event)}
+    >
       <FlowGuide list title={t("local.fileLocation")}>
         <li>
           {fillNodes(t("common:text.labelValue"), {
@@ -244,7 +246,13 @@ export function LocalCacheFlow(): JSX.Element {
         <JsonFileInput
           disabled={pending}
           file={t("local.tokenFile")}
-          {...onRead("token", setTokenJson)}
+          onChange={(value) => {
+            edit("token", value);
+          }}
+          onReadFailed={() => {
+            setUnreadable("token");
+            focusAfter(tokenRef);
+          }}
           placeholder='{"refreshToken": "…"}'
           textareaRef={tokenRef}
           value={tokenJson}
@@ -266,7 +274,13 @@ export function LocalCacheFlow(): JSX.Element {
           <JsonFileInput
             disabled={pending}
             file={t("local.clientFile")}
-            {...onRead("client", setClientJson)}
+            onChange={(value) => {
+              edit("client", value);
+            }}
+            onReadFailed={() => {
+              setUnreadable("client");
+              focusAfter(clientRef);
+            }}
             placeholder='{"clientId": "…", "clientSecret": "…"}'
             textareaRef={clientRef}
             value={clientJson}

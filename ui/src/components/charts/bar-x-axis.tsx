@@ -25,7 +25,7 @@ interface BarXAxisLabelProps {
 }
 
 function labelShift(x: number, [min, max]: readonly [number, number]): string {
-  return `translateX(clamp(${min - x}px, -50%, calc(${max - x}px - 100%)))`;
+  return `translateX(clamp(${String(min - x)}px, -50%, calc(${String(max - x)}px - 100%)))`;
 }
 
 function BarXAxisLabel({
@@ -144,7 +144,7 @@ const BarXAxisInner = memo(function BarXAxisInner({
         <BarXAxisLabel
           crosshairX={crosshairX}
           isHovering={isHovering}
-          key={`${item.label}-${item.x}`}
+          key={`${item.label}-${String(item.x)}`}
           label={item.label}
           bounds={bounds}
           tickerHalfWidth={tickerHalfWidth}

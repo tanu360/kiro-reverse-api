@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Account, ApiKey, RoutingMode } from "@/lib/api/types";
 import { mockDb } from "@/lib/mocks/db";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { AccountDetailSheet } from "../account-detail-sheet";
 
@@ -30,7 +31,7 @@ async function renderSheet(
   const account = dana();
   account.weight = 4;
   account.priority = 12;
-  renderWithProviders(<AccountDetailSheet accountId={account.id} onOpenChange={() => {}} open />);
+  renderWithProviders(<AccountDetailSheet accountId={account.id} onOpenChange={noop} open />);
   const sheet = await screen.findByRole("dialog");
   const section = await within(sheet).findByRole("region", { name: "Account" });
   return section;

@@ -26,6 +26,6 @@ describe("tickLabels", () => {
   });
 
   it("uses the caller's formatter", () => {
-    expect(tickLabels([0, 1], true, (value) => `${value} x`)).toEqual(["0 x", "1 x"]);
+    expect(tickLabels([0, 1], true, (value) => `${String(value)} x`)).toEqual(["0 x", "1 x"]);
   });
 });

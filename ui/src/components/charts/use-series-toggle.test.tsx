@@ -6,8 +6,14 @@ function setup(keys: string[]) {
   const view = renderHook(({ drawn }) => useSeriesToggle(drawn), { initialProps: { drawn: keys } });
   return {
     hidden: (all = keys) => all.filter((key) => view.result.current.isHidden(key)),
-    toggle: (key: string) => act(() => view.result.current.toggle(key)),
-    draw: (drawn: string[]) => view.rerender({ drawn }),
+    toggle: (key: string) => {
+      act(() => {
+        view.result.current.toggle(key);
+      });
+    },
+    draw: (drawn: string[]) => {
+      view.rerender({ drawn });
+    },
   };
 }
 

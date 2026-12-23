@@ -38,9 +38,9 @@ export function indicatorFadeGradientStops(
   if (sides.top && sides.bottom) {
     return [
       { offset: "0%", opacity: 0 },
-      { offset: `${fade}%`, opacity: 1 },
+      { offset: `${String(fade)}%`, opacity: 1 },
       { offset: "50%", opacity: 1 },
-      { offset: `${innerEnd}%`, opacity: 1 },
+      { offset: `${String(innerEnd)}%`, opacity: 1 },
       { offset: "100%", opacity: 0 },
     ];
   }
@@ -48,14 +48,14 @@ export function indicatorFadeGradientStops(
   if (sides.top) {
     return [
       { offset: "0%", opacity: 0 },
-      { offset: `${fade}%`, opacity: 1 },
+      { offset: `${String(fade)}%`, opacity: 1 },
       { offset: "100%", opacity: 1 },
     ];
   }
 
   return [
     { offset: "0%", opacity: 1 },
-    { offset: `${innerEnd}%`, opacity: 1 },
+    { offset: `${String(innerEnd)}%`, opacity: 1 },
     { offset: "100%", opacity: 0 },
   ];
 }

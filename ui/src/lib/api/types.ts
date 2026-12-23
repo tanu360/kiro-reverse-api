@@ -923,7 +923,7 @@ export interface AccountForecast {
 export interface AccountForecastResponse {
   nowUnix: number;
   windowDays: number;
-  forecasts: Record<string, AccountForecast>;
+  forecasts: Partial<Record<string, AccountForecast>>;
 }
 
 export interface AccountCacheUsageResponse {

@@ -155,7 +155,7 @@ export function isValidProxyUrl(value: string): boolean {
   const authority = match[2];
   const hostPort = authority.slice(authority.lastIndexOf("@") + 1);
   let host: string;
-  let port = "";
+  let port: string;
   if (hostPort.startsWith("[")) {
     const close = hostPort.indexOf("]");
     if (close < 0) return false;

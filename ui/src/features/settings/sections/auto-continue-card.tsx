@@ -75,7 +75,7 @@ function AutoContinueForm({ settings }: { settings: Settings }): JSX.Element {
   const max = formatNumber(MAX_CONTINUATIONS, lang);
   const maxId = useId();
   const draft = useDraft<{ autoContinue: boolean; autoContinueMax: number | null }>({
-    autoContinue: settings.autoContinue === true,
+    autoContinue: settings.autoContinue,
     autoContinueMax: settings.autoContinueMax || DEFAULT_CONTINUATIONS,
   });
   const [maxInvalid, setMaxInvalid] = useState(false);

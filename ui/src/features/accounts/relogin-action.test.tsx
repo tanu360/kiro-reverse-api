@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TopAccounts } from "@/features/overview/top-accounts";
 import { mockDb } from "@/lib/mocks/db";
+import { noop } from "@/lib/utils";
 import { renderApp, renderWithProviders } from "@/test/render";
 import { AccountDetailSheet } from "./account-detail-sheet";
 import { AccountRowActions, AccountSheetActions } from "./account-row-actions";
@@ -56,7 +57,7 @@ describe("Sign in again", () => {
   it("opens from the detail sheet on pages without their own dialog (Overview, Requests)", async () => {
     const account = mockDb.accounts[1];
     const { user } = renderWithProviders(
-      <AccountDetailSheet accountId={account.id} onOpenChange={() => {}} open />,
+      <AccountDetailSheet accountId={account.id} onOpenChange={noop} open />,
     );
     const sheet = await screen.findByRole("dialog");
     await user.click(within(sheet).getByRole("button", { name: "More actions" }));

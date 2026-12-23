@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
+import { mockMatchMedia } from "@/test/match-media";
 import { renderWithProviders } from "@/test/render";
 import { AddAccountDialog, type AddAccountMethod } from "./add-account-dialog";
 
@@ -44,7 +46,7 @@ function deferred(
   path: string,
   body: Parameters<typeof HttpResponse.json>[0],
 ): { release: () => void } {
-  let release = () => {};
+  let release: () => void = noop;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
@@ -80,9 +82,9 @@ function lastAccountId(): string {
 }
 
 async function expectClosed(): Promise<void> {
-  await waitFor(() =>
-    expect(document.querySelector('[data-slot="dialog-popup"]')).not.toBeInTheDocument(),
-  );
+  await waitFor(() => {
+    expect(document.querySelector('[data-slot="dialog-popup"]')).not.toBeInTheDocument();
+  });
 }
 
 async function expectAnnounced(text: string | RegExp): Promise<void> {
@@ -108,14 +110,16 @@ async function expectSavedWarning(text: string | RegExp): Promise<HTMLElement> {
   expect(line.closest('[data-slot="dialog-popup"]')).not.toBeNull();
   const buttons = footerButtons();
   expect(buttons.map((button) => button.textContent)).toEqual(["Close"]);
-  await waitFor(() => expect(buttons[0]).toHaveFocus());
+  await waitFor(() => {
+    expect(buttons[0]).toHaveFocus();
+  });
   return buttons[0];
 }
 
 async function expectCurrentStep(title: string): Promise<void> {
-  await waitFor(() =>
-    expect(screen.getByText(title).closest("li")).toHaveAttribute("aria-current", "step"),
-  );
+  await waitFor(() => {
+    expect(screen.getByText(title).closest("li")).toHaveAttribute("aria-current", "step");
+  });
 }
 
 describe("AddAccountDialog", () => {
@@ -199,7 +203,9 @@ describe("Builder ID", () => {
     const id = lastAccountId();
     expect(onAdded).toHaveBeenCalledWith([id]);
     expect(polls.count).toBe(3);
-    await waitFor(() => expect(refreshed).toEqual([id]));
+    await waitFor(() => {
+      expect(refreshed).toEqual([id]);
+    });
     await expectAnnounced(/^Added the account /);
   });
 
@@ -308,7 +314,9 @@ describe("Microsoft SSO", () => {
     expect(mockDb.accounts.at(-1)?.profileArn).toBe(
       "arn:aws:codewhisperer:us-east-1:381492027763:profile/HV4N8TQW2JDE",
     );
-    await waitFor(() => expect(refreshed).toEqual([id]));
+    await waitFor(() => {
+      expect(refreshed).toEqual([id]);
+    });
   });
 
   it("stays open on the warning when the profile is not resolved yet", async () => {
@@ -328,7 +336,9 @@ describe("Microsoft SSO", () => {
     expect(screen.queryByRole("textbox", { name: "Callback URL" })).not.toBeInTheDocument();
     const id = lastAccountId();
     expect(onAdded).toHaveBeenCalledWith([id]);
-    await waitFor(() => expect(refreshed).toEqual([id]));
+    await waitFor(() => {
+      expect(refreshed).toEqual([id]);
+    });
 
     await user.click(close);
     await expectClosed();
@@ -345,7 +355,9 @@ describe("Microsoft SSO", () => {
 
     await user.keyboard("{Escape}");
     await expectClosed();
-    await waitFor(() => expect(cancels.bodies).toEqual([{ sessionId, selectionId: "" }]));
+    await waitFor(() => {
+      expect(cancels.bodies).toEqual([{ sessionId, selectionId: "" }]);
+    });
     expect(mockDb.pending.microsoft).toEqual({});
   });
 
@@ -366,18 +378,22 @@ describe("Microsoft SSO", () => {
     });
     await user.type(screen.getByRole("textbox", { name: "Callback URL" }), "http://x/leg1");
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Close" })).toBeDisabled());
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Close" })).toBeDisabled();
+    });
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await expectClosed();
-    await waitFor(() => expect(cancels.bodies).toEqual([{ sessionId, selectionId: "" }]));
+    await waitFor(() => {
+      expect(cancels.bodies).toEqual([{ sessionId, selectionId: "" }]);
+    });
 
     late.release();
-    await waitFor(() =>
+    await waitFor(() => {
       expect(cancels.bodies).toEqual([
         { sessionId, selectionId: "" },
         { sessionId: "", selectionId: "late-selection" },
-      ]),
-    );
+      ]);
+    });
     expect(onAdded).not.toHaveBeenCalled();
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     expect(document.querySelector('[data-slot="action-error"]')).not.toBeInTheDocument();
@@ -390,7 +406,9 @@ describe("Microsoft SSO", () => {
     await screen.findByRole("textbox", { name: "Callback URL" });
     const [sessionId] = Object.keys(mockDb.pending.microsoft);
     unmount();
-    await waitFor(() => expect(cancels.bodies).toEqual([{ sessionId, selectionId: "" }]));
+    await waitFor(() => {
+      expect(cancels.bodies).toEqual([{ sessionId, selectionId: "" }]);
+    });
   });
 });
 
@@ -483,11 +501,15 @@ describe("SSO Token", () => {
     await user.type(await screen.findByRole("textbox", { name: "SSO tokens" }), "token-1");
     const busy = screen.getByRole("button", { name: "Add" });
     await user.click(busy);
-    await waitFor(() => expect(busy).toHaveAttribute("aria-busy", "true"));
+    await waitFor(() => {
+      expect(busy).toHaveAttribute("aria-busy", "true");
+    });
     expect(busy).toHaveAccessibleName("Add");
     expect(busy).toHaveAttribute("aria-disabled", "true");
     expect(busy).toBeEnabled();
-    await waitFor(() => expect(busy).toHaveFocus());
+    await waitFor(() => {
+      expect(busy).toHaveFocus();
+    });
     await user.click(busy);
     await user.keyboard("{Enter}");
     expect(imports.count).toBe(1);
@@ -517,14 +539,18 @@ describe("Kiro API Key", () => {
     const id = lastAccountId();
     expect(onAdded).toHaveBeenCalledWith([id]);
     expect(keys).toHaveValue("ksk_duplicate|eu-central-1");
-    await waitFor(() => expect(keys).toHaveFocus());
+    await waitFor(() => {
+      expect(keys).toHaveFocus();
+    });
     expect(screen.getByRole("dialog", { name: "Add account" })).toBeInTheDocument();
     expect(footerButtons().map((button) => button.textContent)).toEqual(["Close", "Add"]);
     expect(imports.bodies).toEqual([
       { kiroApiKey: "ksk_duplicate", authMethod: "api_key", region: "us-east-1" },
       { kiroApiKey: "ksk_duplicate|eu-central-1", authMethod: "api_key", region: "" },
     ]);
-    await waitFor(() => expect(refreshed).toEqual([id]));
+    await waitFor(() => {
+      expect(refreshed).toEqual([id]);
+    });
   });
 
   it("shows only the reason when every key fails, and clears it on the next try", async () => {
@@ -585,7 +611,9 @@ describe("Kiro API Key", () => {
         "Kiro API keys work in us-east-1 and eu-central-1 only, not us-west-2.",
       ),
     ).toBeInTheDocument();
-    await waitFor(() => expect(keys).toHaveFocus());
+    await waitFor(() => {
+      expect(keys).toHaveFocus();
+    });
     expect(keys).toHaveAttribute("aria-invalid", "true");
     expect(imports.count).toBe(0);
   });
@@ -633,9 +661,9 @@ describe("Focus after a failed submit or a step change", () => {
     deferred("/auth/microsoft-sso/complete", { success: true, stage: "complete" });
     await user.type(screen.getByRole("textbox", { name: "Callback URL" }), "http://x/leg1");
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
-    await waitFor(() =>
-      expect(within(rail).getByRole("button", { name: "AWS Builder ID" })).toBeDisabled(),
-    );
+    await waitFor(() => {
+      expect(within(rail).getByRole("button", { name: "AWS Builder ID" })).toBeDisabled();
+    });
     expect(within(rail).getByRole("button", { name: "Microsoft SSO" })).toBeEnabled();
   });
 
@@ -643,47 +671,45 @@ describe("Focus after a failed submit or a step change", () => {
     const { user } = renderWithProviders(<Harness initialMethod="iam" />);
     const startUrl = await screen.findByRole("textbox", { name: "Start URL" });
     await user.click(screen.getByRole("button", { name: "Start sign-in" }));
-    await waitFor(() => expect(startUrl).toHaveFocus());
+    await waitFor(() => {
+      expect(startUrl).toHaveFocus();
+    });
     expect(startUrl).toHaveAttribute("aria-invalid", "true");
 
     // jsdom skips Enter submission for this form, so click the button.
     await user.type(startUrl, "https://acme.awsapps.com/start");
     await user.click(screen.getByRole("button", { name: "Start sign-in" }));
     const callback = await screen.findByRole("textbox", { name: "Callback URL" });
-    await waitFor(() => expect(callback).toHaveFocus());
+    await waitFor(() => {
+      expect(callback).toHaveFocus();
+    });
 
     await user.type(callback, "http://127.0.0.1/oauth/callback?error=denied");
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
     await expectFlowError("The callback URL is not valid. Copy the full address again.");
-    await waitFor(() => expect(callback).toHaveFocus());
+    await waitFor(() => {
+      expect(callback).toHaveFocus();
+    });
     expect(callback).toBeEnabled();
   });
 
   it("on touch screens, a step change focuses the step, not its text field", async () => {
-    const matchMedia = vi.spyOn(window, "matchMedia").mockImplementation(
-      (query: string) =>
-        ({
-          matches: query.includes("pointer: coarse"),
-          media: query,
-          onchange: null,
-          addListener: () => {},
-          removeListener: () => {},
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          dispatchEvent: () => false,
-        }) as MediaQueryList,
-    );
+    const matchMedia = mockMatchMedia((query) => query.includes("pointer: coarse"));
     try {
       const { user } = renderWithProviders(<Harness initialMethod="iam" />);
       const startUrl = await screen.findByRole("textbox", { name: "Start URL" });
       await user.type(startUrl, "https://acme.awsapps.com/start");
       await user.click(screen.getByRole("button", { name: "Start sign-in" }));
       const callback = await screen.findByRole("textbox", { name: "Callback URL" });
-      await waitFor(() => expect(callback.closest("form")).toHaveFocus());
+      await waitFor(() => {
+        expect(callback.closest("form")).toHaveFocus();
+      });
 
       await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
       expect(await screen.findByText("Paste the callback URL first.")).toBeInTheDocument();
-      await waitFor(() => expect(callback).toHaveFocus());
+      await waitFor(() => {
+        expect(callback).toHaveFocus();
+      });
     } finally {
       matchMedia.mockRestore();
     }
@@ -695,7 +721,9 @@ describe("Focus after a failed submit or a step change", () => {
     await user.type(tokens, "bad");
     await user.click(screen.getByRole("button", { name: "Add" }));
     await expectFlowError(/AWS did not accept the SSO token\..*HTTP 401/);
-    await waitFor(() => expect(tokens).toHaveFocus());
+    await waitFor(() => {
+      expect(tokens).toHaveFocus();
+    });
   });
 
   it("Builder ID: focuses the code, then the region when polling fails", async () => {
@@ -707,11 +735,15 @@ describe("Focus after a failed submit or a step change", () => {
       await user.clear(region);
       await user.type(region, "eu-west-9{Enter}");
       const code = await screen.findByText("ABCD-EFGH", { selector: "kbd > span" });
-      await waitFor(() => expect(code.closest("[tabindex='-1']")).toHaveFocus());
+      await waitFor(() => {
+        expect(code.closest("[tabindex='-1']")).toHaveFocus();
+      });
 
       await act(() => vi.advanceTimersByTimeAsync(6000));
       await expectFlowError("The sign-in timed out. Start again.");
-      await waitFor(() => expect(screen.getByRole("textbox", { name: "Region" })).toHaveFocus());
+      await waitFor(() => {
+        expect(screen.getByRole("textbox", { name: "Region" })).toHaveFocus();
+      });
     } finally {
       vi.runOnlyPendingTimers();
       vi.useRealTimers();
@@ -722,22 +754,28 @@ describe("Focus after a failed submit or a step change", () => {
     const { user } = renderWithProviders(<Harness initialMethod="microsoft" />);
     await user.click(await screen.findByRole("button", { name: "Start sign-in" }));
     const callback = await screen.findByRole("textbox", { name: "Callback URL" });
-    await waitFor(() => expect(callback).toHaveFocus());
+    await waitFor(() => {
+      expect(callback).toHaveFocus();
+    });
 
     await user.keyboard("{Enter}");
     expect(await screen.findByText("Paste the callback URL first.")).toBeInTheDocument();
-    await waitFor(() => expect(callback).toHaveFocus());
+    await waitFor(() => {
+      expect(callback).toHaveFocus();
+    });
 
     await user.type(callback, "http://x/leg1{Enter}");
     await expectCurrentStep("Sign in with Microsoft");
-    await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "Callback URL" })).toHaveFocus(),
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Callback URL" })).toHaveFocus();
+    });
 
     await user.type(screen.getByRole("textbox", { name: "Callback URL" }), "http://x/?profiles=2");
     await user.keyboard("{Enter}");
     const radios = await screen.findAllByRole("radio");
-    await waitFor(() => expect(radios[0]).toHaveFocus());
+    await waitFor(() => {
+      expect(radios[0]).toHaveFocus();
+    });
   });
 
   it("Microsoft: every profile card shows title, region, then ARN", async () => {
@@ -775,23 +813,27 @@ describe("Focus after a failed submit or a step change", () => {
     const token = await screen.findByRole("textbox", { name: /kiro-auth-token\.json/ });
     expect(token).toHaveAttribute("placeholder", '{"refreshToken": "…"}');
     expect(token).toHaveAccessibleDescription(
-      expect.stringContaining("Paste the file contents or upload the file."),
+      expect.stringContaining("Paste the file contents or upload the file.") as string,
     );
 
     await user.click(screen.getByRole("button", { name: "Add" }));
-    await waitFor(() => expect(token).toHaveFocus());
+    await waitFor(() => {
+      expect(token).toHaveFocus();
+    });
     expect(token).toHaveAttribute("aria-invalid", "true");
     expect(token).toHaveAccessibleDescription(
-      expect.stringContaining("Paste the contents of kiro-auth-token.json."),
+      expect.stringContaining("Paste the contents of kiro-auth-token.json.") as string,
     );
 
     await user.type(token, '{{"refreshToken": "r"}');
     await user.click(screen.getByRole("button", { name: "Add" }));
     const client = screen.getByRole("textbox", { name: /\{hash\}\.json/ });
-    await waitFor(() => expect(client).toHaveFocus());
+    await waitFor(() => {
+      expect(client).toHaveFocus();
+    });
     expect(client).toHaveAttribute("aria-invalid", "true");
     expect(client).toHaveAccessibleDescription(
-      expect.stringContaining("IdC sign-in needs the {hash}.json file."),
+      expect.stringContaining("IdC sign-in needs the {hash}.json file.") as string,
     );
     expect(token).not.toHaveAttribute("aria-invalid", "true");
   });
@@ -805,9 +847,13 @@ describe("Focus after a failed submit or a step change", () => {
     if (!input) throw new Error("no file input");
     await user.upload(input, file);
 
-    await waitFor(() => expect(token).toHaveFocus());
+    await waitFor(() => {
+      expect(token).toHaveFocus();
+    });
     expect(token).toHaveAttribute("aria-invalid", "true");
-    expect(token).toHaveAccessibleDescription(expect.stringContaining("Could not read the file."));
+    expect(token).toHaveAccessibleDescription(
+      expect.stringContaining("Could not read the file.") as string,
+    );
     await user.type(token, "x");
     expect(token).not.toHaveAttribute("aria-invalid", "true");
   });
@@ -822,7 +868,9 @@ describe("Focus after a failed submit or a step change", () => {
       const { user, unmount } = renderWithProviders(<Harness initialMethod={method} />);
       const field = await screen.findByRole("textbox", { name: label });
       await user.click(screen.getByRole("button", { name: "Add" }));
-      await waitFor(() => expect(field).toHaveFocus());
+      await waitFor(() => {
+        expect(field).toHaveFocus();
+      });
       expect(field).toHaveAttribute("aria-invalid", "true");
       unmount();
     }

@@ -214,7 +214,7 @@ describe("normalisers", () => {
         item("responses", 4, 2),
       ],
     });
-    expect(breakdown.clients.map(({ id, requests }) => `${id}=${requests}`)).toEqual([
+    expect(breakdown.clients.map(({ id, requests }) => `${id}=${String(requests)}`)).toEqual([
       "claude-code=9",
       "other=6",
       "responses=4",
@@ -405,7 +405,7 @@ describe("requests", () => {
   it("drops the panel's cached data when the session changes", async () => {
     setUserToken("user-token", false);
     capture("get", "/key", () => HttpResponse.json({ id: "k1" }));
-    await queryClient.fetchQuery(userKeyQuery());
+    await queryClient.query(userKeyQuery());
     expect(queryClient.getQueryData(queryKeys.userPanel.key())).toBeDefined();
     await signOutUser();
     expect(queryClient.getQueryData(queryKeys.userPanel.key())).toBeUndefined();

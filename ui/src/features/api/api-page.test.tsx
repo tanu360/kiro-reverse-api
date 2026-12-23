@@ -8,6 +8,7 @@ import { copyText } from "@/lib/clipboard";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { AccountPicks } from "./account-picker";
 import { ApiAccessCard } from "./api-access-card";
@@ -86,11 +87,16 @@ async function renderPage() {
 type User = Awaited<ReturnType<typeof renderPage>>["user"];
 
 function gate(): { wait: () => Promise<void>; release: () => void } {
-  let release = () => {};
+  let release: () => void = noop;
   const opened = new Promise<void>((resolve) => {
     release = resolve;
   });
-  return { wait: () => opened, release: () => release() };
+  return {
+    wait: () => opened,
+    release: () => {
+      release();
+    },
+  };
 }
 
 async function actionError(): Promise<HTMLElement> {
@@ -249,9 +255,11 @@ describe("ApiPage", () => {
     const { user } = await renderPage();
     const teamA = mockDb.apiKeys[0];
     await user.click(within(keysTable()).getByRole("button", { name: "Copy API key team-a" }));
-    await waitFor(() => expect(copyTextMock).toHaveBeenCalledTimes(1));
-    expect(await copyTextMock.mock.calls[0]?.[0]).toBe(teamA?.key);
-    expect(sent("GET", `/api-keys/${teamA?.id}`)).toHaveLength(1);
+    await waitFor(() => {
+      expect(copyTextMock).toHaveBeenCalledTimes(1);
+    });
+    expect(await copyTextMock.mock.calls[0]?.[0]).toBe(teamA.key);
+    expect(sent("GET", `/api-keys/${teamA.id}`)).toHaveLength(1);
   });
 
   it("disables a key with PUT {enabled:false} and no confirm", async () => {
@@ -259,8 +267,10 @@ describe("ApiPage", () => {
     const teamA = mockDb.apiKeys[0];
     await user.click(within(keysTable()).getByRole("button", { name: "Actions for team-a" }));
     await user.click(await screen.findByRole("menuitem", { name: "Disable" }));
-    await waitFor(() => expect(sent("PUT", `/api-keys/${teamA?.id}`)).toHaveLength(1));
-    expect(sent("PUT", `/api-keys/${teamA?.id}`)[0]?.body).toEqual({ enabled: false });
+    await waitFor(() => {
+      expect(sent("PUT", `/api-keys/${teamA.id}`)).toHaveLength(1);
+    });
+    expect(sent("PUT", `/api-keys/${teamA.id}`)[0]?.body).toEqual({ enabled: false });
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
@@ -296,7 +306,9 @@ describe("ApiPage", () => {
     expect(within(row("team-a")).getByText("Enabled")).toBeInTheDocument();
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(sent("PUT", `/api-keys/${teamA?.id}`)).toHaveLength(2));
+    await waitFor(() => {
+      expect(sent("PUT", `/api-keys/${teamA.id}`)).toHaveLength(2);
+    });
     expect(await within(row("team-a")).findByText("Disabled")).toBeInTheDocument();
     noActionError();
     expect(document.activeElement).toHaveAccessibleName("Actions for team-a");
@@ -314,7 +326,9 @@ describe("ApiPage", () => {
     await actionError();
     mockDb.apiKeys = mockDb.apiKeys.filter((apiKey) => apiKey.name !== "team-a");
     await queryClient.invalidateQueries({ queryKey: queryKeys.apiKeys.all });
-    await waitFor(() => expect(within(keysTable()).queryByText("team-a")).toBeNull());
+    await waitFor(() => {
+      expect(within(keysTable()).queryByText("team-a")).toBeNull();
+    });
     noActionError();
   });
 
@@ -349,10 +363,12 @@ describe("ApiPage", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Reset usage" }));
     expect(await within(row("team-a")).findByText("Resetting…")).toBeInTheDocument();
     post.release();
-    await waitFor(() => expect(sent("POST", `/api-keys/${teamA?.id}/reset-usage`)).toHaveLength(1));
-    await waitFor(() =>
-      expect(within(row("team-a")).queryByText("Resetting…")).not.toBeInTheDocument(),
-    );
+    await waitFor(() => {
+      expect(sent("POST", `/api-keys/${teamA.id}/reset-usage`)).toHaveLength(1);
+    });
+    await waitFor(() => {
+      expect(within(row("team-a")).queryByText("Resetting…")).not.toBeInTheDocument();
+    });
   });
 
   it("resets usage without a confirm", async () => {
@@ -360,7 +376,9 @@ describe("ApiPage", () => {
     const teamA = mockDb.apiKeys[0];
     await user.click(within(keysTable()).getByRole("button", { name: "Actions for team-a" }));
     await user.click(await screen.findByRole("menuitem", { name: "Reset usage" }));
-    await waitFor(() => expect(sent("POST", `/api-keys/${teamA?.id}/reset-usage`)).toHaveLength(1));
+    await waitFor(() => {
+      expect(sent("POST", `/api-keys/${teamA.id}/reset-usage`)).toHaveLength(1);
+    });
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(await screen.findByText("The key's usage was reset.")).toBeInTheDocument();
   });
@@ -368,8 +386,8 @@ describe("ApiPage", () => {
   it("regenerates a key only after the confirm and shows the new key once", async () => {
     const { user } = await renderPage();
     const teamA = mockDb.apiKeys[0];
-    const oldKey = teamA?.key;
-    const path = `/api-keys/${teamA?.id}/regenerate`;
+    const oldKey = teamA.key;
+    const path = `/api-keys/${teamA.id}/regenerate`;
     const openConfirm = async () => {
       await user.click(within(keysTable()).getByRole("button", { name: "Actions for team-a" }));
       await user.click(await screen.findByRole("menuitem", { name: "Regenerate key" }));
@@ -382,7 +400,9 @@ describe("ApiPage", () => {
       within(confirm).getByText(/The current key stops working right away/),
     ).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
     expect(sent("POST", path)).toHaveLength(0);
     expect(mockDb.apiKeys[0]?.key).toBe(oldKey);
 
@@ -397,7 +417,7 @@ describe("ApiPage", () => {
       within(panel).getByText(`${newKey.slice(0, 6)}****${newKey.slice(-4)}`),
     ).toBeInTheDocument();
     expect(mockDb.apiKeys[0]).toMatchObject({
-      id: teamA?.id,
+      id: teamA.id,
       name: "team-a",
       tokensUsed: 1_874_210,
     });
@@ -431,21 +451,22 @@ describe("ApiPage", () => {
     await user.clear(search);
     await user.type(search, "team primary");
     const option = within(dialog).getByRole("checkbox", { name: /da\*\*\*@no\*\*\*\.com/ });
-    expect(within(dialog).queryByText(dana?.email ?? "", { exact: false })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(dana.email, { exact: false })).not.toBeInTheDocument();
     await user.click(option);
     expect(option).toBeChecked();
-    expect(within(dialog).getByText(`1 of ${mockDb.accounts.length} selected`)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(`1 of ${String(mockDb.accounts.length)} selected`),
+    ).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Create API key" }));
     await screen.findByTestId("created-key-panel");
-    expect(sent("POST", "/api-keys")[0]?.body).toMatchObject({ accountIds: [dana?.id] });
-    expect(mockDb.apiKeys.at(-1)?.accountIds).toEqual([dana?.id]);
+    expect(sent("POST", "/api-keys")[0]?.body).toMatchObject({ accountIds: [dana.id] });
+    expect(mockDb.apiKeys.at(-1)?.accountIds).toEqual([dana.id]);
     expect(await within(keysTable()).findByText("1 account")).toBeInTheDocument();
   });
 
   it("saves a key's tags, models, RPM limit, expiry and routing mode, and shows them", async () => {
-    const [first, second, third] = mockDb.accounts;
-    if (!first || !second || !third) throw new Error("missing seeded data");
+    const [first, second] = mockDb.accounts;
     first.tags = ["team-eu"];
     second.tags = ["Team-EU", "ops"];
     const { user } = await renderPage();
@@ -464,7 +485,7 @@ describe("ApiPage", () => {
     await user.click(scopeRadio(dialog, "Accounts", "Only selected"));
     await user.click(within(dialog).getByRole("checkbox", { name: /team-eu/ }));
     expect(
-      within(dialog).getByText(`2 of ${mockDb.accounts.length} accounts in scope`),
+      within(dialog).getByText(`2 of ${String(mockDb.accounts.length)} accounts in scope`),
     ).toBeInTheDocument();
     await user.click(scopeRadio(dialog, "Allowed models", "Only selected"));
     await user.click(within(dialog).getByRole("button", { name: "Create API key" }));
@@ -498,7 +519,6 @@ describe("ApiPage", () => {
 
   it("shows Expired for a key past its expiry and warns before saving a past time", async () => {
     const local = mockDb.apiKeys[3];
-    if (!local) throw new Error("missing seeded key");
     local.expiresAt = Math.floor(Date.now() / 1000) - 60;
     const { user } = await renderPage();
     const expiredRow = row("local-dev");
@@ -518,10 +538,14 @@ describe("ApiPage", () => {
       "Never expires",
     );
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(sent("PUT", `/api-keys/${local.id}`)).toHaveLength(1));
+    await waitFor(() => {
+      expect(sent("PUT", `/api-keys/${local.id}`)).toHaveLength(1);
+    });
     expect(sent("PUT", `/api-keys/${local.id}`)[0]?.body).toMatchObject({ expiresAt: 0 });
     expect(await within(dialog).findByRole("button", { name: "Saved" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
     expect(await within(row("local-dev")).findByText("Enabled")).toBeInTheDocument();
   });
 
@@ -543,7 +567,6 @@ describe("ApiPage", () => {
 
   it("edits a key in a sheet that keeps its models, including one no longer offered", async () => {
     const teamA = mockDb.apiKeys[0];
-    if (!teamA) throw new Error("missing seeded key");
     teamA.allowedModels = ["claude-haiku-4.5", "retired-model"];
     const { user } = await renderPage();
     await user.click(within(keysTable()).getByRole("button", { name: "Actions for team-a" }));
@@ -558,7 +581,9 @@ describe("ApiPage", () => {
     expect(retired).toBeChecked();
     await user.click(retired);
     await user.click(within(sheet).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(sent("PUT", `/api-keys/${teamA.id}`)).toHaveLength(1));
+    await waitFor(() => {
+      expect(sent("PUT", `/api-keys/${teamA.id}`)).toHaveLength(1);
+    });
     expect(sent("PUT", `/api-keys/${teamA.id}`)[0]?.body).toMatchObject({
       allowedModels: ["claude-haiku-4.5"],
     });
@@ -566,7 +591,6 @@ describe("ApiPage", () => {
 
   it("leaves a sheet open when a save from a sheet closed before it answered lands", async () => {
     const teamA = mockDb.apiKeys[0];
-    if (!teamA) throw new Error("missing seeded key");
     const put = gate();
     mockServer.use(
       http.put(apiUrl("/api-keys/:id"), async () => {
@@ -578,15 +602,21 @@ describe("ApiPage", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
     const first = await screen.findByRole("dialog");
     await user.click(within(first).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(sent("PUT", `/api-keys/${teamA.id}`)).toHaveLength(1));
+    await waitFor(() => {
+      expect(sent("PUT", `/api-keys/${teamA.id}`)).toHaveLength(1);
+    });
     await user.click(within(first).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
     await user.click(within(keysTable()).getByRole("button", { name: "Actions for ci-runner" }));
     await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
     const second = await screen.findByRole("dialog");
     const listReads = sent("GET", "/api-keys").length;
     put.release();
-    await waitFor(() => expect(sent("GET", "/api-keys").length).toBeGreaterThan(listReads));
+    await waitFor(() => {
+      expect(sent("GET", "/api-keys").length).toBeGreaterThan(listReads);
+    });
     await new Promise((resolve) => setTimeout(resolve, 900));
     expect(screen.getByRole("dialog")).toBe(second);
     expect(within(second).getByRole("button", { name: "Save" })).toBeInTheDocument();
@@ -594,7 +624,6 @@ describe("ApiPage", () => {
 
   it("shows tags, accounts and models only under Only selected", async () => {
     const first = mockDb.accounts[0];
-    if (!first) throw new Error("missing seeded data");
     first.tags = ["team-eu"];
     const { user } = await renderPage();
     await user.click(within(keysTable()).getByRole("button", { name: "Actions for team-a" }));
@@ -613,7 +642,6 @@ describe("ApiPage", () => {
   it("keeps a key's accounts while the account list fails to load", async () => {
     const teamA = mockDb.apiKeys[0];
     const [first, second] = mockDb.accounts;
-    if (!teamA || !first || !second) throw new Error("missing seeded data");
     teamA.accountIds = [first.id, second.id];
     mockServer.use(
       http.get(apiUrl("/accounts"), () => HttpResponse.json({ error: "boom" }, { status: 500 })),
@@ -628,7 +656,9 @@ describe("ApiPage", () => {
     expect(within(dialog).queryByText(/ of \d+ selected$/)).not.toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(sent("PUT", `/api-keys/${teamA.id}`)).toHaveLength(1));
+    await waitFor(() => {
+      expect(sent("PUT", `/api-keys/${teamA.id}`)).toHaveLength(1);
+    });
     expect(sent("PUT", `/api-keys/${teamA.id}`)[0]?.body).toMatchObject({
       accountIds: [first.id, second.id],
     });
@@ -637,7 +667,6 @@ describe("ApiPage", () => {
   it("shows successful calls against the call limit", async () => {
     const teamA = mockDb.apiKeys[0];
     const localDev = mockDb.apiKeys[3];
-    if (!teamA || !localDev) throw new Error("missing seeded keys");
     teamA.callLimit = 20;
     teamA.successfulCalls = 20;
     localDev.callLimit = 5;
@@ -662,7 +691,6 @@ describe("ApiPage", () => {
   it("names what blocks a key in the proxy's order: disabled, expired, then a limit", async () => {
     const teamA = mockDb.apiKeys[0];
     const localDev = mockDb.apiKeys[3];
-    if (!teamA || !localDev) throw new Error("missing seeded keys");
     teamA.enabled = false;
     teamA.callLimit = 20;
     teamA.successfulCalls = 20;
@@ -692,10 +720,14 @@ describe("ApiPage", () => {
         "Clients that use it can no longer call the proxy. This cannot be undone.",
       ),
     ).toBeInTheDocument();
-    expect(sent("DELETE", `/api-keys/${teamA?.id}`)).toHaveLength(0);
+    expect(sent("DELETE", `/api-keys/${teamA.id}`)).toHaveLength(0);
     await user.click(within(confirm).getByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(sent("DELETE", `/api-keys/${teamA?.id}`)).toHaveLength(1));
-    await waitFor(() => expect(screen.queryByText("team-a")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(sent("DELETE", `/api-keys/${teamA.id}`)).toHaveLength(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText("team-a")).not.toBeInTheDocument();
+    });
   });
 
   it("turns Disable and Delete off for the last enabled key while keys are required", async () => {
@@ -715,7 +747,9 @@ describe("ApiPage", () => {
     for (const apiKey of mockDb.apiKeys) apiKey.enabled = false;
     await renderPage();
     const toggle = screen.getByRole("switch", { name: "Require an API key" });
-    await waitFor(() => expect(toggle).toHaveAttribute("data-disabled"));
+    await waitFor(() => {
+      expect(toggle).toHaveAttribute("data-disabled");
+    });
     expect(toggle).toHaveAttribute("aria-checked", "false");
     expect(screen.getByTestId("api-access-state")).toHaveTextContent(
       /^Create and enable at least one API key before you require one\.$/,
@@ -726,11 +760,11 @@ describe("ApiPage", () => {
   it("says calls through the public link still need a key while keys are not required", async () => {
     mockDb.tunnel.pinned = { enabled: true, state: "running", url: "https://kiro.tail1234.ts.net" };
     await renderPage();
-    await waitFor(() =>
+    await waitFor(() => {
       expect(screen.getByTestId("api-access-state")).toHaveTextContent(
         /^Clients can call without a key, except through the public link$/,
-      ),
-    );
+      );
+    });
   });
 
   it("says keys apply only through the public link while they are not required", async () => {
@@ -757,7 +791,6 @@ describe("ApiPage", () => {
 
   it("notes that a key with one account has no routing to pick, keeping the select", async () => {
     const [first, second] = mockDb.accounts;
-    if (!first || !second) throw new Error("missing seeded data");
     const { user } = renderWithProviders(<ApiPage />, { privacy: false });
     await screen.findAllByText("team-a");
     await user.click(screen.getByRole("button", { name: "Create API key" }));
@@ -827,7 +860,9 @@ describe("ApiPage", () => {
     await screen.findByText("Any client can call the proxy");
     await user.click(screen.getByRole("switch", { name: "Require an API key" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(settingsPosts).toEqual([{ requireApiKey: true }]));
+    await waitFor(() => {
+      expect(settingsPosts).toEqual([{ requireApiKey: true }]);
+    });
     expect(
       screen.queryByText("Create and enable at least one API key before you require one."),
     ).not.toBeInTheDocument();
@@ -851,7 +886,9 @@ describe("ApiPage", () => {
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-checked", "true");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(settingsPosts).toEqual([{ requireApiKey: true }]));
+    await waitFor(() => {
+      expect(settingsPosts).toEqual([{ requireApiKey: true }]);
+    });
     expect(await screen.findByText("Clients must send an API key")).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Saved" })).toBeInTheDocument();
     await expectAnnounced("Your settings were saved.");
@@ -873,7 +910,9 @@ describe("ApiPage", () => {
     expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(settingsPosts).toEqual([{ requireApiKey: true }]));
+    await waitFor(() => {
+      expect(settingsPosts).toEqual([{ requireApiKey: true }]);
+    });
     expect(await screen.findByRole("button", { name: "Saved" })).toBeInTheDocument();
     noActionError();
   });
@@ -968,9 +1007,9 @@ describe("ApiPage", () => {
     for (const panel of panels) {
       expect(panel).toHaveClass("[grid-area:1/1]", "max-xl:data-inactive:hidden");
     }
-    await waitFor(() =>
-      expect(panels.filter((panel) => !panel.hasAttribute("data-inactive"))).toHaveLength(1),
-    );
+    await waitFor(() => {
+      expect(panels.filter((panel) => !panel.hasAttribute("data-inactive"))).toHaveLength(1);
+    });
     expect(panels.find((panel) => !panel.hasAttribute("data-inactive"))).toHaveTextContent(
       "ANTHROPIC_BASE_URL",
     );
@@ -1020,11 +1059,11 @@ describe("Endpoints and Client setup given Require API key (the key holder's pag
         <ClientSnippetsCard />
       </>,
     );
-    await waitFor(() =>
+    await waitFor(() => {
       expect(screen.getByTestId("endpoints-auth-hint")).toHaveTextContent(
         /^Clients send an API key as Authorization: Bearer <key> or X-Api-Key: <key>\./,
-      ),
-    );
+      );
+    });
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
   });
 
@@ -1068,7 +1107,7 @@ function TagPicks({ initial }: { initial: string[] }): JSX.Element {
   return (
     <AccountPicks
       invalid={false}
-      onSelectedChange={() => {}}
+      onSelectedChange={noop}
       onTagsChange={setTags}
       selected={[]}
       tags={tags}
@@ -1083,7 +1122,7 @@ function Models({ initial }: { initial: string[] }): JSX.Element {
 
 describe("Account and model picks at their caps", () => {
   it("says why the other tags turn off once a key has the most it can pick", async () => {
-    const tags = Array.from({ length: MAX_KEY_TAGS }, (_, index) => `tag-${index}`);
+    const tags = Array.from({ length: MAX_KEY_TAGS }, (_, index) => `tag-${String(index)}`);
     const { user } = renderWithProviders(<TagPicks initial={tags} />);
     const cap = "A key can pick at most 10 tags.";
     expect(await screen.findByText(cap)).toBeInTheDocument();
@@ -1092,7 +1131,7 @@ describe("Account and model picks at their caps", () => {
   });
 
   it("says why the other models turn off once a key has the most it can allow", async () => {
-    const models = Array.from({ length: MAX_KEY_MODELS }, (_, index) => `model-${index}`);
+    const models = Array.from({ length: MAX_KEY_MODELS }, (_, index) => `model-${String(index)}`);
     const { user } = renderWithProviders(<Models initial={models} />);
     const cap = "A key can allow at most 50 models.";
     expect(await screen.findByText(cap)).toBeInTheDocument();

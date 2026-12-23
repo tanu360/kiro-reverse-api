@@ -164,7 +164,9 @@ export function CopyField({
           aria-label={label}
           className="font-mono sm:text-meta"
           id={id}
-          onFocus={(event) => event.currentTarget.select()}
+          onFocus={(event) => {
+            event.currentTarget.select();
+          }}
           readOnly
           spellCheck={false}
           value={shown}

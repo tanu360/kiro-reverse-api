@@ -1,6 +1,7 @@
 import { ExternalLinkIcon } from "@hugeicons/core-free-icons";
 import type { JSX } from "react";
 import { AnimatedIcon } from "@/components/shared/animated-icon";
+import { ExternalLink } from "@/components/shared/external-link";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -21,7 +22,7 @@ export function OpenLinkButton({
     <Button
       aria-label={label}
       className={className}
-      render={<a href={href} rel="noopener noreferrer" target="_blank" />}
+      render={<ExternalLink href={href} />}
       size={size}
       variant={variant}
     >

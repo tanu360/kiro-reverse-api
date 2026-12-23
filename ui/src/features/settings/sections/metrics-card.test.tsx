@@ -19,7 +19,9 @@ describe("MetricsCard", () => {
     expect(toggle).not.toBeChecked();
     expect(screen.queryByText("Bearer token")).not.toBeInTheDocument();
     await user.click(toggle);
-    await waitFor(() => expect(mockDb.metrics.token).toMatch(/^kpm_[0-9a-f]{48}$/));
+    await waitFor(() => {
+      expect(mockDb.metrics.token).toMatch(/^kpm_[0-9a-f]{48}$/);
+    });
     expect(await screen.findByText("Bearer token")).toBeInTheDocument();
     const token = mockDb.metrics.token;
     expect(maskMetricsToken(token)).toBe(`${token.slice(0, 8)}****${token.slice(-4)}`);
@@ -40,7 +42,9 @@ describe("MetricsCard", () => {
     await user.click(await screen.findByRole("button", { name: "New token" }));
     const confirm = await screen.findByRole("alertdialog");
     await user.click(within(confirm).getByRole("button", { name: "New token" }));
-    await waitFor(() => expect(mockDb.metrics.token).not.toBe("kpm_old"));
+    await waitFor(() => {
+      expect(mockDb.metrics.token).not.toBe("kpm_old");
+    });
     await expectAnnounced("A new token was made.");
   });
 
@@ -57,12 +61,16 @@ describe("MetricsCard", () => {
     await user.click(toggle);
     const notice = await screen.findByRole("alert");
     expect(notice).toHaveTextContent(/^store busy$/);
-    await waitFor(() => expect(toggle).not.toBeChecked());
+    await waitFor(() => {
+      expect(toggle).not.toBeChecked();
+    });
 
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
     await expectAnnounced("Your settings were saved.");
-    await waitFor(() => expect(toggle).toBeChecked());
+    await waitFor(() => {
+      expect(toggle).toBeChecked();
+    });
     expect(toggle).toHaveFocus();
     expect(mockDb.metrics.enabled).toBe(true);
   });

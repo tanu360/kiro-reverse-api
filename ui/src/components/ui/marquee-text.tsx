@@ -28,11 +28,13 @@ function MarqueeText({
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(outer);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+    };
   }, []);
 
   const style = {
-    "--marquee-distance": `${distance}px`,
+    "--marquee-distance": `${String(distance)}px`,
     "--marquee-duration": `${(1.2 + distance / 40).toFixed(2)}s`,
   } as CSSProperties;
 

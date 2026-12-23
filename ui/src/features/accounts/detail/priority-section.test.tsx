@@ -5,6 +5,7 @@ import type { Account } from "@/lib/api/types";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { AccountDetailSheet } from "../account-detail-sheet";
 
@@ -27,7 +28,7 @@ function capturePuts(): unknown[] {
 
 async function openPriorityEditor(account: Account) {
   const view = renderWithProviders(
-    <AccountDetailSheet accountId={account.id} onOpenChange={() => {}} open />,
+    <AccountDetailSheet accountId={account.id} onOpenChange={noop} open />,
   );
   const sheet = await screen.findByRole("dialog");
   await within(sheet).findByRole("region", { name: "Account" });
@@ -54,12 +55,14 @@ describe("PriorityRow", () => {
     expect(input).toHaveFocus();
     await user.clear(input);
     await user.type(input, "4{Enter}");
-    await waitFor(() => expect(puts).toEqual([{ priority: 4 }]));
+    await waitFor(() => {
+      expect(puts).toEqual([{ priority: 4 }]);
+    });
     const saved = await screen.findByText("The change was saved.");
     expect(saved.closest('[data-slot="live-announcer"]')).not.toBeNull();
-    await waitFor(() =>
-      expect(within(sheet).getByRole("button", { name: "Edit Priority" })).toHaveFocus(),
-    );
+    await waitFor(() => {
+      expect(within(sheet).getByRole("button", { name: "Edit Priority" })).toHaveFocus();
+    });
     expect(mockDb.accounts.find((a) => a.id === account.id)?.priority).toBe(4);
   });
 
@@ -68,6 +71,8 @@ describe("PriorityRow", () => {
     const { user, input } = await openPriorityEditor(dana());
     await user.clear(input);
     await user.type(input, "5000{Enter}");
-    await waitFor(() => expect(puts).toEqual([{ priority: 999 }]));
+    await waitFor(() => {
+      expect(puts).toEqual([{ priority: 999 }]);
+    });
   });
 });

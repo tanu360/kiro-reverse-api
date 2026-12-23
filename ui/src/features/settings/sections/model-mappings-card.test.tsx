@@ -25,14 +25,16 @@ describe("ModelMappingsCard", () => {
     await user.type(filter, "opus");
     await user.click(screen.getByRole("button", { name: "Mapping 4 actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete mapping" }));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Mapping 6 actions" })).toHaveFocus(),
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Mapping 6 actions" })).toHaveFocus();
+    });
 
     await user.clear(filter);
     await user.type(filter, "extra");
     await user.click(screen.getByRole("button", { name: "Mapping 9 actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete mapping" }));
-    await waitFor(() => expect(filter).toHaveFocus());
+    await waitFor(() => {
+      expect(filter).toHaveFocus();
+    });
   });
 });

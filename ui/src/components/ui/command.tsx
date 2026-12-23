@@ -112,7 +112,7 @@ export function CommandInput({
       <AutocompletePrimitive.Input
         autoComplete="off"
         className={cn(
-          "h-full w-full min-w-0 bg-transparent p-0 font-medium text-base text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground",
+          "size-full min-w-0 bg-transparent p-0 font-medium text-base text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground",
           className,
         )}
         spellCheck={false}
@@ -176,7 +176,7 @@ export function CommandGroupLabel({
 }: AutocompletePrimitive.GroupLabel.Props): React.ReactElement {
   return (
     <AutocompletePrimitive.GroupLabel
-      className={cn("snap-end px-3 font-medium text-muted-foreground text-xs leading-8", className)}
+      className={cn("snap-end px-3 font-medium text-muted-foreground text-xs/8", className)}
       data-slot="command-group-label"
       {...props}
     />

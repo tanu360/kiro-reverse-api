@@ -25,7 +25,9 @@ export function NotFound(): JSX.Element {
       {canGoBack ? (
         <Button
           className="w-full"
-          onClick={() => router.history.back()}
+          onClick={() => {
+            router.history.back();
+          }}
           size="lg"
           variant="secondary"
         >

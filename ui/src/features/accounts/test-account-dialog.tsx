@@ -42,7 +42,7 @@ import {
 } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { useDisplayEmail, useMaskText } from "@/lib/privacy";
-import { cn, placeholderKeys } from "@/lib/utils";
+import { cn, omit, placeholderKeys } from "@/lib/utils";
 import { authLabel, planLabel, proxyDisplayUrl } from "./account-model";
 import { TestModelPicker } from "./test-model-picker";
 
@@ -112,8 +112,12 @@ function Elapsed({
   const { lang } = useT();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 100);
-    return () => window.clearInterval(timer);
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, 100);
+    return () => {
+      window.clearInterval(timer);
+    };
   }, []);
   return (
     <span className="tabular-nums">
@@ -179,7 +183,7 @@ function ModelName({ model, className }: { model: string; className?: string }):
 }
 
 function responseJson(result: TestAccountResponse): string {
-  const { success: _success, reasoning, ...rest } = result;
+  const { reasoning, ...rest } = omit(result, "success");
   return JSON.stringify(reasoning ? { ...rest, reasoning } : rest, null, 2);
 }
 
@@ -246,7 +250,9 @@ function Inspector({
     >
       <Tabs
         className="gap-0"
-        onValueChange={(value) => onTabChange(value as DetailTab)}
+        onValueChange={(value) => {
+          onTabChange(value as DetailTab);
+        }}
         value={tab}
       >
         <div className="flex min-w-0 items-center gap-2 border-border-subtle border-b pe-1">
@@ -328,7 +334,7 @@ function Inspector({
               aria-label={t("testLog.title")}
               className={cn(
                 DETAIL_HEIGHT,
-                "scrollbar-y flex flex-col overflow-y-auto bg-surface-inset p-3 font-mono text-meta leading-relaxed",
+                "scrollbar-y flex flex-col overflow-y-auto bg-surface-inset p-3 font-mono text-meta/relaxed",
               )}
               ref={stepsRef}
               role="log"
@@ -394,7 +400,7 @@ export function TestAccountDialog({
 
   const [added, setAdded] = useState<string[]>([]);
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
-  const [runs, setRuns] = useState<Record<string, ModelRun>>({});
+  const [runs, setRuns] = useState<Partial<Record<string, ModelRun>>>({});
   const [steps, setSteps] = useState<Record<string, LogLine[]>>({});
   const [expanded, setExpanded] = useState<string | null>(null);
   const [tab, setTab] = useState<DetailTab>("response");
@@ -448,8 +454,9 @@ export function TestAccountDialog({
       [model]: [...(current[model] ?? []), line].slice(-MAX_LOG_LINES),
     }));
   };
-  const setRun = (model: string, run: ModelRun) =>
+  const setRun = (model: string, run: ModelRun) => {
     setRuns((current) => ({ ...current, [model]: run }));
+  };
 
   const testOne = async (model: string) => {
     const startedAt = Date.now();
@@ -473,7 +480,7 @@ export function TestAccountDialog({
           input: formatNumber(result.inputTokens, lang),
           output: formatNumber(result.outputTokens, lang),
           credits: formatCreditsExact(result.credits, lang),
-          context: formatDecimal(Number(result.contextUsage), 1, lang),
+          context: formatDecimal(result.contextUsage, 1, lang),
         }),
       );
       if (!result.stopReason) append(model, "warn", t("testLog.noStopReasonHint"));
@@ -514,7 +521,9 @@ export function TestAccountDialog({
     }
   };
 
-  const toggle = (model: string) => setExpanded((current) => (current === model ? null : model));
+  const toggle = (model: string) => {
+    setExpanded((current) => (current === model ? null : model));
+  };
 
   const outcomes = rows.map((model) => runs[model]).filter((item) => item !== undefined);
   const succeeded = outcomes.filter((item) => item.kind === "ok");
@@ -538,7 +547,12 @@ export function TestAccountDialog({
         </span>
       }
       footer={
-        <Button onClick={() => onOpenChange(false)} variant="ghost">
+        <Button
+          onClick={() => {
+            onOpenChange(false);
+          }}
+          variant="ghost"
+        >
           {tc("actions.close")}
         </Button>
       }
@@ -709,10 +723,12 @@ export function TestAccountDialog({
                       className={cn(
                         "relative flex w-full cursor-pointer flex-col text-start outline-none hover:bg-(--row-hover) focus-visible:bg-(--row-hover) focus-visible:outline-1 focus-visible:outline-ring focus-visible:-outline-offset-1",
                         isOpen &&
-                          "bg-(--row-hover) before:absolute before:inset-y-2 before:start-0 before:w-0.5 before:rounded-full before:bg-primary",
+                          "bg-(--row-hover) before:absolute before:inset-y-2 before:inset-s-0 before:w-0.5 before:rounded-full before:bg-primary",
                       )}
                       data-model={model}
-                      onClick={() => toggle(model)}
+                      onClick={() => {
+                        toggle(model);
+                      }}
                       type="button"
                     >
                       <span className={cn(ROW_GRID, "min-h-10 w-full max-sm:py-2")}>
@@ -754,7 +770,7 @@ export function TestAccountDialog({
                         />
                       </span>
                       {item?.kind === "err" ? (
-                        <span className="-mt-1 block ps-9 pe-3 pb-2.5 font-mono text-destructive-foreground text-meta leading-relaxed wrap-anywhere">
+                        <span className="-mt-1 block ps-9 pe-3 pb-2.5 font-mono text-destructive-foreground text-meta/relaxed wrap-anywhere">
                           {item.reason}
                         </span>
                       ) : null}

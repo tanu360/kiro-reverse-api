@@ -1,4 +1,4 @@
-import type { LegacyAnimationControls } from "motion/react";
+import type { useAnimation } from "motion/react";
 import type { ForwardedRef, SVGProps } from "react";
 import { useCallback, useEffect, useImperativeHandle, useRef } from "react";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
@@ -33,7 +33,7 @@ const TRIGGER =
 const DISABLED = ':disabled, [aria-disabled="true"], [data-disabled]';
 
 interface UseIconAnimationOptions {
-  controls: LegacyAnimationControls;
+  controls: ReturnType<typeof useAnimation>;
   loops?: boolean;
   playOnMount?: boolean;
   ref: ForwardedRef<AnimatedIconHandle>;

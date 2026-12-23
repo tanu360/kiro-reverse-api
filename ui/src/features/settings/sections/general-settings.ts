@@ -54,7 +54,9 @@ export function useInstantValue<T extends boolean | number | string>(
         writeSettingsCache(queryClient, patch);
         setPending(null);
       },
-      onFailed: () => setPending(null),
+      onFailed: () => {
+        setPending(null);
+      },
     },
   );
   const value = pending ?? saved;
@@ -75,7 +77,15 @@ export function useInstantValue<T extends boolean | number | string>(
     value,
     onChange,
     failure:
-      error != null && attempt !== null ? { error, retry: () => onChange(attempt), dismiss } : null,
+      error != null && attempt !== null
+        ? {
+            error,
+            retry: () => {
+              onChange(attempt);
+            },
+            dismiss,
+          }
+        : null,
   };
 }
 

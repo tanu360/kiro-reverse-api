@@ -11,6 +11,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { type JSX, type ReactNode, useId, useMemo, useState } from "react";
 import { ChoiceCard } from "@/components/shared/choice-card";
 import { CopyField } from "@/components/shared/code-field";
+import { ExternalLink } from "@/components/shared/external-link";
 import { IconChip } from "@/components/shared/icon-chip";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -157,10 +158,15 @@ export function UpdateDialog({
       description={t("shell.update.newVersionMessage")}
       footer={
         <>
-          <Button onClick={() => onOpenChange(false)} variant="ghost">
+          <Button
+            onClick={() => {
+              onOpenChange(false);
+            }}
+            variant="ghost"
+          >
             {t("actions.close")}
           </Button>
-          <Button render={<a href={projectUrl} rel="noopener noreferrer" target="_blank" />}>
+          <Button render={<ExternalLink href={projectUrl} />}>
             {t("shell.update.openGithub")}
             <HugeiconsIcon icon={ExternalLinkIcon} aria-hidden="true" />
           </Button>
@@ -262,10 +268,7 @@ function ChangesPreview({
       </h3>
       <ChangeList clamp labelledBy={id} lines={changes.slice(0, PREVIEW_LINES)} />
       <p className="text-sm">
-        <Button
-          render={<a href={releaseUrl} rel="noopener noreferrer" target="_blank" />}
-          variant="link-action"
-        >
+        <Button render={<ExternalLink href={releaseUrl} />} variant="link-action">
           {more
             ? t("shell.update.seeAll", { count: formatNumber(changes.length, lang) })
             : t("shell.update.viewRelease")}
@@ -314,7 +317,12 @@ function SelfUpdatePane({
       <HowToUpdate
         footer={
           <p className="text-sm">
-            <Button onClick={() => setManual(false)} variant="link-action">
+            <Button
+              onClick={() => {
+                setManual(false);
+              }}
+              variant="link-action"
+            >
               {t("shell.update.automatic")}
             </Button>
           </p>
@@ -329,7 +337,12 @@ function SelfUpdatePane({
       <SelfUpdateCard latest={latest} server={server} update={update} />
       {update.phase === "restarting" ? null : (
         <p className="text-sm">
-          <Button onClick={() => setManual(true)} variant="link-action">
+          <Button
+            onClick={() => {
+              setManual(true);
+            }}
+            variant="link-action"
+          >
             {t("shell.update.manual")}
           </Button>
         </p>
@@ -383,9 +396,7 @@ function SelfUpdateCard({
               <MeterIndicator />
             </MeterTrack>
           </Meter>
-          <p className="text-muted-foreground text-xs leading-normal">
-            {t("shell.update.downloadNote")}
-          </p>
+          <p className="text-muted-foreground text-xs/normal">{t("shell.update.downloadNote")}</p>
         </div>
       );
       break;
@@ -398,7 +409,7 @@ function SelfUpdateCard({
               <HugeiconsIcon aria-hidden="true" className="size-4" icon={CheckmarkCircle02Icon} />
               {t("shell.update.readyTitle")}
             </p>
-            <p className="text-pretty text-muted-foreground text-sm leading-relaxed">
+            <p className="text-pretty text-muted-foreground text-sm/relaxed">
               {t("shell.update.readyBody", { latest })}
             </p>
           </div>
@@ -406,7 +417,7 @@ function SelfUpdateCard({
             <HugeiconsIcon aria-hidden="true" icon={ReloadIcon} />
             {t("shell.update.restart")}
           </Button>
-          <p className="text-pretty text-muted-foreground text-xs leading-normal">
+          <p className="text-pretty text-muted-foreground text-xs/normal">
             {t("shell.update.restartNote")}
           </p>
         </div>
@@ -419,7 +430,7 @@ function SelfUpdateCard({
             <Spinner aria-hidden="true" className="size-3.5" />
             {t("shell.update.restarting")}
           </p>
-          <p className="text-pretty text-muted-foreground text-sm leading-relaxed">
+          <p className="text-pretty text-muted-foreground text-sm/relaxed">
             {t("shell.update.restartingNote", {
               latest: update.status?.installed ?? update.status?.version ?? latest,
             })}
@@ -452,7 +463,7 @@ function SelfUpdateCard({
     default:
       body = (
         <div className="flex flex-col gap-3">
-          <p className="text-pretty text-muted-foreground text-xs leading-normal">
+          <p className="text-pretty text-muted-foreground text-xs/normal">
             {t("shell.update.autoIntro", { platform })}
           </p>
           <Button className="w-full" onClick={update.start}>
@@ -493,7 +504,7 @@ function ChangeList({
   return (
     <ul aria-labelledby={labelledBy} className="flex flex-col gap-2.5">
       {lines.map((line) => (
-        <li className="flex gap-2.5 text-sm leading-relaxed" key={line.key}>
+        <li className="flex gap-2.5 text-sm/relaxed" key={line.key}>
           <span
             aria-hidden="true"
             className="flex h-lh w-5 shrink-0 items-center justify-center leading-relaxed"
@@ -592,7 +603,7 @@ function HowToUpdate({
             <p>
               <CodeText code={env} text={t("shell.update.binaryStart")} />
             </p>
-            <p className="text-pretty text-muted-foreground text-xs leading-normal">
+            <p className="text-pretty text-muted-foreground text-xs/normal">
               <CodeText code={env} text={t("shell.update.binaryNoEnv")} />
               {archive.known ? null : <> {t("shell.update.binaryOther")}</>}
             </p>
@@ -608,7 +619,9 @@ function HowToUpdate({
       <RadioGroup
         aria-label={t("shell.update.method")}
         className="gap-2"
-        onValueChange={(value) => setMethod(value as UpdateMethod)}
+        onValueChange={(value) => {
+          setMethod(value as UpdateMethod);
+        }}
         value={method}
       >
         {offered.map((item) => (
@@ -655,7 +668,7 @@ function UpdateSteps({ steps }: { steps: UpdateStep[] }): JSX.Element {
             </span>
             <div
               className={cn(
-                "flex min-w-0 flex-1 flex-col gap-2 pt-0.5 text-pretty text-foreground/90 text-sm leading-relaxed",
+                "flex min-w-0 flex-1 flex-col gap-2 pt-0.5 text-pretty text-foreground/90 text-sm/relaxed",
                 !last && "pb-5",
               )}
             >

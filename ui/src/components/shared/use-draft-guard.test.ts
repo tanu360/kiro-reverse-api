@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { type ComponentProps, createElement, type JSX } from "react";
+import { createElement, type JSX } from "react";
 import { describe, expect, it } from "vitest";
 import { ConfirmProvider } from "@/components/shared/confirm-dialog";
 import { clearSession, setSession } from "@/lib/auth/session";
@@ -29,10 +29,9 @@ function DraftPage(): JSX.Element {
 }
 
 function Shell(): JSX.Element {
-  const i18n = { initialLang: "en" } as ComponentProps<typeof I18nProvider>;
   return createElement(
     I18nProvider,
-    i18n,
+    null,
     createElement(ConfirmProvider, null, createElement(Outlet)),
   );
 }
@@ -72,7 +71,9 @@ describe("useDraftGuard", () => {
     const dialog = await screen.findByRole("alertdialog", { name: "Discard changes?" });
     expect(dialog).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Keep editing" }));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
     expect(router.state.location.pathname).toBe("/backups");
     expect(screen.getByText("draft page")).toBeInTheDocument();
   });

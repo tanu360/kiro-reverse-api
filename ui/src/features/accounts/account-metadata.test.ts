@@ -13,7 +13,7 @@ describe("normalizeTag / normalizeTags", () => {
   it("cleans, collapses and cuts a tag as the server does", () => {
     expect(normalizeTag("  team \n  a\u0000 ")).toBe("team a");
     expect(normalizeTag("é".repeat(MAX_TAG_LENGTH + 3))).toBe("é".repeat(MAX_TAG_LENGTH));
-    expect([...normalizeTag("🙂".repeat(MAX_TAG_LENGTH + 1))]).toHaveLength(MAX_TAG_LENGTH);
+    expect(Array.from(normalizeTag("🙂".repeat(MAX_TAG_LENGTH + 1)))).toHaveLength(MAX_TAG_LENGTH);
   });
 
   it("turns the separators the tag field splits on into spaces, as the server does", () => {
@@ -25,7 +25,7 @@ describe("normalizeTag / normalizeTags", () => {
 
   it("drops empty tags and duplicates in any case, keeping the first spelling and MAX_TAGS", () => {
     expect(normalizeTags(["Team-A", " team-a ", "", "backup"])).toEqual(["Team-A", "backup"]);
-    const many = Array.from({ length: MAX_TAGS + 2 }, (_, i) => `t${i}`);
+    const many = Array.from({ length: MAX_TAGS + 2 }, (_, i) => `t${String(i)}`);
     expect(normalizeTags(many)).toEqual(many.slice(0, MAX_TAGS));
   });
 });
@@ -45,7 +45,7 @@ describe("parseTagInput", () => {
   });
 
   it("refuses more than MAX_TAGS distinct tags", () => {
-    const tags = Array.from({ length: MAX_TAGS + 1 }, (_, i) => `t${i}`);
+    const tags = Array.from({ length: MAX_TAGS + 1 }, (_, i) => `t${String(i)}`);
     expect(parseTagInput(tags.join(",")).error).toEqual({ kind: "tooMany" });
     expect(parseTagInput([...tags.slice(0, MAX_TAGS), "T0"].join(",")).error).toBeUndefined();
   });

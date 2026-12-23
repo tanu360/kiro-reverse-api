@@ -79,7 +79,7 @@ export function normalizeApiKeyMask(value: string | undefined): string {
 }
 
 export function rowKey(record: RequestRecord, index: number): string {
-  return record.id === undefined ? `${record.ts}-${index}` : String(record.id);
+  return record.id === undefined ? `${String(record.ts)}-${String(index)}` : String(record.id);
 }
 
 export function toQueryParams(search: RequestsSearch, lang?: Lang): RecentRequestsParams {
@@ -134,7 +134,7 @@ export function defaultSortDesc(columnId: string): boolean {
 }
 
 export function hasFilters(search: RequestsSearch): boolean {
-  return Boolean(search.search?.trim() || search.status || search.conversation);
+  return [search.search?.trim(), search.status, search.conversation].some(Boolean);
 }
 
 function dateFormat(lang: Lang, withYear: boolean): Intl.DateTimeFormat {

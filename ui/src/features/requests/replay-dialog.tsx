@@ -1,7 +1,7 @@
 import { Alert02Icon, PlayIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, type JSX, useId, useState } from "react";
+import { type JSX, type SubmitEvent, useId, useState } from "react";
 import { Skeleton as SkulletSkeleton } from "skullet/react";
 import { CodeBlock } from "@/components/shared/code-block";
 import { CreditAmount } from "@/components/shared/credit-amount";
@@ -93,7 +93,7 @@ function ReplayForm({ id, record }: { id: number; record: RequestRecord }): JSX.
     value: account.id,
     label: mask(account.email || account.nickname || account.id),
   }));
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!run.isPending && ready) run.mutate();
   };
@@ -140,7 +140,9 @@ function ReplayForm({ id, record }: { id: number; record: RequestRecord }): JSX.
                 autoComplete="off"
                 id={modelId}
                 list={`${modelId}-list`}
-                onChange={(event) => setModel(noSpaces(event.target.value))}
+                onChange={(event) => {
+                  setModel(noSpaces(event.target.value));
+                }}
                 spellCheck={false}
                 value={model}
                 variant="code"

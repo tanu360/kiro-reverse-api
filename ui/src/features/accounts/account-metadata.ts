@@ -18,7 +18,7 @@ function cleanTag(raw: string): string {
 }
 
 function codePoints(text: string): number {
-  return [...text].length;
+  return Array.from(text).length;
 }
 
 export function tagKey(tag: string): string {
@@ -26,7 +26,7 @@ export function tagKey(tag: string): string {
 }
 
 export function normalizeTag(raw: string): string {
-  return [...cleanTag(raw)].slice(0, MAX_TAG_LENGTH).join("").trim();
+  return Array.from(cleanTag(raw)).slice(0, MAX_TAG_LENGTH).join("").trim();
 }
 
 export function normalizeTags(tags: readonly string[]): string[] {
@@ -61,7 +61,7 @@ export function parseTagInput(text: string): { tags: string[]; error?: TagInputE
 
 export function hasTag(account: Pick<Account, "tags">, tag: string): boolean {
   const key = tagKey(tag);
-  return (account.tags ?? []).some((existing) => tagKey(existing) === key);
+  return account.tags.some((existing) => tagKey(existing) === key);
 }
 
 export interface FieldSelection {

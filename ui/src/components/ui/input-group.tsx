@@ -1,7 +1,7 @@
 "use client";
 
 import { cva, type VariantProps } from "class-variance-authority";
-import type * as React from "react";
+import * as React from "react";
 import { Input, type InputProps } from "@/components/ui/input";
 import { Textarea, type TextareaProps } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -27,17 +27,16 @@ const inputGroupAddonVariants = cva(
   },
 );
 
-function focusFieldFromAddon(e: React.MouseEvent<HTMLFieldSetElement>): void {
+function focusFieldFromAddon(group: HTMLElement, e: MouseEvent): void {
   const target = e.target as Element;
   const addon = target.closest("[data-slot='input-group-addon']");
-  if (!(addon && e.currentTarget.contains(addon))) return;
+  if (!(addon && group.contains(addon))) return;
 
   const isInteractive = target.closest(
     "button, a, input, select, textarea, [role='button'], [role='combobox'], [role='listbox'], [data-slot='select-trigger']",
   );
   if (isInteractive) return;
   e.preventDefault();
-  const group = e.currentTarget;
   const input = group.querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
   if (input && !group.querySelector("input:focus, textarea:focus")) {
     input.focus();
@@ -52,12 +51,23 @@ const INPUT_GROUP_VARIANTS = {
 
 export function InputGroup({
   className,
-  onMouseDown,
   variant = "default",
   ...props
-}: React.ComponentProps<"fieldset"> & {
+}: Omit<React.ComponentProps<"fieldset">, "ref"> & {
   variant?: keyof typeof INPUT_GROUP_VARIANTS;
 }): React.ReactElement {
+  const ref = React.useRef<HTMLFieldSetElement>(null);
+  React.useEffect(() => {
+    const group = ref.current;
+    if (!group) return;
+    const onMouseDown = (event: MouseEvent) => {
+      focusFieldFromAddon(group, event);
+    };
+    group.addEventListener("mousedown", onMouseDown);
+    return () => {
+      group.removeEventListener("mousedown", onMouseDown);
+    };
+  }, []);
   return (
     <fieldset
       className={cn(
@@ -66,10 +76,7 @@ export function InputGroup({
         className,
       )}
       data-slot="input-group"
-      onMouseDown={(e) => {
-        focusFieldFromAddon(e);
-        onMouseDown?.(e);
-      }}
+      ref={ref}
       {...props}
     />
   );

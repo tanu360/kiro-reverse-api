@@ -10,6 +10,7 @@ import {
 } from "@/lib/auth/session";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { apiBlob, apiRequest } from "./client";
 import { ApiError } from "./errors";
 
@@ -215,11 +216,11 @@ describe("401 handling", () => {
   it("sends a request again with the new token after a late 401 for the replaced one", async () => {
     signIn("token-old");
     const reasons = recordReasons();
-    let answer: (response: Response) => void = () => {};
+    let answer: (response: Response) => void = noop;
     const pending = new Promise<Response>((resolve) => {
       answer = resolve;
     });
-    let arrived: () => void = () => {};
+    let arrived: () => void = noop;
     const requestArrived = new Promise<void>((resolve) => {
       arrived = resolve;
     });
@@ -246,11 +247,11 @@ describe("401 handling", () => {
   it("waits for the sign-in after a password change instead of ending the session", async () => {
     signIn("token-old");
     const reasons = recordReasons();
-    let answerSession: (response: Response) => void = () => {};
+    let answerSession: (response: Response) => void = noop;
     const sessionAnswer = new Promise<Response>((resolve) => {
       answerSession = resolve;
     });
-    let sessionArrived: () => void = () => {};
+    let sessionArrived: () => void = noop;
     const sessionAsked = new Promise<void>((resolve) => {
       sessionArrived = resolve;
     });

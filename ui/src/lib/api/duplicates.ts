@@ -47,10 +47,7 @@ interface MergeDuplicatesResponse {
 }
 
 function listDuplicates(): Promise<DuplicatesResponse> {
-  return apiRequest<DuplicatesResponse>("/accounts/duplicates").then((res) => ({
-    duplicateCount: res.duplicateCount ?? 0,
-    groups: res.groups ?? [],
-  }));
+  return apiRequest("/accounts/duplicates");
 }
 
 export function duplicatesQuery() {

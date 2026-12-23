@@ -38,7 +38,9 @@ function RefusalFallbackForm({ settings }: { settings: Settings }): JSX.Element 
       <SettingsRow
         control={
           <OptionSelect
-            onChange={(next) => model.onChange(next === OFF ? "" : next)}
+            onChange={(next) => {
+              model.onChange(next === OFF ? "" : next);
+            }}
             options={[
               {
                 value: OFF,

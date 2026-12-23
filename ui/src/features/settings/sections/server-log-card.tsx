@@ -23,7 +23,7 @@ export function ServerLogCard(): JSX.Element {
 
 function ServerLogForm({ settings }: { settings: Settings }): JSX.Element {
   const { t } = useT("settings");
-  const level = useInstantValue<LogLevel>(settings.logLevel ?? "info", (logLevel) => ({
+  const level = useInstantValue<LogLevel>(settings.logLevel, (logLevel) => ({
     logLevel,
   }));
   return (

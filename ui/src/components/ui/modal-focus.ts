@@ -30,8 +30,8 @@ export function wrapTabFocus(event: React.KeyboardEvent<HTMLElement>): void {
   const popup = event.currentTarget;
   if (!popup.contains(event.target as Node)) return;
   const items = tabbableElements(popup);
-  const first = items[0];
-  const last = items[items.length - 1];
+  const first = items.at(0);
+  const last = items.at(-1);
   if (!first || !last) return;
   const active = popup.ownerDocument.activeElement;
   if (event.shiftKey) {

@@ -1,64 +1,42 @@
+import { noop } from "@/lib/utils";
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
+import { setActiveLang } from "@/lib/i18n";
 import { resetMockDb } from "@/lib/mocks/db";
 import { mockServer } from "@/lib/mocks/node";
 import { queryClient } from "@/lib/query-client";
+import { mediaQueryList } from "./match-media";
 import { settleRouters } from "./routers";
 
 configure({ asyncUtilTimeout: 3000 });
 
 vi.stubGlobal("EventSource", undefined);
 
-if (!window.matchMedia) {
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    writable: true,
-    value: (query: string): MediaQueryList => ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addListener: () => {},
-      removeListener: () => {},
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      dispatchEvent: () => false,
-    }),
-  });
-}
+Object.defineProperty(window, "matchMedia", {
+  configurable: true,
+  writable: true,
+  value: (query: string) => mediaQueryList(query, false),
+});
 
-if (!("ResizeObserver" in globalThis)) {
-  class ResizeObserverStub implements ResizeObserver {
-    observe(): void {}
-    unobserve(): void {}
-    disconnect(): void {}
-  }
-  globalThis.ResizeObserver = ResizeObserverStub;
+class ResizeObserverStub implements ResizeObserver {
+  observe = noop;
+  unobserve = noop;
+  disconnect = noop;
 }
+globalThis.ResizeObserver = ResizeObserverStub;
 
-if (!Element.prototype.scrollIntoView) {
-  Element.prototype.scrollIntoView = () => {};
-}
+Element.prototype.scrollIntoView = noop;
 
-if (!Element.prototype.hasPointerCapture) {
-  Element.prototype.hasPointerCapture = () => false;
-}
+Element.prototype.hasPointerCapture = () => false;
 
-if (!Element.prototype.releasePointerCapture) {
-  Element.prototype.releasePointerCapture = () => {};
-}
+Element.prototype.releasePointerCapture = noop;
 
-if (!Element.prototype.getAnimations) {
-  Element.prototype.getAnimations = () => [];
-}
+Element.prototype.getAnimations = () => [];
 
-if (!URL.createObjectURL) {
-  URL.createObjectURL = () => "blob:mock";
-}
+URL.createObjectURL = () => "blob:mock";
 
-if (!URL.revokeObjectURL) {
-  URL.revokeObjectURL = () => {};
-}
+URL.revokeObjectURL = noop;
 
 beforeAll(() => {
   mockServer.listen({ onUnhandledFrame: "error" });
@@ -69,6 +47,7 @@ afterEach(async () => {
   cleanup();
   mockServer.resetHandlers();
   resetMockDb();
+  setActiveLang(null);
   localStorage.clear();
   sessionStorage.clear();
   queryClient.clear();

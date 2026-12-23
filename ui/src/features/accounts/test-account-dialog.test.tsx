@@ -7,6 +7,7 @@ import { mockDb } from "@/lib/mocks/db";
 import { makeTestResult } from "@/lib/mocks/fixtures";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { MAX_LOG_LINES, TestAccountDialog } from "./test-account-dialog";
 
@@ -30,7 +31,7 @@ const banned = () => accountBy((a) => a.banStatus === "BANNED");
 
 async function openDialog(account: Account) {
   const view = renderWithProviders(
-    <TestAccountDialog account={account} onOpenChange={() => {}} open />,
+    <TestAccountDialog account={account} onOpenChange={noop} open />,
   );
   const dialog = await screen.findByRole("dialog");
   await within(dialog).findByText(/^6 models cached/);
@@ -163,7 +164,7 @@ describe("TestAccountDialog", () => {
       ),
     );
     const { user } = renderWithProviders(
-      <TestAccountDialog account={dana()} onOpenChange={() => {}} open />,
+      <TestAccountDialog account={dana()} onOpenChange={noop} open />,
     );
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByText(/^4 models cached/);
@@ -208,7 +209,9 @@ describe("TestAccountDialog", () => {
     const { dialog, user } = await openDialog(dana());
     await user.click(within(dialog).getByRole("button", { name: "Test 1" }));
 
-    await waitFor(() => expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent("Succeeded"));
+    await waitFor(() => {
+      expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent("Succeeded");
+    });
     expect(tested).toEqual(["claude-sonnet-4.6"]);
     expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent(/\d+\.\ds/);
     expect(within(dialog).getByText("1 ok")).toBeInTheDocument();
@@ -239,14 +242,16 @@ describe("TestAccountDialog", () => {
       }),
     );
     const view = renderWithProviders(
-      <TestAccountDialog account={dana()} onOpenChange={() => {}} open />,
+      <TestAccountDialog account={dana()} onOpenChange={noop} open />,
       { lang: "vi" },
     );
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByText(/^Đã cache 6 model/);
     await view.user.click(within(dialog).getByRole("button", { name: "Kiểm tra 1" }));
 
-    await waitFor(() => expect(within(dialog).getByText("1 OK")).toBeInTheDocument());
+    await waitFor(() => {
+      expect(within(dialog).getByText("1 OK")).toBeInTheDocument();
+    });
     expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent(/1,\d giây/);
     expect(within(dialog).getByText(/^trung vị 1,\d giây$/)).toBeInTheDocument();
   });
@@ -258,7 +263,9 @@ describe("TestAccountDialog", () => {
     await user.click(within(picker).getByRole("button", { name: "Select all" }));
     expect(rowModels(dialog)).toEqual(CACHED);
     await user.click(within(picker).getByRole("button", { name: "Test 6" }));
-    await waitFor(() => expect(screen.queryByRole("combobox")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    });
 
     await waitFor(() => {
       for (const model of CACHED) expect(row(dialog, model)).toHaveTextContent("Succeeded");
@@ -281,7 +288,9 @@ describe("TestAccountDialog", () => {
     const { dialog, user } = await openDialog(banned());
     await user.click(within(dialog).getByRole("button", { name: "Test 1" }));
 
-    await waitFor(() => expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent("Failed"));
+    await waitFor(() => {
+      expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent("Failed");
+    });
     expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent(/\d+\.\ds/);
     expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent(/AccessDeniedException/);
     expect(within(dialog).getByText("1 failed")).toBeInTheDocument();
@@ -322,7 +331,9 @@ describe("TestAccountDialog", () => {
     );
     const { dialog, user } = await openDialog(dana());
     await user.click(within(dialog).getByRole("button", { name: "Test 1" }));
-    await waitFor(() => expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent("Succeeded"));
+    await waitFor(() => {
+      expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent("Succeeded");
+    });
 
     await user.click(row(dialog, "claude-sonnet-4.6"));
     expect(within(inspector(dialog)).getByText("No stop reason")).toBeInTheDocument();
@@ -343,7 +354,9 @@ describe("TestAccountDialog", () => {
   it("logs a failure step for a failing account", async () => {
     const { dialog, user } = await openDialog(banned());
     await user.click(within(dialog).getByRole("button", { name: "Test 1" }));
-    await waitFor(() => expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent("Failed"));
+    await waitFor(() => {
+      expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent("Failed");
+    });
     await user.click(row(dialog, "claude-sonnet-4.6"));
     await user.click(within(inspector(dialog)).getByRole("tab", { name: /Steps/ }));
     const failure = stepLines(dialog)[1];
@@ -353,16 +366,20 @@ describe("TestAccountDialog", () => {
     );
   });
 
-  it(`keeps at most ${MAX_LOG_LINES} steps per model`, async () => {
+  it(`keeps at most ${String(MAX_LOG_LINES)} steps per model`, async () => {
     const { dialog, user } = await openDialog(dana());
     const run = within(dialog).getByRole("button", { name: "Test 1" });
     for (let i = 0; i < 34; i++) {
       await user.click(run);
-      await waitFor(() => expect(run).not.toHaveAttribute("aria-busy"));
+      await waitFor(() => {
+        expect(run).not.toHaveAttribute("aria-busy");
+      });
     }
     await user.click(row(dialog, "claude-sonnet-4.6"));
     await user.click(within(inspector(dialog)).getByRole("tab", { name: /Steps/ }));
-    await waitFor(() => expect(stepLines(dialog)).toHaveLength(MAX_LOG_LINES));
+    await waitFor(() => {
+      expect(stepLines(dialog)).toHaveLength(MAX_LOG_LINES);
+    });
     expect(stepLines(dialog)[0]).toHaveTextContent("stop reason end_turn");
   }, 15_000);
 
@@ -381,7 +398,9 @@ describe("TestAccountDialog", () => {
 
     expect(rowModels(dialog)).toEqual(["claude-sonnet-4.6", "my-custom-model"]);
     await user.click(within(dialog).getByRole("button", { name: "Test 2" }));
-    await waitFor(() => expect(row(dialog, "my-custom-model")).toHaveTextContent("Succeeded"));
+    await waitFor(() => {
+      expect(row(dialog, "my-custom-model")).toHaveTextContent("Succeeded");
+    });
     expect([...tested].sort()).toEqual(["claude-sonnet-4.6", "my-custom-model"]);
   });
 
@@ -391,7 +410,7 @@ describe("TestAccountDialog", () => {
         HttpResponse.json({ error: "boom" }, { status: 500 }),
       ),
     );
-    renderWithProviders(<TestAccountDialog account={dana()} onOpenChange={() => {}} open />);
+    renderWithProviders(<TestAccountDialog account={dana()} onOpenChange={noop} open />);
     const dialog = await screen.findByRole("dialog");
     expect(
       await within(dialog).findByText(/^Could not load the model list\. Enter a model name\./),

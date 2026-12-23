@@ -29,6 +29,6 @@ describe("DateTicker", () => {
     );
     const items = container.querySelectorAll("[data-ticker-item]");
     expect(items).toHaveLength(1);
-    expect(items[0]?.textContent).toBe("12月9日");
+    expect(items[0].textContent).toBe("12月9日");
   });
 });

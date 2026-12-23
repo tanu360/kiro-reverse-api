@@ -14,6 +14,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { type JSX, useCallback, useState } from "react";
 import { AnimatedIcon } from "@/components/shared/animated-icon";
 import { GithubLogo } from "@/components/shared/brand-logos";
+import { ExternalLink } from "@/components/shared/external-link";
 import {
   Menu,
   MenuGroup,
@@ -47,9 +48,7 @@ const HELP_LINKS: { id: string; label: string; href: string; icon: IconSvgElemen
 export function useSignOut(): () => Promise<void> {
   const navigate = useNavigate();
   return useCallback(async () => {
-    try {
-      await signOut();
-    } catch {}
+    await signOut();
     await navigate({ to: "/login" });
   }, [navigate]);
 }
@@ -84,7 +83,9 @@ function UserMenuItems({ onNewerRelease }: { onNewerRelease: () => void }): JSX.
           <MenuItem
             aria-busy={checking || undefined}
             closeOnClick={false}
-            onClick={() => checkNow(onNewerRelease)}
+            onClick={() => {
+              checkNow(onNewerRelease);
+            }}
           >
             {checking ? (
               <Spinner aria-hidden="true" />
@@ -100,12 +101,12 @@ function UserMenuItems({ onNewerRelease }: { onNewerRelease: () => void }): JSX.
           </MenuItem>
         )}
         {HELP_LINKS.map((link) => (
-          <MenuItem key={link.id} render={<a href={link.href} rel="noopener" target="_blank" />}>
+          <MenuItem key={link.id} render={<ExternalLink href={link.href} rel="noopener" />}>
             <AnimatedIcon icon={link.icon} aria-hidden="true" />
             {t(link.label)}
           </MenuItem>
         ))}
-        <MenuItem render={<a href={GITHUB_URL} rel="noopener" target="_blank" />}>
+        <MenuItem render={<ExternalLink href={GITHUB_URL} rel="noopener" />}>
           <GithubLogo className="size-4" />
           {t("shell.github")}
         </MenuItem>
@@ -157,13 +158,13 @@ function SidebarUserMenu(): JSX.Element {
               <span
                 aria-hidden="true"
                 className={cn(
-                  "absolute end-1 bottom-1 size-2.5 rounded-full ring-2 ring-sidebar",
+                  "absolute inset-e-1 bottom-1 size-2.5 rounded-full ring-2 ring-sidebar",
                   live ? "bg-success" : "bg-destructive",
                 )}
               />
             )}
           </span>
-          <span className="grid flex-1 text-left text-sm leading-tight">
+          <span className="grid flex-1 text-left text-sm/tight">
             <span className="truncate font-medium text-sidebar-foreground">{t("shell.admin")}</span>
             {version ? (
               <span className="truncate text-sidebar-muted-foreground text-xs">{version}</span>
@@ -177,7 +178,11 @@ function SidebarUserMenu(): JSX.Element {
           side={isMobile ? "bottom" : "right"}
           sideOffset={isMobile ? 4 : 12}
         >
-          <UserMenuItems onNewerRelease={() => setOpen(false)} />
+          <UserMenuItems
+            onNewerRelease={() => {
+              setOpen(false);
+            }}
+          />
         </MenuPopup>
       </Menu>
     </>

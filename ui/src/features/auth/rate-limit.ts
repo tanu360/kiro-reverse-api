@@ -27,7 +27,9 @@ export function useRetryCountdown(): { seconds: number; start: (seconds: number)
       setNow(current);
       if (current >= until) setUntil(null);
     }, TICK_MS);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+    };
   }, [until]);
 
   const start = useCallback((seconds: number) => {

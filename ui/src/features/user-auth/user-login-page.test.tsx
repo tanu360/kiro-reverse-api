@@ -21,7 +21,7 @@ function storedToken(): { local: string | null; session: string | null } {
 }
 
 function keyInput(): HTMLInputElement {
-  return screen.getByLabelText("API key") as HTMLInputElement;
+  return screen.getByLabelText<HTMLInputElement>("API key");
 }
 
 function submitButton(): HTMLElement {
@@ -101,7 +101,9 @@ describe("UserLoginPage", () => {
     const { user, router } = await renderApp("/user/login", { authed: false });
     await user.type(keyInput(), ` ${KEY} `);
     await user.click(submitButton());
-    await waitFor(() => expect(router.state.location.pathname).toBe("/user"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/user");
+    });
     expect(bodies).toEqual([{ key: KEY, remember: false }]);
     expect(storedToken()).toEqual({ local: null, session: "a".repeat(64) });
   });
@@ -111,13 +113,15 @@ describe("UserLoginPage", () => {
     await user.click(screen.getByRole("checkbox", { name: "Stay signed in" }));
     await user.type(keyInput(), KEY);
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(router.state.location.pathname).toBe("/user"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/user");
+    });
     expect(storedToken()).toEqual({ local: "a".repeat(64), session: null });
   });
 
   it("shows the translated error for a wrong key and selects it for retyping", async () => {
     const { user, router } = await renderApp("/user/login", { authed: false, lang: "ja" });
-    const input = screen.getByLabelText("API キー") as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>("API キー");
     await user.type(input, "sk-wrong");
     await user.click(screen.getByRole("button", { name: "サインイン" }));
     expect(await screen.findByText("API キーが正しくありません。")).toBeInTheDocument();
@@ -169,10 +173,10 @@ describe("UserLoginPage", () => {
       expect(notice).toHaveClass("tabular-nums");
       expect(submitButton()).toHaveAttribute("aria-disabled", "true");
 
-      await act(async () => {
-        vi.advanceTimersByTime(90_000);
+      await act(() => vi.advanceTimersByTimeAsync(90_000));
+      await waitFor(() => {
+        expect(submitButton()).not.toHaveAttribute("aria-disabled");
       });
-      await waitFor(() => expect(submitButton()).not.toHaveAttribute("aria-disabled"));
       expect(screen.queryByText(/Too many attempts/)).not.toBeInTheDocument();
     });
   });
@@ -180,7 +184,9 @@ describe("UserLoginPage", () => {
   it("sends a signed-in key holder straight to /user", async () => {
     sessionStorage.setItem(USER_TOKEN_KEY, "b".repeat(64));
     const { router } = await renderApp("/user/login", { authed: false });
-    await waitFor(() => expect(router.state.location.pathname).toBe("/user"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/user");
+    });
   });
 
   it("follows a user panel redirect with its query after signing in", async () => {
@@ -190,7 +196,9 @@ describe("UserLoginPage", () => {
     );
     await user.type(keyInput(), KEY);
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(router.state.location.pathname).toBe("/user"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/user");
+    });
     expect(router.state.location.search).toEqual({ range: "7d" });
   });
 
@@ -203,7 +211,9 @@ describe("UserLoginPage", () => {
       );
       await user.type(keyInput(), KEY);
       await user.keyboard("{Enter}");
-      await waitFor(() => expect(router.state.location.pathname).toBe("/user"));
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe("/user");
+      });
       expect(router.state.location.search).toEqual({});
     },
   );
@@ -215,11 +225,16 @@ describe("UserLoginPage", () => {
     await user.keyboard("{Enter}");
     await screen.findByRole("heading", { level: 1, name: "API key" });
     await user.click(screen.getByRole("button", { name: "Sign out" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/user/login"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/user/login");
+    });
     await act(async () => {
       router.history.back();
+      await Promise.resolve();
     });
-    await waitFor(() => expect(router.state.status).toBe("idle"));
+    await waitFor(() => {
+      expect(router.state.status).toBe("idle");
+    });
     expect(router.state.location.pathname).toBe("/user/login");
     expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
   });
@@ -231,7 +246,9 @@ describe("UserLoginPage", () => {
     await user.keyboard("{Enter}");
     await screen.findByRole("heading", { level: 1, name: "API key" });
     await user.click(screen.getByRole("button", { name: "Sign out" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/user/login"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/user/login");
+    });
     expect(getToken()).toBe("mock-test");
 
     setUserToken("c".repeat(64), true);
@@ -242,7 +259,9 @@ describe("UserLoginPage", () => {
   it("links from the admin sign-in to the key sign-in", async () => {
     const { user, router } = await renderApp("/login", { authed: false });
     await user.click(screen.getByRole("link", { name: "Check its usage" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/user/login"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/user/login");
+    });
     expect(screen.getByRole("heading", { level: 1, name: "Check your API key" })).toBeVisible();
   });
 });

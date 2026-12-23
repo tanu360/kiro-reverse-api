@@ -32,8 +32,9 @@ export function applyShowcase(): void {
       enabled: false,
     };
     mockDb.accounts.push(copy);
-    const secret = mockDb.secrets[original.id];
-    if (secret) mockDb.secrets[id] = { ...secret, ...copy };
+    if (original.id in mockDb.secrets) {
+      mockDb.secrets[id] = { ...mockDb.secrets[original.id], ...copy };
+    }
   }
 
   const ids = mockDb.accounts.filter((account) => account.enabled).map((account) => account.id);

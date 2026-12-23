@@ -6,6 +6,8 @@ import { mockDb } from "@/lib/mocks/db";
 import { apiUrl, jsonError } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { maskEmail, maskEmailsInText } from "@/lib/privacy";
+import { noop } from "@/lib/utils";
+import { closestTo, present } from "@/test/dom";
 import { renderApp } from "@/test/render";
 import { inMemoryRequestsHandler } from "./mocks";
 // Preload the lazy account sheet: a cold import took over 5s on CI and failed the test.
@@ -39,12 +41,14 @@ function bodyRows(): HTMLElement[] {
 }
 
 async function waitForRows(count = 25): Promise<void> {
-  await waitFor(() => expect(bodyRows()).toHaveLength(count));
+  await waitFor(() => {
+    expect(bodyRows()).toHaveLength(count);
+  });
 }
 
 // jsdom lacks window.scrollTo, which the router calls; restoreMocks undoes this per test.
 beforeEach(() => {
-  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  vi.spyOn(window, "scrollTo").mockImplementation(noop);
 });
 
 afterEach(() => {
@@ -89,9 +93,13 @@ describe("RequestsPage", () => {
     });
     vi.useRealTimers();
 
-    await waitFor(() => expect(last(seen).get("search")).toBe("sonnet"));
+    await waitFor(() => {
+      expect(last(seen).get("search")).toBe("sonnet");
+    });
     expect(last(seen).get("page")).toBe("1");
-    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({});
+    });
     expect(router.state.location.href).toBe("/requests");
     expect(seen.every((params) => params.get("search") !== "  sonnet ")).toBe(true);
   });
@@ -105,7 +113,9 @@ describe("RequestsPage", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Search requests" }), {
       target: { value: key },
     });
-    await waitFor(() => expect(last(seen).get("search")).toBe(key));
+    await waitFor(() => {
+      expect(last(seen).get("search")).toBe(key);
+    });
     expect(router.state.location.search).not.toHaveProperty("search");
     expect(router.state.location.href).not.toContain("0123456789");
     expect(screen.getByRole("searchbox", { name: "Search requests" })).toHaveValue(key);
@@ -135,7 +145,9 @@ describe("RequestsPage", () => {
     vi.useRealTimers();
     stop();
 
-    await waitFor(() => expect(last(seen).get("search")).toBe(key));
+    await waitFor(() => {
+      expect(last(seen).get("search")).toBe(key);
+    });
     expect(seen.some((params) => params.get("search") === "team")).toBe(true);
     for (const href of hrefs) {
       expect(decodeURIComponent(href)).not.toContain("tea");
@@ -148,9 +160,13 @@ describe("RequestsPage", () => {
   it("takes the search from a pasted link once, then cleans it off the URL", async () => {
     const seen = recordRequests();
     const { router } = await renderApp("/requests?search=teamalphasecret&status=failed");
-    await waitFor(() => expect(last(seen).get("search")).toBe("teamalphasecret"));
+    await waitFor(() => {
+      expect(last(seen).get("search")).toBe("teamalphasecret");
+    });
     expect(seen.every((params) => params.get("search") === "teamalphasecret")).toBe(true);
-    await waitFor(() => expect(router.state.location.search).toEqual({ status: "failed" }));
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ status: "failed" });
+    });
     expect(router.state.location.href).not.toContain("teamalpha");
     expect(screen.getByRole("searchbox", { name: "Search requests" })).toHaveValue(
       "teamalphasecret",
@@ -162,11 +178,11 @@ describe("RequestsPage", () => {
     await waitForRows();
     const failed = mockDb.requests.filter((record) => !record.success).length;
     const tabs = statusTabs();
-    await waitFor(() =>
+    await waitFor(() => {
       expect(within(tabs).getByRole("tab", { name: /^All/ })).toHaveTextContent(
         String(mockDb.requests.length),
-      ),
-    );
+      );
+    });
     expect(within(tabs).getByRole("tab", { name: /^Succeeded/ })).toHaveTextContent(
       String(mockDb.requests.length - failed),
     );
@@ -180,15 +196,19 @@ describe("RequestsPage", () => {
     const refused = mockDb.requests.filter((record) => record.stopReason === "refusal");
     const tabs = statusTabs();
     const tab = within(tabs).getByRole("tab", { name: /^Refused/ });
-    await waitFor(() => expect(tab).toHaveTextContent(String(refused.length)));
+    await waitFor(() => {
+      expect(tab).toHaveTextContent(String(refused.length));
+    });
     await user.click(tab);
-    await waitFor(() => expect(last(seen).get("status")).toBe("refused"));
+    await waitFor(() => {
+      expect(last(seen).get("status")).toBe("refused");
+    });
     expect(router.state.location.search).toEqual({ status: "refused" });
-    await waitFor(() =>
+    await waitFor(() => {
       expect(screen.getAllByRole("button", { name: /^Request details/ })).toHaveLength(
         Math.min(refused.length, 25),
-      ),
-    );
+      );
+    });
     const [row] = screen.getAllByRole("button", { name: /^Request details/ });
     await user.click(row);
     const sheet = await screen.findByRole("dialog");
@@ -211,13 +231,17 @@ describe("RequestsPage", () => {
     const { user, router } = await renderApp("/requests");
     await waitForRows();
     const tabs = statusTabs();
-    await waitFor(() => expect(within(tabs).getByRole("tab", { name: /^Failed/ })).toBeEnabled());
+    await waitFor(() => {
+      expect(within(tabs).getByRole("tab", { name: /^Failed/ })).toBeEnabled();
+    });
     expect(within(tabs).getByRole("tab", { name: /^All/ })).toHaveAttribute(
       "aria-selected",
       "true",
     );
     await user.click(within(tabs).getByRole("tab", { name: /^Failed/ }));
-    await waitFor(() => expect(last(seen).get("status")).toBe("failed"));
+    await waitFor(() => {
+      expect(last(seen).get("status")).toBe("failed");
+    });
     expect(router.state.location.search).toEqual({ status: "failed" });
     expect(within(tabs).getByRole("tab", { name: /^Failed/ })).toHaveAttribute(
       "aria-selected",
@@ -234,7 +258,9 @@ describe("RequestsPage", () => {
     await waitForRows();
     await user.click(screen.getByRole("button", { name: "Sort by: Time" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Credits" }));
-    await waitFor(() => expect(last(seen).get("sort")).toBe("credits"));
+    await waitFor(() => {
+      expect(last(seen).get("sort")).toBe("credits");
+    });
     expect(last(seen).get("order")).toBe("asc");
     expect(router.state.location.search).toEqual({ sort: "credits", order: "asc" });
     expect(screen.getByRole("button", { name: "Sort by: Credits" })).toBeInTheDocument();
@@ -246,13 +272,17 @@ describe("RequestsPage", () => {
     await waitForRows();
 
     await user.click(screen.getByRole("button", { name: "Tokens" }));
-    await waitFor(() => expect(last(seen).get("sort")).toBe("tokens"));
+    await waitFor(() => {
+      expect(last(seen).get("sort")).toBe("tokens");
+    });
     expect(last(seen).get("order")).toBe("asc");
     expect(last(seen).get("page")).toBe("1");
     expect(router.state.location.search).toEqual({ sort: "tokens", order: "asc" });
 
     await user.click(screen.getByRole("button", { name: "Tokens" }));
-    await waitFor(() => expect(last(seen).get("order")).toBe("desc"));
+    await waitFor(() => {
+      expect(last(seen).get("order")).toBe("desc");
+    });
     expect(last(seen).get("sort")).toBe("tokens");
   });
 
@@ -260,7 +290,9 @@ describe("RequestsPage", () => {
     const { user, router } = await renderApp("/requests");
     await waitForRows();
     await user.click(screen.getByRole("button", { name: "Next" }));
-    await waitFor(() => expect(router.state.location.search).toEqual({ page: 2 }));
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ page: 2 });
+    });
     expect(await screen.findByText("26–50 of 320")).toBeInTheDocument();
   });
 
@@ -270,8 +302,12 @@ describe("RequestsPage", () => {
     await waitForRows();
     await user.click(screen.getByRole("button", { name: "Rows: 25" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "50" }));
-    await waitFor(() => expect(router.state.location.search).toEqual({ pageSize: 50 }));
-    await waitFor(() => expect(last(seen).get("pageSize")).toBe("50"));
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ pageSize: 50 });
+    });
+    await waitFor(() => {
+      expect(last(seen).get("pageSize")).toBe("50");
+    });
     expect(last(seen).get("page")).toBe("1");
     await waitForRows(50);
   });
@@ -323,7 +359,9 @@ describe("RequestsPage", () => {
     }
     await user.click(screen.getByRole("button", { name: "Sort by: Time" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Status" }));
-    await waitFor(() => expect(last(seen).get("sort")).toBe("status"));
+    await waitFor(() => {
+      expect(last(seen).get("sort")).toBe("status");
+    });
   });
 
   it("folds the API key and the narrow columns into their neighbours on narrower lists", async () => {
@@ -379,7 +417,7 @@ describe("RequestsPage", () => {
       .slice(0, 25)
       .filter((record) => !record.success && record.email && record.message)
       .sort((a, b) => (b.message?.length ?? 0) - (a.message?.length ?? 0))[0];
-    if (!failed?.message) throw new Error("no failed row with a message");
+    if (!failed.message) throw new Error("no failed row with a message");
     const masked = maskEmailsInText(failed.message);
 
     const row = bodyRows().find((candidate) => within(candidate).queryByText(masked));
@@ -397,7 +435,9 @@ describe("RequestsPage", () => {
 
   it("leads a failed request's sheet with the error and drops the duplicate status code", async () => {
     const { user } = await renderApp("/requests?status=failed");
-    await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0));
+    await waitFor(() => {
+      expect(bodyRows().length).toBeGreaterThan(0);
+    });
     await user.click(within(bodyRows()[0]).getAllByRole("cell")[4]);
     const dialog = await screen.findByRole("dialog");
     const headings = within(dialog)
@@ -417,7 +457,9 @@ describe("RequestsPage", () => {
 
   it("splits a request's tokens into input and output with the cache counts", async () => {
     const { user } = await renderApp("/requests?status=success");
-    await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0));
+    await waitFor(() => {
+      expect(bodyRows().length).toBeGreaterThan(0);
+    });
     await user.click(within(bodyRows()[0]).getAllByRole("cell")[4]);
     const dialog = await screen.findByRole("dialog");
     const summary = within(dialog).getByRole("region", { name: "Summary" });
@@ -431,7 +473,9 @@ describe("RequestsPage", () => {
 
   it("opens the account's own sheet over the request, and Escape closes only that", async () => {
     const { user } = await renderApp("/requests?status=success");
-    await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0));
+    await waitFor(() => {
+      expect(bodyRows().length).toBeGreaterThan(0);
+    });
     await user.click(within(bodyRows()[0]).getAllByRole("cell")[4]);
     const dialog = await screen.findByRole("dialog");
     await user.click(await within(dialog).findByRole("button", { name: "Open account" }));
@@ -441,9 +485,9 @@ describe("RequestsPage", () => {
     expect(screen.getAllByRole("dialog", { hidden: true })).toHaveLength(2);
 
     await user.keyboard("{Escape}");
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Refresh usage" })).not.toBeInTheDocument(),
-    );
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Refresh usage" })).not.toBeInTheDocument();
+    });
     expect(screen.getByRole("dialog")).toBe(dialog);
   }, 15_000);
 
@@ -486,12 +530,16 @@ describe("RequestsPage", () => {
     row.focus();
     await user.keyboard("{Enter}");
     const dialog = await screen.findByRole("dialog");
-    await waitFor(() => expect(dialog).toHaveFocus());
+    await waitFor(() => {
+      expect(dialog).toHaveFocus();
+    });
     expect(within(dialog).getByRole("button", { name: "Copy Account ID" })).not.toHaveFocus();
     expect(document.querySelector("[data-slot=tooltip-popup]")).toBeNull();
 
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
     expect(row).toHaveFocus();
   });
 
@@ -500,7 +548,9 @@ describe("RequestsPage", () => {
     await waitForRows();
     await user.click(within(bodyRows()[0]).getAllByRole("cell")[4]);
     const dialog = await screen.findByRole("dialog");
-    await waitFor(() => expect(dialog).toHaveFocus());
+    await waitFor(() => {
+      expect(dialog).toHaveFocus();
+    });
   });
 
   it("opens the search hint on click, so a tap works on touch screens", async () => {
@@ -573,9 +623,11 @@ describe("RequestsPage", () => {
     expect(screen.queryByText("0–0 of 0")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
     await user.click(
-      screen.getAllByRole("button", { name: "Clear filters" }).at(-1) as HTMLElement,
+      present(screen.getAllByRole("button", { name: "Clear filters" }).at(-1), "Clear filters"),
     );
-    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({});
+    });
     await waitForRows();
     expect(screen.getByRole("searchbox", { name: "Search requests" })).toHaveValue("");
     expect(screen.getByRole("tab", { selected: true })).toHaveFocus();
@@ -598,7 +650,9 @@ describe("RequestsPage", () => {
     const { user, router } = await renderApp("/requests?page=40");
     expect(await screen.findByText("No requests on this page")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Go to first page" }));
-    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({});
+    });
     await waitForRows();
     expect(screen.getByRole("tab", { selected: true })).toHaveFocus();
   });
@@ -633,15 +687,18 @@ describe("RequestsPage", () => {
     await waitForRows();
     fail = true;
     await user.click(screen.getByRole("button", { name: "Refresh" }));
-    const notice = (await screen.findByText("database is locked")).closest(
+    const notice = closestTo(
+      await screen.findByText("database is locked"),
       '[data-slot="action-error"]',
-    ) as HTMLElement;
+    );
     expect(notice).not.toBeNull();
     expect(bodyRows()).toHaveLength(25);
 
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(screen.queryByText("database is locked")).toBeNull());
+    await waitFor(() => {
+      expect(screen.queryByText("database is locked")).toBeNull();
+    });
     expect(screen.getByRole("tab", { selected: true })).toHaveFocus();
     expect(bodyRows()).toHaveLength(25);
   });
@@ -659,13 +716,18 @@ describe("RequestsPage", () => {
     await waitForRows();
     failures = 1;
     await user.click(screen.getByRole("button", { name: "Refresh" }));
-    const first = (await screen.findByText("database is locked")).closest(
+    const first = closestTo(
+      await screen.findByText("database is locked"),
       '[data-slot="action-error"]',
-    ) as HTMLElement;
+    );
     const before = failures;
     await user.click(within(first).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(failures).toBeGreaterThan(before));
-    await waitFor(() => expect(first).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(failures).toBeGreaterThan(before);
+    });
+    await waitFor(() => {
+      expect(first).not.toBeInTheDocument();
+    });
     expect(screen.getByRole("alert")).toHaveTextContent("database is locked");
   });
 
@@ -680,9 +742,10 @@ describe("RequestsPage", () => {
     await waitForRows();
     fail = true;
     await user.click(screen.getByRole("button", { name: "Refresh" }));
-    const notice = (await screen.findByText("database is locked")).closest(
+    const notice = closestTo(
+      await screen.findByText("database is locked"),
       '[data-slot="action-error"]',
-    ) as HTMLElement;
+    );
     await user.click(within(notice).getByRole("button", { name: "Close" }));
     expect(screen.queryByText("database is locked")).toBeNull();
     expect(screen.getByRole("tab", { selected: true })).toHaveFocus();
@@ -704,9 +767,10 @@ describe("RequestsPage", () => {
     fail = true;
     const refresh = screen.getByRole("button", { name: "Refresh" });
     await user.click(refresh);
-    const notice = (await screen.findByText("database is locked")).closest(
+    const notice = closestTo(
+      await screen.findByText("database is locked"),
       '[data-slot="action-error"]',
-    ) as HTMLElement;
+    );
     await user.click(within(notice).getByRole("button", { name: "Close" }));
     expect(screen.queryByText("database is locked")).toBeNull();
     expect(refresh).toHaveFocus();

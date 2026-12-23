@@ -10,7 +10,7 @@ export function TableSkeleton({
   columns?: number;
 }): JSX.Element {
   const cols = Math.max(1, columns);
-  const style = { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` };
+  const style = { gridTemplateColumns: `repeat(${String(cols)}, minmax(0, 1fr))` };
   const cells = placeholderKeys("cell", cols);
   return (
     <div aria-hidden="true" className="flex w-full flex-col">

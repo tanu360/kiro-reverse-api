@@ -22,7 +22,7 @@ export function RoutingCard(): JSX.Element {
 
 function RoutingForm({ settings }: { settings: Settings }): JSX.Element {
   const { t } = useT("settings");
-  const sessionAffinity = useInstantSetting("sessionAffinity", settings.sessionAffinity !== false);
+  const sessionAffinity = useInstantSetting("sessionAffinity", settings.sessionAffinity);
   const rpmLimit = useRpmLimitForm(settings);
 
   return (

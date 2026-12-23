@@ -116,7 +116,7 @@ export function useAccountName(): (account: Account) => { text: string; mono: bo
 function AccountName({ account }: { account: Account }): JSX.Element {
   const name = useAccountName()(account);
   return (
-    <TruncatedText className={cn("font-medium", name.mono && "font-mono text-meta leading-3.5")}>
+    <TruncatedText className={cn("font-medium", name.mono && "font-mono text-meta/3.5")}>
       {name.text}
     </TruncatedText>
   );
@@ -248,7 +248,7 @@ export function accountMeta(
     .join(" · ");
 }
 
-const AUTH_LOGOS: Readonly<Record<string, ComponentType<{ className?: string }>>> = {
+const AUTH_LOGOS: Readonly<Partial<Record<string, ComponentType<{ className?: string }>>>> = {
   google: GoogleLogo,
   github: GithubLogo,
   builderId: AwsLogo,

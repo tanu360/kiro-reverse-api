@@ -39,6 +39,8 @@ import {
 } from "@/lib/mocks/fixtures";
 import { jsonError, mockDelay } from "@/lib/mocks/http";
 import { lifetimeGrid } from "@/lib/mocks/lifetime";
+import { writeStorage } from "@/lib/storage";
+import { nonEmpty } from "@/lib/utils";
 
 type StoredKey = (typeof mockDb.apiKeys)[number];
 
@@ -75,9 +77,7 @@ function loadSessions(): Map<string, UserSession> {
 
 function saveSessions(): void {
   if (!persistent()) return;
-  try {
-    localStorage.setItem(SESSIONS_KEY, JSON.stringify(Object.fromEntries(sessions)));
-  } catch {}
+  writeStorage(SESSIONS_KEY, JSON.stringify(Object.fromEntries(sessions)));
 }
 
 export function resetUserPanelMock(): void {
@@ -384,7 +384,9 @@ const DEMO_SPECS: readonly DemoSpec[] = [
       [CALLERS.rooCode, 20],
       [CALLERS.openaiApi, 18],
     ],
-    log: (log) => log.traffic(110, 8 * MINUTE, 12 * DAY, LIGHT),
+    log: (log) => {
+      log.traffic(110, 8 * MINUTE, 12 * DAY, LIGHT);
+    },
   },
   {
     id: "restricted",
@@ -463,7 +465,9 @@ const DEMO_SPECS: readonly DemoSpec[] = [
       [CALLERS.openaiApi, 30],
       [CALLERS.claudeCode, 24],
     ],
-    log: (log) => log.traffic(90, 3 * MINUTE, 20 * DAY, TYPICAL),
+    log: (log) => {
+      log.traffic(90, 3 * MINUTE, 20 * DAY, TYPICAL);
+    },
   },
   {
     id: "requestsError",
@@ -476,7 +480,9 @@ const DEMO_SPECS: readonly DemoSpec[] = [
       [CALLERS.openaiApi, 26],
       [CALLERS.claudeCode, 18],
     ],
-    log: (log) => log.traffic(80, 9 * MINUTE, 15 * DAY, TYPICAL),
+    log: (log) => {
+      log.traffic(80, 9 * MINUTE, 15 * DAY, TYPICAL);
+    },
   },
   {
     id: "openServer",
@@ -491,7 +497,9 @@ const DEMO_SPECS: readonly DemoSpec[] = [
       [CALLERS.claudeCode, 16],
       [CALLERS.openaiApi, 14],
     ],
-    log: (log) => log.traffic(70, 15 * MINUTE, 25 * DAY, LIGHT),
+    log: (log) => {
+      log.traffic(70, 15 * MINUTE, 25 * DAY, LIGHT);
+    },
   },
   {
     id: "shortSession",
@@ -503,7 +511,9 @@ const DEMO_SPECS: readonly DemoSpec[] = [
       [CALLERS.claudeCode, 50],
       [CALLERS.anthropicApi, 50],
     ],
-    log: (log) => log.traffic(40, 20 * MINUTE, 8 * DAY, LIGHT),
+    log: (log) => {
+      log.traffic(40, 20 * MINUTE, 8 * DAY, LIGHT);
+    },
   },
 ];
 
@@ -768,7 +778,7 @@ function requireUser(request: Request): { holder: Holder } | { denied: Response 
   const token = request.headers.get("X-User-Token") ?? "";
   const session = token ? sessions.get(token) : undefined;
   const holder = session ? holderFor(session.keyId) : undefined;
-  if (!session || !holder || holder.key.key !== session.key || Date.now() >= session.expiresAt) {
+  if (!session || holder?.key.key !== session.key || Date.now() >= session.expiresAt) {
     if (session) {
       sessions.delete(token);
       saveSessions();
@@ -802,7 +812,9 @@ function keyView({ key: stored, keysRequired }: Holder): UserKey {
   };
 }
 
-const USAGE_RANGES: Record<string, { bucket: "hour" | "day"; seconds: number; count: number }> = {
+const USAGE_RANGES: Partial<
+  Record<string, { bucket: "hour" | "day"; seconds: number; count: number }>
+> = {
   "24h": { bucket: "hour", seconds: 3600, count: 24 },
   "7d": { bucket: "day", seconds: 86400, count: 7 },
   "30d": { bucket: "day", seconds: 86400, count: 30 },
@@ -810,13 +822,13 @@ const USAGE_RANGES: Record<string, { bucket: "hour" | "day"; seconds: number; co
 
 function usageParams(request: Request): { range: string; tzOffset: number } | { error: Response } {
   const url = new URL(request.url);
-  const range = url.searchParams.get("range") || "24h";
+  const range = nonEmpty(url.searchParams.get("range")) ?? "24h";
   if (!USAGE_RANGES[range] && range !== "all") {
     return {
       error: jsonError(400, "range must be 24h, 7d, 30d or all", { code: "invalid_usage_range" }),
     };
   }
-  const tzRaw = url.searchParams.get("tzOffset") || "0";
+  const tzRaw = nonEmpty(url.searchParams.get("tzOffset")) ?? "0";
   const tzOffset = Number(tzRaw);
   if (!/^-?\d+$/.test(tzRaw) || Math.abs(tzOffset) > 840) {
     return {
@@ -957,7 +969,7 @@ function buildBreakdown(holder: Holder, range: string, tzOffset: number): UserUs
 }
 
 function requestIdFor(record: RequestRecord): string {
-  return `req_${hex(sideRng(`${record.id ?? 0}:${record.ts}:${record.apiKeyId ?? ""}`), 24)}`;
+  return `req_${hex(sideRng(`${String(record.id ?? 0)}:${String(record.ts)}:${record.apiKeyId ?? ""}`), 24)}`;
 }
 
 function recordTries(record: RequestRecord): number {

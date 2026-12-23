@@ -21,7 +21,7 @@ function onRequestStart({ request }: { request: Request }): void {
     request
       .clone()
       .text()
-      .then((text) => (text ? JSON.parse(text) : null)),
+      .then((text) => (text ? (JSON.parse(text) as unknown) : null)),
   );
 }
 
@@ -88,7 +88,9 @@ describe("ServerLogCard", () => {
     await user.click(await screen.findByRole("option", { name: "Errors only" }));
 
     expect(await within(card).findByRole("alert")).toHaveTextContent("settings store unavailable");
-    await waitFor(() => expect(select).toHaveTextContent("Info (default)"));
+    await waitFor(() => {
+      expect(select).toHaveTextContent("Info (default)");
+    });
     expect(mockDb.settings.logLevel).toBe("info");
   });
 

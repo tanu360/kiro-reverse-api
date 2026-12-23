@@ -60,7 +60,9 @@ function usePhoneActionsWrap(hasActions: boolean): {
     observer.observe(header);
     observer.observe(actions);
     for (const item of Array.from(actions.children)) observer.observe(item);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+    };
   }, [hasActions]);
 
   return { headerRef, actionsRef, wrapped };
@@ -80,7 +82,7 @@ export function PageHeaderLayout({
   const { headerRef, actionsRef, wrapped } = usePhoneActionsWrap(Boolean(actions));
   return (
     <div
-      aria-busy={busy || undefined}
+      aria-busy={busy ? true : undefined}
       className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-1.5"
       ref={headerRef}
     >
@@ -89,7 +91,7 @@ export function PageHeaderLayout({
           {heading}
         </div>
         {description ? (
-          <p className="text-pretty text-muted-foreground text-sm leading-relaxed max-sm:col-span-2 max-sm:row-start-2">
+          <p className="text-pretty text-muted-foreground text-sm/relaxed max-sm:col-span-2 max-sm:row-start-2">
             {description}
           </p>
         ) : null}

@@ -2,7 +2,7 @@ import { ArrowUpRight01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type JSX, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type JSX, type RefObject, useCallback, useMemo, useRef, useState } from "react";
 import { DataTable, type DataTableColumn } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
@@ -83,7 +83,7 @@ function SuccessRing({ rate }: { rate: number | null }): JSX.Element {
             cy="18"
             fill="none"
             r={RING_RADIUS}
-            strokeDasharray={`${RING_LENGTH * rate} ${RING_LENGTH}`}
+            strokeDasharray={`${String(RING_LENGTH * rate)} ${String(RING_LENGTH)}`}
             strokeLinecap="round"
             strokeWidth="3"
           />
@@ -160,7 +160,9 @@ function TopAccountCard({
           <RelativeTime style="narrow" value={account.lastUsed} />
         </span>
       }
-      onOpen={() => onDetails(account)}
+      onOpen={() => {
+        onDetails(account);
+      }}
       openLabel={ta("openDetails", { email: name.text })}
       title={
         <span className="flex min-w-0 items-center gap-2 pe-0.5">
@@ -205,8 +207,18 @@ export function TopAccounts(): JSX.Element {
   const accountName = useAccountName();
   const [detail, openDetail, closeDetail] = useDialogTarget();
   const [test, openTest, closeTest] = useDialogTarget();
-  const onDetails = useCallback((account: Account) => openDetail(account.id), [openDetail]);
-  const onTest = useCallback((account: Account) => openTest(account.id), [openTest]);
+  const onDetails = useCallback(
+    (account: Account) => {
+      openDetail(account.id);
+    },
+    [openDetail],
+  );
+  const onTest = useCallback(
+    (account: Account) => {
+      openTest(account.id);
+    },
+    [openTest],
+  );
 
   const accounts = query.data;
   const rows = useMemo(() => (accounts ? topAccounts(accounts) : []), [accounts]);
@@ -215,10 +227,8 @@ export function TopAccounts(): JSX.Element {
   const [failure, setFailure] = useState<AccountFailure | null>(null);
   const footerLinkRef = useRef<HTMLElement>(null);
   const focusFooterLink = useCallback(() => footerLinkRef.current, []);
-  useEffect(() => {
-    const id = failure?.accountId;
-    if (id && accounts && !rows.some((account) => account.id === id)) setFailure(null);
-  }, [failure, accounts, rows]);
+  const failedId = failure?.accountId;
+  if (failedId && accounts && !rows.some((account) => account.id === failedId)) setFailure(null);
 
   const columns = useMemo<DataTableColumn<Account>[]>(
     () => [
@@ -371,7 +381,7 @@ export function TopAccounts(): JSX.Element {
         {detail ? (
           <AccountDetailSheet
             accountId={detail.id}
-            key={`detail-${detail.session}`}
+            key={`detail-${String(detail.session)}`}
             onOpenChange={(open) => {
               if (!open) closeDetail();
             }}
@@ -381,7 +391,7 @@ export function TopAccounts(): JSX.Element {
         {test && testAccount ? (
           <TestAccountDialog
             account={testAccount}
-            key={`test-${test.session}`}
+            key={`test-${String(test.session)}`}
             onOpenChange={(open) => {
               if (!open) closeTest();
             }}

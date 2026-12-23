@@ -102,18 +102,16 @@ export interface AlertsUpdate {
 
 export const alertsQueryKey = ["settings", "alerts"] as const;
 
-async function getAlerts(): Promise<AlertsConfig> {
-  const res = await apiRequest<AlertsConfig>("/alerts");
-  return { ...res, channels: res.channels ?? [] };
+function getAlerts(): Promise<AlertsConfig> {
+  return apiRequest("/alerts");
 }
 
 export function alertsQuery() {
   return queryOptions({ queryKey: alertsQueryKey, queryFn: getAlerts });
 }
 
-export async function updateAlerts(patch: AlertsUpdate): Promise<AlertsConfig> {
-  const res = await apiRequest<AlertsConfig>("/alerts", { method: "POST", body: patch });
-  return { ...res, channels: res.channels ?? [] };
+export function updateAlerts(patch: AlertsUpdate): Promise<AlertsConfig> {
+  return apiRequest("/alerts", { method: "POST", body: patch });
 }
 
 export function testAlertChannel(channelId: string): Promise<AlertDelivery> {

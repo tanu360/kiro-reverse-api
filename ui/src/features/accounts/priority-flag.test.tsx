@@ -13,7 +13,9 @@ async function renderFlags(mode: RoutingMode, showPriority = true) {
   mockDb.settings.routingMode = mode;
   const account = makeAccount({ weight: 3, priority: 7 });
   const view = renderWithProviders(<AccountFlags account={account} showPriority={showPriority} />);
-  await waitFor(() => expect(view.queryClient.isFetching()).toBe(0));
+  await waitFor(() => {
+    expect(view.queryClient.isFetching()).toBe(0);
+  });
   return view;
 }
 

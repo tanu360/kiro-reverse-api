@@ -11,9 +11,7 @@ import {
   type ReactNode,
   useContext,
   useId,
-  useLayoutEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { CARD_GRID_CLASS, ListCardSkeleton } from "@/components/shared/list-card";
@@ -28,6 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useLatest } from "@/hooks/use-latest";
 import { useT } from "@/lib/i18n";
 import { cn, placeholderKeys } from "@/lib/utils";
 
@@ -191,7 +190,14 @@ function hoverHandlers<T>(
   actions: RowActions<T>,
 ): { onPointerEnter: () => void; onPointerLeave: () => void } | undefined {
   return hoverable
-    ? { onPointerEnter: () => actions.hover(row), onPointerLeave: () => actions.hover(null) }
+    ? {
+        onPointerEnter: () => {
+          actions.hover(row);
+        },
+        onPointerLeave: () => {
+          actions.hover(null);
+        },
+      }
     : undefined;
 }
 
@@ -223,8 +229,20 @@ function DataTableRowImpl<T>({
       data-row-id={id}
       data-row-index={index}
       data-state={selected ? "selected" : undefined}
-      onClick={clickable ? (event) => actions.click(original, event) : undefined}
-      onKeyDown={clickable ? (event) => actions.keyDown(original, event) : undefined}
+      onClick={
+        clickable
+          ? (event) => {
+              actions.click(original, event);
+            }
+          : undefined
+      }
+      onKeyDown={
+        clickable
+          ? (event) => {
+              actions.keyDown(original, event);
+            }
+          : undefined
+      }
       tabIndex={clickable ? 0 : undefined}
       {...hoverHandlers(hoverable, original, actions)}
     >
@@ -233,7 +251,9 @@ function DataTableRowImpl<T>({
           <Checkbox
             aria-label={selectLabel}
             checked={selected}
-            onCheckedChange={() => actions.toggle(id)}
+            onCheckedChange={() => {
+              actions.toggle(id);
+            }}
           />
         </TableCell>
       ) : null}
@@ -275,7 +295,9 @@ function DataTableCardItemImpl<T>({
     >
       {renderCard(original, {
         selected,
-        toggleSelected: () => actions.toggle(id),
+        toggleSelected: () => {
+          actions.toggle(id);
+        },
       })}
     </li>
   );
@@ -351,10 +373,7 @@ export function DataTable<T>({
     selection.onChange(next);
   };
 
-  const latest = useRef({ selection, onRowClick, onRowHover });
-  useLayoutEffect(() => {
-    latest.current = { selection, onRowClick, onRowHover };
-  });
+  const latest = useLatest({ selection, onRowClick, onRowHover });
   const [actions] = useState<RowActions<T>>(() => ({
     click: (row, event) => {
       if (fromInteractiveChild(event)) return;
@@ -499,13 +518,13 @@ export function DataTable<T>({
                 const active = sort?.id === column.id;
                 const ariaSort = column.sortable
                   ? active
-                    ? sort?.desc
+                    ? sort.desc
                       ? "descending"
                       : "ascending"
                     : "none"
                   : undefined;
                 const SortIcon = active
-                  ? sort?.desc
+                  ? sort.desc
                     ? ArrowDown02Icon
                     : ArrowUp02Icon
                   : ArrowUpDownIcon;
@@ -527,7 +546,9 @@ export function DataTable<T>({
                           active && "text-foreground",
                           column.align === "end" && "flex-row-reverse",
                         )}
-                        onClick={() => sortBy(column)}
+                        onClick={() => {
+                          sortBy(column);
+                        }}
                         type="button"
                       >
                         {column.header}

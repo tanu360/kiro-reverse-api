@@ -24,9 +24,9 @@ function StreamIntegrityForm({ settings }: { settings: Settings }): JSX.Element 
   const chatOnResponses = useQuery(endpointQuery()).data?.chatApi === "responses";
   const lenientStreamIntegrity = useInstantSetting(
     "lenientStreamIntegrity",
-    settings.lenientStreamIntegrity === true,
+    settings.lenientStreamIntegrity,
   );
-  const stopRepetition = useInstantSetting("stopRepetition", settings.stopRepetition === true);
+  const stopRepetition = useInstantSetting("stopRepetition", settings.stopRepetition);
 
   return (
     <SettingsSection id={SECTION_ID.streamIntegrity} title={t("streamIntegrity")}>

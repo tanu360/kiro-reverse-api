@@ -4,6 +4,7 @@ import { Skeleton as SkulletSkeleton } from "skullet/react";
 import { ChartSkeleton } from "@/components/shared/chart-skeleton";
 import { CreditAmount } from "@/components/shared/credit-amount";
 import { InfoHint } from "@/components/shared/info-hint";
+import { useMinuteClock } from "@/components/shared/relative-time";
 import { StatStrip, type StatStripItem } from "@/components/shared/stat-strip";
 import { Card } from "@/components/ui/card";
 import { accountCacheUsageQuery } from "@/lib/api/accounts";
@@ -128,6 +129,7 @@ function ActivityStrip({
   className?: string;
 }): JSX.Element | null {
   const { t, lang } = useT("accounts");
+  const now = useMinuteClock() / 1000;
   const query = useQuery(heatmapQuery(HOURS * 60, { bucketMin: 60, live: false }));
   const [hovered, setHovered] = useState<number | null>(null);
   const row = query.data?.accounts.find((item) => item.accountId === accountId);
@@ -150,7 +152,7 @@ function ActivityStrip({
 
   let summary: string;
   if (point) {
-    const when = formatRelativeTime(Date.now() / 1000 - point.offset * 3600, lang);
+    const when = formatRelativeTime(now - point.offset * 3600, lang);
     const requests = formatNumber(point.reqs, lang);
     summary =
       point.failures > 0

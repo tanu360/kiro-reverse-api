@@ -4,13 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { AccountRowActions } from "./account-row-actions";
 
 describe("AccountRowActions (card menu)", () => {
   it("keeps the menu reachable while a usage refresh runs; only Refresh usage waits", async () => {
     const [account] = mockDb.accounts;
-    let release: () => void = () => {};
+    let release: () => void = noop;
     mockServer.use(
       http.post(apiUrl("/accounts/:id/refresh"), async () => {
         await new Promise<void>((resolve) => {
@@ -27,7 +28,9 @@ describe("AccountRowActions (card menu)", () => {
     const trigger = screen.getByRole("button", { name: "More actions" });
     await user.click(trigger);
     await user.click(await screen.findByRole("menuitem", { name: "Refresh usage" }));
-    await waitFor(() => expect(trigger).toHaveAttribute("aria-busy", "true"));
+    await waitFor(() => {
+      expect(trigger).toHaveAttribute("aria-busy", "true");
+    });
     expect(trigger).not.toHaveAttribute("aria-disabled");
     expect(trigger).not.toBeDisabled();
 
@@ -43,6 +46,8 @@ describe("AccountRowActions (card menu)", () => {
     expect(onDetails).toHaveBeenCalledWith(account);
 
     release();
-    await waitFor(() => expect(trigger).not.toHaveAttribute("aria-busy"));
+    await waitFor(() => {
+      expect(trigger).not.toHaveAttribute("aria-busy");
+    });
   });
 });

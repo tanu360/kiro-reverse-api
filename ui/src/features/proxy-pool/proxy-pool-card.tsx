@@ -27,6 +27,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { SECTION_ID } from "@/features/settings/sections/sections";
 import { SectionQuery, SettingsGroup } from "@/features/settings/sections/settings-section";
+import { useLatest } from "@/hooks/use-latest";
 import { announce } from "@/lib/announce";
 import {
   adoptDetectedProxy,
@@ -143,15 +144,7 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
     target.focus();
   }, [view]);
 
-  useEffect(() => {
-    if (!failure?.moot?.(view)) return;
-    const notice = document
-      .getElementById(SECTION_ID.proxyPool)
-      ?.querySelector('[data-slot="action-error"]');
-    const focused = notice?.contains(document.activeElement) ?? false;
-    setFailure(null);
-    if (focused) failure.focus();
-  }, [view, failure]);
+  if (failure?.moot?.(view)) setFailure(null);
 
   const store = (next: ProxyPoolView) => {
     queryClient.setQueryData(queryKeys.settings.proxyPool(), next);
@@ -188,11 +181,15 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
       // Use mutate: saveSettings in this closure is from a render where the save was pending.
       setFailure({
         error,
-        retry: () => settings.mutate(patch),
+        retry: () => {
+          settings.mutate(patch);
+        },
         focus: () => control.current?.focus(),
       });
     },
-    onSettled: () => setPending(null),
+    onSettled: () => {
+      setPending(null);
+    },
   });
   const saveSettings = (patch: ProxyPoolSettingsPatch) => {
     if (!settings.isPending) settings.mutate(patch);
@@ -200,17 +197,22 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
 
   const checkAll = useMutation({
     mutationFn: checkAllPoolProxies,
-    onMutate: () => setFailure(null),
+    onMutate: () => {
+      setFailure(null);
+    },
     onSuccess: ({ view, finished }) => {
       store(view);
       announce(t(finished ? "card.checkAllDone" : "card.checkAllRunning"));
     },
-    onError: (error) =>
+    onError: (error) => {
       setFailure({
         error,
-        retry: () => checkAll.mutate(),
+        retry: () => {
+          checkAll.mutate();
+        },
         focus: () => checkAllRef.current?.focus(),
-      }),
+      });
+    },
   });
 
   const runTest = async (id: string, name: string, check: () => Promise<PoolProxyHealth>) => {
@@ -223,7 +225,9 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
       showFailure({
         error: result.error,
         retry: () => void runTest(id, name, check),
-        focus: () => focusRow(id, "test"),
+        focus: () => {
+          focusRow(id, "test");
+        },
         moot: (next) => !hasRow(next, id),
       });
       return;
@@ -258,7 +262,9 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
       showFailure({
         error: result.error,
         retry: () => void toggle(proxy, enabled),
-        focus: () => focusRow(proxy.id, "switch"),
+        focus: () => {
+          focusRow(proxy.id, "switch");
+        },
         moot: (next) => !hasRow(next, proxy.id),
       });
       return;
@@ -271,7 +277,12 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
     setFailure(null);
     const adopted = (next: ProxyPoolView) =>
       !next.detected.some((item) => item.id === proxy.id && item.canAdopt);
-    const mine: Refocus = { done: adopted, focus: () => focusRow(proxy.id, "test") };
+    const mine: Refocus = {
+      done: adopted,
+      focus: () => {
+        focusRow(proxy.id, "test");
+      },
+    };
     refocus.current = mine;
     setBusy((prev) => toggled(prev, proxy.id, true));
     const result = await attempt(() => adoptDetectedProxy(proxy.id));
@@ -282,7 +293,9 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
       showFailure({
         error: result.error,
         retry: () => void runAdopt(proxy),
-        focus: () => focusRow(proxy.id, "adopt"),
+        focus: () => {
+          focusRow(proxy.id, "adopt");
+        },
         moot: adopted,
       })
     ) {
@@ -328,7 +341,9 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
       showFailure({
         error: result.error,
         retry: () => void runRemove(proxy, order),
-        focus: () => focusRow(proxy.id, "remove"),
+        focus: () => {
+          focusRow(proxy.id, "remove");
+        },
         moot: gone,
       })
     ) {
@@ -364,33 +379,42 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
   const poolCheckable = view.proxies.some((proxy) => proxy.enabled);
   const nothingToCheck = !(on && poolCheckable) && view.detected.length === 0;
   const checkAllEmpty = !poolCheckable && view.detected.length === 0;
-  const openEditor = (proxy?: PoolProxy) =>
+  const openEditor = (proxy?: PoolProxy) => {
     setEditor((prev) => ({ open: true, session: prev.session + 1, proxy }));
+  };
 
-  const latest = useRef({ test, toggle, remove, openEditor, testDetected, adopt });
-  latest.current = { test, toggle, remove, openEditor, testDetected, adopt };
+  const latest = useLatest({ test, toggle, remove, openEditor, testDetected, adopt });
   const rowActions = useMemo<ProxyRowActions>(
     () => ({
       onTest: (proxy) => void latest.current.test(proxy),
       onToggle: (proxy, enabled) => void latest.current.toggle(proxy, enabled),
-      onEdit: (proxy) => latest.current.openEditor(proxy),
+      onEdit: (proxy) => {
+        latest.current.openEditor(proxy);
+      },
       onRemove: (proxy) => void latest.current.remove(proxy),
     }),
-    [],
+    [latest],
   );
   const detectedActions = useMemo<DetectedRowActions>(
     () => ({
       onTest: (proxy) => void latest.current.testDetected(proxy),
       onAdopt: (proxy) => void latest.current.adopt(proxy),
     }),
-    [],
+    [latest],
   );
 
   return (
     <SettingsGroup
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => openEditor()} ref={addRef} size="sm" variant="secondary">
+          <Button
+            onClick={() => {
+              openEditor();
+            }}
+            ref={addRef}
+            size="sm"
+            variant="secondary"
+          >
             <HugeiconsIcon icon={PlusSignIcon} aria-hidden="true" />
             {t("card.add")}
           </Button>
@@ -398,7 +422,9 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
             <Button
               disabled={checkAllEmpty}
               loading={checkAll.isPending}
-              onClick={() => checkAll.mutate()}
+              onClick={() => {
+                checkAll.mutate();
+              }}
               ref={checkAllRef}
               size="sm"
               variant="secondary"
@@ -423,6 +449,9 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
           <ActionError
             error={failure.error}
             message={poolErrorMessage(failure.error, t)}
+            onFocusLost={() => {
+              refocus.current = { done: () => true, focus: failure.focus };
+            }}
             onDismiss={() => {
               setFailure(null);
               failure.focus();
@@ -438,7 +467,9 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
         checked={on}
         description={empty && !on ? t("card.modeNeedsProxy") : t("card.modeHint")}
         disabled={(empty && !on) || settings.isPending}
-        onCheckedChange={(checked) => saveSettings({ mode: checked ? "on" : "off" })}
+        onCheckedChange={(checked) => {
+          saveSettings({ mode: checked ? "on" : "off" });
+        }}
         notes={
           on && empty ? (
             <RowNote role="status" tone="warning">
@@ -453,7 +484,9 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
         checked={fallback}
         description={poolInUse ? t("card.fallbackHint") : t("card.fallbackUnused")}
         disabled={!poolInUse || settings.isPending}
-        onCheckedChange={(directFallback) => saveSettings({ directFallback })}
+        onCheckedChange={(directFallback) => {
+          saveSettings({ directFallback });
+        }}
         switchRef={fallbackRef}
         title={t("card.fallbackTitle")}
       />
@@ -461,7 +494,9 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
         control={
           <OptionSelect
             disabled={nothingToCheck || settings.isPending}
-            onChange={(checkIntervalMin) => saveSettings({ checkIntervalMin })}
+            onChange={(checkIntervalMin) => {
+              saveSettings({ checkIntervalMin });
+            }}
             options={intervalOptions(interval).map((minutes) => ({
               value: minutes,
               label:
@@ -528,7 +563,9 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
       >
         <ProxyEditor
           key={editor.session}
-          onClose={() => setEditor((prev) => ({ ...prev, open: false }))}
+          onClose={() => {
+            setEditor((prev) => ({ ...prev, open: false }));
+          }}
           onSaved={() => void reload()}
           proxy={editor.proxy}
         />
@@ -671,14 +708,18 @@ const ProxyRow = memo(function ProxyRow({
               data-action="switch"
               data-proxy={proxy.id}
               disabled={switchingTo !== undefined}
-              onCheckedChange={(next) => actions.onToggle(proxy, next)}
+              onCheckedChange={(next) => {
+                actions.onToggle(proxy, next);
+              }}
             />
             <Button
               aria-description={name}
               data-action="test"
               data-proxy={proxy.id}
               loading={testing}
-              onClick={() => actions.onTest(proxy)}
+              onClick={() => {
+                actions.onTest(proxy);
+              }}
               size="sm"
               variant="secondary"
             >
@@ -687,7 +728,9 @@ const ProxyRow = memo(function ProxyRow({
             </Button>
             <Button
               aria-description={name}
-              onClick={() => actions.onEdit(proxy)}
+              onClick={() => {
+                actions.onEdit(proxy);
+              }}
               size="sm"
               variant="secondary"
             >
@@ -699,7 +742,9 @@ const ProxyRow = memo(function ProxyRow({
               data-action="remove"
               data-proxy={proxy.id}
               loading={removing}
-              onClick={() => actions.onRemove(proxy)}
+              onClick={() => {
+                actions.onRemove(proxy);
+              }}
               size="sm"
               variant="danger"
             >
@@ -770,7 +815,9 @@ const DetectedRow = memo(function DetectedRow({
               data-action="test"
               data-proxy={proxy.id}
               loading={testing}
-              onClick={() => actions.onTest(proxy)}
+              onClick={() => {
+                actions.onTest(proxy);
+              }}
               size="sm"
               variant="secondary"
             >
@@ -783,7 +830,9 @@ const DetectedRow = memo(function DetectedRow({
                 data-action="adopt"
                 data-proxy={proxy.id}
                 loading={adopting}
-                onClick={() => actions.onAdopt(proxy)}
+                onClick={() => {
+                  actions.onAdopt(proxy);
+                }}
                 size="sm"
                 variant="secondary"
               >

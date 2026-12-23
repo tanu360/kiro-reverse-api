@@ -103,10 +103,10 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
   const queryClient = useQueryClient();
   const draft = useDraft<PromptFilterConfig>(
     {
-      filterClaudeCode: config.filterClaudeCode === true,
-      filterEnvNoise: config.filterEnvNoise === true,
-      filterStripBoundaries: config.filterStripBoundaries === true,
-      rules: config.rules ?? [],
+      filterClaudeCode: config.filterClaudeCode,
+      filterEnvNoise: config.filterEnvNoise,
+      filterStripBoundaries: config.filterStripBoundaries,
+      rules: config.rules,
     },
     samePromptFilter,
   );
@@ -121,32 +121,32 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
     },
   );
 
-  const setBuiltin = (key: BuiltinKey, value: boolean) =>
+  const setBuiltin = (key: BuiltinKey, value: boolean) => {
     draft.set((prev) => ({ ...prev, [key]: value }));
+  };
   const rules = draft.value.rules;
-  const setRule = (index: number, patch: Partial<PromptFilterRule>) =>
+  const setRule = (index: number, patch: Partial<PromptFilterRule>) => {
     draft.set((prev) => ({
       ...prev,
       rules: prev.rules.map((rule, i) => (i === index ? { ...rule, ...patch } : rule)),
     }));
+  };
   // Defer focus until the row is gone, or the closing menu drops it to the page.
   const addButton = useRef<HTMLButtonElement>(null);
-  const [focusAdd, setFocusAdd] = useState(false);
+  const [removals, setRemovals] = useState(0);
   useLayoutEffect(() => {
-    if (!focusAdd) return;
-    setFocusAdd(false);
-    addButton.current?.focus();
-  }, [focusAdd]);
+    if (removals > 0) addButton.current?.focus();
+  }, [removals]);
   const removeRule = (index: number) => {
     draft.set((prev) => ({ ...prev, rules: prev.rules.filter((_, i) => i !== index) }));
-    setFocusAdd(true);
+    setRemovals((count) => count + 1);
   };
 
   const total = BUILTIN_KEYS.length + rules.length;
   const on =
     BUILTIN_KEYS.filter((key) => draft.value[key]).length +
     rules.filter((rule) => rule.enabled).length;
-  const setAll = (enabled: boolean) =>
+  const setAll = (enabled: boolean) => {
     draft.set((prev) => ({
       ...prev,
       filterClaudeCode: enabled,
@@ -154,6 +154,7 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
       filterStripBoundaries: enabled,
       rules: prev.rules.map((rule) => (rule.enabled === enabled ? rule : { ...rule, enabled })),
     }));
+  };
   const allId = useId();
 
   const [editor, setEditor] = useState<EditorState>(() => ({
@@ -162,13 +163,14 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
     rule: newRule("lines-containing", rules),
     session: 0,
   }));
-  const openEditor = (index: number | null) =>
+  const openEditor = (index: number | null) => {
     setEditor((prev) => ({
       open: true,
       index,
       rule: (index === null ? undefined : rules[index]) ?? newRule("lines-containing", rules),
       session: prev.session + 1,
     }));
+  };
   const applyEditor = (rule: PromptFilterRule) => {
     const { index } = editor;
     draft.set((prev) => ({
@@ -226,7 +228,9 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
       }
       hint={t("promptFilterHint")}
       id={SECTION_ID.promptFilter}
-      onSubmit={() => save(promptFilterBody(draft.value))}
+      onSubmit={() => {
+        save(promptFilterBody(draft.value));
+      }}
       title={t("promptFilter")}
     >
       {builtins.map(({ key, hint }) => (
@@ -234,7 +238,9 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
           checked={draft.value[key]}
           description={hint}
           key={key}
-          onCheckedChange={(value) => setBuiltin(key, value)}
+          onCheckedChange={(value) => {
+            setBuiltin(key, value);
+          }}
           title={t(key)}
         />
       ))}
@@ -244,7 +250,9 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
           <RowAction>
             <Button
               aria-label={t("promptFilter.addRule")}
-              onClick={() => openEditor(null)}
+              onClick={() => {
+                openEditor(null);
+              }}
               ref={addButton}
               size="sm"
               variant="secondary"
@@ -272,9 +280,15 @@ function PromptFilterForm({ config }: { config: PromptFilterConfig }): JSX.Eleme
             <RuleRow
               index={index}
               key={key}
-              onDelete={() => removeRule(index)}
-              onEdit={() => openEditor(index)}
-              onToggle={(enabled) => setRule(index, { enabled })}
+              onDelete={() => {
+                removeRule(index);
+              }}
+              onEdit={() => {
+                openEditor(index);
+              }}
+              onToggle={(enabled) => {
+                setRule(index, { enabled });
+              }}
               rule={rule}
             />
           ))}
@@ -423,7 +437,9 @@ function RuleEditor({
   const { t } = useT("settings");
   const id = useId();
   const [rule, setRule] = useState(initial);
-  const set = (patch: Partial<PromptFilterRule>) => setRule((prev) => ({ ...prev, ...patch }));
+  const set = (patch: Partial<PromptFilterRule>) => {
+    setRule((prev) => ({ ...prev, ...patch }));
+  };
   const regex = isRegexRule(rule);
   const invalid = regex && rule.match !== "" && regexFails(rule.match);
   const ready = rule.match.trim() !== "";
@@ -452,7 +468,9 @@ function RuleEditor({
               <Input
                 maxLength={64}
                 id={`${id}-name`}
-                onChange={(event) => set({ name: event.target.value })}
+                onChange={(event) => {
+                  set({ name: event.target.value });
+                }}
                 placeholder={t("promptFilter.unnamed")}
                 value={rule.name}
               />
@@ -489,7 +507,9 @@ function RuleEditor({
               maxLength={1000}
               aria-describedby={`${id}-match-hint`}
               id={`${id}-match`}
-              onChange={(event) => set({ match: event.target.value })}
+              onChange={(event) => {
+                set({ match: event.target.value });
+              }}
               placeholder={
                 regex
                   ? t("promptFilter.matchPlaceholderRegex")
@@ -524,7 +544,9 @@ function RuleEditor({
                 maxLength={1000}
                 aria-describedby={`${id}-replace-hint`}
                 id={`${id}-replace`}
-                onChange={(event) => set({ replace: event.target.value })}
+                onChange={(event) => {
+                  set({ replace: event.target.value });
+                }}
                 spellCheck={false}
                 value={rule.replace ?? ""}
               />
@@ -568,7 +590,9 @@ function AllToggle({
         aria-describedby={describedBy}
         checked={on}
         indeterminate={!on && !off}
-        onCheckedChange={(checked) => onChange(checked)}
+        onCheckedChange={(checked) => {
+          onChange(checked);
+        }}
       />
       <span className={compact ? "sr-only" : undefined}>{label}</span>
     </Label>

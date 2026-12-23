@@ -1,3 +1,4 @@
+import { readStorage, writeStorage } from "@/lib/storage";
 import { MOCK_SCENARIOS, type MockScenario } from "./db";
 import { MOCK_SERVER_KINDS, type MockServerKind } from "./update";
 
@@ -12,27 +13,13 @@ function asScenario(value: string | null | undefined): MockScenario | null {
     : null;
 }
 
-function read(storage: () => Storage, key: string): string | null {
-  try {
-    return storage().getItem(key);
-  } catch {
-    return null;
-  }
-}
-
 export function resolveMockScenario(): MockScenario {
   const fromUrl = asScenario(new URLSearchParams(window.location.search).get(PARAM));
   if (fromUrl) {
-    try {
-      sessionStorage.setItem(KEY, fromUrl);
-    } catch {}
+    writeStorage(KEY, fromUrl, "session");
     return fromUrl;
   }
-  return (
-    asScenario(read(() => sessionStorage, KEY)) ??
-    asScenario(read(() => localStorage, KEY)) ??
-    DEFAULT
-  );
+  return asScenario(readStorage(KEY, "session")) ?? asScenario(readStorage(KEY)) ?? DEFAULT;
 }
 
 const SERVER_PARAM = "server";
@@ -48,10 +35,8 @@ function asServerKind(value: string | null | undefined): MockServerKind | null {
 export function resolveMockServer(): MockServerKind {
   const fromUrl = asServerKind(new URLSearchParams(window.location.search).get(SERVER_PARAM));
   if (fromUrl) {
-    try {
-      sessionStorage.setItem(SERVER_KEY, fromUrl);
-    } catch {}
+    writeStorage(SERVER_KEY, fromUrl, "session");
     return fromUrl;
   }
-  return asServerKind(read(() => sessionStorage, SERVER_KEY)) ?? "binary";
+  return asServerKind(readStorage(SERVER_KEY, "session")) ?? "binary";
 }

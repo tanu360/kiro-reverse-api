@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { RequestRecord } from "@/lib/api/types";
 import { copyText } from "@/lib/clipboard";
+import { findIn } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
 import {
   CacheHit,
@@ -143,7 +144,7 @@ describe("the token usage", () => {
       ["cacheRead", "5000"],
       ["output", "1600"],
     ]);
-    await user.hover(container.querySelector("[data-slot=token-usage]") as HTMLElement);
+    await user.hover(findIn(container, "[data-slot=token-usage]"));
     expect(await screen.findByText("12,000")).toBeInTheDocument();
     const tooltip = document.querySelector("[data-slot=tooltip-popup]");
     expect(tooltip?.textContent).toBe("In12,000Out1,600Cache read5,000Cache write0Total13,600");
@@ -188,7 +189,7 @@ describe("the duration and credits", () => {
     const { container, user } = renderWithProviders(
       <DurationChip record={record({ durationMs: 89_999 })} />,
     );
-    await user.hover(container.querySelector("[data-slot=duration]") as HTMLElement);
+    await user.hover(findIn(container, "[data-slot=duration]"));
     expect(await screen.findByText("89,999 ms")).toBeInTheDocument();
   });
 

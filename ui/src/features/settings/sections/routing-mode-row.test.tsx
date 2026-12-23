@@ -108,7 +108,9 @@ describe("RoutingModeRow", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /^Choose a routing mode: weighted, priority, reset first or least busy\.$/,
     );
-    await waitFor(() => expect(select).toHaveTextContent("Weighted"));
+    await waitFor(() => {
+      expect(select).toHaveTextContent("Weighted");
+    });
     expect(mockDb.settings.routingMode).toBe("weighted");
   });
 
@@ -126,7 +128,9 @@ describe("RoutingModeRow", () => {
 
     await choose("Priority");
     const notice = await screen.findByRole("alert");
-    await waitFor(() => expect(select).toHaveTextContent("Weighted"));
+    await waitFor(() => {
+      expect(select).toHaveTextContent("Weighted");
+    });
 
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
@@ -153,7 +157,9 @@ describe("RoutingModeRow", () => {
       old ? { ...old, routingMode: "priority" } : old,
     );
 
-    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
     expect(select).toHaveTextContent("Priority");
   });
 

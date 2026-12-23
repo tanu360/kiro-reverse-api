@@ -168,8 +168,7 @@ export function DialogFooter({
     className: cn(
       "grid grid-cols-2 gap-2 rounded-b-[calc(var(--radius-2xl)-1px)] px-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2 sm:flex sm:flex-row sm:justify-end",
       variant === "default" && "border-t border-border-subtle bg-surface-inset py-4",
-      variant === "bare" &&
-        "in-[[data-slot=dialog-popup]:has([data-slot=dialog-panel])]:pt-3 pt-4 pb-4",
+      variant === "bare" && "in-[[data-slot=dialog-popup]:has([data-slot=dialog-panel])]:pt-3 py-4",
       className,
     ),
     "data-slot": "dialog-footer",
@@ -204,7 +203,7 @@ export function DialogDescription({
 }: DialogPrimitive.Description.Props): React.ReactElement {
   return (
     <DialogPrimitive.Description
-      className={cn("text-pretty text-muted-foreground text-sm leading-relaxed", className)}
+      className={cn("text-pretty text-muted-foreground text-sm/relaxed", className)}
       data-slot="dialog-description"
       {...props}
     />

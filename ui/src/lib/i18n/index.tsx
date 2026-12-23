@@ -7,10 +7,10 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
 } from "react";
 import { readStorage, writeStorage } from "@/lib/storage";
-import { keyByText } from "@/lib/utils";
+import { keyByText, noop } from "@/lib/utils";
 
 export type SupportedLang = "en" | "zh" | "ja" | "vi" | "pt-BR";
 
@@ -43,7 +43,7 @@ export type TFunction = (key: string, params?: TParams) => string;
 type Dict = Record<string, string>;
 
 const DEFAULT_NAMESPACE = "common";
-const catalog: Record<SupportedLang, Record<string, Dict>> = {
+const catalog: Record<SupportedLang, Partial<Record<string, Dict>>> = {
   en: {},
   zh: {},
   ja: {},
@@ -135,8 +135,7 @@ function lookup(
     const dict = catalog[current][ns];
     if (!dict) continue;
     for (const candidate of candidates(current, name, params)) {
-      const text = dict[candidate];
-      if (text !== undefined) return interpolate(text, params);
+      if (candidate in dict) return interpolate(dict[candidate], params);
     }
   }
   return undefined;
@@ -170,9 +169,9 @@ export function getInitialLang(): Lang {
   const stored = readStorage(LANG_STORAGE_KEY);
   if (isUiLang(stored)) return stored;
   if (typeof navigator === "undefined") return "en";
-  const preferred = navigator.languages?.length ? navigator.languages : [navigator.language ?? ""];
+  const preferred = navigator.languages.length > 0 ? navigator.languages : [navigator.language];
   for (const tag of preferred) {
-    const lang = matchLang(tag ?? "");
+    const lang = matchLang(tag);
     if (lang) return lang;
   }
   return "en";
@@ -183,12 +182,26 @@ interface LanguageContextValue {
   setLang: (lang: Lang) => void;
 }
 
-const LanguageContext = createContext<LanguageContextValue>({ lang: "en", setLang() {} });
+const LanguageContext = createContext<LanguageContextValue>({ lang: "en", setLang: noop });
 
-let activeLang: Lang = "en";
+let activeLang: Lang | null = null;
+const langListeners = new Set<() => void>();
 
 export function getActiveLang(): Lang {
+  activeLang ??= getInitialLang();
   return activeLang;
+}
+
+export function setActiveLang(lang: Lang | null): void {
+  activeLang = lang;
+  for (const notify of langListeners) notify();
+}
+
+function subscribeLang(listener: () => void): () => void {
+  langListeners.add(listener);
+  return () => {
+    langListeners.delete(listener);
+  };
 }
 
 function applyDocumentLang(lang: Lang): void {
@@ -199,10 +212,8 @@ function intlLang(lang: Lang): string {
   return isLang(lang) ? lang : "en";
 }
 
-export function I18nProvider(props: { children: ReactNode; initialLang?: Lang }): JSX.Element {
-  const [lang, setLangState] = useState<Lang>(() => props.initialLang ?? getInitialLang());
-  // Set during render so children rendered in this pass format with the new language.
-  activeLang = lang;
+export function I18nProvider({ children }: { children: ReactNode }): JSX.Element {
+  const lang = useSyncExternalStore(subscribeLang, getActiveLang);
 
   useEffect(() => {
     applyDocumentLang(lang);
@@ -212,11 +223,11 @@ export function I18nProvider(props: { children: ReactNode; initialLang?: Lang })
     if (!isUiLang(next)) return;
     writeStorage(LANG_STORAGE_KEY, next);
     applyDocumentLang(next);
-    setLangState(next);
+    setActiveLang(next);
   }, []);
 
   const value = useMemo(() => ({ lang, setLang }), [lang, setLang]);
-  return <LanguageContext.Provider value={value}>{props.children}</LanguageContext.Provider>;
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 
 export function useT(namespace: string = DEFAULT_NAMESPACE): { t: TFunction; lang: Lang } {

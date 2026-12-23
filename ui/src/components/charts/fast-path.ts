@@ -11,15 +11,15 @@ function formatCoordinate(value: number): string {
   const abs = negative ? -scaled : scaled;
   const whole = Math.floor(abs / 1000);
   const fraction = abs - whole * 1000;
-  const head = negative ? `-${whole}` : `${whole}`;
+  const head = negative ? `-${String(whole)}` : String(whole);
   if (fraction === 0) {
     return head;
   }
   if (fraction % 100 === 0) {
-    return `${head}.${fraction / 100}`;
+    return `${head}.${String(fraction / 100)}`;
   }
   if (fraction % 10 === 0) {
-    return `${head}.${fraction < 100 ? "0" : ""}${fraction / 10}`;
+    return `${head}.${fraction < 100 ? "0" : ""}${String(fraction / 10)}`;
   }
   let pad = "";
   if (fraction < 10) {
@@ -27,7 +27,7 @@ function formatCoordinate(value: number): string {
   } else if (fraction < 100) {
     pad = "0";
   }
-  return `${head}.${pad}${fraction}`;
+  return `${head}.${pad}${String(fraction)}`;
 }
 
 type PathContext = Pick<
@@ -53,12 +53,12 @@ class FastPath implements PathContext {
   private open = false;
 
   moveTo(x: number, y: number) {
-    this.d += `M${formatCoordinate(+x)},${formatCoordinate(+y)}`;
+    this.d += `M${formatCoordinate(x)},${formatCoordinate(y)}`;
     this.open = true;
   }
 
   lineTo(x: number, y: number) {
-    this.d += `L${formatCoordinate(+x)},${formatCoordinate(+y)}`;
+    this.d += `L${formatCoordinate(x)},${formatCoordinate(y)}`;
     this.open = true;
   }
 
@@ -69,12 +69,12 @@ class FastPath implements PathContext {
   }
 
   quadraticCurveTo(x1: number, y1: number, x: number, y: number) {
-    this.d += `Q${formatCoordinate(+x1)},${formatCoordinate(+y1)},${formatCoordinate(+x)},${formatCoordinate(+y)}`;
+    this.d += `Q${formatCoordinate(x1)},${formatCoordinate(y1)},${formatCoordinate(x)},${formatCoordinate(y)}`;
     this.open = true;
   }
 
   bezierCurveTo(x1: number, y1: number, x2: number, y2: number, x: number, y: number) {
-    this.d += `C${formatCoordinate(+x1)},${formatCoordinate(+y1)},${formatCoordinate(+x2)},${formatCoordinate(+y2)},${formatCoordinate(+x)},${formatCoordinate(+y)}`;
+    this.d += `C${formatCoordinate(x1)},${formatCoordinate(y1)},${formatCoordinate(x2)},${formatCoordinate(y2)},${formatCoordinate(x)},${formatCoordinate(y)}`;
     this.open = true;
   }
 

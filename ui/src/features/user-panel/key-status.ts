@@ -31,7 +31,11 @@ export function useRerenderAtExpiry(expiresAt: number): void {
     const left = expiresAt * 1000 - Date.now();
     if (expiresAt <= 0 || left < 0 || left > MAX_TIMEOUT_MS) return;
     // Timers may fire a millisecond early, and the expiry must have passed.
-    const timer = setTimeout(() => setPassed((n) => n + 1), left + 50);
-    return () => clearTimeout(timer);
+    const timer = setTimeout(() => {
+      setPassed((n) => n + 1);
+    }, left + 50);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [expiresAt]);
 }

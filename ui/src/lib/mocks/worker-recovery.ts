@@ -21,8 +21,9 @@ export function installWorkerRecovery(target: { fetch: typeof fetch } = window):
 }
 
 function activateMocking(): Promise<boolean> {
+  if (!("serviceWorker" in navigator)) return Promise.resolve(false);
   const container = navigator.serviceWorker;
-  const controller = container?.controller;
+  const { controller } = container;
   if (!controller) return Promise.resolve(false);
   return new Promise((resolve) => {
     const finish = (enabled: boolean) => {
@@ -31,9 +32,11 @@ function activateMocking(): Promise<boolean> {
       resolve(enabled);
     };
     const onMessage = (event: MessageEvent) => {
-      if (event.data?.type === "MOCKING_ENABLED") finish(true);
+      if ((event.data as { type?: unknown } | null)?.type === "MOCKING_ENABLED") finish(true);
     };
-    const timer = setTimeout(() => finish(false), ACTIVATE_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      finish(false);
+    }, ACTIVATE_TIMEOUT_MS);
     container.addEventListener("message", onMessage);
     controller.postMessage("MOCK_ACTIVATE");
   });

@@ -172,7 +172,7 @@ let nextRowId = 0;
 // A header name cannot hold a colon, so a new row never shares an id with a saved one.
 export function newHeaderRow(rule: ResponseHeaderRule): HeaderRow {
   nextRowId += 1;
-  return { ...rule, id: `new:${nextRowId}` };
+  return { ...rule, id: `new:${String(nextRowId)}` };
 }
 
 export function rowsFromHeaders(rules: readonly ResponseHeaderRule[]): HeaderRow[] {

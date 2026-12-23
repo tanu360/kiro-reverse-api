@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { mapCredential } from "@/features/add-account/lib/credentials-mapping";
+import {
+  type CredentialSource,
+  mapCredential,
+} from "@/features/add-account/lib/credentials-mapping";
 import type {
   AccountFilterOption,
   AccountFull,
@@ -190,7 +193,7 @@ describe("filter values and search", () => {
   it("names and orders the server's filter values, statuses worst first", () => {
     const option = (value: string, label = value, count = 1) => ({ value, label, count });
     const labels = (dimension: FilterDimension, ...values: AccountFilterOption[]) =>
-      filterOptions(values, dimension, t).map((o) => `${o.value}: ${o.label} (${o.count})`);
+      filterOptions(values, dimension, t).map((o) => `${o.value}: ${o.label} (${String(o.count)})`);
     expect(labels("status", option("active"), option("disabled", "", 2), option("banned"))).toEqual(
       ["banned: health.banned (1)", "disabled: health.disabled (2)", "active: health.active (1)"],
     );
@@ -425,7 +428,7 @@ describe("buildCopyJson", () => {
       JSON.stringify(
         buildCopyJson(full({ authMethod: "idc", provider: "Enterprise", region: "eu-west-1" })),
       ),
-    );
+    ) as CredentialSource;
     expect(mapCredential(item)).toMatchObject({
       kind: "request",
       payload: { authMethod: "idc", provider: "Enterprise", region: "eu-west-1" },
@@ -439,7 +442,7 @@ describe("buildCopyJson", () => {
           full({ authMethod: "social", provider: "Github", clientId: "", clientSecret: "" }),
         ),
       ),
-    );
+    ) as CredentialSource;
     expect(mapCredential(item)).toMatchObject({
       kind: "request",
       payload: { authMethod: "social", provider: "Github" },
@@ -553,7 +556,7 @@ describe("buildExportCopy", () => {
         }),
       ],
     };
-    const [item] = JSON.parse(JSON.stringify(buildExportCopy(data)));
+    const [item] = JSON.parse(JSON.stringify(buildExportCopy(data))) as CredentialSource[];
     expect(mapCredential(item)).toMatchObject({
       kind: "request",
       payload: { authMethod: "external_idp", refreshToken: "refresh", clientId: "cid" },

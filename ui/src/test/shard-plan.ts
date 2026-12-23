@@ -6,7 +6,7 @@ export function planShards(
   count: number,
 ): string[][] {
   if (!Number.isInteger(count) || count < 1) {
-    throw new RangeError(`shard count must be a positive integer, got ${count}`);
+    throw new RangeError(`shard count must be a positive integer, got ${String(count)}`);
   }
   const weight = timingWeights(files, timings);
   const ordered = [...new Set(files)].sort(

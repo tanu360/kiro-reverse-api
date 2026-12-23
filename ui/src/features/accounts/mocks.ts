@@ -24,6 +24,7 @@ import {
   makeTestResult,
 } from "@/lib/mocks/fixtures";
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
+import { omit } from "@/lib/utils";
 import { MAX_NOTES, MAX_TAGS, normalizeTag, normalizeTags, tagKey } from "./account-metadata";
 import { isSuspended } from "./account-model";
 import { accountRefs, accountsPage } from "./mock-account-list";
@@ -79,7 +80,7 @@ function findAccount(id: string): Account | undefined {
 
 function accountId(params: Record<string, string | readonly string[] | undefined>): string {
   const id = params.id;
-  return decodeURIComponent(Array.isArray(id) ? (id[0] ?? "") : String(id ?? ""));
+  return decodeURIComponent(typeof id === "string" ? id : (id?.at(0) ?? ""));
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
@@ -150,7 +151,7 @@ function applyUpdate(account: Account, body: Record<string, unknown>): void {
 }
 
 function fullAccount(account: Account): AccountFull {
-  const { hasToken: _hasToken, activeRegion: _activeRegion, ...fields } = account;
+  const fields = omit(account, "hasToken", "activeRegion");
   const secrets: Partial<AccountFull> = mockDb.secrets[account.id] ?? {};
   return {
     ...fields,
@@ -202,19 +203,23 @@ function accountActivity(): AccountActivityResponse {
   const midnight = new Date(now * 1000);
   midnight.setHours(0, 0, 0, 0);
   const dayStart = Math.floor(midnight.getTime() / 1000);
-  const limit = mockDb.settings.accountRpmLimit ?? 0;
-  const accounts: AccountActivityResponse["accounts"] = {};
-  for (const account of mockDb.accounts) {
-    accounts[account.id] = { today: 0, rpm: 0, atLimit: false };
-  }
+  const limit = mockDb.settings.accountRpmLimit;
+  const rows = new Map(
+    mockDb.accounts.map((account) => [account.id, { today: 0, rpm: 0, atLimit: false }]),
+  );
   for (const record of mockDb.requests) {
-    const row = accounts[record.accountId];
+    const row = rows.get(record.accountId);
     if (!row || record.ts > now) continue;
     if (record.ts >= dayStart) row.today += 1;
     if (record.ts > now - 60) row.rpm += 1;
   }
-  for (const row of Object.values(accounts)) row.atLimit = limit > 0 && row.rpm >= limit;
-  return { nowUnix: now, dayStartUnix: dayStart, rpmLimit: limit, accounts };
+  for (const row of rows.values()) row.atLimit = limit > 0 && row.rpm >= limit;
+  return {
+    nowUnix: now,
+    dayStartUnix: dayStart,
+    rpmLimit: limit,
+    accounts: Object.fromEntries(rows),
+  };
 }
 
 function duplicateGroups(): DuplicateGroup[] {
@@ -238,7 +243,7 @@ function duplicateGroups(): DuplicateGroup[] {
       )[0];
       return {
         reasons: ["email"],
-        suggestedKeepId: keeper?.id ?? "",
+        suggestedKeepId: keeper.id,
         accounts: accounts.map((account) => ({
           id: account.id,
           email: account.email,
@@ -289,10 +294,7 @@ export function accountForecast(account: Account, now = mockNowUnix()): AccountF
   if (account.usageLimit <= 0) return base;
   const remaining = Math.max(account.usageLimit - account.usageCurrent, 0);
   if (remaining <= 0) return { ...base, status: "empty", remaining };
-  if (resetAt <= now) {
-    const { resetAt: _past, ...rest } = base;
-    return { ...rest, remaining };
-  }
+  if (resetAt <= now) return { ...omit(base, "resetAt"), remaining };
   if (burnPerDay <= 0) return { ...base, status: "idle", remaining, leftAtReset: remaining };
   const depletesAt = now + Math.floor((remaining / burnPerDay) * DAY);
   if (depletesAt < resetAt) return { ...base, status: "runs_out", remaining, depletesAt };
@@ -354,8 +356,8 @@ export const handlers: HttpHandler[] = [
     for (const account of mockDb.accounts) {
       const rows = mockDb.requests.filter((r) => r.success && r.accountId === account.id);
       const inTokens = rows.reduce((sum, r) => sum + r.inTokens, 0);
-      const cacheReadTokens = rows.reduce((sum, r) => sum + (r.cacheReadTokens ?? 0), 0);
-      const written = rows.reduce((sum, r) => sum + (r.cacheWriteTokens ?? 0), 0);
+      const cacheReadTokens = rows.reduce((sum, r) => sum + r.cacheReadTokens, 0);
+      const written = rows.reduce((sum, r) => sum + r.cacheWriteTokens, 0);
       if (inTokens > 0 && cacheReadTokens + written > 0) {
         accounts[account.id] = { inTokens, cacheReadTokens };
       }
@@ -391,7 +393,11 @@ export const handlers: HttpHandler[] = [
         }
         if (has) return { ok: true };
         if (account.tags.length >= MAX_TAGS) {
-          return { ok: false, error: `Account already has ${MAX_TAGS} tags`, status: "tag_limit" };
+          return {
+            ok: false,
+            error: `Account already has ${String(MAX_TAGS)} tags`,
+            status: "tag_limit",
+          };
         }
         account.tags = [...account.tags, tag];
         return { ok: true };
@@ -402,7 +408,9 @@ export const handlers: HttpHandler[] = [
     }
     const action = body.action as BatchAction;
     if (!BATCH_ACTIONS.includes(action))
-      return jsonError(400, `Invalid action: ${body.action}`, { code: "batch_action_invalid" });
+      return jsonError(400, `Invalid action: ${String(body.action)}`, {
+        code: "batch_action_invalid",
+      });
     await mockDelay();
     if (action === "enable" || action === "disable") {
       const results = eachRequested(ids, (account) => {
@@ -453,7 +461,7 @@ export const handlers: HttpHandler[] = [
     }
     const results = eachRequested(ids, (account) => {
       mockDb.accounts = mockDb.accounts.filter((row) => row.id !== account.id);
-      delete mockDb.secrets[account.id];
+      mockDb.secrets = omit(mockDb.secrets, account.id);
       return { ok: true };
     });
     accountsChanged();
@@ -704,7 +712,7 @@ export const handlers: HttpHandler[] = [
     const body = await readJson(request);
     if (!body) return jsonError(400, "Invalid JSON", { code: "invalid_json" });
     if (invalidPriority(body)) {
-      return jsonError(400, `priority must be an integer between 0 and ${MAX_PRIORITY}`, {
+      return jsonError(400, `priority must be an integer between 0 and ${String(MAX_PRIORITY)}`, {
         code: "priority_range",
       });
     }
@@ -727,7 +735,7 @@ export const handlers: HttpHandler[] = [
     await mockDelay();
     const id = accountId(params);
     mockDb.accounts = mockDb.accounts.filter((account) => account.id !== id);
-    delete mockDb.secrets[id];
+    mockDb.secrets = omit(mockDb.secrets, id);
     accountsChanged(id);
     return HttpResponse.json({ success: true });
   }),

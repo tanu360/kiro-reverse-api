@@ -24,7 +24,14 @@ export function PriorityRow({ account }: { account: Account }): JSX.Element {
   const onSubmit = () => {
     const value = Math.min(MAX_PRIORITY, Math.max(MIN_PRIORITY, Math.trunc(priority ?? 0)));
     setPriority(value);
-    save.mutate({ priority: value }, { onSuccess: () => setOpen(false) });
+    save.mutate(
+      { priority: value },
+      {
+        onSuccess: () => {
+          setOpen(false);
+        },
+      },
+    );
   };
 
   return (
@@ -46,7 +53,9 @@ export function PriorityRow({ account }: { account: Account }): JSX.Element {
           className="w-full sm:w-36"
           max={MAX_PRIORITY}
           min={MIN_PRIORITY}
-          onValueChange={(value) => setPriority(value)}
+          onValueChange={(value) => {
+            setPriority(value);
+          }}
           step={1}
           value={priority}
         >

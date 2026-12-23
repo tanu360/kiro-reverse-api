@@ -44,9 +44,8 @@ export function updateThinkingConfig(body: ThinkingConfigUpdate): Promise<Succes
   return apiRequest("/thinking", { method: "POST", body });
 }
 
-async function getModelMappings(): Promise<ModelMappingsResponse> {
-  const res = await apiRequest<ModelMappingsResponse>("/model-mappings");
-  return { mappings: res.mappings ?? [] };
+function getModelMappings(): Promise<ModelMappingsResponse> {
+  return apiRequest("/model-mappings");
 }
 
 export function modelMappingsQuery() {
@@ -93,9 +92,8 @@ export function updateProxyConfig(body: ProxyConfigUpdate): Promise<SuccessRespo
   return apiRequest("/proxy", { method: "POST", body });
 }
 
-async function getPromptFilter(): Promise<PromptFilterConfig> {
-  const res = await apiRequest<PromptFilterConfig>("/prompt-filter");
-  return { ...res, rules: res.rules ?? [] };
+function getPromptFilter(): Promise<PromptFilterConfig> {
+  return apiRequest("/prompt-filter");
 }
 
 export function promptFilterQuery() {

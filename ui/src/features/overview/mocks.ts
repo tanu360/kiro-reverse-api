@@ -4,6 +4,7 @@ import { mockDb, mockNowUnix } from "@/lib/mocks/db";
 import { buildHeatmap, buildOverview } from "@/lib/mocks/fixtures";
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
 import { lifetimeGrid } from "@/lib/mocks/lifetime";
+import { nonEmpty } from "@/lib/utils";
 
 const MAX_HEATMAP_WINDOW = 1440;
 const DEFAULT_HEATMAP_WINDOW = 60;
@@ -28,9 +29,9 @@ function buildTrafficHistory(nowUnix: number, tzOffset: number): TrafficHistoryR
   const series: TrafficCounts[] = grid.buckets.map(() => ({ succeeded: 0, failed: 0, retried: 0 }));
   const totals: TrafficCounts = { succeeded: 0, failed: 0, retried: 0 };
   const count = (ts: number, field: keyof TrafficCounts) => {
-    const point = series[grid.index(ts)];
-    if (!point) return;
-    point[field] += 1;
+    const index = grid.index(ts);
+    if (!(index in series)) return;
+    series[index][field] += 1;
     totals[field] += 1;
   };
   for (const record of mockDb.requests) count(record.ts, record.success ? "succeeded" : "failed");
@@ -98,7 +99,7 @@ export const handlers: HttpHandler[] = [
     const denied = requireAuth(request);
     if (denied) return denied;
     await mockDelay();
-    const raw = new URL(request.url).searchParams.get("tzOffset") || "0";
+    const raw = nonEmpty(new URL(request.url).searchParams.get("tzOffset")) ?? "0";
     const tzOffset = Number(raw);
     if (!/^-?\d+$/.test(raw) || Math.abs(tzOffset) > 840) {
       return jsonError(400, "tzOffset must be whole minutes between -840 and 840", {

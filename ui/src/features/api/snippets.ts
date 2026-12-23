@@ -57,9 +57,7 @@ function lines(...parts: Line[]): string {
 }
 
 type Json = string | number | boolean | Json[] | { [key: string]: Json };
-interface JsonObject {
-  [key: string]: Json;
-}
+type JsonObject = Record<string, Json>;
 
 const MAX_LINE = 72;
 

@@ -20,9 +20,12 @@ vi.mock("@/lib/api/session", async (importOriginal) => {
   let n = 0;
   return {
     ...actual,
-    createTicket: vi.fn(async () => {
+    createTicket: vi.fn(() => {
       n += 1;
-      return { ticket: `ticket-${n}`, expiresAt: Date.now() + 30_000 };
+      return Promise.resolve({
+        ticket: `ticket-${String(n)}`,
+        expiresAt: Date.now() + 30_000,
+      });
     }),
   };
 });
@@ -117,24 +120,32 @@ describe("AdminEventsProvider", () => {
     expect(createTicket).toHaveBeenCalledTimes(1);
     expect(FakeEventSource.instances).toHaveLength(1);
     expect(latest().url).toBe("/admin/api/events?ticket=ticket-1");
-    act(() => latest().emit("hello"));
+    act(() => {
+      latest().emit("hello");
+    });
     expect(screen.getByTestId("status")).toHaveTextContent("open");
   });
 
   it("refetches active observe queries once, 1200 ms after a burst of ticks", async () => {
-    const live = vi.fn(async () => "live");
-    const slow = vi.fn(async () => "slow");
+    const live = vi.fn(() => Promise.resolve("live"));
+    const slow = vi.fn(() => Promise.resolve("slow"));
     const client = renderProvider(<Observers live={live} slow={slow} />);
     await flush();
     expect(live).toHaveBeenCalledTimes(1);
     expect(slow).toHaveBeenCalledTimes(1);
     const invalidate = vi.spyOn(client, "invalidateQueries");
 
-    act(() => latest().emit("observe_tick"));
+    act(() => {
+      latest().emit("observe_tick");
+    });
     await advance(400);
-    act(() => latest().emit("observe_tick"));
+    act(() => {
+      latest().emit("observe_tick");
+    });
     await advance(400);
-    act(() => latest().emit("observe_tick"));
+    act(() => {
+      latest().emit("observe_tick");
+    });
     await advance(399);
     expect(invalidate).not.toHaveBeenCalled();
 
@@ -149,15 +160,16 @@ describe("AdminEventsProvider", () => {
   });
 
   it("ignores an observe_tick that repeats the last change counter", async () => {
-    const live = vi.fn(async () => "live");
-    const slow = vi.fn(async () => "slow");
+    const live = vi.fn(() => Promise.resolve("live"));
+    const slow = vi.fn(() => Promise.resolve("slow"));
     const client = renderProvider(<Observers live={live} slow={slow} />);
     await flush();
     const invalidate = vi.spyOn(client, "invalidateQueries");
-    const tick = (seq: string) =>
-      act(() =>
-        latest().emit("observe_tick", JSON.stringify({ type: "observe_tick", payload: seq })),
-      );
+    const tick = (seq: string) => {
+      act(() => {
+        latest().emit("observe_tick", JSON.stringify({ type: "observe_tick", payload: seq }));
+      });
+    };
 
     tick("7");
     await advance(1200);
@@ -192,7 +204,9 @@ describe("AdminEventsProvider", () => {
   it("backs off while the stream keeps failing and starts over once it opens", async () => {
     renderProvider();
     await flush();
-    const fail = () => act(() => latest().onerror?.(new Event("error")));
+    const fail = () => {
+      act(() => latest().onerror?.(new Event("error")));
+    };
 
     fail();
     await advance(5000);
@@ -209,7 +223,9 @@ describe("AdminEventsProvider", () => {
     await advance(MAX_RECONNECT_DELAY_MS);
     expect(FakeEventSource.instances).toHaveLength(5);
 
-    act(() => latest().emit("hello"));
+    act(() => {
+      latest().emit("hello");
+    });
     fail();
     await advance(5000);
     expect(FakeEventSource.instances).toHaveLength(6);
@@ -218,7 +234,9 @@ describe("AdminEventsProvider", () => {
   it("reconnects at once when the browser comes back online, starting the backoff over", async () => {
     renderProvider();
     await flush();
-    const fail = () => act(() => latest().onerror?.(new Event("error")));
+    const fail = () => {
+      act(() => latest().onerror?.(new Event("error")));
+    };
     fail();
     await advance(5000);
     fail();
@@ -238,7 +256,9 @@ describe("AdminEventsProvider", () => {
     renderProvider();
     await flush();
     const source = latest();
-    act(() => clearSession("signout"));
+    act(() => {
+      clearSession("signout");
+    });
     expect(source.closed).toBe(true);
     expect(screen.getByTestId("status")).toHaveTextContent("closed");
     await advance(10_000);
@@ -249,9 +269,9 @@ describe("AdminEventsProvider", () => {
     renderProvider();
     await flush();
     const first = latest();
-    act(() =>
-      setSession({ token: "mock-token-2", expiresAt: Date.now() + 3_600_000, remember: false }),
-    );
+    act(() => {
+      setSession({ token: "mock-token-2", expiresAt: Date.now() + 3_600_000, remember: false });
+    });
     await flush();
     expect(first.closed).toBe(true);
     expect(FakeEventSource.instances).toHaveLength(2);
@@ -261,7 +281,9 @@ describe("AdminEventsProvider", () => {
     const client = renderProvider();
     await flush();
     const invalidate = vi.spyOn(client, "invalidateQueries");
-    act(() => latest().emit("backup_restored", '{"type":"backup_restored","payload":"upload"}'));
+    act(() => {
+      latest().emit("backup_restored", '{"type":"backup_restored","payload":"upload"}');
+    });
     const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
     expect(keys).toEqual(
       expect.arrayContaining([
@@ -278,7 +300,9 @@ describe("AdminEventsProvider", () => {
     const client = renderProvider(<Listener onEvent={(event) => seen.push(event)} />);
     await flush();
     const invalidate = vi.spyOn(client, "invalidateQueries");
-    act(() => latest().emit("backup_created", '{"type":"backup_created","payload":"b-1"}'));
+    act(() => {
+      latest().emit("backup_created", '{"type":"backup_created","payload":"b-1"}');
+    });
     expect(invalidate).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: queryKeys.backups.all }),
     );
@@ -292,7 +316,9 @@ describe("change events", () => {
     await flush();
     const invalidate = vi.spyOn(client, "invalidateQueries");
     for (let i = 0; i < count; i++) {
-      act(() => latest().emit(type, JSON.stringify({ type, payload: `id-${i}` })));
+      act(() => {
+        latest().emit(type, JSON.stringify({ type, payload: `id-${String(i)}` }));
+      });
     }
     await advance(CHANGE_DEBOUNCE_MS - 1);
     expect(invalidate).not.toHaveBeenCalled();
@@ -345,9 +371,13 @@ describe("change events", () => {
     const client = renderProvider();
     await flush();
     const invalidate = vi.spyOn(client, "invalidateQueries");
-    act(() => latest().emit("accounts_changed"));
+    act(() => {
+      latest().emit("accounts_changed");
+    });
     await advance(CHANGE_DEBOUNCE_MS / 2);
-    act(() => latest().emit("api_keys_changed"));
+    act(() => {
+      latest().emit("api_keys_changed");
+    });
     await advance(CHANGE_DEBOUNCE_MS / 2);
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
       queryKeys.accounts.list(),
@@ -366,8 +396,12 @@ describe("change events", () => {
     const client = renderProvider();
     await flush();
     const invalidate = vi.spyOn(client, "invalidateQueries");
-    act(() => latest().emit("settings_changed"));
-    act(() => clearSession("signout"));
+    act(() => {
+      latest().emit("settings_changed");
+    });
+    act(() => {
+      clearSession("signout");
+    });
     await advance(CHANGE_DEBOUNCE_MS * 2);
     expect(invalidate).not.toHaveBeenCalled();
   });

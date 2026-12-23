@@ -24,7 +24,7 @@ export function parseQrSvg(svg: string): QrModules | null {
   if (size < 21) return null;
   const dark = Array.from({ length: size }, () => new Array<boolean>(size).fill(false));
   for (const run of runs) {
-    const row = dark[run.y - quiet];
+    const row = dark.at(run.y - quiet);
     if (!row) return null;
     for (let i = 0; i < run.n; i += 1) {
       const x = run.x - quiet + i;
@@ -51,7 +51,7 @@ export function StyledQr({ modules, label }: { modules: QrModules; label: string
       if (!dark[y]?.[x] || inEye(x, y, size)) continue;
       let run = 1;
       while (x + run < size && dark[y]?.[x + run] && !inEye(x + run, y, size)) run += 1;
-      modulesPath += `M${x + QUIET} ${y + QUIET}h${run}v1h${-run}z`;
+      modulesPath += `M${String(x + QUIET)} ${String(y + QUIET)}h${String(run)}v1h${String(-run)}z`;
       x += run - 1;
     }
   }
@@ -61,11 +61,16 @@ export function StyledQr({ modules, label }: { modules: QrModules; label: string
     [0, size - EYE],
   ] as const;
   return (
-    <svg aria-label={label} className="block size-full" role="img" viewBox={`0 0 ${side} ${side}`}>
+    <svg
+      aria-label={label}
+      className="block size-full"
+      role="img"
+      viewBox={`0 0 ${String(side)} ${String(side)}`}
+    >
       <rect fill="var(--qr-tile)" height={side} rx={QUIET * 1.25} width={side} />
       <path d={modulesPath} fill="var(--qr-module)" shapeRendering="crispEdges" />
       {eyes.map(([ex, ey]) => (
-        <g fill="var(--qr-eye)" key={`${ex}-${ey}`}>
+        <g fill="var(--qr-eye)" key={`${String(ex)}-${String(ey)}`}>
           <rect
             fill="none"
             height={EYE - 1}

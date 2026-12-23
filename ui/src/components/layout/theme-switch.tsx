@@ -62,7 +62,9 @@ export function ThemeSwitch({
           <MenuGroup>
             <MenuGroupLabel>{t("shell.theme.title")}</MenuGroupLabel>
             <MenuRadioGroup
-              onValueChange={(value) => setTheme(value as Theme, menuTriggerRef.current)}
+              onValueChange={(value) => {
+                setTheme(value as Theme, menuTriggerRef.current);
+              }}
               value={theme}
             >
               {THEMES.map((mode) => {
@@ -89,7 +91,9 @@ export function ThemeSwitch({
             aria-label={label}
             className={className}
             data-theme-mode={theme}
-            onClick={(event) => setTheme(nextTheme(theme), event.currentTarget)}
+            onClick={(event) => {
+              setTheme(nextTheme(theme), event.currentTarget);
+            }}
             size="icon"
             variant="quiet"
           />

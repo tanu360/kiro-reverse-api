@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RequestRecord } from "@/lib/api/types";
 import { copyText } from "@/lib/clipboard";
 import { maskEmail } from "@/lib/privacy";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { RequestDetailSheet } from "./request-detail-sheet";
 
@@ -54,7 +55,7 @@ const RECORD: RequestRecord = {
 
 function renderSheet(record: RequestRecord, privacy: boolean) {
   return renderWithProviders(
-    <RequestDetailSheet count={1} onOpenChange={() => {}} open position={1} record={record} />,
+    <RequestDetailSheet count={1} onOpenChange={noop} open position={1} record={record} />,
     { privacy },
   );
 }
@@ -84,7 +85,7 @@ describe("RequestDetailSheet attempts", () => {
     const dialog = await screen.findByRole("dialog");
     expect(dialog).not.toHaveTextContent(EMAIL);
     await user.click(within(dialog).getByRole("button", { name: "Copy as JSON" }));
-    const copied = JSON.parse(String(await copyTextMock.mock.calls[0]?.[0])) as RequestRecord;
+    const copied = JSON.parse(await copyTextMock.mock.calls[0][0]) as RequestRecord;
     expect(copied.attempts?.[0].email).toBe(maskEmail(EMAIL));
     expect(copied.attempts?.[0].message).toBe(`HTTP 500 for ${maskEmail(EMAIL)}`);
     expect(copied.attempts?.[1].durationMs).toBe(2050);

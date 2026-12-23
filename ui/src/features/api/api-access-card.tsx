@@ -53,7 +53,9 @@ export function ApiAccessCard(): JSX.Element {
 
   const save = useMutation({
     mutationFn: (requireApiKey: boolean) => updateSettings({ requireApiKey }),
-    onMutate: () => savedFlash.clear(),
+    onMutate: () => {
+      savedFlash.clear();
+    },
     onSuccess: (_result, requireApiKey) => {
       queryClient.setQueryData<Settings>(queryKeys.settings.general(), (old) =>
         old ? { ...old, requireApiKey } : old,

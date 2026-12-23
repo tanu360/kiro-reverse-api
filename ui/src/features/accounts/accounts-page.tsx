@@ -60,15 +60,12 @@ interface DialogTarget {
 
 function useDialogTarget(): [DialogTarget | null, (id: string) => void, () => void] {
   const [target, setTarget] = useState<DialogTarget | null>(null);
-  const open = useCallback(
-    (id: string) =>
-      setTarget((current) => ({ id, open: true, session: (current?.session ?? 0) + 1 })),
-    [],
-  );
-  const close = useCallback(
-    () => setTarget((current) => (current ? { ...current, open: false } : current)),
-    [],
-  );
+  const open = useCallback((id: string) => {
+    setTarget((current) => ({ id, open: true, session: (current?.session ?? 0) + 1 }));
+  }, []);
+  const close = useCallback(() => {
+    setTarget((current) => (current ? { ...current, open: false } : current));
+  }, []);
   return [target, open, close];
 }
 
@@ -77,8 +74,15 @@ const SEARCH_DEBOUNCE_MS = 250;
 function useSettledSearch(q: string | undefined): string | undefined {
   const [settled, setSettled] = useState(q);
   useEffect(() => {
-    const timer = setTimeout(() => setSettled(q), q ? SEARCH_DEBOUNCE_MS : 0);
-    return () => clearTimeout(timer);
+    const timer = setTimeout(
+      () => {
+        setSettled(q);
+      },
+      q ? SEARCH_DEBOUNCE_MS : 0,
+    );
+    return () => {
+      clearTimeout(timer);
+    };
   }, [q]);
   return q ? settled : undefined;
 }
@@ -166,7 +170,10 @@ export function AccountsPage(): JSX.Element {
   const namesIn = useAccountNames();
   const batch = useBatchActions({
     selectedIds,
-    select: (ids) => (ids.length > 0 ? setSelected(new Set(ids)) : clearSelection()),
+    select: (ids) => {
+      if (ids.length > 0) setSelected(new Set(ids));
+      else clearSelection();
+    },
     report: setFailure,
     target: (action: BatchAction) => {
       const bar = listRef.current?.querySelector('[data-slot="batch-bar"]');
@@ -184,22 +191,14 @@ export function AccountsPage(): JSX.Element {
   // A cached list may lack a new account, so only a finished fetch counts.
   const existing = refs.isFetching ? undefined : refs.data;
 
-  useEffect(() => {
-    if (!existing) return;
+  if (existing) {
     const ids = new Set(existing.map((account) => account.id));
-    setSelected((current) => {
-      const next = new Set([...current].filter((id) => ids.has(id)));
-      return next.size === current.size ? current : next;
-    });
-  }, [existing]);
-
-  useEffect(() => {
-    if (!failure || !existing) return;
-    const ids = failure.accountIds ?? (failure.accountId ? [failure.accountId] : []);
-    if (ids.length > 0 && !existing.some((account) => ids.includes(account.id))) {
-      setFailure(null);
+    if (selectedIds.some((id) => !ids.has(id))) {
+      setSelected(new Set(selectedIds.filter((id) => ids.has(id))));
     }
-  }, [failure, existing]);
+    const failed = failure?.accountIds ?? (failure?.accountId ? [failure.accountId] : []);
+    if (failed.length > 0 && !failed.some((id) => ids.has(id))) setFailure(null);
+  }
 
   const updateSearch = useCallback(
     (patch: Partial<AccountsSearch>, replace = true) => {
@@ -208,25 +207,28 @@ export function AccountsPage(): JSX.Element {
     [navigate],
   );
   const setFilters = useCallback(
-    (patch: Partial<AccountFilters>) => updateSearch({ ...patch, page: undefined }),
+    (patch: Partial<AccountFilters>) => {
+      updateSearch({ ...patch, page: undefined });
+    },
     [updateSearch],
   );
-  const clearFilters = useCallback(
-    () =>
-      setFilters(Object.fromEntries(["q", ...FILTER_DIMENSIONS].map((key) => [key, undefined]))),
-    [setFilters],
-  );
+  const clearFilters = useCallback(() => {
+    setFilters(Object.fromEntries(["q", ...FILTER_DIMENSIONS].map((key) => [key, undefined])));
+  }, [setFilters]);
   const setSort = useCallback(
-    (next: AccountSort | undefined, nextDesc: boolean) =>
+    (next: AccountSort | undefined, nextDesc: boolean) => {
       updateSearch({
         sort: next,
         order: next ? (nextDesc ? "desc" : "asc") : undefined,
         page: undefined,
-      }),
+      });
+    },
     [updateSearch],
   );
   const setAddOpen = useCallback(
-    (open: boolean) => updateSearch({ add: open ? true : undefined }, false),
+    (open: boolean) => {
+      updateSearch({ add: open ? true : undefined }, false);
+    },
     [updateSearch],
   );
 
@@ -236,9 +238,9 @@ export function AccountsPage(): JSX.Element {
     const target = () => refreshAllRef.current;
     try {
       const result = await refreshAllModels();
-      const failed = result.failed ?? 0;
+      const failed = result.failed;
       if (failed > 0) {
-        const title = t("models.refreshAllPartial", { count: result.models ?? 0, failed });
+        const title = t("models.refreshAllPartial", { count: result.models, failed });
         const names = namesIn(await readRefs().catch(() => []));
         const details = describeFailures(result.results, names, t);
         setFailure({
@@ -248,7 +250,7 @@ export function AccountsPage(): JSX.Element {
           target,
         });
       } else {
-        announce(t("models.refreshAllDone", { count: result.models ?? 0 }));
+        announce(t("models.refreshAllDone", { count: result.models }));
       }
     } catch (error) {
       setFailure({ error, retry: () => void runRefreshAll(), target });
@@ -275,14 +277,28 @@ export function AccountsPage(): JSX.Element {
     },
     [listEmpty],
   );
-  const onExportOpenChange = useCallback(
-    (open: boolean) => setExportState((current) => ({ ...current, open })),
-    [],
-  );
+  const onExportOpenChange = useCallback((open: boolean) => {
+    setExportState((current) => ({ ...current, open }));
+  }, []);
 
-  const onTest = useCallback((account: Account) => openTest(account.id), [openTest]);
-  const onDetails = useCallback((account: Account) => openDetail(account.id), [openDetail]);
-  const onRelogin = useCallback((account: Account) => openRelogin(account.id), [openRelogin]);
+  const onTest = useCallback(
+    (account: Account) => {
+      openTest(account.id);
+    },
+    [openTest],
+  );
+  const onDetails = useCallback(
+    (account: Account) => {
+      openDetail(account.id);
+    },
+    [openDetail],
+  );
+  const onRelogin = useCallback(
+    (account: Account) => {
+      openRelogin(account.id);
+    },
+    [openRelogin],
+  );
 
   const hasFilters =
     Boolean(q) || FILTER_DIMENSIONS.some((dimension) => filters[dimension] !== undefined);
@@ -291,7 +307,11 @@ export function AccountsPage(): JSX.Element {
       listEmpty ? (
         <EmptyState
           action={
-            <Button onClick={() => setAddOpen(true)}>
+            <Button
+              onClick={() => {
+                setAddOpen(true);
+              }}
+            >
               <HugeiconsIcon icon={PlusIcon} aria-hidden="true" />
               {t("actions.add")}
             </Button>
@@ -324,11 +344,12 @@ export function AccountsPage(): JSX.Element {
   const loadFailed = query.isError && !query.data;
 
   const onPageSizeChange = useCallback(
-    (size: number) =>
+    (size: number) => {
       updateSearch({
         pageSize: size === DEFAULT_PAGE_SIZE ? undefined : (size as AccountsSearch["pageSize"]),
         page: undefined,
-      }),
+      });
+    },
     [updateSearch],
   );
 
@@ -345,7 +366,7 @@ export function AccountsPage(): JSX.Element {
     setFailure(null);
     setSelectingAll(true);
     try {
-      const matching = await queryClient.fetchQuery(accountRefsQuery(view));
+      const matching = await queryClient.query(accountRefsQuery(view));
       shownSelectAll(listRef.current)?.focus();
       setSelected((current) => new Set([...current, ...matching.map((account) => account.id)]));
     } catch (error) {
@@ -370,7 +391,9 @@ export function AccountsPage(): JSX.Element {
                 aria-label={t("actions.export")}
                 className={ICON_BUTTON_PULL["icon-sm"].end}
                 disabled={pending}
-                onClick={() => onExport()}
+                onClick={() => {
+                  onExport();
+                }}
                 size="icon-sm"
                 variant="quiet"
               />
@@ -384,7 +407,9 @@ export function AccountsPage(): JSX.Element {
         <Button
           className="-me-2.5"
           disabled={pending}
-          onClick={() => onExport()}
+          onClick={() => {
+            onExport();
+          }}
           size="sm"
           variant="quiet"
         >
@@ -418,7 +443,9 @@ export function AccountsPage(): JSX.Element {
   const pager =
     total > PAGE_SIZES[0] ? (
       <DataTablePagination
-        onPageChange={(next) => updateSearch({ page: next > 1 ? next : undefined }, false)}
+        onPageChange={(next) => {
+          updateSearch({ page: next > 1 ? next : undefined }, false);
+        }}
         page={page}
         pageSize={pageSize}
         total={total}
@@ -445,7 +472,11 @@ export function AccountsPage(): JSX.Element {
                     {t("models.refreshAll")}
                   </Button>
                 </RefreshModelsReason>
-                <Button onClick={() => setAddOpen(true)}>
+                <Button
+                  onClick={() => {
+                    setAddOpen(true);
+                  }}
+                >
                   <HugeiconsIcon icon={PlusIcon} aria-hidden="true" />
                   {t("actions.add")}
                 </Button>
@@ -511,9 +542,13 @@ export function AccountsPage(): JSX.Element {
           {selected.size > 0 ? (
             <BatchBar
               onClear={clearSelection}
-              onExport={() => onExport(selectedIds)}
+              onExport={() => {
+                onExport(selectedIds);
+              }}
               onRun={(action) => void batch.run(action)}
-              onTags={() => setTagState({ open: true, ids: selectedIds })}
+              onTags={() => {
+                setTagState({ open: true, ids: selectedIds });
+              }}
               running={batch.running}
               selectedIds={selectedIds}
             />
@@ -523,7 +558,7 @@ export function AccountsPage(): JSX.Element {
         {detail ? (
           <AccountDetailSheet
             accountId={detail.id}
-            key={`detail-${detail.session}`}
+            key={`detail-${String(detail.session)}`}
             onOpenChange={(open) => {
               if (!open) closeDetail();
             }}
@@ -533,7 +568,7 @@ export function AccountsPage(): JSX.Element {
         {test && testAccount ? (
           <TestAccountDialog
             account={testAccount}
-            key={`test-${test.session}`}
+            key={`test-${String(test.session)}`}
             onOpenChange={(open) => {
               if (!open) closeTest();
             }}
@@ -561,14 +596,16 @@ export function AccountsPage(): JSX.Element {
             setTagState((current) => ({ ...current, open: false }));
             setSelected(new Set());
           }}
-          onOpenChange={(open) => setTagState((current) => ({ ...current, open }))}
+          onOpenChange={(open) => {
+            setTagState((current) => ({ ...current, open }));
+          }}
           open={tagState.open}
           tagsInUse={tagsInUse}
         />
         <AddAccountDialog onOpenChange={setAddOpen} open={search.add === true} />
         {relogin && reloginAccount ? (
           <AddAccountDialog
-            key={`relogin-${relogin.session}`}
+            key={`relogin-${String(relogin.session)}`}
             onOpenChange={(open) => {
               if (!open) closeRelogin();
             }}

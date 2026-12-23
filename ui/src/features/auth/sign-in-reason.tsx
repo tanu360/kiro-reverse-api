@@ -23,7 +23,12 @@ export function useSignInReason(page: SignInPage): {
   useEffect(() => {
     reasons.delete(page);
   }, [page]);
-  return { reason, hide: () => setReason(null) };
+  return {
+    reason,
+    hide: () => {
+      setReason(null);
+    },
+  };
 }
 
 export function SignInReasonNotice({

@@ -5,13 +5,13 @@ import { batchResultText, savedText } from "./result-text";
 
 const t: TFunction = (key, params) =>
   key === "common:text.joinSentences"
-    ? `${params?.first} ${params?.second}`
+    ? `${String(params?.first)} ${String(params?.second)}`
     : key === "common:text.joinList"
-      ? `${params?.first}; ${params?.second}`
+      ? `${String(params?.first)}; ${String(params?.second)}`
       : params?.count !== undefined
-        ? `${key}(${params.count})`
+        ? `${key}(${String(params.count)})`
         : params?.name
-          ? `${key}:${params.name}`
+          ? `${key}:${String(params.name)}`
           : key;
 
 const ref = (id: string, updated?: boolean): AddedAccountRef => ({ id, email: "", updated });

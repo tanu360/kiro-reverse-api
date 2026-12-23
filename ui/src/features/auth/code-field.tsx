@@ -1,6 +1,7 @@
-import type { JSX, Ref } from "react";
+import type { JSX, RefObject } from "react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useFocusOnMount } from "@/hooks/use-focus-on-mount";
 import { useT } from "@/lib/i18n";
 import { digitsOnly, recoveryCodeChars } from "@/lib/input-filters";
 
@@ -15,9 +16,10 @@ export function CodeField({
   onChange: (value: string) => void;
   error?: string | null;
   recovery: boolean;
-  ref?: Ref<HTMLInputElement>;
+  ref: RefObject<HTMLInputElement | null>;
 }): JSX.Element {
   const { t } = useT("auth");
+  useFocusOnMount(ref);
   return (
     <Field className="w-full items-stretch" invalid={Boolean(error)}>
       <FieldLabel className="sr-only">{recovery ? t("recoveryLabel") : t("codeLabel")}</FieldLabel>
@@ -26,15 +28,14 @@ export function CodeField({
         autoCapitalize="none"
         autoComplete={recovery ? "off" : "one-time-code"}
         autoCorrect="off"
-        autoFocus
         inputMode={recovery ? "text" : "numeric"}
         maxLength={recovery ? 32 : 9}
         name={recovery ? "recovery-code" : "one-time-code"}
-        onChange={(event) =>
+        onChange={(event) => {
           onChange(
             recovery ? recoveryCodeChars(event.target.value) : digitsOnly(event.target.value, 6),
-          )
-        }
+          );
+        }}
         placeholder={recovery ? t("recoveryPlaceholder") : t("codePlaceholder")}
         ref={ref}
         size="lg"

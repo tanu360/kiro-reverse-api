@@ -124,6 +124,8 @@ function DownloadedNotice({ onDismiss }: { onDismiss: () => void }): JSX.Element
   );
 }
 
+const NO_BACKUPS: BackupEntry[] = [];
+
 export function BackupsPage(): JSX.Element {
   const { t, lang } = useT("backups");
   const confirm = useConfirm();
@@ -138,7 +140,6 @@ export function BackupsPage(): JSX.Element {
   const [refocus, setRefocus] = useState<Refocus | null>(null);
   const [page, setPage] = useState(1);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const failureRef = useRef<HTMLDivElement | null>(null);
   const [downloaded, setDownloaded] = useState<string | null>(null);
   const clearNotices = useCallback(() => {
     setFailure(null);
@@ -162,7 +163,9 @@ export function BackupsPage(): JSX.Element {
       announce(t("created"));
       void invalidate();
     },
-    onError: (error) => setFailure({ action: "create", error }),
+    onError: (error) => {
+      setFailure({ action: "create", error });
+    },
     onSettled: () => {
       createPendingRef.current = false;
     },
@@ -278,7 +281,7 @@ export function BackupsPage(): JSX.Element {
     [busy, isBusy, t, lang, confirm, restoreConfirm, download, restoreEntry, deleteEntry],
   );
 
-  const rows = list.data ?? [];
+  const rows = list.data ?? NO_BACKUPS;
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageRows = useMemo(
@@ -291,7 +294,7 @@ export function BackupsPage(): JSX.Element {
     if (rows.some((row) => row.id === refocus.id)) return;
     const container = listRef.current;
     if (!container) return;
-    const next = rows[Math.min(refocus.index, rows.length - 1)];
+    const next = rows.at(Math.min(refocus.index, rows.length - 1));
     const targets = next
       ? rowFocusTargets(container, next.id)
       : createRef.current
@@ -301,18 +304,21 @@ export function BackupsPage(): JSX.Element {
     setRefocus(null);
   }, [refocus, rows]);
 
-  useLayoutEffect(() => {
-    if (!failure || !("entry" in failure) || !list.data) return;
-    if (list.data.some((row) => row.id === failure.entry.id)) return;
-    if (failureRef.current?.contains(document.activeElement)) createRef.current?.focus();
+  if (
+    failure &&
+    "entry" in failure &&
+    list.data &&
+    !list.data.some((row) => row.id === failure.entry.id)
+  ) {
     setFailure(null);
-  }, [failure, list.data]);
+  }
 
-  const focusRow = (id: string) =>
+  const focusRow = (id: string) => {
     focusFirstShown([
       ...rowFocusTargets(listRef.current, id),
       ...(createRef.current ? [createRef.current] : []),
     ]);
+  };
 
   const focusFailure = (current: Failure) => {
     if (current.action === "create") createRef.current?.focus();
@@ -444,15 +450,20 @@ export function BackupsPage(): JSX.Element {
         title={t("list.title")}
       >
         {failure ? (
-          <CardPanel ref={failureRef}>
+          <CardPanel>
             <ActionError
               error={failure.error}
+              onFocusLost={() => createRef.current?.focus()}
               onDismiss={() => {
                 setFailure(null);
                 focusFailure(failure);
               }}
               onRetry={
-                failure.action === "upload" && !failure.file ? undefined : () => retry(failure)
+                failure.action === "upload" && !failure.file
+                  ? undefined
+                  : () => {
+                      retry(failure);
+                    }
               }
             />
           </CardPanel>

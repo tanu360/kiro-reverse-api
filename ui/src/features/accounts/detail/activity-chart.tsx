@@ -22,7 +22,12 @@ export default memo(function ActivityChart({
   const peak = useMemo(() => Math.max(1, ...data.map((point) => point.reqs)), [data]);
   const domain = useMemo((): [number, number] => [0, peak], [peak]);
   const hasFailures = data.some((point) => point.failures > 0);
-  const onHoverChange = useCallback((index: number | null) => onHover(index), [onHover]);
+  const onHoverChange = useCallback(
+    (index: number | null) => {
+      onHover(index);
+    },
+    [onHover],
+  );
   return (
     <div aria-hidden="true" className="relative">
       <AreaSparkline

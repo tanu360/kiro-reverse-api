@@ -15,7 +15,7 @@ const COPIED_MS = 2000;
 function copyReadOut(): boolean {
   // Android 13+ shows its own copy overlay; no media query reports it.
   if (typeof navigator !== "undefined" && /\bAndroid\b/i.test(navigator.userAgent)) return false;
-  if (typeof window === "undefined" || !window.matchMedia) return true;
+  if (typeof window === "undefined") return true;
   return !window.matchMedia("(max-width: 39.99rem) and (pointer: coarse)").matches;
 }
 
@@ -74,7 +74,7 @@ export function CopyButton({
       className={className}
       data-copied={copied ? "" : undefined}
       data-copy-failed={failed ? "" : undefined}
-      onClick={onClick}
+      onClick={() => void onClick()}
       size={showLabel ? (iconOnly ? "icon-sm" : "sm") : size === "sm" ? "icon" : size}
       variant={variant ?? (showLabel ? "secondary" : "ghost")}
     >

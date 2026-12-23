@@ -1,6 +1,6 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
-import type { JSX, ReactElement, ReactNode } from "react";
+import { type JSX, type ReactElement, type ReactNode, useId } from "react";
 import { ICON_BUTTON_PULL } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -51,6 +51,7 @@ export function ListCard({
   className,
   render,
 }: ListCardProps): JSX.Element {
+  const descriptionId = useId();
   const content = (
     <>
       <div className="flex min-w-0 items-start gap-2" data-slot="list-card-header">
@@ -60,7 +61,7 @@ export function ListCard({
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
           {onOpen ? (
             <button
-              aria-description={openDescription}
+              aria-describedby={openDescription ? descriptionId : undefined}
               aria-label={openLabel}
               className={cn(
                 "min-w-0 max-w-full cursor-pointer truncate py-0.5 text-left font-medium text-foreground text-sm/5",
@@ -77,6 +78,11 @@ export function ListCard({
               {title}
             </div>
           )}
+          {openDescription ? (
+            <span hidden id={descriptionId}>
+              {openDescription}
+            </span>
+          ) : null}
           {badge ? <div className="flex shrink-0 items-center">{badge}</div> : null}
         </div>
         {action ? (
@@ -185,7 +191,7 @@ export function ListCardSkeleton({
       {stats > 0 ? (
         <div
           className="grid gap-3"
-          style={{ gridTemplateColumns: `repeat(${stats}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `repeat(${String(stats)}, minmax(0, 1fr))` }}
         >
           {placeholderKeys("stat", stats).map((key) => (
             <div className="flex flex-col gap-0.5" key={key}>

@@ -133,7 +133,7 @@ function Tagline(): JSX.Element {
   const [lead = "", ...rest] = t("tagline").split(/\{(openai|anthropic)\}/);
   const cut = lead.trimEnd().lastIndexOf(" ") + 1;
   return (
-    <p className="text-pretty font-heading font-semibold text-2xl leading-snug xl:text-3xl">
+    <p className="text-pretty font-heading font-semibold text-2xl/snug xl:text-3xl/snug">
       {lead.slice(0, cut)}
       <span className="whitespace-nowrap">
         {lead.slice(cut)}
@@ -153,7 +153,7 @@ function BrandChip({ brand }: { brand: TaglineBrand }): JSX.Element {
       aria-label={name}
       className="mx-[0.06em] inline-block size-[1.3em] overflow-hidden rounded-[0.32em] border-[0.09em] border-white align-[-0.3em]"
       role="img"
-      style={{ background: hue.background, rotate: `${tilt}deg` }}
+      style={{ background: hue.background, rotate: `${String(tilt)}deg` }}
     >
       <span className="grid size-full place-items-center">
         <Logo className="size-[0.72em]" />
@@ -196,7 +196,7 @@ function StickerLabels(): JSX.Element {
   return (
     <ul
       aria-label={t("worksWith")}
-      className="relative z-10 ms-[7%] mt-10 flex select-none flex-col items-start self-start gap-7 font-bold text-base leading-tight xl:text-[clamp(1.125rem,1.25vw,1.5rem)]"
+      className="relative z-10 ms-[7%] mt-10 flex select-none flex-col items-start self-start gap-7 font-bold text-base/tight xl:text-[clamp(1.125rem,1.25vw,1.5rem)]"
     >
       {labels.map(({ id, text, Logo, endpoint, hue, tilt, inset }) => (
         <li
@@ -206,7 +206,7 @@ function StickerLabels(): JSX.Element {
             background: hue.background,
             color: hue.color,
             marginInlineStart: inset,
-            rotate: `${tilt}deg`,
+            rotate: `${String(tilt)}deg`,
           }}
         >
           <span
@@ -249,7 +249,7 @@ function FlightPath(): JSX.Element {
         </linearGradient>
       </defs>
       <path
-        d={`M ${FLIGHT_END.x} ${FLIGHT_END.y} C 74.5 31, 75.5 36, 74 39 C 72 43, 67 41, 68 37.5 C 69 34, 74.2 36, 75 41 C 76 48, 76 60, 76 75`}
+        d={`M ${String(FLIGHT_END.x)} ${String(FLIGHT_END.y)} C 74.5 31, 75.5 36, 74 39 C 72 43, 67 41, 68 37.5 C 69 34, 74.2 36, 75 41 C 76 48, 76 60, 76 75`}
         stroke={`url(#${fadeId})`}
         strokeDasharray="7 9"
         strokeLinecap="round"
@@ -267,7 +267,7 @@ function PaperPlane(): JSX.Element {
     <div
       aria-hidden="true"
       className="pointer-events-none absolute w-[clamp(5rem,8vw,8rem)] origin-[29.17%_100%] translate-x-[-29.17%] -translate-y-full rotate-14"
-      style={{ left: `${FLIGHT_END.x}%`, top: `${FLIGHT_END.y}%` }}
+      style={{ left: `${String(FLIGHT_END.x)}%`, top: `${String(FLIGHT_END.y)}%` }}
     >
       <svg
         aria-hidden="true"
@@ -355,7 +355,7 @@ function AccountsPreview(): JSX.Element {
             >
               <dt className="truncate text-muted-foreground text-xs">{stat.label}</dt>
               <dd className="mt-1 flex items-end justify-between gap-2">
-                <span className="font-semibold text-lg leading-7">{stat.value}</span>
+                <span className="font-semibold text-lg/7">{stat.value}</span>
                 {stat.extra}
               </dd>
             </div>
@@ -403,7 +403,7 @@ function AccountsPreview(): JSX.Element {
                           "h-full rounded-full",
                           row.used >= 100 ? "bg-warning" : "bg-primary",
                         )}
-                        style={{ width: `${row.used}%` }}
+                        style={{ width: `${String(row.used)}%` }}
                       />
                     </div>
                     <span className="text-muted-foreground text-xs">
@@ -444,7 +444,7 @@ function Sparkline({
       aria-hidden="true"
       className={cn("shrink-0 overflow-visible", className)}
       height={height}
-      viewBox={`0 0 ${width} ${height}`}
+      viewBox={`0 0 ${String(width)} ${String(height)}`}
       width={width}
     >
       <defs>
@@ -453,7 +453,10 @@ function Sparkline({
           <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <path d={`${line} L${width},${height} L0,${height} Z`} fill={`url(#${id})`} />
+      <path
+        d={`${line} L${String(width)},${String(height)} L0,${String(height)} Z`}
+        fill={`url(#${id})`}
+      />
       <path
         d={line}
         fill="none"

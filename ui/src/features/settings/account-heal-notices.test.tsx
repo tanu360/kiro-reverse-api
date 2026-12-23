@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "@/lib/api/query-keys";
 import { AdminEventsProvider, type EventSourceLike } from "@/lib/events/admin-events";
 import { mockDb } from "@/lib/mocks/db";
+import { noop } from "@/lib/utils";
+import { closestTo } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
 import { AccountHealNotices } from "./account-heal-notices";
 
@@ -10,7 +12,9 @@ vi.mock("@/lib/api/session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api/session")>();
   return {
     ...actual,
-    createTicket: vi.fn(async () => ({ ticket: "ticket-1", expiresAt: Date.now() + 30_000 })),
+    createTicket: vi.fn(() =>
+      Promise.resolve({ ticket: "ticket-1", expiresAt: Date.now() + 30_000 }),
+    ),
   };
 });
 
@@ -28,7 +32,7 @@ class FakeEventSource implements EventSourceLike {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
   }
 
-  close(): void {}
+  close = noop;
 
   emit(type: string, payload: string): void {
     const data = JSON.stringify({ type, payload });
@@ -49,9 +53,18 @@ async function renderNotices() {
       <AccountHealNotices />
     </AdminEventsProvider>,
   );
-  await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
+  await waitFor(() => {
+    expect(FakeEventSource.instances).toHaveLength(1);
+  });
   const source = FakeEventSource.instances[0];
-  return { ...result, emit: (payload: string) => act(() => source.emit("account_heal", payload)) };
+  return {
+    ...result,
+    emit: (payload: string) => {
+      act(() => {
+        source.emit("account_heal", payload);
+      });
+    },
+  };
 }
 
 describe("AccountHealNotices", () => {
@@ -74,11 +87,12 @@ describe("AccountHealNotices", () => {
 
     emit("halted:5");
 
-    const notice = (
+    const notice = closestTo(
       await screen.findByText(
         "Self-heal stopped because accounts keep failing after each heal. Check the accounts.",
-      )
-    ).closest("[role=alert]") as HTMLElement;
+      ),
+      "[role=alert]",
+    );
     expect(notice).not.toBeNull();
     expect(within(notice).getByRole("button", { name: "Open settings" })).toBeInTheDocument();
     emit("halted:5");
@@ -114,6 +128,8 @@ describe("AccountHealNotices", () => {
     mockDb.accountHealth = { ...mockDb.accountHealth, enabled: false };
     const { emit } = await renderNotices();
     emit("halted:5");
-    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
   });
 });

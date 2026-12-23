@@ -148,7 +148,9 @@ export function SettingsSearch({
                 {(result: SettingsResult) => (
                   <AutocompleteItem
                     key={result.value}
-                    onClick={() => onSelect(result)}
+                    onClick={() => {
+                      onSelect(result);
+                    }}
                     value={result}
                   >
                     <AutocompleteItemIcon>

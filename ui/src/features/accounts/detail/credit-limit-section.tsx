@@ -27,9 +27,16 @@ export function CreditLimitRow({ account }: { account: Account }): JSX.Element {
         setOpen(true);
       }}
       onOpenChange={setOpen}
-      onSubmit={() =>
-        save.mutate({ creditLimit: Math.max(limit ?? 0, 0) }, { onSuccess: () => setOpen(false) })
-      }
+      onSubmit={() => {
+        save.mutate(
+          { creditLimit: Math.max(limit ?? 0, 0) },
+          {
+            onSuccess: () => {
+              setOpen(false);
+            },
+          },
+        );
+      }}
       open={open}
       save={save}
       title={t("detail.creditLimit")}
@@ -45,7 +52,9 @@ export function CreditLimitRow({ account }: { account: Account }): JSX.Element {
           className="w-full sm:w-36"
           format={CREDIT_FORMAT}
           min={0}
-          onValueChange={(value) => setLimit(value)}
+          onValueChange={(value) => {
+            setLimit(value);
+          }}
           step={1}
           value={limit}
         >

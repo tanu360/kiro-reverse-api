@@ -201,7 +201,7 @@ export function describeSparkline(
     return t("sparkline.empty");
   }
   const first = finite[0];
-  const last = finite.at(-1) as number;
+  const last = finite[finite.length - 1];
   const params = {
     count: finite.length,
     first: formatCompact(first, locale),

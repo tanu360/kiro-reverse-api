@@ -9,6 +9,7 @@ import { mockDb } from "@/lib/mocks/db";
 import { apiUrl, jsonError } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { freshMockUpdate } from "@/lib/mocks/update";
+import { findIn, present } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
 import { NavFooter } from "./nav-footer";
 import { SILENT_CHECK_DELAY_MS, UpdateCheckProvider, useUpdateCheck } from "./update-check";
@@ -35,7 +36,12 @@ const fetchRemote = vi.mocked(fetchRemoteVersion);
 function CheckNow(): JSX.Element {
   const { checkNow } = useUpdateCheck();
   return (
-    <button onClick={() => checkNow()} type="button">
+    <button
+      onClick={() => {
+        checkNow();
+      }}
+      type="button"
+    >
       Check now
     </button>
   );
@@ -57,7 +63,15 @@ function announced(): string {
 }
 
 function updateCard(): HTMLElement {
-  return document.querySelector<HTMLElement>('[data-slot="sidebar-update-card"]') as HTMLElement;
+  return findIn(document, '[data-slot="sidebar-update-card"]');
+}
+
+function statusButton(name?: string): HTMLElement {
+  const buttons = screen.getAllByRole("button", { name });
+  return present(
+    buttons.find((element) => element.dataset.slot === "update-status-button"),
+    "update status button",
+  );
 }
 
 async function passSilentCheck(): Promise<void> {
@@ -129,13 +143,12 @@ describe("NavFooter update card", () => {
     await passSilentCheck();
 
     expect(await screen.findByText("New version")).toBeInTheDocument();
-    const button = screen
-      .getAllByRole("button", { name: "Download update" })
-      .find((element) => element.dataset.slot === "update-status-button");
-    expect(button).toBeDefined();
-    await user.click(button as HTMLElement);
+    const button = statusButton("Download update");
+    await user.click(button);
     expect((await screen.findAllByText(/^Downloading/)).length).toBeGreaterThan(0);
-    await vi.waitFor(() => expect(announced()).toContain("Downloading…"));
+    await vi.waitFor(() => {
+      expect(announced()).toContain("Downloading…");
+    });
     expect(updateCard().querySelector("[aria-live]")).toBeNull();
 
     await act(async () => {
@@ -148,7 +161,9 @@ describe("NavFooter update card", () => {
       .getAllByRole("button", { name: "Restart to update" })
       .find((element) => element.dataset.slot === "update-status-button");
     expect(restart).toBeDefined();
-    await vi.waitFor(() => expect(announced()).toContain("Kiro Proxy 2.2.0 is ready to install."));
+    await vi.waitFor(() => {
+      expect(announced()).toContain("Kiro Proxy 2.2.0 is ready to install.");
+    });
   });
 
   it("says in the card why a download did not start, and Try again sends it again", async () => {
@@ -166,15 +181,13 @@ describe("NavFooter update card", () => {
     await passSilentCheck();
 
     const card = await screen.findByText("Kiro Proxy 2.2.0");
-    const statusButton = () =>
-      screen
-        .getAllByRole("button")
-        .find((element) => element.dataset.slot === "update-status-button") as HTMLElement;
     await user.click(statusButton());
     expect(await within(updateCard()).findByText(/disk is full/)).toBeInTheDocument();
     expect(card.closest('[data-slot="sidebar-update-card"]')).toHaveTextContent("Update failed");
     expect(screen.queryByText("New keys")).toBeNull();
-    await vi.waitFor(() => expect(announced()).toContain("disk is full"));
+    await vi.waitFor(() => {
+      expect(announced()).toContain("disk is full");
+    });
 
     fail = false;
     expect(statusButton()).toHaveAccessibleName("Try again");
@@ -194,16 +207,14 @@ describe("NavFooter update card", () => {
     const { user } = renderFooter();
     await passSilentCheck();
     await screen.findByText("Kiro Proxy 2.2.0");
-    const statusButton = () =>
-      screen
-        .getAllByRole("button")
-        .find((element) => element.dataset.slot === "update-status-button") as HTMLElement;
     await user.click(statusButton());
     expect(await within(updateCard()).findByText(/disk is full/)).toBeInTheDocument();
 
     fetchRemote.mockResolvedValue({ version: "v2.3.0", changelog: "🧭 Newer still" });
     await user.click(screen.getByRole("button", { name: "Check now" }));
-    await vi.waitFor(() => expect(updateCard()).toHaveTextContent("Kiro Proxy 2.3.0"));
+    await vi.waitFor(() => {
+      expect(updateCard()).toHaveTextContent("Kiro Proxy 2.3.0");
+    });
     expect(updateCard()).not.toHaveTextContent("disk is full");
     expect(updateCard()).not.toHaveTextContent("Update failed");
     expect(updateCard().querySelector('[data-slot="update-status-button"]')).toHaveAccessibleName(
@@ -217,10 +228,8 @@ describe("NavFooter update card", () => {
     const { user } = renderFooter();
     await passSilentCheck();
     await screen.findByText("Kiro Proxy 2.2.0");
-    const button = screen
-      .getAllByRole("button", { name: "Download update" })
-      .find((element) => element.dataset.slot === "update-status-button");
-    await user.click(button as HTMLElement);
+    const button = statusButton("Download update");
+    await user.click(button);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
@@ -231,8 +240,8 @@ describe("NavFooter update card", () => {
         { timeout: 4000 },
       ),
     ).toBeInTheDocument();
-    await vi.waitFor(() =>
-      expect(announced()).toContain("The download does not match the release checksum."),
-    );
+    await vi.waitFor(() => {
+      expect(announced()).toContain("The download does not match the release checksum.");
+    });
   });
 });

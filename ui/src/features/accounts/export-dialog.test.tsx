@@ -6,11 +6,13 @@ import { saveJson } from "@/lib/download";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
+import { mockMatchMedia } from "@/test/match-media";
 import { renderWithProviders } from "@/test/render";
 import { accountStatus } from "./account-model";
 import { ExportDialog } from "./export-dialog";
 
-vi.mock("@/lib/clipboard", () => ({ copyText: vi.fn(async () => true) }));
+vi.mock("@/lib/clipboard", () => ({ copyText: vi.fn(() => Promise.resolve(true)) }));
 vi.mock("@/lib/download", () => ({ saveJson: vi.fn() }));
 
 afterEach(() => {
@@ -20,18 +22,20 @@ afterEach(() => {
 
 async function openExport(initialSelection?: string[]) {
   const view = renderWithProviders(
-    <ExportDialog initialSelection={initialSelection} onOpenChange={() => {}} open />,
+    <ExportDialog initialSelection={initialSelection} onOpenChange={noop} open />,
   );
   const dialog = await screen.findByRole("dialog");
-  await within(dialog).findByText(`${initialSelection?.length ?? mockDb.accounts.length} selected`);
+  await within(dialog).findByText(
+    `${String(initialSelection?.length ?? mockDb.accounts.length)} selected`,
+  );
   return { ...view, dialog };
 }
 
 async function openExportOf(accounts: typeof mockDb.accounts) {
   mockDb.accounts = accounts;
-  const view = renderWithProviders(<ExportDialog onOpenChange={() => {}} open />);
+  const view = renderWithProviders(<ExportDialog onOpenChange={noop} open />);
   const dialog = await screen.findByRole("dialog");
-  await within(dialog).findByText(`${accounts.length} selected`);
+  await within(dialog).findByText(`${String(accounts.length)} selected`);
   return { ...view, dialog };
 }
 
@@ -58,7 +62,9 @@ describe("ExportDialog", () => {
     await user.click(within(dialog).getByRole("checkbox", { name: /^api-key-/ }));
     await user.click(within(dialog).getByRole("button", { name: "Copy JSON" }));
 
-    await waitFor(() => expect(copyText).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+      expect(copyText).toHaveBeenCalledTimes(1);
+    });
     const text = await vi.mocked(copyText).mock.calls[0][0];
     expect(JSON.parse(text)).toEqual([
       {
@@ -89,7 +95,9 @@ describe("ExportDialog", () => {
 
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(saveJson).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+      expect(saveJson).toHaveBeenCalledTimes(1);
+    });
     expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Download JSON" })).toHaveFocus();
   });
@@ -97,7 +105,9 @@ describe("ExportDialog", () => {
   it("downloads the full export as kiro-accounts-<date>.json", async () => {
     const { dialog, user } = await openExport();
     await user.click(within(dialog).getByRole("button", { name: "Download JSON" }));
-    await waitFor(() => expect(saveJson).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+      expect(saveJson).toHaveBeenCalledTimes(1);
+    });
     const [data, filename] = vi.mocked(saveJson).mock.calls[0];
     expect(filename).toMatch(/^kiro-accounts-\d{4}-\d{2}-\d{2}\.json$/);
     expect((data as { accounts: unknown[] }).accounts).toHaveLength(mockDb.accounts.length);
@@ -112,7 +122,9 @@ describe("ExportDialog", () => {
       within(dialog).getByRole("searchbox", { name: "Search by email or nickname" }),
       "overfl",
     );
-    await waitFor(() => expect(within(list).getAllByRole("checkbox")).toHaveLength(1));
+    await waitFor(() => {
+      expect(within(list).getAllByRole("checkbox")).toHaveLength(1);
+    });
     expect(within(dialog).getByText("1 selected")).toBeInTheDocument();
   });
 
@@ -124,14 +136,14 @@ describe("ExportDialog", () => {
       "true",
     );
     const active = within(picks).getByRole("button", { name: /^Active/ });
-    const activeCount = Number((active.textContent ?? "").replace(/\D/g, ""));
+    const activeCount = Number(active.textContent.replace(/\D/g, ""));
     await user.click(active);
     expect(active).toHaveAttribute("aria-pressed", "true");
     expect(within(picks).getByRole("button", { name: /^All/ })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
-    expect(within(dialog).getByText(`${activeCount} selected`)).toBeInTheDocument();
+    expect(within(dialog).getByText(`${String(activeCount)} selected`)).toBeInTheDocument();
     expect(activeCount).toBeLessThan(mockDb.accounts.length);
   });
 
@@ -152,19 +164,7 @@ describe("ExportDialog", () => {
   });
 
   it("puts Cancel, Copy and Download on one phone row, the last two as named icons", async () => {
-    const media = vi.spyOn(window, "matchMedia").mockImplementation(
-      (query: string) =>
-        ({
-          matches: query.includes("max-width"),
-          media: query,
-          onchange: null,
-          addListener: () => {},
-          removeListener: () => {},
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          dispatchEvent: () => false,
-        }) as MediaQueryList,
-    );
+    const media = mockMatchMedia((query) => query.includes("max-width"));
     try {
       const { dialog } = await openExport();
       for (const name of ["Copy JSON", "Download JSON"]) {

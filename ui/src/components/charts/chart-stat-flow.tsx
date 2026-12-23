@@ -47,7 +47,7 @@ function useNumberFlowElementReady(): boolean {
       return;
     }
     let cancelled = false;
-    customElements.whenDefined("number-flow-react").then(() => {
+    void customElements.whenDefined("number-flow-react").then(() => {
       if (!cancelled) {
         setReady(true);
       }
@@ -91,7 +91,7 @@ export function ChartStatFlow({
   return (
     <>
       {icon ? (
-        <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-muted/50">
+        <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-muted/50">
           {icon}
         </div>
       ) : null}

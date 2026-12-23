@@ -11,7 +11,9 @@ export function saveBlob(blob: Blob, filename: string): void {
   } finally {
     anchor.remove();
     // Revoking in the same task can cancel the download in some browsers.
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 0);
   }
 }
 

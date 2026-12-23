@@ -130,11 +130,19 @@ export function ConfirmProvider({ children }: { children: ReactNode }): JSX.Elem
               ) : null}
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <Button onClick={() => settle(false)} ref={cancelRef} variant="ghost">
+              <Button
+                onClick={() => {
+                  settle(false);
+                }}
+                ref={cancelRef}
+                variant="ghost"
+              >
                 {options.cancelLabel ?? t("actions.cancel")}
               </Button>
               <Button
-                onClick={() => settle(true)}
+                onClick={() => {
+                  settle(true);
+                }}
                 ref={confirmButtonRef}
                 variant={options.variant === "danger" ? "destructive" : "default"}
               >

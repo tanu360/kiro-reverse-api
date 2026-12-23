@@ -120,7 +120,9 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
       setOpen((value) => !value);
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, []);
 
   const register = useCallback((trigger: HTMLButtonElement) => {
@@ -134,10 +136,13 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
     const box = [...triggers.current]
       .map((trigger) => trigger.getBoundingClientRect())
       .find((rect) => rect.width > 0);
-    if (!box) return setAnchor(undefined);
+    if (!box) {
+      setAnchor(undefined);
+      return;
+    }
     setAnchor({
-      "--command-x": `${Math.round(box.left + box.width / 2)}px`,
-      "--command-y": `${Math.round(box.bottom) + PALETTE_GAP}px`,
+      "--command-x": `${String(Math.round(box.left + box.width / 2))}px`,
+      "--command-y": `${String(Math.round(box.bottom) + PALETTE_GAP)}px`,
     } as CSSProperties);
   }, []);
 
@@ -145,13 +150,18 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
     if (!open) return;
     place();
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    return () => {
+      window.removeEventListener("resize", place);
+    };
   }, [open, place]);
 
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setQuery("");
+  }
   useEffect(() => {
-    if (!open) return;
-    setQuery("");
-    returnFocus.current = true;
+    if (open) returnFocus.current = true;
   }, [open]);
 
   const groups = useMemo<CommandGroupEntry[]>(() => {
@@ -204,7 +214,11 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
           searchAs: t("shell.update.check"),
           busy: checking,
           keepOpen: true,
-          run: () => checkNow(() => setOpen(false)),
+          run: () => {
+            checkNow(() => {
+              setOpen(false);
+            });
+          },
         },
         {
           value: "action-sign-out",
@@ -222,7 +236,9 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
           label: t(`shell.theme.${mode}`),
           icon: THEME_ICONS[mode],
           note: mode === theme ? current : undefined,
-          run: () => setTheme(mode),
+          run: () => {
+            setTheme(mode);
+          },
         })),
         "appearance mode",
       ),
@@ -235,7 +251,9 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
           label: LANGUAGE_NAMES[code],
           icon: LanguagesIcon,
           note: code === lang ? current : undefined,
-          run: () => setLang(code),
+          run: () => {
+            setLang(code);
+          },
         })),
         "locale",
       ),
@@ -279,7 +297,9 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
           <Command
             filter={(item, value) => matches(item as CommandEntry, value)}
             items={groups}
-            onItemHighlighted={(item) => setActive(item as CommandEntry | undefined)}
+            onItemHighlighted={(item) => {
+              setActive(item as CommandEntry | undefined);
+            }}
             onValueChange={setQuery}
             value={query}
           >
@@ -295,9 +315,11 @@ export function CommandMenuProvider({ children }: { children: ReactNode }): JSX.
                   <CommandCollection>
                     {(entry: CommandEntry) => (
                       <CommandItem
-                        aria-busy={entry.busy || undefined}
+                        aria-busy={entry.busy ? true : undefined}
                         key={entry.value}
-                        onClick={() => select(entry)}
+                        onClick={() => {
+                          select(entry);
+                        }}
                         value={entry}
                       >
                         {entry.busy ? (

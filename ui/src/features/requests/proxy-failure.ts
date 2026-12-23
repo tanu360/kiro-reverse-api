@@ -2,7 +2,7 @@ import { proxyFailureSentence } from "@/features/proxy-pool/lib/pool-failure";
 import type { RequestAttemptProxy, RequestRecord } from "@/lib/api/types";
 import type { TFunction } from "@/lib/i18n";
 
-const SOURCE_KEYS: Record<string, string> = {
+const SOURCE_KEYS: Partial<Record<string, string>> = {
   account: "attempts.proxy.account",
   global: "attempts.proxy.global",
   pool: "attempts.proxy.pool",
@@ -10,7 +10,7 @@ const SOURCE_KEYS: Record<string, string> = {
 
 export function attemptProxyText(proxy: RequestAttemptProxy, t: TFunction): string {
   if (proxy.code === "no_healthy") return t("attempts.proxy.noHealthy");
-  const where = t((proxy.source && SOURCE_KEYS[proxy.source]) || "attempts.proxy.unknown");
+  const where = t(SOURCE_KEYS[proxy.source ?? ""] ?? "attempts.proxy.unknown");
   return t("common:text.joinSentences", {
     first: where,
     second: proxyFailureSentence(proxy.code, proxy.status, t),

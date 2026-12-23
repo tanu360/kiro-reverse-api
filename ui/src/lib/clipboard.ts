@@ -24,24 +24,26 @@ function copyWithExecCommand(text: string): boolean {
   }
 }
 
+async function succeeds(write: () => Promise<void>): Promise<boolean> {
+  try {
+    await write();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Safari keeps user activation only if clipboard.write starts before the value resolves.
 export async function copyText(value: string | Promise<string>): Promise<boolean> {
   try {
     const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
     if (isPromise(value) && typeof ClipboardItem !== "undefined" && clipboard?.write) {
-      try {
-        const blob = value.then((text) => new Blob([String(text ?? "")], { type: "text/plain" }));
-        await clipboard.write([new ClipboardItem({ "text/plain": blob })]);
-        return true;
-      } catch {}
+      const blob = value.then((text) => new Blob([text], { type: "text/plain" }));
+      const item = () => new ClipboardItem({ "text/plain": blob });
+      if (await succeeds(() => clipboard.write([item()]))) return true;
     }
-    const text = String((await value) ?? "");
-    if (clipboard?.writeText) {
-      try {
-        await clipboard.writeText(text);
-        return true;
-      } catch {}
-    }
+    const text = await value;
+    if (clipboard?.writeText && (await succeeds(() => clipboard.writeText(text)))) return true;
     return copyWithExecCommand(text);
   } catch {
     return false;

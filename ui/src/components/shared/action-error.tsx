@@ -1,5 +1,5 @@
 import { AlertCircleIcon, Refresh01Icon, XIcon } from "@hugeicons/core-free-icons";
-import { type JSX, useEffect, useRef } from "react";
+import { type JSX, useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { errorMessage } from "@/lib/api/server-errors";
 import { useT } from "@/lib/i18n";
 import { NoticeIconButton, NoticeLine } from "./notice-line";
@@ -9,12 +9,14 @@ export function ActionError({
   message,
   onRetry,
   onDismiss,
+  onFocusLost,
   className,
 }: {
   error: unknown;
   message?: string;
   onRetry?: () => void;
   onDismiss?: () => void;
+  onFocusLost?: () => void;
   className?: string;
 }): JSX.Element {
   const { t } = useT();
@@ -26,8 +28,18 @@ export function ActionError({
     const last = shown.current;
     if (last && last.error === error && last.message === message) return;
     shown.current = { error, message };
-    ref.current?.scrollIntoView?.({ block: "nearest" });
+    ref.current?.scrollIntoView({ block: "nearest" });
   }, [error, message]);
+
+  const handOffFocus = useEffectEvent(() => {
+    if (ref.current?.contains(document.activeElement)) onFocusLost?.();
+  });
+  useLayoutEffect(
+    () => () => {
+      handOffFocus();
+    },
+    [],
+  );
 
   return (
     <NoticeLine

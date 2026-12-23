@@ -47,8 +47,7 @@ export function compareText(a: string, b: string, lang?: Lang): number {
 }
 
 function finite(value: number): number {
-  const n = Number(value);
-  return Number.isFinite(n) ? n : 0;
+  return Number.isFinite(value) ? value : 0;
 }
 
 const listFormats = new Map<string, Intl.ListFormat>();
@@ -163,7 +162,7 @@ const BYTE_UNITS = ["KB", "MB", "GB", "TB"] as const;
 
 export function formatBytes(bytes: number, lang?: Lang): string {
   let value = finite(bytes);
-  if (Math.abs(value) < 1024) return `${formatNumber(value, lang)} B`;
+  if (Math.abs(value) < 1024) return `${formatNumber(value, lang)}\u00a0B`;
   let unit: (typeof BYTE_UNITS)[number] = "KB";
   for (const next of BYTE_UNITS) {
     unit = next;
@@ -171,7 +170,7 @@ export function formatBytes(bytes: number, lang?: Lang): string {
     // Round first so 1023.96 KB becomes 1.0 MB instead of "1,024.0 KB".
     if (Math.abs(Math.round(value * 10) / 10) < 1024) break;
   }
-  return `${formatDecimal(value, 1, lang)} ${unit}`;
+  return `${formatDecimal(value, 1, lang)}\u00a0${unit}`;
 }
 
 export function formatDurationMs(
@@ -179,7 +178,7 @@ export function formatDurationMs(
   hasEndpoint: boolean,
   lang?: Lang,
 ): string {
-  const value = Number(ms ?? 0);
+  const value = ms ?? 0;
   if (!Number.isFinite(value) || (!value && !hasEndpoint)) return EMPTY;
   if (value < 1000) return formatUnit(Math.round(value), "millisecond", lang, 0, "narrow");
   const seconds = value / 1000;

@@ -29,7 +29,7 @@ function toSegments(values: readonly string[]): TickerSegment[] {
   const segments: TickerSegment[] = [];
   values.forEach((value, index) => {
     if (segments.at(-1)?.value !== value) {
-      segments.push({ value, key: `${value}-${index}`, startIndex: index });
+      segments.push({ value, key: `${value}-${String(index)}`, startIndex: index });
     }
   });
   return segments;
@@ -39,13 +39,10 @@ function segmentIndexAt(segments: readonly TickerSegment[], index: number, total
   if (index < 0 || index >= total) {
     return 0;
   }
-  for (let i = segments.length - 1; i >= 0; i--) {
-    const segment = segments[i];
-    if (segment && segment.startIndex <= index) {
-      return i;
-    }
-  }
-  return 0;
+  return Math.max(
+    0,
+    segments.findLastIndex((segment) => segment.startIndex <= index),
+  );
 }
 
 function useActiveItemWidth(
@@ -81,14 +78,16 @@ function useActiveItemWidth(
       if (!(mountedRef.current && stack)) {
         return;
       }
-      const nodes = stack.querySelectorAll<HTMLElement>("[data-ticker-item]");
-      widthsRef.current = items.map((_, index) => nodes[index]?.getBoundingClientRect().width ?? 0);
+      const nodes = Array.from(stack.querySelectorAll<HTMLElement>("[data-ticker-item]"));
+      widthsRef.current = items.map(
+        (_, index) => nodes.at(index)?.getBoundingClientRect().width ?? 0,
+      );
       const key = cacheKeyRef.current;
       if (key !== undefined) {
         widthCacheRef.current ??= new Map();
         widthCacheRef.current.set(key, widthsRef.current);
       }
-      const next = widthsRef.current[activeIndexRef.current];
+      const next = widthsRef.current.at(activeIndexRef.current);
       if (next === undefined) {
         return;
       }
@@ -99,7 +98,7 @@ function useActiveItemWidth(
     const cached = cacheKey === undefined ? undefined : widthCacheRef.current?.get(cacheKey);
     if (cached) {
       widthsRef.current = cached;
-      const next = cached[activeIndexRef.current];
+      const next = cached.at(activeIndexRef.current);
       if (next !== undefined) {
         driveSpring(width, next, reduceMotion);
       }
@@ -109,9 +108,9 @@ function useActiveItemWidth(
 
     // Measuring can start a web-font load (unicode-range face): re-measure once it lands.
     const fonts = typeof document === "undefined" ? undefined : document.fonts;
-    if (fonts && fonts.status === "loading" && !fontsPendingRef.current) {
+    if (fonts?.status === "loading" && !fontsPendingRef.current) {
       fontsPendingRef.current = true;
-      fonts.ready.then(() => {
+      void fonts.ready.then(() => {
         fontsPendingRef.current = false;
         widthCacheRef.current?.clear();
         measureRef.current?.(false);
@@ -120,7 +119,7 @@ function useActiveItemWidth(
   }, [stackRef, items, width, reduceMotion, cacheKey]);
 
   useLayoutEffect(() => {
-    const target = widthsRef.current[activeIndex];
+    const target = widthsRef.current.at(activeIndex);
     if (target !== undefined) {
       driveSpring(width, target, reduceMotion);
     }
@@ -138,7 +137,7 @@ const DateTickerCompact = memo(function DateTickerCompact({
   labels,
 }: Omit<DateTickerProps, "visible">) {
   const reduceMotion = usePrefersReducedMotion();
-  const label = labels[currentIndex] ?? labels[0] ?? "";
+  const label = labels.at(Math.max(currentIndex, 0)) ?? labels.at(0) ?? "";
   const labelItems = useMemo(() => [label], [label]);
   const stackRef = useRef<HTMLDivElement>(null);
   const width = useSpring(0, TICKER_SPRING);

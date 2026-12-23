@@ -117,9 +117,15 @@ describe("NeedsAttention", () => {
     const again = await within(card).findByRole("alert");
     fail = false;
     await user.click(within(again).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(calls).toEqual(["expired", "expired", "expired"]));
+    await waitFor(() => {
+      expect(calls).toEqual(["expired", "expired", "expired"]);
+    });
     expect(within(card).queryByRole("alert")).not.toBeInTheDocument();
-    await waitFor(() => expect(item.isConnected).toBe(false));
-    await waitFor(() => expect(card.querySelector("[data-fix]:focus")).not.toBeNull());
+    await waitFor(() => {
+      expect(item.isConnected).toBe(false);
+    });
+    await waitFor(() => {
+      expect(card.querySelector("[data-fix]:focus")).not.toBeNull();
+    });
   });
 });

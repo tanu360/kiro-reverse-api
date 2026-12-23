@@ -84,7 +84,7 @@ async function rowNames(region: HTMLElement): Promise<string[]> {
   return within(table)
     .getAllByRole("row")
     .slice(1)
-    .map((row) => row.getAttribute("aria-label") ?? row.textContent ?? "");
+    .map((row) => row.getAttribute("aria-label") ?? row.textContent);
 }
 
 describe("KeyUsageCard", () => {
@@ -135,7 +135,12 @@ describe("KeyUsageCard", () => {
   it("pages ten keys at a time, as the API keys table", async () => {
     served = usage(
       Array.from({ length: 12 }, (_, index) =>
-        entry(`k${index}`, "key", { requests: 20 - index }, { name: `key-${index}` }),
+        entry(
+          `k${String(index)}`,
+          "key",
+          { requests: 20 - index },
+          { name: `key-${String(index)}` },
+        ),
       ),
     );
     const { user } = renderWithProviders(<KeyUsageCard />);
@@ -212,7 +217,9 @@ describe("KeyUsageCard", () => {
 
     served = usage([entry("a", "key", { requests: 40 }, { name: "alpha" })], "7d");
     await user.click(within(region).getByRole("radio", { name: "7d" }));
-    await waitFor(() => expect(ranges).toEqual(["24h", "7d"]));
+    await waitFor(() => {
+      expect(ranges).toEqual(["24h", "7d"]);
+    });
     expect(await within(region).findAllByText("40 requests")).not.toHaveLength(0);
     expect(within(region).getByText("Last 7 days, from the request log")).toBeInTheDocument();
   });
@@ -235,7 +242,9 @@ describe("KeyUsageCard", () => {
       bucketSeconds: 604800,
     };
     await user.click(within(group).getByRole("radio", { name: "Lifetime" }));
-    await waitFor(() => expect(ranges).toEqual(["24h", "all"]));
+    await waitFor(() => {
+      expect(ranges).toEqual(["24h", "all"]);
+    });
     expect(await within(region).findAllByText("1,234 requests")).not.toHaveLength(0);
     expect(within(region).getByText("Lifetime, from the request log")).toBeInTheDocument();
     expect(within(group).getByRole("radio", { name: "Lifetime" })).toBeChecked();
@@ -247,7 +256,9 @@ describe("KeyUsageCard", () => {
     const region = await card();
     await rowNames(region);
     await user.click(within(region).getByRole("radio", { name: "Lifetime" }));
-    await waitFor(() => expect(ranges).toEqual(["24h", "all"]));
+    await waitFor(() => {
+      expect(ranges).toEqual(["24h", "all"]);
+    });
     await user.click(await within(region).findByRole("row", { name: "View usage for alpha" }));
     const sheet = await screen.findByRole("dialog", { name: "alpha" });
     expect(within(sheet).getByRole("radio", { name: "Lifetime" })).toBeChecked();

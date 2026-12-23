@@ -1,11 +1,11 @@
 import { Cancel01Icon, PencilEdit01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  type FormEvent,
   type JSX,
-  type KeyboardEvent,
   type ReactNode,
+  type SubmitEvent,
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -164,17 +164,27 @@ export function InlineEditRow({
     wasEditing.current = editing;
   }, [editing]);
 
-  if (editing) {
-    const submit = (event: FormEvent) => {
-      event.preventDefault();
-      if (!saving) onSubmit();
-    };
+  const cancel = useEffectEvent(onCancel);
+  useEffect(() => {
+    const form = formRef.current;
+    if (!editing || !form) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+      if (event.key !== "Escape" || event.isComposing) return;
       // Stop Escape here so the surrounding sheet or dialog stays open.
       event.preventDefault();
       event.stopPropagation();
-      onCancel();
+      cancel();
+    };
+    form.addEventListener("keydown", onKeyDown);
+    return () => {
+      form.removeEventListener("keydown", onKeyDown);
+    };
+  }, [editing]);
+
+  if (editing) {
+    const submit = (event: SubmitEvent) => {
+      event.preventDefault();
+      if (!saving) onSubmit();
     };
     return (
       <div
@@ -189,7 +199,6 @@ export function InlineEditRow({
           <form
             className={cn("flex items-start gap-1", wide && "max-sm:flex-wrap")}
             noValidate
-            onKeyDown={onKeyDown}
             onSubmit={submit}
             ref={formRef}
           >
@@ -226,7 +235,7 @@ export function InlineEditRow({
         <span
           className={cn(
             "min-w-0 flex-1 tabular-nums",
-            multiline ? "line-clamp-6 whitespace-pre-line break-words" : "truncate",
+            multiline ? "line-clamp-6 whitespace-pre-line wrap-break-word" : "truncate",
             empty ? "text-muted-foreground" : mono && "font-mono",
           )}
           ref={valueRef}
@@ -260,7 +269,9 @@ export function InlineEditRow({
               {t("actions.edit")}
             </span>
           </TooltipTrigger>
-          <TooltipPopup className={cn("max-w-sm break-words", multiline && "whitespace-pre-line")}>
+          <TooltipPopup
+            className={cn("max-w-sm wrap-break-word", multiline && "whitespace-pre-line")}
+          >
             {value}
           </TooltipPopup>
         </Tooltip>

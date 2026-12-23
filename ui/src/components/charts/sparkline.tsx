@@ -23,6 +23,7 @@ import {
   useState,
 } from "react";
 import { useUiT } from "@/components/ui/messages";
+import { useLatest } from "@/hooks/use-latest";
 import { prefersReducedMotion, usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { intlLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -135,7 +136,9 @@ function useSparklineWidth(
     if (fixedWidth !== undefined || !element) {
       return;
     }
-    return observeWidth(element, (width) => setMeasured(Math.round(width * 2) / 2));
+    return observeWidth(element, (width) => {
+      setMeasured(Math.round(width * 2) / 2);
+    });
   }, [ref, fixedWidth]);
   return fixedWidth ?? measured;
 }
@@ -181,7 +184,7 @@ function sameShape(a: SparklineLayout, b: SparklineLayout): boolean {
   }
   return a.points.every((point, i) => {
     const other = b.points[i];
-    return other !== undefined && Object.is(point.y, other.y) && point.x === other.x;
+    return Object.is(point.y, other.y) && point.x === other.x;
   });
 }
 
@@ -228,7 +231,9 @@ function useDataTransition(
         drawRef.current(layout);
       },
     });
-    return () => control.stop();
+    return () => {
+      control.stop();
+    };
   }, [layout, width, duration]);
 }
 
@@ -247,21 +252,20 @@ function useHoverState<T>(
   const [internal, setInternal] = useState<number | null>(null);
   const controlled = hoverIndexProp !== undefined;
   const hoverIndex = controlled ? hoverIndexProp : internal;
-  const current = useRef(hoverIndex);
-  current.current = hoverIndex;
+  const currentRef = useLatest(hoverIndex);
 
   const setHoverIndex = useCallback(
     (index: number | null) => {
-      if (index === current.current) {
+      if (index === currentRef.current) {
         return;
       }
-      current.current = index;
+      currentRef.current = index;
       if (!controlled) {
         setInternal(index);
       }
       onHoverChange?.(index, index === null ? null : (data[index] ?? null));
     },
-    [controlled, data, onHoverChange],
+    [controlled, currentRef, data, onHoverChange],
   );
 
   return [hoverIndex, setHoverIndex] as const;
@@ -331,7 +335,9 @@ function SparklineFrame<T>({ config, children }: FrameProps<T>) {
     },
     [setHoverIndex, values.length, width, padding],
   );
-  const handlePointerLeave = useCallback(() => setHoverIndex(null), [setHoverIndex]);
+  const handlePointerLeave = useCallback(() => {
+    setHoverIndex(null);
+  }, [setHoverIndex]);
 
   const { t, lang } = useUiT();
   const label = config["aria-label"] ?? describeSparkline(values, t, intlLocale(lang));
@@ -718,13 +724,7 @@ function LineOrAreaPaths({
   });
 
   const fillId = `${gradientId}-fill`;
-  let last: SparklineLayout["points"][number] | undefined;
-  for (let i = layout.points.length - 1; i >= 0 && !last; i--) {
-    const point = layout.points[i];
-    if (point && Number.isFinite(point.y)) {
-      last = point;
-    }
-  }
+  const last = layout.points.findLast((point) => Number.isFinite(point.y));
 
   return (
     <>

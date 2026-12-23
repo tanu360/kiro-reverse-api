@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { Dialog, DialogPopup } from "@/components/ui/dialog";
 import { scopedShortcuts, useKeyShortcut } from "./use-key-shortcut";
 
 function Page({ onSlash }: { onSlash: () => void }) {
@@ -33,24 +34,23 @@ describe("scopedShortcuts", () => {
     const next = vi.fn();
     const previous = vi.fn();
     render(
-      <div
-        aria-label="Sheet"
-        data-testid="scope"
-        onKeyDown={scopedShortcuts([
-          { keys: ["ArrowLeft", "k"], run: previous },
-          { keys: ["ArrowRight", "j"], run: next },
-        ])}
-        role="dialog"
-        tabIndex={-1}
-      >
-        <div role="tablist">
-          <button role="tab" type="button">
-            Tab
-          </button>
-        </div>
-      </div>,
+      <Dialog open>
+        <DialogPopup
+          aria-label="Sheet"
+          onKeyDown={scopedShortcuts([
+            { keys: ["ArrowLeft", "k"], run: previous },
+            { keys: ["ArrowRight", "j"], run: next },
+          ])}
+        >
+          <div role="tablist">
+            <button role="tab" type="button">
+              Tab
+            </button>
+          </div>
+        </DialogPopup>
+      </Dialog>,
     );
-    const scope = screen.getByTestId("scope");
+    const scope = screen.getByRole("dialog");
     fireEvent.keyDown(scope, { key: "J" });
     fireEvent.keyDown(scope, { key: "ArrowLeft" });
     fireEvent.keyDown(scope, { key: "ArrowRight", metaKey: true });

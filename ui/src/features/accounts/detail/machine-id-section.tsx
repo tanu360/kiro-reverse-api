@@ -40,7 +40,14 @@ export function MachineIdRow({ account }: { account: Account }): JSX.Element {
       return;
     }
     setError(null);
-    save.mutate({ machineId }, { onSuccess: () => setOpen(false) });
+    save.mutate(
+      { machineId },
+      {
+        onSuccess: () => {
+          setOpen(false);
+        },
+      },
+    );
   };
 
   return (
@@ -69,7 +76,9 @@ export function MachineIdRow({ account }: { account: Account }): JSX.Element {
           <InputGroupInput
             maxLength={36}
             autoComplete="off"
-            onChange={(event) => onChange(hexChars(event.target.value))}
+            onChange={(event) => {
+              onChange(hexChars(event.target.value));
+            }}
             placeholder={t("detail.machineIdPlaceholder")}
             spellCheck={false}
             value={value}
@@ -81,7 +90,9 @@ export function MachineIdRow({ account }: { account: Account }): JSX.Element {
                   <Button
                     aria-label={t("detail.generateRandom")}
                     loading={generate.isPending}
-                    onClick={() => generate.mutate()}
+                    onClick={() => {
+                      generate.mutate();
+                    }}
                     size="icon-sm"
                     variant="quiet"
                   />

@@ -45,7 +45,9 @@ export function useReportBusy(busy: boolean): void {
   useEffect(() => {
     if (!busy) return;
     setBusy(true);
-    return () => setBusy(false);
+    return () => {
+      setBusy(false);
+    };
   }, [busy, setBusy]);
 }
 

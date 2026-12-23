@@ -14,7 +14,7 @@ export interface AccountActivityResponse {
   nowUnix: number;
   dayStartUnix: number;
   rpmLimit: number;
-  accounts: Record<string, AccountActivity>;
+  accounts: Partial<Record<string, AccountActivity>>;
 }
 
 export interface AccountActivityView extends AccountActivity {
@@ -42,11 +42,11 @@ function accountActivityQuery() {
 export function useAccountActivity(accountId: string) {
   const select = useCallback(
     (data: AccountActivityResponse): AccountActivityView => {
-      const activity = data.accounts?.[accountId] ?? IDLE;
+      const activity = data.accounts[accountId] ?? IDLE;
       return {
         ...activity,
-        rpmLimit: data.rpmLimit ?? 0,
-        cooldownSeconds: Math.max(0, (activity.cooldownUntil ?? 0) - (data.nowUnix ?? 0)),
+        rpmLimit: data.rpmLimit,
+        cooldownSeconds: Math.max(0, (activity.cooldownUntil ?? 0) - data.nowUnix),
       };
     },
     [accountId],

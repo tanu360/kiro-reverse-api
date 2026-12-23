@@ -18,7 +18,9 @@ export function useMountProgress(enterTransition: Transition | undefined, delayS
       ...(transitionRef.current ?? DEFAULT_CHART_ENTER_TRANSITION),
       delay: delaySeconds,
     });
-    return () => controls.stop();
+    return () => {
+      controls.stop();
+    };
   }, [delaySeconds, progress]);
 
   return progress;

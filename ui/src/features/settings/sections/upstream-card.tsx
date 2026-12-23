@@ -50,7 +50,7 @@ function toDraft(config: Pick<UpstreamConfig, "apiDomain" | "apiRegion" | "authR
   return {
     apiDomain: config.apiDomain === "amazonaws" ? "amazonaws" : "kiro",
     apiRegion: config.apiRegion || AUTO_REGION,
-    authRegion: config.authRegion ?? "",
+    authRegion: config.authRegion,
   } satisfies UpstreamDraft;
 }
 
@@ -75,7 +75,7 @@ function UpstreamForm({ config }: { config: UpstreamConfig }): JSX.Element {
   const authRegionId = useId();
   const draft = useDraft<UpstreamDraft>(toDraft(config));
   const [authError, setAuthError] = useState<string | null>(null);
-  const regions = config.apiRegions ?? [];
+  const regions = config.apiRegions;
   const { save, feedback } = useSectionSave(updateUpstreamConfig, {
     onSaved: (sent) => {
       const saved = { ...config, ...sent };
@@ -128,7 +128,9 @@ function UpstreamForm({ config }: { config: UpstreamConfig }): JSX.Element {
       <SettingsRow
         control={
           <OptionSelect
-            onChange={(apiDomain) => draft.set((prev) => ({ ...prev, apiDomain }))}
+            onChange={(apiDomain) => {
+              draft.set((prev) => ({ ...prev, apiDomain }));
+            }}
             options={DOMAINS.map((domain) => ({
               value: domain,
               label: t(DOMAIN_LABEL_KEYS[domain]),
@@ -145,7 +147,9 @@ function UpstreamForm({ config }: { config: UpstreamConfig }): JSX.Element {
       <SettingsRow
         control={
           <OptionSelect
-            onChange={(apiRegion) => draft.set((prev) => ({ ...prev, apiRegion }))}
+            onChange={(apiRegion) => {
+              draft.set((prev) => ({ ...prev, apiRegion }));
+            }}
             options={[
               {
                 value: AUTO_REGION,

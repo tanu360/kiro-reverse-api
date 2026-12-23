@@ -10,6 +10,7 @@ import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useConfirm } from "@/components/shared/confirm-dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
+import { useLatest } from "@/hooks/use-latest";
 import { announce } from "@/lib/announce";
 import { queryKeys } from "@/lib/api/query-keys";
 import { errorMessage } from "@/lib/api/server-errors";
@@ -64,8 +65,7 @@ export function useSelfUpdateController({
   const { data: status } = useQuery(updateStatusQuery(enabled));
   const [restarting, setRestarting] = useState(false);
   const [restartFailure, setRestartFailure] = useState<{ target: string; message: string }>();
-  const tRef = useRef(t);
-  tRef.current = t;
+  const tRef = useLatest(t);
 
   const begin = useMutation({
     mutationFn: startUpdate,
@@ -79,7 +79,9 @@ export function useSelfUpdateController({
     setRestarting(true);
     announce(tRef.current("shell.update.restarting"));
     restartAndWait(target).then(
-      () => window.location.reload(),
+      () => {
+        window.location.reload();
+      },
       (error: unknown) => {
         setRestarting(false);
         setRestartFailure({
@@ -92,7 +94,7 @@ export function useSelfUpdateController({
         void queryClient.invalidateQueries({ queryKey: queryKeys.update });
       },
     );
-  }, [queryClient, target]);
+  }, [queryClient, target, tRef]);
 
   const confirmRestart = useCallback(() => {
     void confirm({
@@ -102,7 +104,7 @@ export function useSelfUpdateController({
     }).then((ok) => {
       if (ok) restart();
     });
-  }, [confirm, restart, target]);
+  }, [confirm, restart, target, tRef]);
 
   const onServer = serverPhase(status, target);
   // A failure or a pending start for an older release says nothing about this one.
@@ -131,7 +133,7 @@ export function useSelfUpdateController({
     ) {
       announce(error ?? tRef.current("shell.update.failedTitle"), { assertive: true });
     }
-  }, [phase, target, error]);
+  }, [phase, target, error, tRef]);
 
   return useMemo(
     () => ({

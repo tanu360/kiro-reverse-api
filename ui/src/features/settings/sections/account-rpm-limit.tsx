@@ -40,7 +40,7 @@ function validLimit(value: number | null): value is number {
 }
 
 export function useRpmLimitForm(settings: Settings): RpmLimitForm {
-  const saved = settings.accountRpmLimit ?? 0;
+  const saved = settings.accountRpmLimit;
   const draft = useDraft<RpmLimitDraft>({ accountRpmLimit: saved });
   const [restore, setRestore] = useState<number | null>(saved > 0 ? saved : null);
   const [invalid, setInvalid] = useState(false);

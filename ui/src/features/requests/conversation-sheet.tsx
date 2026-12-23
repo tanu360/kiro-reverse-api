@@ -130,7 +130,13 @@ export function ConversationSheet({
         </div>
         {onShowInLog ? (
           <div className="flex flex-wrap items-center gap-2 -me-8 max-sm:me-0 max-sm:justify-center">
-            <Button onClick={() => onShowInLog(conversationId)} size="sm" variant="secondary">
+            <Button
+              onClick={() => {
+                onShowInLog(conversationId);
+              }}
+              size="sm"
+              variant="secondary"
+            >
               <HugeiconsIcon aria-hidden="true" icon={FilterHorizontalIcon} />
               {t("conversation.showInLog")}
             </Button>
@@ -156,7 +162,7 @@ function TurnRow({
   return (
     <li
       aria-current={current ? "true" : undefined}
-      className="flex flex-col gap-1.5 px-4 py-3 aria-[current=true]:bg-accent"
+      className="flex flex-col gap-1.5 px-4 py-3 aria-current:bg-accent"
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium text-sm tabular-nums">

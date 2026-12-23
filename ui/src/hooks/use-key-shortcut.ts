@@ -45,7 +45,9 @@ export function useKeyShortcut(
       latest.current.handler(event);
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [enabled]);
 }
 

@@ -57,6 +57,7 @@ import {
 } from "@/lib/format";
 import { fillNodes, type Lang, useT } from "@/lib/i18n";
 import { useMaskText } from "@/lib/privacy";
+import { nonEmpty } from "@/lib/utils";
 import { ConversationSheet } from "./conversation-sheet";
 import { requestProxyText } from "./proxy-failure";
 import { ReplayDialog } from "./replay-dialog";
@@ -131,18 +132,20 @@ export function RequestDetailSheet({
   const accountGone =
     accountList.data !== undefined && !accountList.data.some((account) => account.id === accountId);
   const canOpenAccount = accountId !== "" && !accountGone;
-  const openAccount = useCallback(
-    () =>
-      setAccountSheet((current) => ({
-        id: accountId,
-        open: true,
-        session: (current?.session ?? 0) + 1,
-      })),
-    [accountId],
-  );
+  const openAccount = useCallback(() => {
+    setAccountSheet((current) => ({
+      id: accountId,
+      open: true,
+      session: (current?.session ?? 0) + 1,
+    }));
+  }, [accountId]);
   const history = actions && persistent;
-  const openConversation = useCallback(() => setConversationOpen(true), []);
-  const openReplay = useCallback(() => setReplayOpen(true), []);
+  const openConversation = useCallback(() => {
+    setConversationOpen(true);
+  }, []);
+  const openReplay = useCallback(() => {
+    setReplayOpen(true);
+  }, []);
 
   return (
     <ResponsiveSheet
@@ -211,7 +214,7 @@ export function RequestDetailSheet({
       ) : null}
       {history && shown?.hasBody ? (
         <ReplayDialog
-          key={`replay-${shown.id}`}
+          key={`replay-${String(shown.id)}`}
           onOpenChange={setReplayOpen}
           open={replayOpen && open}
           record={shown}
@@ -221,10 +224,10 @@ export function RequestDetailSheet({
         <Suspense fallback={null}>
           <AccountDetailSheet
             accountId={accountSheet.id}
-            key={`account-${accountSheet.session}`}
-            onOpenChange={(next) =>
-              setAccountSheet((current) => (current ? { ...current, open: next } : null))
-            }
+            key={`account-${String(accountSheet.session)}`}
+            onOpenChange={(next) => {
+              setAccountSheet((current) => (current ? { ...current, open: next } : null));
+            }}
             open={accountSheet.open && open}
           />
         </Suspense>
@@ -282,8 +285,7 @@ export function SteppedRequestSheet({
   );
 
   const stepTo = (index: number) => {
-    const row = rows[index];
-    if (row) setSelection({ key: keys[index], record: row });
+    setSelection({ key: keys[index], record: rows[index] });
   };
 
   return (
@@ -292,11 +294,19 @@ export function SteppedRequestSheet({
       count={rows.length}
       onNext={
         selectedIndex >= 0 && selectedIndex < rows.length - 1
-          ? () => stepTo(selectedIndex + 1)
+          ? () => {
+              stepTo(selectedIndex + 1);
+            }
           : undefined
       }
       onOpenChange={setOpen}
-      onPrevious={selectedIndex > 0 ? () => stepTo(selectedIndex - 1) : undefined}
+      onPrevious={
+        selectedIndex > 0
+          ? () => {
+              stepTo(selectedIndex - 1);
+            }
+          : undefined
+      }
       onShowConversation={
         onShowConversation
           ? (conversation) => {
@@ -342,7 +352,7 @@ const RequestDetailHeader = memo(function RequestDetailHeader({
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <ResponsiveSheetTitle className="truncate">
-            {record?.model || t("detail.title")}
+            {nonEmpty(record?.model) ?? t("detail.title")}
           </ResponsiveSheetTitle>
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {record ? <StatusBadge record={record} size="sm" /> : null}
@@ -675,8 +685,8 @@ function NumbersCard({
       note: speed && outputSpeed(record) !== undefined ? <SpeedChip record={record} /> : null,
     },
   ];
-  const cacheRead = record.cacheReadTokens ?? 0;
-  const cacheWrite = record.cacheWriteTokens ?? 0;
+  const cacheRead = record.cacheReadTokens;
+  const cacheWrite = record.cacheWriteTokens;
 
   return (
     <Card

@@ -6,7 +6,7 @@ import {
   scaleLinear,
 } from "d3-scale";
 
-type ScaleLinear<Output, _Input = number> = D3ScaleLinear<Output, Output>;
+type ScaleLinear<Output> = D3ScaleLinear<Output, Output>;
 type ScaleBand<Domain extends { toString(): string }> = D3ScaleBand<Domain>;
 
 import type { Transition } from "motion/react";
@@ -63,8 +63,8 @@ export interface TooltipData {
   point: Record<string, unknown>;
   index: number;
   x: number;
-  yPositions: Record<string, number>;
-  xPositions?: Record<string, number>;
+  yPositions: Partial<Record<string, number>>;
+  xPositions?: Partial<Record<string, number>>;
   activeDataKey?: string;
 }
 
@@ -126,7 +126,7 @@ interface ChartContextValue extends ChartHoverContextValue {
   loadingLabel?: string;
   yDomainTweenDuration: number;
   yDomainSkeletonByAxis: Record<string, YDomain>;
-  yDomainTargetByAxis: Record<string, YDomain>;
+  yDomainTargetByAxis: Partial<Record<string, YDomain>>;
 
   isLoaded: boolean;
   animationDuration: number;
@@ -315,7 +315,7 @@ export function useChartStable(): ChartStableContextValue {
 export function useChartPortalContainer<T extends HTMLElement>(
   containerRef: RefObject<T | null> | undefined,
 ): T | null {
-  const [container, setContainer] = useState<T | null>(() => containerRef?.current ?? null);
+  const [container, setContainer] = useState<T | null>(null);
   useIsomorphicLayoutEffect(() => {
     setContainer(containerRef?.current ?? null);
   }, [containerRef]);
@@ -336,7 +336,7 @@ export function useSettledYScale(yAxisId?: string | number): ScaleLinear<number>
   const { yDomainTargetByAxis, innerHeight } = useChartStable();
   const liveScale = useYScale(yAxisId);
   const id = yAxisId == null || yAxisId === "" ? DEFAULT_Y_AXIS_ID : String(yAxisId);
-  const domain = yDomainTargetByAxis?.[id] ?? yDomainTargetByAxis?.[DEFAULT_Y_AXIS_ID];
+  const domain = yDomainTargetByAxis[id] ?? yDomainTargetByAxis[DEFAULT_Y_AXIS_ID];
   const min = domain?.[0];
   const max = domain?.[1];
   const settled = useMemo(

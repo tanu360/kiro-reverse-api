@@ -1,4 +1,4 @@
-import { type FormEvent, type JSX, useRef, useState } from "react";
+import { type JSX, type SubmitEvent, useRef, useState } from "react";
 import { KiroLogo } from "@/components/shared/brand-logos";
 import { Code } from "@/components/shared/code";
 import { OptionSelect } from "@/components/shared/option-select";
@@ -37,7 +37,7 @@ export function CookieFlow(): JSX.Element {
   const focusAfter = useFocusAfter(pending);
   const tokenRef = useRef<HTMLTextAreaElement>(null);
 
-  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending) return;
     setFailure(null);
@@ -75,7 +75,12 @@ export function CookieFlow(): JSX.Element {
   const host = KIRO_USAGE_URL.replace(/^(https?:\/\/[^/]+).*$/, "$1");
 
   return (
-    <form className="flex flex-col gap-4" id={formId} noValidate onSubmit={onSubmit}>
+    <form
+      className="flex flex-col gap-4"
+      id={formId}
+      noValidate
+      onSubmit={(event) => void onSubmit(event)}
+    >
       <FlowGuide title={t("cookie.howToGet")}>
         <li>
           {fillNodes(t("cookie.step1"), {
@@ -112,7 +117,9 @@ export function CookieFlow(): JSX.Element {
         <Textarea
           autoComplete="off"
           disabled={pending}
-          onChange={(event) => setRefreshToken(event.target.value)}
+          onChange={(event) => {
+            setRefreshToken(event.target.value);
+          }}
           placeholder={t("cookie.refreshTokenPlaceholder")}
           ref={tokenRef}
           spellCheck={false}

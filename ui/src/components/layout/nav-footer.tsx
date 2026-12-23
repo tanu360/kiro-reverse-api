@@ -74,7 +74,12 @@ function UpdateNotice(): JSX.Element | null {
         </div>
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm">
-            <Button onClick={() => openDialog()} variant="link-action">
+            <Button
+              onClick={() => {
+                openDialog();
+              }}
+              variant="link-action"
+            >
               {t("shell.update.whatsNew")}
               <AnimatedIcon icon={ArrowRight02Icon} aria-hidden="true" />
             </Button>
@@ -86,7 +91,12 @@ function UpdateNotice(): JSX.Element | null {
         <SidebarMenuItem>
           <SidebarMenuButton
             data-slot="sidebar-notifications"
-            onClick={action?.run ?? (() => openDialog())}
+            onClick={
+              action?.run ??
+              (() => {
+                openDialog();
+              })
+            }
             tooltip={label}
           >
             <span className="relative flex shrink-0 text-(--sidebar-icon-color) in-[[data-slot=sidebar-menu-button]:hover]:text-sidebar-foreground">

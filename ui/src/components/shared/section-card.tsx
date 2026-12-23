@@ -70,7 +70,7 @@ export function SectionCard({
               <CardTitle
                 className={cn("outline-none", danger && "text-destructive-foreground")}
                 id={headingId}
-                render={(props) => <h2 {...props} />}
+                render={({ children: heading, ...props }) => <h2 {...props}>{heading}</h2>}
               >
                 {title}
               </CardTitle>

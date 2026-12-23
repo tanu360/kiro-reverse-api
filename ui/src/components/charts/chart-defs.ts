@@ -1,9 +1,5 @@
 import type { ReactElement } from "react";
-
-function getChartChildComponentName(child: ReactElement): string {
-  const childType = child.type as { displayName?: string; name?: string };
-  return typeof child.type === "function" ? childType.displayName || childType.name || "" : "";
-}
+import { chartChildName } from "./child-name";
 
 const VISX_PATTERN_COMPONENT_NAMES = new Set([
   "Lines",
@@ -15,11 +11,11 @@ const VISX_PATTERN_COMPONENT_NAMES = new Set([
 ]);
 
 export function isPatternDefComponent(child: ReactElement): boolean {
-  const name = getChartChildComponentName(child);
+  const name = chartChildName(child);
   return name.includes("Pattern") || VISX_PATTERN_COMPONENT_NAMES.has(name);
 }
 
 export function isGradientDefComponent(child: ReactElement): boolean {
-  const name = getChartChildComponentName(child);
+  const name = chartChildName(child);
   return name.includes("Gradient") || name === "LinearGradient" || name === "RadialGradient";
 }

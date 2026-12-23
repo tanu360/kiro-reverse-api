@@ -116,7 +116,7 @@ describe("headerProblem and listProblem", () => {
       index: 1,
       code: "response_header_name_duplicate",
     });
-    const tooMany = Array.from({ length: 21 }, (_, i) => rule(`X-H${i}`));
+    const tooMany = Array.from({ length: 21 }, (_, i) => rule(`X-H${String(i)}`));
     expect(listProblem(tooMany)).toEqual({
       index: -1,
       code: "response_headers_too_many",

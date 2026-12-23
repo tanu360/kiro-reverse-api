@@ -64,9 +64,14 @@ export function RequestsPage(): JSX.Element {
     [navigate],
   );
 
+  const [seenUrlSearch, setSeenUrlSearch] = useState(urlSearch.search);
+  if (urlSearch.search !== seenUrlSearch) {
+    setSeenUrlSearch(urlSearch.search);
+    if (urlSearch.search !== undefined) setSearchText(urlSearch.search.trim());
+  }
+
   useEffect(() => {
     if (urlSearch.search === undefined) return;
-    setSearchText(urlSearch.search.trim());
     updateSearch({ search: undefined }, { replace: true });
   }, [urlSearch.search, updateSearch]);
 
@@ -89,7 +94,9 @@ export function RequestsPage(): JSX.Element {
     [openRow],
   );
   const showConversation = useCallback(
-    (conversation: string) => updateSearch({ conversation, page: undefined }),
+    (conversation: string) => {
+      updateSearch({ conversation, page: undefined });
+    },
     [updateSearch],
   );
 
@@ -97,8 +104,9 @@ export function RequestsPage(): JSX.Element {
     id: params.sort ?? DEFAULT_SORT,
     desc: (params.order ?? DEFAULT_ORDER) === "desc",
   };
-  const setSort = (next: RequestSort, desc: boolean) =>
+  const setSort = (next: RequestSort, desc: boolean) => {
     updateSearch({ sort: next, order: desc ? "desc" : "asc", page: undefined });
+  };
 
   const focusStatusTab = (which: "first" | "selected"): boolean => {
     const tab = which === "first" ? '[role="tab"]' : '[role="tab"][aria-selected="true"]';
@@ -260,7 +268,9 @@ export function RequestsPage(): JSX.Element {
                     }
                   }}
                   onSortChange={setSort}
-                  onStatusChange={(status) => updateSearch({ status, page: undefined })}
+                  onStatusChange={(status) => {
+                    updateSearch({ status, page: undefined });
+                  }}
                   pageSize={pageSize}
                   search={search.search?.trim() ?? ""}
                   shown={hasData ? total : undefined}
@@ -298,7 +308,9 @@ export function RequestsPage(): JSX.Element {
                 getRowId={rowKey}
                 loading={!hasData && query.isPending}
                 onRowClick={openRow}
-                onSortChange={(next) => setSort(next.id as RequestSort, next.desc)}
+                onSortChange={(next) => {
+                  setSort(next.id as RequestSort, next.desc);
+                }}
                 rowDescription={requestSummary}
                 rowLabel={(row) => t("detail.open", { time: formatDateTime(row.ts, lang) })}
                 pageSize={pageSize}
@@ -310,7 +322,9 @@ export function RequestsPage(): JSX.Element {
         </DataTableCard>
         {showPager ? (
           <DataTablePagination
-            onPageChange={(next) => updateSearch({ page: next })}
+            onPageChange={(next) => {
+              updateSearch({ page: next });
+            }}
             page={page}
             pageSize={pageSize}
             total={total}

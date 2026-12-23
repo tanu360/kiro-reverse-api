@@ -44,7 +44,7 @@ export const REMOTE_VERSION_URL =
 export async function fetchRemoteVersion(): Promise<RemoteVersionJson> {
   let response: Response;
   try {
-    response = await fetch(`${REMOTE_VERSION_URL}?t=${Date.now()}`, { cache: "no-store" });
+    response = await fetch(`${REMOTE_VERSION_URL}?t=${String(Date.now())}`, { cache: "no-store" });
   } catch {
     throw new ApiError({ status: 0, serverMessage: "network" });
   }
@@ -101,7 +101,7 @@ export async function fetchReleaseReady(version: string): Promise<boolean> {
 }
 
 function versionParts(value: string): number[] {
-  return String(value ?? "")
+  return value
     .trim()
     .replace(/^v/i, "")
     .split(".")

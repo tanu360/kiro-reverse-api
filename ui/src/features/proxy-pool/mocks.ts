@@ -11,6 +11,7 @@ import type {
 import { type MockScenario, mockDb, mockNowUnix, mockScenario } from "@/lib/mocks/db";
 import { publishMockEvent } from "@/lib/mocks/events";
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
+import { omit } from "@/lib/utils";
 
 const MAX_PROXIES = 100;
 const MAX_FAILURES = 3;
@@ -35,7 +36,7 @@ interface PoolState {
   proxies: StoredProxy[];
   assignments: Record<string, string>;
   nextId: number;
-  detected: Record<string, PoolProxyHealth>;
+  detected: Partial<Record<string, PoolProxyHealth>>;
   scenario: MockScenario;
 }
 
@@ -204,9 +205,9 @@ function detectedSources(): DetectedSource[] {
     const existing = byUrl.get(full);
     if (existing) return existing;
     const parsed = parseUrl(
-      /^https?:\/\/[^/]*:\d+/.test(full) || /^socks/.test(full)
+      /^https?:\/\/[^/]*:\d+/.test(full) || full.startsWith("socks")
         ? full
-        : `${full}:${full.startsWith("https") ? 443 : 80}`,
+        : `${full}:${String(full.startsWith("https") ? 443 : 80)}`,
     );
     if ("error" in parsed) return undefined;
     const source: DetectedSource = {
@@ -224,7 +225,7 @@ function detectedSources(): DetectedSource[] {
   const global = add(mockDb.proxy.proxyURL);
   if (global) global.global = true;
   for (const account of mockDb.accounts) {
-    const source = add(account.proxyURL ?? "");
+    const source = add(account.proxyURL);
     if (source) source.accountIds.push(account.id);
   }
   return [...byUrl.values()].sort((a, b) =>
@@ -379,7 +380,8 @@ function build(body: Json, base?: StoredProxy): StoredProxy | Response {
   if (typeof body.password === "string") next.password = body.password;
   if (typeof body.label === "string") next.label = body.label.trim();
   if (typeof body.enabled === "boolean") next.enabled = body.enabled;
-  if ([...next.label].length > MAX_LABEL) return invalid("label must be at most 64 characters");
+  if (Array.from(next.label).length > MAX_LABEL)
+    return invalid("label must be at most 64 characters");
   if (next.password && !next.username) return invalid("a password needs a username");
   return next;
 }
@@ -405,7 +407,7 @@ function applyCheck(health: PoolProxyHealth, url: string): PoolProxyHealth {
       errorCode: "connect",
     };
   }
-  const latencyMs = 80 + ([...url].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 220);
+  const latencyMs = 80 + (Array.from(url).reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 220);
   return { status: "ok", checkedAt: now, latencyMs };
 }
 
@@ -424,7 +426,7 @@ function moveAccountsOff(id: string): void {
   for (const [account, assigned] of Object.entries(pool.assignments)) {
     if (assigned !== id) continue;
     if (rest.length > 0) pool.assignments[account] = rest[next++ % rest.length].id;
-    else delete pool.assignments[account];
+    else pool.assignments = omit(pool.assignments, account);
   }
 }
 
@@ -492,7 +494,7 @@ export const handlers: HttpHandler[] = [
     if (duplicate(built)) {
       return jsonError(409, "this proxy is already in the pool", { code: "proxy_pool_duplicate" });
     }
-    built.id = `px_mock${current().nextId++}`;
+    built.id = `px_mock${String(current().nextId++)}`;
     built.createdAt = mockNowUnix() * 1000;
     current().proxies.push(built);
     changed();
@@ -552,7 +554,7 @@ export const handlers: HttpHandler[] = [
     for (const [account, id] of Object.entries(current().assignments)) {
       if (id !== removed.id) continue;
       if (rest.length > 0) current().assignments[account] = rest[0].id;
-      else delete current().assignments[account];
+      else current().assignments = omit(current().assignments, account);
     }
     changed();
     return HttpResponse.json({ success: true });
@@ -588,7 +590,7 @@ export const handlers: HttpHandler[] = [
       return jsonError(400, "the proxy pool is full", { code: "proxy_pool_full" });
     }
     const added: StoredProxy = {
-      id: `px_mock${pool.nextId++}`,
+      id: `px_mock${String(pool.nextId++)}`,
       label: "",
       url: source.base,
       username: "",

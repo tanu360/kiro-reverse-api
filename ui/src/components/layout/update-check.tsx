@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useLatest } from "@/hooks/use-latest";
 import { announce } from "@/lib/announce";
 import {
   compareVersions,
@@ -21,7 +22,7 @@ import type { RemoteVersionJson, VersionResponse } from "@/lib/api/types";
 import { updateStatusQuery } from "@/lib/api/update";
 import { useT } from "@/lib/i18n";
 import { readStorage, writeStorage } from "@/lib/storage";
-import { cn } from "@/lib/utils";
+import { cn, noop } from "@/lib/utils";
 import { type SelfUpdate, useSelfUpdateController } from "./self-update";
 import { stripV, UpdateDialog } from "./update-dialog";
 
@@ -55,13 +56,14 @@ export function UpdateCheckProvider({ children }: { children: ReactNode }): JSX.
   const [dialogOpen, setDialogOpen] = useState(false);
   const busyRef = useRef(false);
   const mountedRef = useRef(false);
-  const openDialog = useCallback(() => setDialogOpen(true), []);
-  const tRef = useRef(t);
-  tRef.current = t;
+  const openDialog = useCallback(() => {
+    setDialogOpen(true);
+  }, []);
+  const tRef = useLatest(t);
 
   const lookUp = useCallback(async (): Promise<{ newer: RemoteVersionJson | null }> => {
     const [running, remote] = await Promise.all([
-      queryClient.ensureQueryData(versionQuery()),
+      queryClient.query({ ...versionQuery(), staleTime: "static" }),
       fetchRemoteVersion(),
     ]);
     const { version } = running;
@@ -72,7 +74,7 @@ export function UpdateCheckProvider({ children }: { children: ReactNode }): JSX.
     if (newer && !(await fetchReleaseReady(newer.version))) newer = null;
     // Fetch update status before showing the release so the card never opens in the wrong mode.
     if (newer && !running.docker) {
-      await queryClient.fetchQuery(updateStatusQuery(true)).catch(() => undefined);
+      await queryClient.query(updateStatusQuery(true)).catch(() => undefined);
     }
     if (newer) setLatest(newer);
     return { newer };
@@ -89,13 +91,13 @@ export function UpdateCheckProvider({ children }: { children: ReactNode }): JSX.
           writeStorage(ANNOUNCED_VERSION_KEY, version);
           announce(tRef.current("shell.update.availableAnnouncement", { latest: version }));
         })
-        .catch(() => {});
+        .catch(noop);
     }, SILENT_CHECK_DELAY_MS);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [lookUp]);
+  }, [lookUp, tRef]);
 
   const showResult = useCallback((result: UpdateCheckResult | null) => {
     if (resultTimer.current) clearTimeout(resultTimer.current);
@@ -151,7 +153,7 @@ export function UpdateCheckProvider({ children }: { children: ReactNode }): JSX.
           setChecking(false);
         });
     },
-    [lookUp, openDialog, showResult],
+    [lookUp, openDialog, showResult, tRef],
   );
   const selfUpdate = useSelfUpdateController({
     target: latest ? stripV(latest.version) : "",

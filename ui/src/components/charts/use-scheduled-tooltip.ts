@@ -11,12 +11,12 @@ interface ScheduledTooltipControls<T> {
   resetTooltipDedupe: () => void;
 }
 
-function defaultDedupeKey<T>(tooltip: T): string {
+function defaultDedupeKey(tooltip: unknown): string {
   if (
     typeof tooltip === "object" &&
     tooltip !== null &&
     "index" in tooltip &&
-    typeof (tooltip as { index: unknown }).index === "number"
+    typeof tooltip.index === "number"
   ) {
     const { index, x, activeDataKey } = tooltip as {
       index: number;
@@ -25,9 +25,9 @@ function defaultDedupeKey<T>(tooltip: T): string {
     };
     const suffix = activeDataKey === undefined ? "" : `:${activeDataKey}`;
     if (typeof x === "number") {
-      return `${index}:${Math.round(x)}${suffix}`;
+      return `${String(index)}:${String(Math.round(x))}${suffix}`;
     }
-    return `${index}${suffix}`;
+    return `${String(index)}${suffix}`;
   }
   return JSON.stringify(tooltip);
 }
@@ -78,7 +78,9 @@ export function useScheduledTooltip<T>(
         const nextKey = pendingKeyRef.current;
         if (next && nextKey) {
           // flushSync: a plain setState from rAF renders after the frame paints, one frame late.
-          flushSync(() => commitTooltip(next, nextKey));
+          flushSync(() => {
+            commitTooltip(next, nextKey);
+          });
         }
       });
     },

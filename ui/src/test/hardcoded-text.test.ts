@@ -46,14 +46,16 @@ describe("hardcoded user-visible text", () => {
   it("finds no literal text outside the locale files", () => {
     const offending = findings
       .filter((finding) => !isAllowed(finding))
-      .map((finding) => `${finding.file}:${finding.line} [${finding.kind}] ${finding.text}`);
+      .map(
+        (finding) => `${finding.file}:${String(finding.line)} [${finding.kind}] ${finding.text}`,
+      );
     expect(offending, "move these strings into the locale files or allowlist them").toEqual([]);
   });
 
   it("gives every allowlist entry a one-line reason", () => {
     const bad = entries.filter(
       (entry) =>
-        typeof entry.reason !== "string" || !entry.reason.trim() || /\n/.test(entry.reason),
+        typeof entry.reason !== "string" || !entry.reason.trim() || entry.reason.includes("\n"),
     );
     expect(bad).toEqual([]);
   });

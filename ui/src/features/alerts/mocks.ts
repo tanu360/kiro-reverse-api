@@ -10,6 +10,7 @@ import type {
 import { mockDb, mockNowUnix, mockScenario } from "@/lib/mocks/db";
 import { publishMockEvent } from "@/lib/mocks/events";
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
+import { omit } from "@/lib/utils";
 
 interface StoredChannel
   extends Omit<AlertChannel, "targetHint" | "urlSet" | "botTokenSet" | "secretSet"> {
@@ -86,7 +87,7 @@ function summaryText(now: number): string {
   const pct = rows.length > 0 ? ` (${((failed / rows.length) * 100).toFixed(1)}%)` : "";
   return [
     `Last 24 hours, ${iso(from)} to ${iso(now)} UTC.`,
-    `Requests: ${rows.length.toLocaleString("en-US")}, ${failed} failed${pct}`,
+    `Requests: ${rows.length.toLocaleString("en-US")}, ${String(failed)} failed${pct}`,
     `Credits used: ${credits.toFixed(2)}`,
     `Tokens: ${inTokens.toLocaleString("en-US")} in, ${outTokens.toLocaleString("en-US")} out`,
   ].join("\n");
@@ -162,15 +163,15 @@ function mergeChannels(inputs: AlertChannelInput[]): StoredChannel[] | Response 
     if (!["webhook", "telegram", "discord", "slack", "lark"].includes(input.type)) {
       return channelError(index, "type");
     }
-    const name = (input.name ?? "").trim();
+    const name = input.name.trim();
     if (name.length > 64) return channelError(index, "name");
     const prev = input.id ? stored.get(input.id) : undefined;
-    const keep = prev !== undefined && prev.type === input.type;
+    const keep = prev?.type === input.type;
     const channel: StoredChannel = {
-      id: prev ? prev.id : `ch_mock${nextId++}`,
+      id: prev ? prev.id : `ch_mock${String(nextId++)}`,
       type: input.type,
       name,
-      enabled: input.enabled !== false,
+      enabled: input.enabled,
       url: input.type === "telegram" ? "" : (input.url ?? "").trim() || (keep ? prev.url : ""),
       botToken:
         input.type === "telegram"
@@ -258,8 +259,7 @@ export const handlers: HttpHandler[] = [
       channels = merged;
     }
     const current = state();
-    const { channels: _ignored, ...rules } = body;
-    current.rules = { ...current.rules, ...rules };
+    current.rules = { ...current.rules, ...omit(body, "channels") };
     if (channels) current.channels = channels;
     publishMockEvent("settings_changed", "alerts");
     return HttpResponse.json(view());

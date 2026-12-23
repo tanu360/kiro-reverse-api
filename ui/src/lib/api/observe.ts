@@ -52,17 +52,17 @@ async function getAccountHeatmap(
   return {
     ...res,
     bucketMin,
-    global: { ...res.global, cells: densify(res.global.cells ?? [], count) },
+    global: { ...res.global, cells: densify(res.global.cells, count) },
     accounts: (res.accounts ?? []).map((row) => ({
       ...row,
-      cells: densify(row.cells ?? [], count),
+      cells: densify(row.cells, count),
     })),
   };
 }
 
 async function getModelMix(): Promise<ModelMixEntry[]> {
   const res = await apiRequest<ModelMixResponse>("/observe/model-mix");
-  return res.models ?? [];
+  return res.models;
 }
 
 const OVERVIEW_POLL_MS = 60_000;

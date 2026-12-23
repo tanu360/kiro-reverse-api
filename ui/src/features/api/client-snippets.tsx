@@ -200,7 +200,9 @@ function RequestBuilder({ origin, model }: { origin: string; model?: string }): 
       <RadioGroupPrimitive
         aria-label={t("snippets.endpoint")}
         className="grid grid-cols-3 gap-2 max-sm:flex max-sm:flex-wrap"
-        onValueChange={(api) => update({ api: api })}
+        onValueChange={(api) => {
+          update({ api: api });
+        }}
         value={choice.api}
       >
         {SNIPPET_APIS.map((api) => {
@@ -221,11 +223,13 @@ function RequestBuilder({ origin, model }: { origin: string; model?: string }): 
         })}
       </RadioGroupPrimitive>
 
-      <ScrollArea className="-m-1 h-auto w-auto min-w-0" scrollFade>
+      <ScrollArea className="-m-1 size-auto min-w-0" scrollFade>
         <RadioGroupPrimitive
           aria-label={t("snippets.language")}
           className="flex w-max gap-1.5 p-1"
-          onValueChange={(language) => update({ language: language })}
+          onValueChange={(language) => {
+            update({ language: language });
+          }}
           value={choice.language}
         >
           {SNIPPET_LANGUAGES.map((language) => {
@@ -246,7 +250,9 @@ function RequestBuilder({ origin, model }: { origin: string; model?: string }): 
             <Label className="cursor-pointer gap-1.5 text-meta">
               <Switch
                 checked={usesSdk(choice)}
-                onCheckedChange={(on) => update({ client: on ? "sdk" : "http" })}
+                onCheckedChange={(on) => {
+                  update({ client: on ? "sdk" : "http" });
+                }}
               />
               {t("snippets.sdk", { name: sdkProvider(choice.api) })}
             </Label>

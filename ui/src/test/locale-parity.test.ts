@@ -46,7 +46,7 @@ describe("locale parity", () => {
       "user-auth",
       "user-panel",
     ]) {
-      for (const lang of LANGS) expect(catalog[ns]?.[lang], `${ns} ${lang}`).toBeDefined();
+      for (const lang of LANGS) expect(catalog[ns][lang], `${ns} ${lang}`).toBeDefined();
     }
   });
 
@@ -59,6 +59,7 @@ describe("locale parity", () => {
 
   describe.each(namespaces)("%s", (ns) => {
     const en = catalog[ns].en ?? {};
+    const enTexts: Partial<Record<string, string>> = en;
 
     it.each(LANGS.filter((lang) => lang !== "en"))("has the same keys in %s as in en", (lang) => {
       expect(baseKeys(catalog[ns][lang] ?? {})).toEqual(baseKeys(en));
@@ -66,14 +67,15 @@ describe("locale parity", () => {
 
     it.each(LANGS)("uses the same {placeholders} as en in %s", (lang) => {
       const dict = catalog[ns][lang] ?? {};
+      const texts: Partial<Record<string, string>> = dict;
       const mismatched: string[] = [];
       for (const [key, text] of Object.entries(dict)) {
-        const source = en[key] ?? en[`${base(key)}_other`] ?? en[base(key)];
+        const source = enTexts[key] ?? enTexts[`${base(key)}_other`] ?? enTexts[base(key)];
         if (source === undefined) continue;
         if (placeholders(text) !== placeholders(source)) mismatched.push(key);
       }
       for (const key of Object.keys(dict)) {
-        const other = dict[`${base(key)}_other`];
+        const other = texts[`${base(key)}_other`];
         if (suffix(key) && other !== undefined && placeholders(dict[key]) !== placeholders(other)) {
           mismatched.push(key);
         }

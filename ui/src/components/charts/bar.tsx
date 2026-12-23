@@ -154,7 +154,7 @@ function AnimatedBar({
           fill={fill}
           height={height}
           initial={{ opacity: 0, filter: "blur(2px)" }}
-          key={`fade-${index}-${revealEpoch}`}
+          key={`fade-${String(index)}-${String(revealEpoch)}`}
           rx={rx}
           ry={ry}
           transition={enterAnim}
@@ -178,7 +178,7 @@ function AnimatedBar({
         animate={target}
         fill={fill}
         initial={initial}
-        key={`grow-${index}-${revealEpoch}`}
+        key={`grow-${String(index)}-${String(revealEpoch)}`}
         rx={rx}
         ry={ry}
         transition={enterAnim}
@@ -280,7 +280,6 @@ const BarInner = memo(function BarInner({
   const {
     data,
     yScale: chartYScale,
-    innerHeight,
     innerWidth,
     isLoaded,
     lines,
@@ -308,7 +307,7 @@ const BarInner = memo(function BarInner({
     return Math.max(idx, 0);
   }, [lines, dataKey]);
 
-  const seriesConfig = lines[seriesIndex];
+  const seriesConfig = lines.at(seriesIndex);
   const valueScale = useYScale(yAxisId ?? seriesConfig?.yAxisId);
 
   const isLegendDimmed = legendHoveredIndex !== null && legendHoveredIndex !== seriesIndex;
@@ -343,8 +342,8 @@ const BarInner = memo(function BarInner({
   const geometries = useMemo(() => {
     const result: BarGeometry[] = [];
     const scale = isHorizontal ? chartYScale : valueScale;
-    const zeroX = isHorizontal ? (scale(0) ?? 0) : 0;
-    const zeroY = isHorizontal ? 0 : (scale(0) ?? innerHeight);
+    const zeroX = isHorizontal ? scale(0) : 0;
+    const zeroY = isHorizontal ? 0 : scale(0);
     const effectiveGroupGap = seriesCount > 1 ? groupGap : 0;
     const applyRounding = !stacked || stackGap > 0 || isLastSeries;
     const effectiveRx = applyRounding ? cornerRadius : 0;
@@ -359,20 +358,19 @@ const BarInner = memo(function BarInner({
       const categoryValue = barXAccessor(d);
       const bandPos = barScale(categoryValue) ?? 0;
 
-      let x = 0;
-      let y = 0;
+      let x: number;
+      let y: number;
       let barHeight: number;
       let barW: number;
 
       if (isHorizontal) {
-        const valuePos = scale(value) ?? 0;
-        barW = valuePos;
+        const valuePos = scale(value);
         barHeight = barWidth;
 
         if (stacked && stackOffsets) {
           const offset = stackOffsets.get(i)?.get(dataKey) ?? 0;
-          x = scale(offset) ?? 0;
-          barW = (scale(offset + value) ?? 0) - x;
+          x = scale(offset);
+          barW = scale(offset + value) - x;
           const gapOffset = seriesIndex * stackGap;
           x += gapOffset;
           if (!isLastSeries && stackGap > 0) {
@@ -384,13 +382,13 @@ const BarInner = memo(function BarInner({
         }
         y = stacked ? bandPos : bandPos + seriesIndex * (barWidth + effectiveGroupGap);
       } else {
-        const valuePos = scale(value) ?? 0;
+        const valuePos = scale(value);
         barHeight = Math.abs(zeroY - valuePos);
         barW = barWidth;
 
         if (stacked && stackOffsets) {
           const offset = stackOffsets.get(i)?.get(dataKey) ?? 0;
-          const offsetY = scale(offset) ?? innerHeight;
+          const offsetY = scale(offset);
           const gapOffset = seriesIndex * stackGap;
           y = offsetY - barHeight - gapOffset;
           if (!isLastSeries && stackGap > 0) {
@@ -444,7 +442,7 @@ const BarInner = memo(function BarInner({
         labelX = labelLayout.x;
         labelY = labelLayout.y;
         labelTransform = labelLayout.rotated
-          ? `rotate(-90 ${labelLayout.x} ${labelLayout.y})`
+          ? `rotate(-90 ${String(labelLayout.x)} ${String(labelLayout.y)})`
           : undefined;
         valueLabel = labelLayout.fits ? text : undefined;
       }
@@ -480,7 +478,6 @@ const BarInner = memo(function BarInner({
     data,
     dataKey,
     groupGap,
-    innerHeight,
     innerWidth,
     isHorizontal,
     isLastSeries,

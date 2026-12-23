@@ -1,5 +1,6 @@
 import { authKey } from "@/features/accounts/account-model";
 import type { Account } from "@/lib/api/types";
+import { nonEmpty } from "@/lib/utils";
 import type { AddAccountMethod } from "../add-account-dialog";
 import type { LocalProvider } from "./local-cache";
 
@@ -29,10 +30,10 @@ export function reloginCookieProvider(account: Pick<Account, "provider"> | null)
 }
 
 export function reloginRegion(account: Pick<Account, "region"> | null): string {
-  return account?.region || "us-east-1";
+  return nonEmpty(account?.region) ?? "us-east-1";
 }
 
-const LOCAL_PROVIDERS_BY_AUTH: Readonly<Record<string, LocalProvider>> = {
+const LOCAL_PROVIDERS_BY_AUTH: Partial<Record<string, LocalProvider>> = {
   builderId: "BuilderId",
   enterprise: "Enterprise",
   microsoft: "Microsoft",
@@ -44,7 +45,7 @@ const LOCAL_PROVIDERS_BY_AUTH: Readonly<Record<string, LocalProvider>> = {
 export function reloginLocalProvider(
   account: Pick<Account, "provider" | "authMethod"> | null,
 ): LocalProvider {
-  return (account && LOCAL_PROVIDERS_BY_AUTH[authKey(account)]) || "BuilderId";
+  return (account ? LOCAL_PROVIDERS_BY_AUTH[authKey(account)] : undefined) ?? "BuilderId";
 }
 
 export function reloginKeepsOff(

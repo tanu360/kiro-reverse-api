@@ -94,7 +94,9 @@ export function ProxyEditor({
   const hasUsername = model.proxy.username.trim() !== "";
   const [showErrors, setShowErrors] = useState(false);
   const errors = editorErrors(model);
-  const update = (proxyModel: ProxyModel) => setModel((prev) => ({ ...prev, proxy: proxyModel }));
+  const update = (proxyModel: ProxyModel) => {
+    setModel((prev) => ({ ...prev, proxy: proxyModel }));
+  };
   const [saved, setSaved] = useState(false);
   const live = useRef(false);
   useEffect(() => {
@@ -125,7 +127,9 @@ export function ProxyEditor({
     },
   });
 
-  const onHostChange = (value: string) => update(applyHostInput(model.proxy, value));
+  const onHostChange = (value: string) => {
+    update(applyHostInput(model.proxy, value));
+  };
 
   const kind = kindOf(model.proxy);
   const kindHint = KINDS.find((item) => item.value === kind)?.hint ?? "settings:proxySocks5Hint";
@@ -165,7 +169,9 @@ export function ProxyEditor({
             <Input
               maxLength={MAX_LABEL}
               autoComplete="off"
-              onChange={(event) => setModel((prev) => ({ ...prev, label: event.target.value }))}
+              onChange={(event) => {
+                setModel((prev) => ({ ...prev, label: event.target.value }));
+              }}
               placeholder={t("editor.labelPlaceholder")}
               value={model.label}
             />
@@ -202,7 +208,9 @@ export function ProxyEditor({
                 maxLength={253}
                 aria-describedby={tipId}
                 autoComplete="off"
-                onChange={(event) => onHostChange(event.target.value)}
+                onChange={(event) => {
+                  onHostChange(event.target.value);
+                }}
                 placeholder={t("settings:proxyHostPlaceholder")}
                 spellCheck={false}
                 value={model.proxy.host}
@@ -217,9 +225,9 @@ export function ProxyEditor({
                 autoComplete="off"
                 inputMode="numeric"
                 maxLength={5}
-                onChange={(event) =>
-                  update({ ...model.proxy, port: digitsOnly(event.target.value, 5) })
-                }
+                onChange={(event) => {
+                  update({ ...model.proxy, port: digitsOnly(event.target.value, 5) });
+                }}
                 placeholder={t("settings:proxyPortPlaceholder")}
                 value={model.proxy.port}
               />
@@ -240,7 +248,9 @@ export function ProxyEditor({
                 <Input
                   maxLength={255}
                   autoComplete="off"
-                  onChange={(event) => update({ ...model.proxy, username: event.target.value })}
+                  onChange={(event) => {
+                    update({ ...model.proxy, username: event.target.value });
+                  }}
                   spellCheck={false}
                   value={model.proxy.username}
                 />
@@ -251,7 +261,9 @@ export function ProxyEditor({
                   maxLength={255}
                   autoComplete="new-password"
                   disabled={model.clearPassword || !hasUsername}
-                  onChange={(password) => update({ ...model.proxy, password })}
+                  onChange={(password) => {
+                    update({ ...model.proxy, password });
+                  }}
                   value={model.proxy.password}
                 />
                 {!hasUsername ? (
@@ -265,20 +277,20 @@ export function ProxyEditor({
               <Label className="self-start" variant="option">
                 <Checkbox
                   checked={model.clearPassword}
-                  onCheckedChange={(checked) =>
+                  onCheckedChange={(checked) => {
                     setModel((prev) => ({
                       ...prev,
-                      clearPassword: checked === true,
+                      clearPassword: checked,
                       proxy: { ...prev.proxy, password: "" },
-                    }))
-                  }
+                    }));
+                  }}
                 />
                 {t("editor.passwordClear")}
               </Label>
             ) : null}
           </Fieldset>
 
-          <ul className="flex flex-col gap-2 text-muted-foreground text-xs leading-normal">
+          <ul className="flex flex-col gap-2 text-muted-foreground text-xs/normal">
             <li className="flex gap-2">
               <HugeiconsIcon
                 icon={InformationCircleIcon}

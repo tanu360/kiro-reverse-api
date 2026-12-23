@@ -7,6 +7,9 @@ import { makeAccount } from "@/lib/mocks/fixtures";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { maskEmailsInText } from "@/lib/privacy";
+import { noop } from "@/lib/utils";
+import { closestTo, findIn, present } from "@/test/dom";
+import { mockViewportWidth } from "@/test/match-media";
 import { renderApp } from "@/test/render";
 
 vi.setConfig({ testTimeout: 15_000 });
@@ -62,26 +65,7 @@ afterEach(() => {
 });
 
 function mockViewport(width: number): void {
-  spies.push(
-    vi.spyOn(window, "matchMedia").mockImplementation((query: string) => {
-      const max = /max-width:\s*(\d+)px/.exec(query);
-      const min = /min-width:\s*(\d+)px/.exec(query);
-      const matches =
-        !query.includes("pointer") &&
-        (!max || width <= Number(max[1])) &&
-        (!min || width >= Number(min[1]));
-      return {
-        matches,
-        media: query,
-        onchange: null,
-        addListener: () => {},
-        removeListener: () => {},
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        dispatchEvent: () => false,
-      } as MediaQueryList;
-    }),
-  );
+  spies.push(mockViewportWidth(width));
 }
 
 async function renderCards(path = "/accounts") {
@@ -118,14 +102,18 @@ describe("AccountsPage", () => {
       screen.getByRole("searchbox", { name: "Search email, nickname, notes or tags" }),
       "overfl",
     );
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(1);
+    });
     expect(within(table).getByText(/^Overflow ·/)).toBeInTheDocument();
   });
 
   it("filters by the status in the URL and locks a banned account's switch", async () => {
     await renderApp("/accounts?status=banned");
     const table = await screen.findByRole("table", { name: "Accounts" });
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(1);
+    });
     expect(within(table).getByText("Banned")).toBeInTheDocument();
     expect(within(table).getByRole("switch")).toHaveAttribute("aria-disabled", "true");
   });
@@ -139,18 +127,24 @@ describe("AccountsPage", () => {
     );
     await user.click(within(tabs).getByRole("tab", { name: /^Needs attention/ }));
     expect(router.state.location.search).toMatchObject({ status: "attention" });
-    await waitFor(() => expect(bodyRows(table).length).toBeLessThan(mockDb.accounts.length));
+    await waitFor(() => {
+      expect(bodyRows(table).length).toBeLessThan(mockDb.accounts.length);
+    });
     for (const row of bodyRows(table)) {
       expect(within(row).queryByText("Active")).not.toBeInTheDocument();
     }
 
     await user.click(screen.getByRole("button", { name: "Issue: All" }));
     await user.click(await screen.findByRole("menuitemradio", { name: /^Suspended/ }));
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(1);
+    });
     expect(router.state.location.search).toMatchObject({ status: "suspended" });
-    expect(screen.getByText(`1 of ${mockDb.accounts.length}`)).toBeInTheDocument();
+    expect(screen.getByText(`1 of ${String(mockDb.accounts.length)}`)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(mockDb.accounts.length));
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(mockDb.accounts.length);
+    });
     expect(router.state.location.search).not.toHaveProperty("status");
   });
 
@@ -168,12 +162,18 @@ describe("AccountsPage", () => {
     const { table, user, router } = await renderAccounts();
     await user.click(screen.getByRole("button", { name: "Plan: All" }));
     await user.click(await screen.findByRole("menuitemradio", { name: /^Power/ }));
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(1);
+    });
     expect(router.state.location.search).toMatchObject({ plan: "power" });
-    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    });
     await user.click(screen.getByRole("button", { name: "Plan: Power" }));
     await user.click(await screen.findByRole("menuitemradio", { name: /^All/ }));
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(mockDb.accounts.length));
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(mockDb.accounts.length);
+    });
     expect(router.state.location.search).not.toHaveProperty("plan");
   });
 
@@ -182,7 +182,9 @@ describe("AccountsPage", () => {
     await user.click(screen.getByRole("button", { name: "Sort by: Default" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Requests" }));
     const header = within(table).getByRole("columnheader", { name: "Requests" });
-    await waitFor(() => expect(header).toHaveAttribute("aria-sort", "descending"));
+    await waitFor(() => {
+      expect(header).toHaveAttribute("aria-sort", "descending");
+    });
     expect(router.state.location.search).toMatchObject({ sort: "requests", order: "desc" });
     expect(screen.getByRole("button", { name: "Sort by: Requests" })).toBeInTheDocument();
   });
@@ -191,7 +193,9 @@ describe("AccountsPage", () => {
     const { table, user, router } = await renderAccounts();
     const header = within(table).getByRole("columnheader", { name: "Requests" });
     await user.click(within(header).getByRole("button"));
-    await waitFor(() => expect(header).toHaveAttribute("aria-sort", "descending"));
+    await waitFor(() => {
+      expect(header).toHaveAttribute("aria-sort", "descending");
+    });
     expect(router.state.location.search).toMatchObject({ sort: "requests", order: "desc" });
     const top = [...mockDb.accounts].sort((a, b) => b.requestCount - a.requestCount)[0];
     expect(within(bodyRows(table)[0]).getByText(new RegExp(`^${top.nickname} ·`))).toBeVisible();
@@ -210,26 +214,30 @@ describe("AccountsPage", () => {
     const ids = mockDb.accounts.map((account) => account.id);
 
     await user.click(within(table).getByRole("checkbox", { name: "Select all" }));
-    expect(await screen.findByText(`${ids.length} selected`)).toBeInTheDocument();
+    expect(await screen.findByText(`${String(ids.length)} selected`)).toBeInTheDocument();
 
     await user.type(
       screen.getByRole("searchbox", { name: "Search email, nickname, notes or tags" }),
       "overfl",
     );
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
-    expect(screen.getByText(`${ids.length} selected`)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(1);
+    });
+    expect(screen.getByText(`${String(ids.length)} selected`)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Delete selected" }));
     const dialog = await screen.findByRole("alertdialog");
-    expect(within(dialog).getByText(`Delete ${ids.length} accounts?`)).toBeInTheDocument();
+    expect(within(dialog).getByText(`Delete ${String(ids.length)} accounts?`)).toBeInTheDocument();
     expect(
       within(dialog).getByText("Usage history is removed as well. This cannot be undone."),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 
-    await expectAnnounced(`Deleted ${ids.length} accounts, 0 failed.`);
+    await expectAnnounced(`Deleted ${String(ids.length)} accounts, 0 failed.`);
     expect(bodies).toEqual([{ ids, action: "delete" }]);
-    await waitFor(() => expect(screen.queryByText(/ selected$/)).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByText(/ selected$/)).not.toBeInTheDocument();
+    });
   });
 
   it("sends PUT {enabled:false} when the switch is turned off", async () => {
@@ -238,8 +246,12 @@ describe("AccountsPage", () => {
     const toggle = within(table).getByRole("switch", { name: `Enable ${DANA_MASKED}` });
     expect(toggle).toBeChecked();
     await user.click(toggle);
-    await waitFor(() => expect(bodies).toEqual([{ enabled: false }]));
-    await waitFor(() => expect(toggle).not.toBeChecked());
+    await waitFor(() => {
+      expect(bodies).toEqual([{ enabled: false }]);
+    });
+    await waitFor(() => {
+      expect(toggle).not.toBeChecked();
+    });
   });
 
   it("shows a silenced account's switch off, and turning it on puts it back in rotation", async () => {
@@ -251,8 +263,12 @@ describe("AccountsPage", () => {
     const toggle = within(table).getByRole("switch", { name: `Enable ${DANA_MASKED}` });
     expect(toggle).not.toBeChecked();
     await user.click(toggle);
-    await waitFor(() => expect(bodies).toEqual([{ enabled: true }]));
-    await waitFor(() => expect(toggle).toBeChecked());
+    await waitFor(() => {
+      expect(bodies).toEqual([{ enabled: true }]);
+    });
+    await waitFor(() => {
+      expect(toggle).toBeChecked();
+    });
     expect(dana.silent).toBe(false);
   });
 
@@ -269,7 +285,9 @@ describe("AccountsPage", () => {
       within(dialog).getByText("Usage history is removed as well. This cannot be undone."),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
     expect(bodies).toEqual([]);
     expect(bodyRows(table)).toHaveLength(mockDb.accounts.length);
   });
@@ -279,13 +297,15 @@ describe("AccountsPage", () => {
     const { user, router } = await renderApp("/accounts");
     const title = await screen.findByText("No accounts yet");
     expect(screen.getByText("Add an account to start serving requests.")).toBeInTheDocument();
-    const empty = title.closest('[data-slot="empty"]') as HTMLElement;
+    const empty = closestTo(title, '[data-slot="empty"]');
     await user.click(within(empty).getByRole("button", { name: "Add account" }));
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ add: true }));
+    await waitFor(() => {
+      expect(router.state.location.search).toMatchObject({ add: true });
+    });
   });
 
   it("offers no filters while the list loads: zero counts would read as an empty fleet", async () => {
-    mockServer.use(http.get(apiUrl("/accounts/page"), () => new Promise<Response>(() => {})));
+    mockServer.use(http.get(apiUrl("/accounts/page"), () => new Promise<Response>(noop)));
     await renderApp("/accounts?status=banned&plan=power");
     expect(
       await screen.findByRole("searchbox", { name: "Search email, nickname, notes or tags" }),
@@ -305,7 +325,7 @@ describe("AccountsPage", () => {
     await user.click(within(tabs).getByRole("tab", { name: /^Active/ }));
     expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
     expect(
-      screen.queryByText(new RegExp(` of ${mockDb.accounts.length}$`)),
+      screen.queryByText(new RegExp(` of ${String(mockDb.accounts.length)}$`)),
     ).not.toBeInTheDocument();
   });
 
@@ -338,9 +358,9 @@ describe("AccountsPage", () => {
 describe("AccountsPage layout", () => {
   it("switches between the table and the cards on the table's own width", async () => {
     const { container } = await renderAccounts();
-    const cards = container.querySelector('[data-slot="data-table-cards"]') as HTMLElement;
+    const cards = findIn(container, '[data-slot="data-table-cards"]');
     expect(cards).toHaveClass("@2xl/data-table:hidden");
-    const view = container.querySelector('[data-slot="data-table-view"]') as HTMLElement;
+    const view = findIn(container, '[data-slot="data-table-view"]');
     expect(view).toHaveClass("hidden", "@2xl/data-table:block");
     expect(within(cards).getByRole("list", { name: "Accounts" })).toHaveClass("divide-y");
   });
@@ -354,7 +374,7 @@ describe("AccountsPage layout", () => {
     for (const name of ["Account", "Status", "Usage", "Enabled"]) {
       expect(header(name)).not.toHaveClass("hidden");
     }
-    const actions = within(bodyRows(table)[0]).getAllByRole("cell").at(-1) as HTMLElement;
+    const actions = present(within(bodyRows(table)[0]).getAllByRole("cell").at(-1), "last cell");
     expect(actions).toHaveClass("sticky", "right-0");
   });
 
@@ -373,7 +393,9 @@ describe("AccountsPage layout", () => {
     await user.click(within(bodyRows(table)[0]).getByRole("checkbox"));
     const bar = await screen.findByRole("toolbar", { name: "Batch actions" });
     await user.click(within(bar).getByRole("button", { name: "Clear selection" }));
-    await waitFor(() => expect(screen.queryByRole("toolbar")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
+    });
     expect(document.activeElement).toHaveAttribute("aria-label", "Select all");
   });
 
@@ -395,7 +417,9 @@ describe("AccountsPage layout", () => {
     await user.click(within(bar).getByRole("button", { name: "Delete selected" }));
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(bodies).toHaveLength(1));
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
   });
 
   it("leaves banned accounts out of a batch Enable and says so, as the row switch does", async () => {
@@ -418,7 +442,9 @@ describe("AccountsPage layout", () => {
       within(dialog).getByText("1 banned account stays off. Sign in again to lift a ban."),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Enable" }));
-    await waitFor(() => expect(bodies).toEqual([{ ids: [other.id], action: "enable" }]));
+    await waitFor(() => {
+      expect(bodies).toEqual([{ ids: [other.id], action: "enable" }]);
+    });
   });
 
   it("refreshes the selection's models in one batch call and reports the result", async () => {
@@ -455,7 +481,9 @@ describe("AccountsPage layout", () => {
     expect(await screen.findByText("1 selected")).toBeInTheDocument();
 
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(bodies).toHaveLength(2));
+    await waitFor(() => {
+      expect(bodies).toHaveLength(2);
+    });
     expect(bodies[1]).toEqual({ action: "refreshModels", ids: [sent[2]] });
   });
 
@@ -475,12 +503,14 @@ describe("AccountsPage layout", () => {
     expect(await cardNotice()).toHaveTextContent("boom");
     expect(screen.getByText("1 selected")).toBeInTheDocument();
     await user.click(within(await cardNotice()).getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
     expect(within(bar).getByRole("button", { name: "Disable selected" })).toHaveFocus();
   });
 
   it("keeps the batch bar as it was while a batch runs, its close button out of the way", async () => {
-    let release: () => void = () => {};
+    let release: () => void = noop;
     mockServer.use(
       http.post(apiUrl("/accounts/batch"), async () => {
         await new Promise<void>((resolve) => {
@@ -497,14 +527,18 @@ describe("AccountsPage layout", () => {
     await user.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Disable" }),
     );
-    await waitFor(() => expect(disable).toHaveAttribute("aria-busy", "true"));
+    await waitFor(() => {
+      expect(disable).toHaveAttribute("aria-busy", "true");
+    });
     const count = within(bar).getByText("1 selected");
     expect(within(count).getByText("Processing…")).toHaveClass("sr-only");
     const clear = within(bar).getByRole("button", { name: "Clear selection", hidden: true });
     expect(clear).toHaveClass("invisible");
     expect(clear).toBeDisabled();
     release();
-    await waitFor(() => expect(screen.queryByRole("toolbar")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
+    });
   });
 
   it("drops a batch's failure in the card once its accounts are gone", async () => {
@@ -527,11 +561,13 @@ describe("AccountsPage layout", () => {
       1,
     );
     await queryClient.invalidateQueries();
-    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
   });
 
   it("says a sheet action's failure in the card when it lands after the sheet closed", async () => {
-    let release: () => void = () => {};
+    let release: () => void = noop;
     mockServer.use(
       http.post(apiUrl("/accounts/:id/refresh"), async () => {
         await new Promise<void>((resolve) => {
@@ -546,9 +582,13 @@ describe("AccountsPage layout", () => {
     const sheet = await screen.findByRole("dialog", { name: DANA_MASKED });
     const refresh = within(sheet).getByRole("button", { name: "Refresh usage" });
     await user.click(refresh);
-    await waitFor(() => expect(refresh).toHaveAttribute("aria-busy", "true"));
+    await waitFor(() => {
+      expect(refresh).toHaveAttribute("aria-busy", "true");
+    });
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
     release();
     expect(await cardNotice()).toHaveTextContent("boom");
   });
@@ -563,8 +603,12 @@ describe("AccountsPage layout", () => {
     await user.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
     );
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await waitFor(() => expect(document.activeElement).toHaveAttribute("aria-label", "Select all"));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toHaveAttribute("aria-label", "Select all");
+    });
   });
 
   it("says a failed token refresh in the card, and Try again sends it again", async () => {
@@ -606,8 +650,12 @@ describe("AccountsPage layout", () => {
       1,
     );
     await queryClient.invalidateQueries();
-    await waitFor(() => expect(within(table).queryByText(DANA_MASKED)).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(within(table).queryByText(DANA_MASKED)).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
   });
 
   it("drops the card's failure once the account's sheet acts again", async () => {
@@ -628,12 +676,14 @@ describe("AccountsPage layout", () => {
     await user.click(within(sheet).getByRole("button", { name: "Refresh usage" }));
     await expectAnnounced("The usage was refreshed.");
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("spins the row menu while an account is deleted and says it once gone", async () => {
-    let release: () => void = () => {};
+    let release: () => void = noop;
     mockServer.use(
       http.delete(apiUrl("/accounts/:id"), async () => {
         await new Promise<void>((resolve) => {
@@ -650,10 +700,14 @@ describe("AccountsPage layout", () => {
     await user.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
     );
-    await waitFor(() => expect(more).toHaveAttribute("aria-busy", "true"));
+    await waitFor(() => {
+      expect(more).toHaveAttribute("aria-busy", "true");
+    });
     release();
     await expectAnnounced("The account was deleted.");
-    await waitFor(() => expect(within(table).queryByText(DANA_MASKED)).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(within(table).queryByText(DANA_MASKED)).not.toBeInTheDocument();
+    });
   });
 
   it("turns Refresh models off while no account is in rotation, as the sweep reads only those", async () => {
@@ -663,7 +717,7 @@ describe("AccountsPage layout", () => {
   });
 
   it("spins Refresh models while the sweep runs and reads out the result", async () => {
-    let release: () => void = () => {};
+    let release: () => void = noop;
     mockServer.use(
       http.post(apiUrl("/accounts/models/refresh"), async () => {
         await new Promise<void>((resolve) => {
@@ -680,7 +734,9 @@ describe("AccountsPage layout", () => {
         name: "Refresh models",
       }),
     );
-    await waitFor(() => expect(button).toHaveAttribute("aria-busy", "true"));
+    await waitFor(() => {
+      expect(button).toHaveAttribute("aria-busy", "true");
+    });
     release();
     await expectAnnounced(/^Models refreshed\. \d+ available\.$/);
     expect(button).not.toHaveAttribute("aria-busy");
@@ -699,7 +755,7 @@ describe("AccountsPage layout", () => {
     mockViewport(390);
     await renderCards();
     const main = screen.getByRole("main");
-    const header = main.querySelector('[data-slot="page-header-actions"]') as HTMLElement;
+    const header = findIn(main, '[data-slot="page-header-actions"]');
     const names = within(header)
       .getAllByRole("button")
       .map((button) => button.getAttribute("aria-label") ?? button.textContent);
@@ -713,12 +769,12 @@ describe("AccountsPage layout", () => {
   it("puts Export at the end of the status tab row, not in the header", async () => {
     await renderAccounts();
     const main = screen.getByRole("main");
-    const header = main.querySelector('[data-slot="page-header-actions"]') as HTMLElement;
+    const header = findIn(main, '[data-slot="page-header-actions"]');
     const names = within(header)
       .getAllByRole("button")
       .map((button) => button.getAttribute("aria-label") ?? button.textContent);
     expect(names).toEqual(["Refresh models", "Add account"]);
-    const toolbar = main.querySelector('[data-slot="accounts-toolbar"]') as HTMLElement;
+    const toolbar = findIn(main, '[data-slot="accounts-toolbar"]');
     const exportButton = await within(toolbar).findByRole("button", { name: "Export" });
     expect(within(screen.getByRole("tablist")).queryByRole("button")).not.toBeInTheDocument();
     expect(exportButton).toBeInTheDocument();
@@ -769,13 +825,21 @@ describe("AccountsPage over many accounts", () => {
     const { table, user, router } = await renderAccounts();
     expect(bodyRows(table)).toHaveLength(25);
     await user.click(screen.getByRole("button", { name: "Next" }));
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ page: 2 }));
-    await waitFor(() => expect(within(table).queryByText(DANA_MASKED)).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(router.state.location.search).toMatchObject({ page: 2 });
+    });
+    await waitFor(() => {
+      expect(within(table).queryByText(DANA_MASKED)).not.toBeInTheDocument();
+    });
     expect(Object.fromEntries(pages.at(-1) ?? [])).toEqual({ page: "2", pageSize: "25" });
-    expect(screen.getByRole("tab", { name: new RegExp(`^All.*${total}`) })).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: new RegExp(`^All.*${String(total)}`) }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /^Disabled/ }));
-    await waitFor(() => expect(pages.at(-1)?.get("status")).toBe("disabled"));
+    await waitFor(() => {
+      expect(pages.at(-1)?.get("status")).toBe("disabled");
+    });
     expect(pages.at(-1)?.has("page")).toBe(false);
     expect(wholeList).toBe(0);
   });
@@ -785,13 +849,17 @@ describe("AccountsPage over many accounts", () => {
     const pages = capturePages();
     const { user } = await renderApp("/accounts?page=2");
     const table = await screen.findByRole("table", { name: "Accounts" });
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(25));
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(25);
+    });
     const before = pages.length;
     await user.type(
       screen.getByRole("searchbox", { name: "Search email, nickname, notes or tags" }),
       "u4",
     );
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(10));
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(10);
+    });
     const searches = pages.slice(before).map((page) => page.get("search"));
     expect(searches.filter(Boolean)).toEqual(["u4"]);
   });
@@ -800,7 +868,9 @@ describe("AccountsPage over many accounts", () => {
     manyAccounts();
     await renderApp("/accounts?page=99");
     const table = await screen.findByRole("table", { name: "Accounts" });
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(mockDb.accounts.length - 50));
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(mockDb.accounts.length - 50);
+    });
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   });
 
@@ -809,7 +879,9 @@ describe("AccountsPage over many accounts", () => {
     const bodies = captureBodies("post", "/accounts/batch");
     const { user } = await renderApp("/accounts?q=example.com&pageSize=10&sort=account&order=desc");
     const table = await screen.findByRole("table", { name: "Accounts" });
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(10));
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(10);
+    });
     const view = screen.getByRole("main");
     expect(within(view).queryByText(/on this page are selected/)).not.toBeInTheDocument();
     await user.click(within(table).getByRole("checkbox", { name: "Select all" }));
@@ -823,7 +895,9 @@ describe("AccountsPage over many accounts", () => {
     await user.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Disable" }),
     );
-    await waitFor(() => expect(bodies).toHaveLength(1));
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
     const { ids } = bodies[0] as { ids: string[] };
     expect(new Set(ids).size).toBe(60);
     expect(ids.every((id) => id.startsWith("many-"))).toBe(true);
@@ -831,7 +905,7 @@ describe("AccountsPage over many accounts", () => {
 
   it("offers no select-all while the rows of the previous filter are still shown", async () => {
     manyAccounts();
-    let release = () => {};
+    let release: () => void = noop;
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
@@ -845,7 +919,9 @@ describe("AccountsPage over many accounts", () => {
     await user.click(within(table).getByRole("checkbox", { name: "Select all" }));
     expect(screen.getByRole("button", { name: /^Select all \d+ accounts$/ })).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: /^Disabled/ }));
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ status: "disabled" }));
+    await waitFor(() => {
+      expect(router.state.location.search).toMatchObject({ status: "disabled" });
+    });
     expect(screen.queryByText(/on this page are selected/)).not.toBeInTheDocument();
     release();
   });
@@ -854,13 +930,19 @@ describe("AccountsPage over many accounts", () => {
     manyAccounts();
     const { user } = await renderApp("/accounts?q=example.com&pageSize=10&status=active");
     const table = await screen.findByRole("table", { name: "Accounts" });
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(10));
-    const selectPage = within(table).getByRole("checkbox", { name: "Select all" });
-    await user.click(selectPage);
-    await waitFor(() => expect(selectPage).toBeChecked());
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(10);
+    });
+    const selectShown = within(table).getByRole("checkbox", { name: "Select all" });
+    await user.click(selectShown);
+    await waitFor(() => {
+      expect(selectShown).toBeChecked();
+    });
     await user.click(screen.getByRole("tab", { name: /^Disabled/ }));
-    await waitFor(() => expect(selectPage).not.toBeChecked());
-    await user.click(selectPage);
+    await waitFor(() => {
+      expect(selectShown).not.toBeChecked();
+    });
+    await user.click(selectShown);
     await user.click(await screen.findByRole("button", { name: "Select all 20 that match" }));
     expect(await screen.findByText("30 selected")).toBeInTheDocument();
     expect(screen.queryByText(/on this page are selected/)).not.toBeInTheDocument();
@@ -871,13 +953,13 @@ describe("AccountsPage over many accounts", () => {
     const { table, user, queryClient } = await renderAccounts("/accounts?pageSize=10");
     await user.click(within(table).getByRole("checkbox", { name: "Select all" }));
     await user.click(
-      screen.getByRole("button", { name: `Select all ${mockDb.accounts.length} accounts` }),
+      screen.getByRole("button", { name: `Select all ${String(mockDb.accounts.length)} accounts` }),
     );
     const all = mockDb.accounts.length;
-    expect(await screen.findByText(`${all} selected`)).toBeInTheDocument();
+    expect(await screen.findByText(`${String(all)} selected`)).toBeInTheDocument();
     mockDb.accounts = mockDb.accounts.filter((account) => account.id !== "many-55");
     await queryClient.invalidateQueries();
-    expect(await screen.findByText(`${all - 1} selected`)).toBeInTheDocument();
+    expect(await screen.findByText(`${String(all - 1)} selected`)).toBeInTheDocument();
   });
 
   it("keeps the details sheet open when the account's row leaves the page", async () => {
@@ -890,7 +972,9 @@ describe("AccountsPage over many accounts", () => {
     if (!dana) throw new Error("fixture missing");
     dana.enabled = false;
     await queryClient.invalidateQueries();
-    await waitFor(() => expect(within(sheet).getByText("Disabled")).toBeInTheDocument());
+    await waitFor(() => {
+      expect(within(sheet).getByText("Disabled")).toBeInTheDocument();
+    });
     expect(within(table).queryByText(DANA_MASKED)).not.toBeInTheDocument();
   });
 });
@@ -909,7 +993,9 @@ describe("AccountsPage tags", () => {
   it("shows tag badges, filters by a tag in the URL and clears it from the Tag select", async () => {
     tagFixtures();
     const { table, user, router } = await renderAccounts("/accounts?tag=TEAM-A");
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(2));
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(2);
+    });
     const danaRow = bodyRows(table).find((row) => within(row).queryByText(DANA_MASKED));
     if (!danaRow) throw new Error("dana row missing");
     expect(within(danaRow).getByText("Team-A")).toBeInTheDocument();
@@ -919,7 +1005,9 @@ describe("AccountsPage tags", () => {
 
     await user.click(screen.getByRole("button", { name: "Tag: Team-A" }));
     await user.click(await screen.findByRole("menuitemradio", { name: /^All/ }));
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(mockDb.accounts.length));
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(mockDb.accounts.length);
+    });
     expect(router.state.location.search).not.toHaveProperty("tag");
   });
 
@@ -930,8 +1018,8 @@ describe("AccountsPage tags", () => {
       .getAllByRole("listitem")
       .find((item) => within(item).queryByText(DANA_MASKED));
     if (!card) throw new Error("dana card missing");
-    const meta = card.querySelector('[data-slot="list-card-meta"]') as HTMLElement;
-    const tags = card.querySelector('[data-slot="account-tags"]') as HTMLElement;
+    const meta = findIn(card, '[data-slot="list-card-meta"]');
+    const tags = findIn(card, '[data-slot="account-tags"]');
     expect(meta).not.toContainElement(tags);
     expect(meta.compareDocumentPosition(tags) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     for (const tag of ["Team-A", "backup", "ci"]) {
@@ -950,8 +1038,12 @@ describe("AccountsPage tags", () => {
     expect(allRow).toHaveAttribute("aria-checked", "true");
     expect(tagRow).toHaveAttribute("aria-checked", "false");
     await user.click(tagRow);
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ tag: "all" }));
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
+    await waitFor(() => {
+      expect(router.state.location.search).toMatchObject({ tag: "all" });
+    });
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(1);
+    });
     expect(screen.getByRole("button", { name: "Tag: “All”" })).toBeInTheDocument();
   });
 
@@ -975,7 +1067,9 @@ describe("AccountsPage tags", () => {
       screen.getByRole("searchbox", { name: "Search email, nickname, notes or tags" }),
       "audit",
     );
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(1);
+    });
     expect(within(table).getByText(DANA_MASKED)).toBeInTheDocument();
   });
 
@@ -991,8 +1085,12 @@ describe("AccountsPage tags", () => {
     await expectAnnounced("Tagged 2 accounts.");
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).toMatchObject({ action: "addTag", tag: "vip" });
-    await waitFor(() => expect(screen.queryByText(/ selected$/)).not.toBeInTheDocument());
-    await waitFor(() => expect(within(table).getAllByText("vip")).toHaveLength(2));
+    await waitFor(() => {
+      expect(screen.queryByText(/ selected$/)).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(within(table).getAllByText("vip")).toHaveLength(2);
+    });
   });
 
   it("puts every batch action on one phone row, the count as a bare number", async () => {

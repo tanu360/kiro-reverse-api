@@ -1,6 +1,7 @@
-import type { JSX, Ref } from "react";
+import type { JSX, RefObject } from "react";
 import { PasswordInput } from "@/components/shared/password-input";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { useFocusOnMount } from "@/hooks/use-focus-on-mount";
 import { useT } from "@/lib/i18n";
 
 export function PasswordField({
@@ -12,15 +13,15 @@ export function PasswordField({
   value: string;
   onChange: (value: string) => void;
   error?: string | null;
-  ref?: Ref<HTMLInputElement>;
+  ref: RefObject<HTMLInputElement | null>;
 }): JSX.Element {
   const { t } = useT("auth");
+  useFocusOnMount(ref);
   return (
     <Field className="w-full items-stretch" invalid={Boolean(error)}>
       <FieldLabel className="sr-only">{t("password")}</FieldLabel>
       <PasswordInput
         autoComplete="current-password"
-        autoFocus
         invalid={Boolean(error)}
         lockIcon
         name="password"

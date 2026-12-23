@@ -8,6 +8,7 @@ import { mockDb } from "@/lib/mocks/db";
 import { buildStatus } from "@/lib/mocks/fixtures";
 import { apiUrl, jsonError } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderApp } from "@/test/render";
 import { attentionFix, attentionRows } from "./needs-attention";
 import { topAccounts } from "./top-accounts";
@@ -42,7 +43,7 @@ describe("OverviewPage", () => {
 
     const accounts = await kpiCard("Accounts");
     expect(
-      await within(accounts).findByText(`/ ${mockDb.accounts.length} available`),
+      await within(accounts).findByText(`/ ${String(mockDb.accounts.length)} available`),
     ).toBeInTheDocument();
     const legendValue = (label: string) =>
       within(accounts).getByText(label, { selector: "dt" }).closest("div")?.querySelector("dd")
@@ -152,7 +153,9 @@ describe("OverviewPage", () => {
     await renderApp("/");
     const heatmap = await screen.findByRole("region", { name: "Traffic by account" });
     await within(heatmap).findByRole("list", { name: "Accounts in the last hour" });
-    await waitFor(() => expect(urls.length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => {
+      expect(urls.length).toBeGreaterThanOrEqual(2);
+    });
     const shapes = urls.map((url) => ({
       windowMin: url.searchParams.get("windowMin"),
       scope: url.searchParams.get("scope"),
@@ -200,8 +203,8 @@ describe("OverviewPage", () => {
           nowUnix: 1_700_000_000,
           global,
           accounts: Array.from({ length: 5 }, (_, index) => ({
-            accountId: `acct-${index}`,
-            email: `user${index}@example.com`,
+            accountId: `acct-${String(index)}`,
+            email: `user${String(index)}@example.com`,
             cells: busy(index + 1),
           })),
           restCount: 3,
@@ -280,7 +283,9 @@ describe("OverviewPage", () => {
 
     newest = 31;
     await queryClient.refetchQueries({ queryKey: heatmapQuery(60, { top: 5 }).queryKey });
-    await waitFor(() => expect(other()).toBe("No account1312 failed"));
+    await waitFor(() => {
+      expect(other()).toBe("No account1312 failed");
+    });
   });
 
   it("shows an empty state in the heatmap without traffic", async () => {
@@ -432,7 +437,7 @@ describe("OverviewPage", () => {
     expect(rows.length).toBeGreaterThan(1);
     await renderApp("/", { privacy: false });
     const card = await screen.findByRole("region", { name: "Needs attention" });
-    expect(await within(card).findByText(`${rows.length} accounts`)).toBeInTheDocument();
+    expect(await within(card).findByText(`${String(rows.length)} accounts`)).toBeInTheDocument();
     const items = await within(card).findAllByRole("listitem");
     expect(items).toHaveLength(Math.min(5, rows.length));
     items.forEach((item, index) => {
@@ -465,7 +470,9 @@ describe("OverviewPage", () => {
     await user.click(
       within(items[index]).getByRole("button", { name: FIX_LABEL[attentionFix(rows[index])] }),
     );
-    await waitFor(() => expect(refreshed).toEqual([rows[index].account.id]));
+    await waitFor(() => {
+      expect(refreshed).toEqual([rows[index].account.id]);
+    });
   });
 
   it("keeps focus in the list when a refreshed account leaves it", async () => {
@@ -491,7 +498,9 @@ describe("OverviewPage", () => {
     await user.click(
       within(items[index]).getByRole("button", { name: FIX_LABEL[attentionFix(rows[index])] }),
     );
-    await waitFor(() => expect(card.querySelector(`[data-fix]:focus`)).not.toBeNull());
+    await waitFor(() => {
+      expect(card.querySelector(`[data-fix]:focus`)).not.toBeNull();
+    });
     const after = within(card).getAllByRole("listitem");
     expect(within(after[Math.min(index, after.length - 1)]).getByRole("button")).toHaveFocus();
   });
@@ -519,14 +528,16 @@ describe("OverviewPage", () => {
       expect(within(table).getAllByRole("row")).toHaveLength(busiest.length + 1);
     });
     const rows = within(table).getAllByRole("row").slice(1);
-    expect(within(rows[0]).getByText(`${rate}% success`)).toBeInTheDocument();
+    expect(within(rows[0]).getByText(`${String(rate)}% success`)).toBeInTheDocument();
     expect(
       within(rows[0]).getByText(
         `${(first.requestCount - failed).toLocaleString("en")} / ${first.requestCount.toLocaleString("en")} requests`,
       ),
     ).toBeInTheDocument();
     expect(
-      within(card).getByText(`${busiest.length} of ${mockDb.accounts.length} accounts`),
+      within(card).getByText(
+        `${String(busiest.length)} of ${String(mockDb.accounts.length)} accounts`,
+      ),
     ).toBeInTheDocument();
     expect(within(card).getByRole("link", { name: "View all accounts" })).toHaveAttribute(
       "href",
@@ -545,10 +556,14 @@ describe("OverviewPage", () => {
     const { user } = await renderApp("/");
     const card = await screen.findByRole("region", { name: "Accounts" });
     await within(card).findByRole("table", { name: "Accounts" });
-    await waitFor(() => expect(listCalls).toBeGreaterThan(0));
+    await waitFor(() => {
+      expect(listCalls).toBeGreaterThan(0);
+    });
     const before = listCalls;
     await user.click(screen.getByRole("button", { name: "Refresh" }));
-    await waitFor(() => expect(listCalls).toBeGreaterThan(before));
+    await waitFor(() => {
+      expect(listCalls).toBeGreaterThan(before);
+    });
   });
 
   it("keeps tags out of the top accounts rows", async () => {
@@ -557,7 +572,9 @@ describe("OverviewPage", () => {
     await renderApp("/");
     const card = await screen.findByRole("region", { name: "Accounts" });
     const table = await within(card).findByRole("table", { name: "Accounts" });
-    await waitFor(() => expect(within(table).getAllByRole("row").length).toBeGreaterThan(1));
+    await waitFor(() => {
+      expect(within(table).getAllByRole("row").length).toBeGreaterThan(1);
+    });
     expect(within(table).queryByText("overview-tag")).not.toBeInTheDocument();
   });
 
@@ -565,7 +582,9 @@ describe("OverviewPage", () => {
     await renderApp("/", { privacy: true });
     const accounts = await screen.findByRole("region", { name: "Accounts" });
     const table = await within(accounts).findByRole("table", { name: "Accounts" });
-    await waitFor(() => expect(within(table).getAllByRole("row").length).toBeGreaterThan(1));
+    await waitFor(() => {
+      expect(within(table).getAllByRole("row").length).toBeGreaterThan(1);
+    });
     const attention = screen.getByRole("region", { name: "Needs attention" });
     await within(attention).findAllByRole("listitem");
     const heatmap = screen.getByRole("region", { name: "Traffic by account" });
@@ -630,7 +649,9 @@ describe("OverviewPage", () => {
     expect(within(credits).getByText("—")).toBeInTheDocument();
 
     await user.click(within(banner).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(screen.queryByText(BANNER)).toBeNull());
+    await waitFor(() => {
+      expect(screen.queryByText(BANNER)).toBeNull();
+    });
     const status = buildStatus(mockDb);
     const recovered = await kpiCard("Plan credits");
     expect(
@@ -684,7 +705,7 @@ describe("OverviewPage", () => {
   });
 
   it("counts the available accounts from the account list only, never the pool's /status count", async () => {
-    let release: () => void = () => {};
+    let release: () => void = noop;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
@@ -708,7 +729,7 @@ describe("OverviewPage", () => {
 
     release();
     expect(
-      await within(accounts).findByText(`/ ${mockDb.accounts.length} available`),
+      await within(accounts).findByText(`/ ${String(mockDb.accounts.length)} available`),
     ).toBeInTheDocument();
     expect(within(accounts).getAllByText(String(activeCount())).length).toBeGreaterThan(0);
     expect(within(accounts).queryByText("987")).not.toBeInTheDocument();

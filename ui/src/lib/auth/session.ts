@@ -9,6 +9,7 @@ import {
 } from "@/lib/api/session";
 import type { SessionCreateResponse } from "@/lib/api/types";
 import { readStorage, writeStorage } from "@/lib/storage";
+import { noop } from "@/lib/utils";
 
 export interface Session {
   token: string;
@@ -59,7 +60,9 @@ function readStored(): Session | null {
   }
   if (dropped && !found) {
     // This can run during render, so notify after the current task.
-    queueMicrotask(() => notify(null, "expired"));
+    queueMicrotask(() => {
+      notify(null, "expired");
+    });
   }
   return found;
 }
@@ -68,8 +71,7 @@ export function getSession(): Session | null {
   const next = readStored();
   if (
     next &&
-    snapshot &&
-    next.token === snapshot.token &&
+    next.token === snapshot?.token &&
     next.expiresAt === snapshot.expiresAt &&
     next.remember === snapshot.remember
   ) {
@@ -125,7 +127,9 @@ function onStorage(event: StorageEvent): void {
 if (typeof window !== "undefined") window.addEventListener("storage", onStorage);
 
 function subscribeStore(onChange: () => void): () => void {
-  return subscribeSession(() => onChange());
+  return subscribeSession(() => {
+    onChange();
+  });
 }
 
 export function useSession(): Session | null {
@@ -142,7 +146,7 @@ function storeToken(
   reason: SessionChangeReason,
 ): void {
   if (!res?.token) throw new ApiError({ status: 401, serverMessage: "Unauthorized", body: res });
-  setSession({ token: res.token, expiresAt: Number(res.expiresAt) || 0, remember }, reason);
+  setSession({ token: res.token, expiresAt: res.expiresAt || 0, remember }, reason);
 }
 
 async function startSession(
@@ -152,7 +156,7 @@ async function startSession(
 ): Promise<SignInResult> {
   const res = await createSession(password, remember);
   if (isChallenge(res)) {
-    return { kind: "two-factor", challenge: res.challenge, expiresAt: Number(res.expiresAt) || 0 };
+    return { kind: "two-factor", challenge: res.challenge, expiresAt: res.expiresAt || 0 };
   }
   storeToken(res, remember, reason);
   return { kind: "signed-in" };
@@ -171,9 +175,8 @@ export async function completeSignIn(
 }
 
 export async function signOut(): Promise<void> {
-  try {
-    if (getToken()) await deleteSession();
-  } catch {}
+  // The browser signs out even when the server cannot be reached.
+  if (getToken()) await deleteSession().catch(noop);
   clearSession("signout");
 }
 

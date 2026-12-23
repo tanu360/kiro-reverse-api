@@ -19,9 +19,8 @@ interface ResponseHeadersUpdate {
   headers: ResponseHeaderRule[];
 }
 
-async function getResponseHeaders(): Promise<ResponseHeadersResponse> {
-  const res = await apiRequest<ResponseHeadersResponse>("/response-headers");
-  return { ...res, headers: res.headers ?? [], variables: res.variables ?? [] };
+function getResponseHeaders(): Promise<ResponseHeadersResponse> {
+  return apiRequest("/response-headers");
 }
 
 export function responseHeadersQuery() {

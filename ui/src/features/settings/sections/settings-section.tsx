@@ -9,12 +9,12 @@ import { type UseQueryResult, useMutation } from "@tanstack/react-query";
 import {
   cloneElement,
   createContext,
-  type FormEvent,
   type JSX,
   type ReactElement,
   type ReactNode,
   type Ref,
   type RefObject,
+  type SubmitEvent,
   useContext,
   useEffect,
   useRef,
@@ -34,6 +34,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLatest } from "@/hooks/use-latest";
 import { useSavedFlash } from "@/hooks/use-saved-flash";
 import { announce } from "@/lib/announce";
 import { errorMessage } from "@/lib/api/server-errors";
@@ -140,7 +141,9 @@ export function RowActionError({
           onRetry();
           if (!focusTarget) {
             const element = row();
-            setTimeout(() => focusRowControl(element), 0);
+            setTimeout(() => {
+              focusRowControl(element);
+            }, 0);
           }
         }}
       />
@@ -181,8 +184,7 @@ export function useSavedThenClose(close: () => void): {
 } {
   const [saved, setSaved] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const closeRef = useRef(close);
-  closeRef.current = close;
+  const closeRef = useLatest(close);
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
@@ -338,7 +340,7 @@ function focusFirstInvalidField(form: HTMLFormElement): void {
   const field = form.querySelector<HTMLElement>('[aria-invalid="true"]');
   if (!field || field.contains(document.activeElement)) return;
   field.focus({ preventScroll: true });
-  field.scrollIntoView?.({ block: "center" });
+  field.scrollIntoView({ block: "center" });
 }
 
 export function SettingsSection({
@@ -366,12 +368,14 @@ export function SettingsSection({
     <SectionIdContext.Provider value={id}>
       <form
         noValidate
-        onSubmit={(event: FormEvent<HTMLFormElement>) => {
+        onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
           event.preventDefault();
           const form = event.currentTarget;
           onSubmit?.();
           // Deferred so the field is marked invalid before it is focused and scrolled to.
-          window.setTimeout(() => focusFirstInvalidField(form), 0);
+          window.setTimeout(() => {
+            focusFirstInvalidField(form);
+          }, 0);
         }}
       >
         <SettingsGroup

@@ -82,7 +82,7 @@ function isUnicodeClassName(name: string): boolean {
 }
 
 function parseEscape(p: string, at: number): Char | null {
-  const c = p[at + 1];
+  const c = p.at(at + 1);
   if (c === undefined) return null;
   const next = at + 2;
   if (c === "0" || (c >= "1" && c <= "7" && OCTAL.test(p[next] ?? ""))) {
@@ -273,7 +273,7 @@ export function compilesInGo(pattern: string): boolean {
             break;
           }
           const min = Number(match[1]);
-          const max = match[2] ? (match[3] === undefined ? -1 : Number(match[3])) : min;
+          const max = match[2] ? (match.at(3) === undefined ? -1 : Number(match[3])) : min;
           if (min > MAX_REPEAT || max > MAX_REPEAT || (max >= 0 && min > max)) return false;
           counted = { min, max };
           end = i + match[0].length;
@@ -290,7 +290,7 @@ export function compilesInGo(pattern: string): boolean {
         break;
       }
       case "\\": {
-        const next = p[i + 1];
+        const next = p.at(i + 1);
         if (next === "C") return false;
         if (next === "Q") {
           const close = p.indexOf("\\E", i + 2);

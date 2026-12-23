@@ -20,7 +20,7 @@ export function UnlimitedMark({ className }: { className?: string }): JSX.Elemen
       >
         <HugeiconsIcon
           aria-hidden="true"
-          className="absolute start-0 top-1/2 size-3.5 -translate-y-1/2"
+          className="absolute inset-s-0 top-1/2 size-3.5 -translate-y-1/2"
           icon={Infinity01Icon}
           strokeWidth={2}
         />

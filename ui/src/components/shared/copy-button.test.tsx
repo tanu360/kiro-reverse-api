@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { announce } from "@/lib/announce";
 import { copyText } from "@/lib/clipboard";
+import { mockMatchMedia } from "@/test/match-media";
 import { renderWithProviders } from "@/test/render";
 import { CopyButton } from "./copy-button";
 
@@ -23,10 +24,7 @@ afterEach(() => {
 });
 
 function phone(matches: boolean): void {
-  vi.spyOn(window, "matchMedia").mockImplementation(
-    (query: string) =>
-      ({ matches, media: query, addEventListener() {}, removeEventListener() {} }) as never,
-  );
+  mockMatchMedia(() => matches);
 }
 
 describe("CopyButton", () => {
@@ -37,7 +35,9 @@ describe("CopyButton", () => {
     await user.click(button);
     expect(copyTextMock).toHaveBeenCalledTimes(1);
     expect(await copyTextMock.mock.calls[0]?.[0]).toBe("sk-123");
-    await waitFor(() => expect(button).toHaveAttribute("data-copied"));
+    await waitFor(() => {
+      expect(button).toHaveAttribute("data-copied");
+    });
     expect(announce).toHaveBeenCalledWith("Copied to the clipboard.");
   });
 
@@ -50,7 +50,9 @@ describe("CopyButton", () => {
     const { user } = renderWithProviders(<CopyButton label="Copy key" value="sk-123" />);
     const button = screen.getByRole("button", { name: "Copy key" });
     await user.click(button);
-    await waitFor(() => expect(button).toHaveAttribute("data-copied"));
+    await waitFor(() => {
+      expect(button).toHaveAttribute("data-copied");
+    });
     expect(announce).not.toHaveBeenCalled();
   });
 
@@ -60,7 +62,9 @@ describe("CopyButton", () => {
     const { user } = renderWithProviders(<CopyButton label="Copy key" value="sk-123" />);
     const button = screen.getByRole("button", { name: "Copy key" });
     await user.click(button);
-    await waitFor(() => expect(button).toHaveAttribute("data-copied"));
+    await waitFor(() => {
+      expect(button).toHaveAttribute("data-copied");
+    });
     expect(announce).not.toHaveBeenCalled();
   });
 
@@ -69,11 +73,11 @@ describe("CopyButton", () => {
     phone(true);
     const { user } = renderWithProviders(<CopyButton label="Copy key" value="sk-123" />);
     await user.click(screen.getByRole("button", { name: "Copy key" }));
-    await waitFor(() =>
+    await waitFor(() => {
       expect(announce).toHaveBeenCalledWith("Could not copy to the clipboard.", {
         assertive: true,
-      }),
-    );
+      });
+    });
   });
 
   it("resolves a lazy value before it is copied", async () => {
@@ -108,7 +112,9 @@ describe("CopyButton", () => {
     expect(button).not.toHaveAttribute("aria-label");
     expect(button).toHaveClass("h-7", "sm:h-8");
     await user.click(button);
-    await waitFor(() => expect(button).toHaveAttribute("data-copied"));
+    await waitFor(() => {
+      expect(button).toHaveAttribute("data-copied");
+    });
   });
 
   it("reports a failed copy on the button itself", async () => {
@@ -116,7 +122,9 @@ describe("CopyButton", () => {
     const { user } = renderWithProviders(<CopyButton label="Copy key" value="sk-123" />);
     const button = screen.getByRole("button", { name: "Copy key" });
     await user.click(button);
-    await waitFor(() => expect(button).toHaveAttribute("data-copy-failed"));
+    await waitFor(() => {
+      expect(button).toHaveAttribute("data-copy-failed");
+    });
     expect(button).not.toHaveAttribute("data-copied");
     expect(announce).toHaveBeenCalledWith("Could not copy to the clipboard.", { assertive: true });
   });
@@ -128,6 +136,8 @@ describe("CopyButton", () => {
     );
     const button = screen.getByRole("button", { name: "Copy link" });
     await user.click(button);
-    await waitFor(() => expect(button).toHaveTextContent("Could not copy to the clipboard."));
+    await waitFor(() => {
+      expect(button).toHaveTextContent("Could not copy to the clipboard.");
+    });
   });
 });

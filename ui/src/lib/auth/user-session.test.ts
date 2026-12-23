@@ -83,7 +83,9 @@ describe("user session", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("blocked");
     });
-    expect(() => setUserToken("tok", true)).not.toThrow();
+    expect(() => {
+      setUserToken("tok", true);
+    }).not.toThrow();
     expect(getUserToken()).toBeNull();
     expect(isUserSignedIn()).toBe(false);
   });

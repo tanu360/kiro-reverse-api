@@ -12,7 +12,7 @@ import { firstRunQuery } from "@/lib/api/session";
 import { isAuthenticated } from "@/lib/auth/session";
 import { copyText } from "@/lib/clipboard";
 import { useT } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { cn, nonEmpty } from "@/lib/utils";
 import { AuthHeader, AuthLayout } from "./auth-layout";
 import { showChangePasswordNotice } from "./change-password-notice";
 import { SignInForm } from "./sign-in-form";
@@ -50,7 +50,7 @@ export function SetupPage(): JSX.Element {
         />
         <SignInForm
           redirect={redirect}
-          defaultPassword={password || undefined}
+          defaultPassword={nonEmpty(password)}
           onSignedIn={onSignedIn}
         />
       </div>
@@ -113,7 +113,11 @@ function GeneratedPassword({
           </AlertAction>
         </Alert>
       ) : (
-        <Skeleton data={password || null} label={tShared("state.loading")} sample={SAMPLE_PASSWORD}>
+        <Skeleton
+          data={nonEmpty(password) ?? null}
+          label={tShared("state.loading")}
+          sample={SAMPLE_PASSWORD}
+        >
           {(value) => (
             <div className="flex min-h-10 items-center justify-center pointer-coarse:min-h-11">
               <CopyablePassword value={value} />
@@ -161,7 +165,7 @@ function CopyablePassword({ value }: { value: string }): JSX.Element {
         data-copied={copied ? "" : undefined}
         data-copy-failed={result === "failed" ? "" : undefined}
         data-copy-password=""
-        onClick={onClick}
+        onClick={() => void onClick()}
         type="button"
       >
         <span>{value}</span> <span className="sr-only">{t("copyPassword")}</span>

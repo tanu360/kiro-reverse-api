@@ -6,6 +6,7 @@ import type { Account } from "@/lib/api/types";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl, jsonError } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { AccountDetailSheet } from "./account-detail-sheet";
 import { isApiKeyAccount, supportsKiroProfiles } from "./account-model";
@@ -35,7 +36,7 @@ function capture(method: "get" | "post" | "put", path: string): unknown[] {
 
 async function openSheet(account: Account) {
   const view = renderWithProviders(
-    <AccountDetailSheet accountId={account.id} onOpenChange={() => {}} open />,
+    <AccountDetailSheet accountId={account.id} onOpenChange={noop} open />,
   );
   const sheet = await screen.findByRole("dialog");
   await within(sheet).findByRole("region", { name: "Account" });
@@ -85,7 +86,9 @@ describe("AccountDetailSheet", () => {
     expect(screen.getByRole("menuitem", { name: "Delete" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await user.click(within(sheet).getByRole("button", { name: "Test" }));
-    await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(2));
+    await waitFor(() => {
+      expect(screen.getAllByRole("dialog")).toHaveLength(2);
+    });
   });
 
   it("shows a field error for an invalid machine ID and sends nothing", async () => {
@@ -106,14 +109,14 @@ describe("AccountDetailSheet", () => {
   it("fills the machine ID from the dice button", async () => {
     const { sheet, user } = await openSheet(dana());
     const row = await openEditor(sheet, user, "Machine ID");
-    const input = within(row).getByPlaceholderText("UUID") as HTMLInputElement;
+    const input = within(row).getByPlaceholderText<HTMLInputElement>("UUID");
     await user.clear(input);
     await user.click(within(row).getByRole("button", { name: "Generate random machine ID" }));
-    await waitFor(() =>
+    await waitFor(() => {
       expect(input.value).toMatch(
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-      ),
-    );
+      );
+    });
   });
 
   it("saves the weight as a JSON number and closes the edit", async () => {
@@ -124,10 +127,14 @@ describe("AccountDetailSheet", () => {
     expect(input).toHaveFocus();
     await user.clear(input);
     await user.type(input, "4{Enter}");
-    await waitFor(() => expect(puts).toEqual([{ weight: 4 }]));
+    await waitFor(() => {
+      expect(puts).toEqual([{ weight: 4 }]);
+    });
     const saved = await screen.findByText("The change was saved.");
     expect(saved.closest('[data-slot="live-announcer"]')).not.toBeNull();
-    await waitFor(() => expect(editingRow(sheet)).toBeNull());
+    await waitFor(() => {
+      expect(editingRow(sheet)).toBeNull();
+    });
     expect(within(sheet).getByRole("button", { name: "Edit Weight" })).toHaveFocus();
   });
 
@@ -140,7 +147,9 @@ describe("AccountDetailSheet", () => {
     await user.clear(input);
     await user.type(input, "Scratch");
     await user.click(within(row).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(editingRow(sheet)).toBeNull());
+    await waitFor(() => {
+      expect(editingRow(sheet)).toBeNull();
+    });
     row = await openEditor(sheet, user, "Nickname");
     expect(within(row).getByPlaceholderText("Team primary")).toHaveValue(account.nickname);
     expect(puts).toEqual([]);
@@ -152,7 +161,9 @@ describe("AccountDetailSheet", () => {
     const row = await openEditor(sheet, user, "Account proxy");
     await user.type(within(row).getByPlaceholderText("socks5://host:port"), "socks5://x:1");
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(editingRow(sheet)).toBeNull());
+    await waitFor(() => {
+      expect(editingRow(sheet)).toBeNull();
+    });
     expect(sheet).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBe(sheet);
     expect(puts).toEqual([]);
@@ -244,7 +255,9 @@ describe("AccountDetailSheet", () => {
     expect(toggle).not.toBeChecked();
     await user.click(toggle);
     expect((await screen.findAllByText(/upstream timeout/)).length).toBeGreaterThan(0);
-    await waitFor(() => expect(toggle).not.toBeChecked());
+    await waitFor(() => {
+      expect(toggle).not.toBeChecked();
+    });
     expect(toggle).not.toHaveAttribute("data-disabled");
   });
 
@@ -266,7 +279,9 @@ describe("AccountDetailSheet", () => {
     const toggle = within(overage).getByRole("switch", { name: "Enable overage upstream" });
     expect(toggle).not.toHaveAttribute("data-disabled");
     await user.click(toggle);
-    await waitFor(() => expect(bodies).toEqual([{ enabled: false }]));
+    await waitFor(() => {
+      expect(bodies).toEqual([{ enabled: false }]);
+    });
   });
 
   it("shows no token expiry for a Kiro API key, which has no token", async () => {
@@ -320,15 +335,19 @@ describe("AccountDetailSheet", () => {
     await user.click(within(profile).getByRole("button", { name: "Use selected profile" }));
 
     const sandboxArn = "arn:aws:codewhisperer:us-east-1:381492027763:profile/HV4N8TQW2JDE";
-    await waitFor(() => expect(pins).toEqual([{ profileArn: sandboxArn }]));
+    await waitFor(() => {
+      expect(pins).toEqual([{ profileArn: sandboxArn }]);
+    });
     const pinned = await screen.findByText("The account now uses the us-east-1 profile.");
     expect(pinned.closest('[data-slot="live-announcer"]')).not.toBeNull();
-    await waitFor(() => expect(reads.length).toBeGreaterThan(0));
-    await waitFor(() =>
+    await waitFor(() => {
+      expect(reads.length).toBeGreaterThan(0);
+    });
+    await waitFor(() => {
       expect(
         queryClient.getQueryData<Account>(["accounts", "list", "one", account.id])?.activeRegion,
-      ).toBe("us-east-1"),
-    );
+      ).toBe("us-east-1");
+    });
   });
 
   it("returns a pinned account to automatic when its profiles cannot load", async () => {
@@ -351,11 +370,15 @@ describe("AccountDetailSheet", () => {
     ).not.toBeInTheDocument();
 
     await user.click(within(profile).getByRole("button", { name: "Return to automatic" }));
-    await waitFor(() => expect(pins).toEqual([{ profileArn: "" }]));
+    await waitFor(() => {
+      expect(pins).toEqual([{ profileArn: "" }]);
+    });
     expect(
       await screen.findByText("The profile is chosen automatically again."),
     ).toBeInTheDocument();
-    await waitFor(() => expect(within(profile).getByText("Automatic")).toBeInTheDocument());
+    await waitFor(() => {
+      expect(within(profile).getByText("Automatic")).toBeInTheDocument();
+    });
     expect(
       within(profile).queryByRole("button", { name: "Return to automatic" }),
     ).not.toBeInTheDocument();
@@ -395,7 +418,9 @@ describe("AccountDetailSheet", () => {
     await user.click(use);
     expect(await within(profile).findByRole("alert")).toHaveTextContent("boom");
     await user.click(load);
-    await waitFor(() => expect(within(profile).queryByRole("alert")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(within(profile).queryByRole("alert")).not.toBeInTheDocument();
+    });
   });
 
   it("lists the live models with auto first", async () => {
@@ -411,7 +436,9 @@ describe("AccountDetailSheet", () => {
 
   it("starts focus on the sheet, not an input that would open the phone keyboard", async () => {
     const { sheet } = await openSheet(dana());
-    await waitFor(() => expect(sheet).toHaveFocus());
+    await waitFor(() => {
+      expect(sheet).toHaveFocus();
+    });
     expect(document.activeElement?.tagName).not.toBe("INPUT");
   });
 
@@ -433,11 +460,13 @@ describe("AccountDetailSheet", () => {
       [third, "<0.1%"],
     ] as const) {
       const view = renderWithProviders(
-        <AccountDetailSheet accountId={account.id} onOpenChange={() => {}} open />,
+        <AccountDetailSheet accountId={account.id} onOpenChange={noop} open />,
       );
       const sheet = await screen.findByRole("dialog");
       const row = within(sheet).getByRole("button", { name: "Cache hit" }).closest("div");
-      await waitFor(() => expect(row?.querySelector('[aria-busy="true"]')).toBeNull());
+      await waitFor(() => {
+        expect(row?.querySelector('[aria-busy="true"]')).toBeNull();
+      });
       expect(row).toHaveTextContent(text);
       view.unmount();
     }
@@ -508,17 +537,25 @@ describe("AccountDetailSheet notes and tags", () => {
     await user.type(notes, "Owner: ops{Enter}rotate in May");
     expect(within(row).getByText("24 / 2,000 characters")).toBeInTheDocument();
     await user.click(within(row).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(puts).toEqual([{ notes: "Owner: ops\nrotate in May" }]));
-    await waitFor(() => expect(editingRow(sheet)).toBeNull());
+    await waitFor(() => {
+      expect(puts).toEqual([{ notes: "Owner: ops\nrotate in May" }]);
+    });
+    await waitFor(() => {
+      expect(editingRow(sheet)).toBeNull();
+    });
 
     row = await openEditor(sheet, user, "Tags");
     await user.type(
       within(row).getByRole("textbox", { name: "Tags" }),
       "team-a, Backup ,TEAM-A{Enter}",
     );
-    await waitFor(() => expect(puts).toHaveLength(2));
+    await waitFor(() => {
+      expect(puts).toHaveLength(2);
+    });
     expect(puts[1]).toEqual({ tags: ["team-a", "Backup"] });
-    await waitFor(() => expect(editingRow(sheet)).toBeNull());
+    await waitFor(() => {
+      expect(editingRow(sheet)).toBeNull();
+    });
     const facts = section(sheet, "Account");
     expect(await within(facts).findByText("Backup")).toBeInTheDocument();
     expect(within(facts).getByText("team-a")).toBeInTheDocument();
@@ -529,7 +566,7 @@ describe("AccountDetailSheet notes and tags", () => {
     const { sheet, user } = await openSheet(dana());
     const row = await openEditor(sheet, user, "Tags");
     const input = within(row).getByRole("textbox", { name: "Tags" });
-    await user.type(input, Array.from({ length: 11 }, (_, i) => `t${i}`).join(","));
+    await user.type(input, Array.from({ length: 11 }, (_, i) => `t${String(i)}`).join(","));
     await user.click(within(row).getByRole("button", { name: "Save" }));
     expect(await within(row).findByText("Use at most 10 tags.")).toBeInTheDocument();
     expect(input).toHaveAttribute("aria-invalid", "true");
@@ -547,7 +584,7 @@ describe("AccountDetailSheet notes and tags", () => {
     account.notes = "Owner: ops.team@example.com";
     account.tags = ["billing@example.com"];
     const view = renderWithProviders(
-      <AccountDetailSheet accountId={account.id} onOpenChange={() => {}} open />,
+      <AccountDetailSheet accountId={account.id} onOpenChange={noop} open />,
       { privacy: true },
     );
     const sheet = await screen.findByRole("dialog");
@@ -565,10 +602,9 @@ describe("AccountDetailSheet notes and tags", () => {
   it("shows the notes as written with privacy off", async () => {
     const account = dana();
     account.notes = "Owner: ops.team@example.com";
-    renderWithProviders(
-      <AccountDetailSheet accountId={account.id} onOpenChange={() => {}} open />,
-      { privacy: false },
-    );
+    renderWithProviders(<AccountDetailSheet accountId={account.id} onOpenChange={noop} open />, {
+      privacy: false,
+    });
     const sheet = await screen.findByRole("dialog");
     const facts = await within(sheet).findByRole("region", { name: "Account" });
     expect(within(facts).getByText("Owner: ops.team@example.com")).toBeInTheDocument();
@@ -629,7 +665,9 @@ describe("AccountDetailSheet notes and tags", () => {
 
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(toggle).not.toHaveAttribute("aria-checked", before));
+    await waitFor(() => {
+      expect(toggle).not.toHaveAttribute("aria-checked", before);
+    });
     expect(within(overage).queryByRole("alert")).not.toBeInTheDocument();
   });
 

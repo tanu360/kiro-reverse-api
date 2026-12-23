@@ -21,7 +21,9 @@ export function DangerZoneCard(): JSX.Element {
   const done = useSavedFlash();
   const reset = useMutation({
     mutationFn: resetStats,
-    onMutate: () => done.clear(),
+    onMutate: () => {
+      done.clear();
+    },
     onSuccess: () => {
       done.flash();
       announce(t("statsReset"));
@@ -67,7 +69,9 @@ export function DangerZoneCard(): JSX.Element {
               error={reset.error}
               focusTarget={resetRef}
               onDismiss={reset.reset}
-              onRetry={() => reset.mutate()}
+              onRetry={() => {
+                reset.mutate();
+              }}
             />
           ) : null
         }

@@ -30,14 +30,13 @@ function isEvent(
   }
   return (
     value instanceof Event ||
-    ("nativeEvent" in (value as object) &&
-      (value as { nativeEvent: unknown }).nativeEvent instanceof Event)
+    (typeof value === "object" && "nativeEvent" in value && value.nativeEvent instanceof Event)
   );
 }
 
 function clientCoords(event: LocalPointEvent): LocalPoint {
   if ("changedTouches" in event) {
-    const touch = event.changedTouches[0];
+    const touch = Array.from(event.changedTouches).at(0);
     return touch ? { x: touch.clientX, y: touch.clientY } : { x: 0, y: 0 };
   }
   if ("clientX" in event) {

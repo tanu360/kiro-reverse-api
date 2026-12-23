@@ -8,10 +8,9 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  type FormEvent,
   type JSX,
   type RefObject,
-  useEffect,
+  type SubmitEvent,
   useId,
   useMemo,
   useRef,
@@ -38,6 +37,7 @@ import {
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useFocusOnMount } from "@/hooks/use-focus-on-mount";
 import { announce } from "@/lib/announce";
 import { queryKeys } from "@/lib/api/query-keys";
 import { errorMessage, serverErrorCode } from "@/lib/api/server-errors";
@@ -80,17 +80,16 @@ function TwoFactorPanel({ status }: { status: TwoFactorStatus }): JSX.Element {
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<DialogState>(null);
   const [session, setSession] = useState(0);
-  // A closing dialog must focus the button now shown; the removed one drops focus to the page.
+  // One button for both states: a dialog that closes in the render that flips them still finds it.
   const signInRef = useRef<HTMLButtonElement>(null);
   const open = (kind: "setup" | "disable" | "codes") => {
     setSession((value) => value + 1);
     setDialog({ kind, session: session + 1 });
   };
-  const close = () => setDialog(null);
-  // Close only after the render that brings Turn on, so the dialog can hand focus to it.
-  useEffect(() => {
-    if (dialog?.kind === "disable" && !status.enabled) setDialog(null);
-  }, [dialog, status.enabled]);
+  const close = () => {
+    setDialog(null);
+  };
+  if (dialog?.kind === "disable" && !status.enabled) setDialog(null);
   const refresh = (next?: TwoFactorStatus) => {
     if (next) queryClient.setQueryData(queryKeys.settings.twoFactor(), next);
     void queryClient.invalidateQueries({ queryKey: queryKeys.settings.twoFactor() });
@@ -98,6 +97,18 @@ function TwoFactorPanel({ status }: { status: TwoFactorStatus }): JSX.Element {
   const lockout = fillNodes(t("twoFactor.lockoutNote"), {
     env: <Code>ADMIN_RESET_2FA=1</Code>,
   });
+
+  const onHint = status.enabledAt
+    ? t("twoFactor.onSince", {
+        time: formatDateTime(Math.floor(status.enabledAt / 1000), lang),
+      })
+    : t("twoFactor.onHint");
+  const offHint = status.resetByEnv
+    ? t("common:text.joinSentences", {
+        first: t("twoFactor.offHint"),
+        second: t("twoFactor.resetByEnv"),
+      })
+    : t("twoFactor.offHint");
 
   return (
     <SettingsGroup
@@ -110,78 +121,58 @@ function TwoFactorPanel({ status }: { status: TwoFactorStatus }): JSX.Element {
       id={SECTION_ID.twoFactor}
       title={t("twoFactor.title")}
     >
+      <SettingsRow
+        control={
+          <RowAction>
+            <Button
+              disabled={!status.enabled && status.resetByEnv}
+              onClick={() => {
+                open(status.enabled ? "disable" : "setup");
+              }}
+              ref={signInRef}
+              size="sm"
+              variant={status.enabled ? "danger" : "secondary"}
+            >
+              {status.enabled ? null : (
+                <HugeiconsIcon icon={SecurityCheckIcon} aria-hidden="true" />
+              )}
+              {status.enabled ? t("twoFactor.turnOff") : t("twoFactor.turnOn")}
+            </Button>
+          </RowAction>
+        }
+        controlWidth="actions"
+        description={<Hint more={lockout}>{status.enabled ? onHint : offHint}</Hint>}
+        status={
+          !status.enabled && status.resetByEnv ? <EnvBadge name="ADMIN_RESET_2FA" /> : undefined
+        }
+        title={t("twoFactor.signIn")}
+      />
       {status.enabled ? (
-        <>
-          <SettingsRow
-            control={
-              <RowAction>
-                <Button onClick={() => open("disable")} ref={signInRef} size="sm" variant="danger">
-                  {t("twoFactor.turnOff")}
-                </Button>
-              </RowAction>
-            }
-            controlWidth="actions"
-            description={
-              <Hint more={lockout}>
-                {status.enabledAt
-                  ? t("twoFactor.onSince", {
-                      time: formatDateTime(Math.floor(status.enabledAt / 1000), lang),
-                    })
-                  : t("twoFactor.onHint")}
-              </Hint>
-            }
-            title={t("twoFactor.signIn")}
-          />
-          <SettingsRow
-            control={
-              <RowAction>
-                <Button onClick={() => open("codes")} size="sm" variant="secondary">
-                  <HugeiconsIcon icon={Key01Icon} aria-hidden="true" />
-                  {t("twoFactor.newCodes")}
-                </Button>
-              </RowAction>
-            }
-            controlWidth="actions"
-            description={t("twoFactor.codesLeft", { count: status.recoveryCodesLeft })}
-            notes={
-              status.recoveryCodesLeft <= 2 ? (
-                <RowNote tone="warning">{t("twoFactor.codesLow")}</RowNote>
-              ) : null
-            }
-            title={t("twoFactor.recoveryTitle")}
-          />
-        </>
-      ) : (
         <SettingsRow
           control={
             <RowAction>
               <Button
-                disabled={status.resetByEnv}
-                onClick={() => open("setup")}
-                ref={signInRef}
+                onClick={() => {
+                  open("codes");
+                }}
                 size="sm"
                 variant="secondary"
               >
-                <HugeiconsIcon icon={SecurityCheckIcon} aria-hidden="true" />
-                {t("twoFactor.turnOn")}
+                <HugeiconsIcon icon={Key01Icon} aria-hidden="true" />
+                {t("twoFactor.newCodes")}
               </Button>
             </RowAction>
           }
           controlWidth="actions"
-          description={
-            <Hint more={lockout}>
-              {status.resetByEnv
-                ? t("common:text.joinSentences", {
-                    first: t("twoFactor.offHint"),
-                    second: t("twoFactor.resetByEnv"),
-                  })
-                : t("twoFactor.offHint")}
-            </Hint>
+          description={t("twoFactor.codesLeft", { count: status.recoveryCodesLeft })}
+          notes={
+            status.recoveryCodesLeft <= 2 ? (
+              <RowNote tone="warning">{t("twoFactor.codesLow")}</RowNote>
+            ) : null
           }
-          status={status.resetByEnv ? <EnvBadge name="ADMIN_RESET_2FA" /> : undefined}
-          title={t("twoFactor.signIn")}
+          title={t("twoFactor.recoveryTitle")}
         />
-      )}
+      ) : null}
 
       <Dialog
         onOpenChange={(next) => {
@@ -193,18 +184,27 @@ function TwoFactorPanel({ status }: { status: TwoFactorStatus }): JSX.Element {
           <SetupDialog
             finalFocus={signInRef}
             key={dialog.session}
-            onDone={(next) => refresh(next)}
+            onDone={(next) => {
+              refresh(next);
+            }}
           />
         ) : null}
         {dialog?.kind === "disable" ? (
           <DisableDialog
             finalFocus={signInRef}
             key={dialog.session}
-            onDone={(next) => refresh(next)}
+            onDone={(next) => {
+              refresh(next);
+            }}
           />
         ) : null}
         {dialog?.kind === "codes" ? (
-          <NewCodesDialog key={dialog.session} onDone={(next) => refresh(next)} />
+          <NewCodesDialog
+            key={dialog.session}
+            onDone={(next) => {
+              refresh(next);
+            }}
+          />
         ) : null}
       </Dialog>
     </SettingsGroup>
@@ -226,26 +226,30 @@ function CodeInput({
   onChange,
   error,
   label,
-  autoFocus = true,
+  focusOnMount = true,
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
   error: string | null;
   label: string;
-  autoFocus?: boolean;
+  focusOnMount?: boolean;
 }): JSX.Element {
   const { t } = useT("settings");
+  const inputRef = useRef<HTMLInputElement>(null);
+  useFocusOnMount(inputRef, focusOnMount);
   return (
     <Field className="min-w-0 items-stretch" invalid={error !== null}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input
+        ref={inputRef}
         autoComplete="one-time-code"
-        autoFocus={autoFocus}
         id={id}
         inputMode="numeric"
         maxLength={9}
-        onChange={(event) => onChange(digitsOnly(event.target.value, CODE_LENGTH))}
+        onChange={(event) => {
+          onChange(digitsOnly(event.target.value, CODE_LENGTH));
+        }}
         placeholder={t("twoFactor.codePlaceholder")}
         spellCheck={false}
         value={value}
@@ -258,8 +262,9 @@ function CodeInput({
 function RecoveryCodes({ codes }: { codes: string[] }): JSX.Element {
   const { t } = useT("settings");
   const text = codes.join("\n");
-  const download = () =>
+  const download = () => {
     saveBlob(new Blob([`${text}\n`], { type: "text/plain" }), "kiro-proxy-recovery-codes.txt");
+  };
   return (
     <div className="flex flex-col gap-3">
       <Alert role="note" size="sm" variant="warning">
@@ -316,9 +321,11 @@ function SetupDialog({
       onDone(result.status);
       announce(t("twoFactor.enabled"));
     },
-    onError: (caught) => setError(codeError(caught, t)),
+    onError: (caught) => {
+      setError(codeError(caught, t));
+    },
   });
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (enable.isPending) return;
     if (!/^\d{6}$/.test(code.replace(/[\s-]/g, ""))) {
@@ -375,7 +382,7 @@ function SetupDialog({
           )}
           {/* No autofocus: a phone's keyboard would cover the QR code and the setup key. */}
           <CodeInput
-            autoFocus={false}
+            focusOnMount={false}
             error={error}
             id={codeId}
             label={t("twoFactor.confirmCode")}
@@ -426,7 +433,13 @@ function SetupSecret({ setup }: { setup?: TwoFactorSetup }): JSX.Element {
       <div className="size-52">{qr}</div>
       {setup && !showKey ? (
         <p className="text-muted-foreground text-xs">
-          <Button onClick={() => setShowKey(true)} type="button" variant="link-inline">
+          <Button
+            onClick={() => {
+              setShowKey(true);
+            }}
+            type="button"
+            variant="link-inline"
+          >
             {t("twoFactor.showSecret")}
           </Button>
         </p>
@@ -476,14 +489,15 @@ function DisableDialog({
       announce(t("twoFactor.disabled"));
       onDone(status);
     },
-    onError: (caught) =>
+    onError: (caught) => {
       setError(
         serverErrorCode(caught) === "admin_password_wrong"
           ? t("twoFactor.passwordWrong")
           : codeError(caught, t),
-      ),
+      );
+    },
   });
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (disable.isPending) return;
     if (withPassword ? !password : !code.trim()) {
@@ -577,9 +591,11 @@ function NewCodesDialog({ onDone }: { onDone: (status: TwoFactorStatus) => void 
       setCodes(result.recoveryCodes);
       onDone(result.status);
     },
-    onError: (caught) => setError(codeError(caught, t)),
+    onError: (caught) => {
+      setError(codeError(caught, t));
+    },
   });
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (replace.isPending) return;
     if (!code.trim()) {

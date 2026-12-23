@@ -154,7 +154,7 @@ export function FailurePills({
                 "absolute inset-x-0 bottom-0 rounded-full",
                 last ? "bg-destructive" : "bg-destructive/45",
               )}
-              style={{ height: `${share * 100}%` }}
+              style={{ height: `${String(share * 100)}%` }}
             />
           </span>
         );
@@ -306,9 +306,10 @@ export function KpiCards(): JSX.Element {
   const nowUnix = heatmap.data?.nowUnix;
 
   const allowOverUsage = useAllowOverUsage();
+  const accountsAt = accounts.dataUpdatedAt;
   const health = useMemo(
-    () => (accounts.data ? healthCounts(accounts.data, Date.now() / 1000, allowOverUsage) : null),
-    [accounts.data, allowOverUsage],
+    () => (accounts.data ? healthCounts(accounts.data, accountsAt / 1000, allowOverUsage) : null),
+    [accounts.data, accountsAt, allowOverUsage],
   );
   const hour = useMemo(() => {
     if (!cells || nowUnix === undefined) return null;

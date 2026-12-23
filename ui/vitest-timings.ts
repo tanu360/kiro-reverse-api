@@ -20,37 +20,38 @@ function timingKey(moduleId: string): string {
 export class TimedSequencer extends BaseSequencer {
   private readonly timings = readTimings();
 
-  override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
+  override shard(files: TestSpecification[]): Promise<TestSpecification[]> {
     const { shard } = this.ctx.config;
-    if (!shard) return files;
+    if (!shard) return Promise.resolve(files);
     const byKey = new Map<string, TestSpecification[]>();
     for (const spec of files) {
       const key = timingKey(spec.moduleId);
       byKey.set(key, [...(byKey.get(key) ?? []), spec]);
     }
     const plan = planShards([...byKey.keys()], this.timings, shard.count);
-    return plan[shard.index - 1].flatMap((key) => byKey.get(key) ?? []);
+    return Promise.resolve(plan[shard.index - 1].flatMap((key) => byKey.get(key) ?? []));
   }
 
-  override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
+  override sort(files: TestSpecification[]): Promise<TestSpecification[]> {
     const weight = timingWeights(
       files.map((spec) => timingKey(spec.moduleId)),
       this.timings,
     );
     const failed = (spec: TestSpecification) =>
       this.ctx.cache.getTestSpecificationResult(spec)?.failed === true;
-    return [...files].sort((a, b) => {
+    const sorted = [...files].sort((a, b) => {
       const failedDiff = Number(failed(b)) - Number(failed(a));
       if (failedDiff !== 0) return failedDiff;
       const keyA = timingKey(a.moduleId);
       const keyB = timingKey(b.moduleId);
       return weight(keyB) - weight(keyA) || (keyA < keyB ? -1 : keyA > keyB ? 1 : 0);
     });
+    return Promise.resolve(sorted);
   }
 }
 
 export default class TimingsReporter implements Reporter {
-  onTestRunEnd(testModules: ReadonlyArray<TestModule>): void {
+  onTestRunEnd(testModules: readonly TestModule[]): void {
     const timings: Record<string, number> = {};
     for (const [key, time] of Object.entries(readTimings())) {
       if (existsSync(path.join(rootDir, key))) timings[key] = time;

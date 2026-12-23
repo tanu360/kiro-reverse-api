@@ -14,6 +14,7 @@ import type {
   Settings,
   ThinkingConfig,
 } from "@/lib/api/types";
+import { nonEmpty } from "@/lib/utils";
 import {
   backupId,
   base64ish,
@@ -242,8 +243,9 @@ function orgProfiles(rng: Rng): { arn: string; region: string }[] {
 
 function emailFor(rng: Rng, mail: MailKind, used: Set<string>): string {
   if (mail === "apikey") {
-    let label = `${pick(rng, KEY_LABELS)}-${int(rng, 1, 9)}`;
-    for (let n = 2; used.has(label); n++) label = `${pick(rng, KEY_LABELS)}-${int(rng, 1, 9)}${n}`;
+    let label = `${pick(rng, KEY_LABELS)}-${String(int(rng, 1, 9))}`;
+    for (let n = 2; used.has(label); n++)
+      label = `${pick(rng, KEY_LABELS)}-${String(int(rng, 1, 9))}${String(n)}`;
     used.add(label);
     return label;
   }
@@ -261,7 +263,7 @@ function emailFor(rng: Rng, mail: MailKind, used: Set<string>): string {
     [first, 1],
   ] as const);
   let email = `${local}@${domain}`;
-  for (let n = 2; used.has(email); n++) email = `${local}${n}@${domain}`;
+  for (let n = 2; used.has(email); n++) email = `${local}${String(n)}@${domain}`;
   used.add(email);
   return email;
 }
@@ -277,7 +279,7 @@ function machineIdFor(rng: Rng): string {
 function proxyFor(rng: Rng): string {
   return weighted(rng, [
     ["", 88],
-    [`socks5://127.0.0.1:${int(rng, 1080, 1089)}`, 6],
+    [`socks5://127.0.0.1:${String(int(rng, 1080, 1089))}`, 6],
     ["http://proxy.northwind.studio:3128", 6],
   ] as const);
 }
@@ -1364,8 +1366,8 @@ interface RequestContext {
 
 function fillTemplate(text: string, account: Account | undefined): string {
   return text
-    .replace("{email}", account?.email || account?.id.slice(0, 12) || "unknown")
-    .replace("{region}", account?.activeRegion || "us-east-1");
+    .replace("{email}", nonEmpty(account?.email) ?? account?.id.slice(0, 12) ?? "unknown")
+    .replace("{region}", nonEmpty(account?.activeRegion) ?? "us-east-1");
 }
 
 function successFields(rng: Rng, model: string) {
@@ -1914,7 +1916,7 @@ function promptFilterFull(): PromptFilterConfig {
     filterStripBoundaries: true,
     rules: [
       {
-        id: `rule-${base}`,
+        id: `rule-${String(base)}`,
         name: "Hide internal hostnames",
         type: "regex",
         match: "\\b[a-z0-9-]+\\.corp\\.northwind\\.studio\\b",
@@ -1922,14 +1924,14 @@ function promptFilterFull(): PromptFilterConfig {
         enabled: true,
       },
       {
-        id: `rule-${base + 60_000}`,
+        id: `rule-${String(base + 60_000)}`,
         name: "Drop telemetry lines",
         type: "lines-containing",
         match: "telemetry-session-id",
         enabled: true,
       },
       {
-        id: `rule-${base + 180_000}`,
+        id: `rule-${String(base + 180_000)}`,
         name: "Mask e-mail addresses",
         type: "regex",
         match: "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
@@ -1937,14 +1939,14 @@ function promptFilterFull(): PromptFilterConfig {
         enabled: true,
       },
       {
-        id: `rule-${base + 240_000}`,
+        id: `rule-${String(base + 240_000)}`,
         name: "Drop debug lines",
         type: "lines-containing",
         match: "DEBUG",
         enabled: false,
       },
       {
-        id: `rule-${base + 300_000}`,
+        id: `rule-${String(base + 300_000)}`,
         name: "Drop request ids",
         type: "contains",
         match: "x-amzn-requestid",

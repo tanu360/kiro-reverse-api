@@ -24,7 +24,14 @@ export function WeightRow({ account }: { account: Account }): JSX.Element {
   const onSubmit = () => {
     const value = Math.min(MAX_WEIGHT, Math.max(MIN_WEIGHT, Math.trunc(weight ?? 0)));
     setWeight(value);
-    save.mutate({ weight: value }, { onSuccess: () => setOpen(false) });
+    save.mutate(
+      { weight: value },
+      {
+        onSuccess: () => {
+          setOpen(false);
+        },
+      },
+    );
   };
 
   return (
@@ -46,7 +53,9 @@ export function WeightRow({ account }: { account: Account }): JSX.Element {
           className="w-full sm:w-36"
           max={MAX_WEIGHT}
           min={MIN_WEIGHT}
-          onValueChange={(value) => setWeight(value)}
+          onValueChange={(value) => {
+            setWeight(value);
+          }}
           step={1}
           value={weight}
         >

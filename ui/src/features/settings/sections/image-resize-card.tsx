@@ -93,7 +93,7 @@ function ImageResizeForm({ settings }: { settings: Settings }): JSX.Element {
   const dimensionId = useId();
   const sizeId = useId();
   const draft = useDraft<Draft>({
-    imageResize: settings.imageResize !== false,
+    imageResize: settings.imageResize,
     imageResizeMaxDimension: settings.imageResizeMaxDimension || DIMENSION.fallback,
     imageResizeMaxKB: settings.imageResizeMaxKB || SIZE_KB.fallback,
   });

@@ -14,14 +14,14 @@ export const Route = createFileRoute("/login")({
   beforeLoad: ({ search }) => {
     if (isAuthenticated()) {
       const { to, search: targetSearch } = redirectTarget(search.redirect);
-      throw redirect({ to, search: () => targetSearch });
+      redirect({ throw: true, to, search: () => targetSearch });
     }
   },
   loaderDeps: ({ search }) => ({ redirect: search.redirect }),
   loader: async ({ context, deps }) => {
     try {
-      const { password } = await context.queryClient.fetchQuery(firstRunQuery());
-      if (password) throw redirect({ to: "/setup", search: { redirect: deps.redirect } });
+      const { password } = await context.queryClient.query(firstRunQuery());
+      if (password) redirect({ throw: true, to: "/setup", search: { redirect: deps.redirect } });
     } catch (error) {
       if (isRedirect(error)) throw error;
     }

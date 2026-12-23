@@ -36,7 +36,7 @@ export function completeSession(
 export function isChallenge(
   res: SessionCreateResponse | SessionChallengeResponse | undefined,
 ): res is SessionChallengeResponse {
-  return Boolean(res && "twoFactorRequired" in res && res.twoFactorRequired && res.challenge);
+  return Boolean(res && "twoFactorRequired" in res && res.challenge);
 }
 
 export function deleteSession(): Promise<SuccessResponse> {

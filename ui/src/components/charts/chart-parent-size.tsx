@@ -82,7 +82,9 @@ function useElementSize<T extends HTMLElement>(
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const { width, height } = entry.contentRect;
-        frame = requestAnimationFrame(() => resize({ width, height }));
+        frame = requestAnimationFrame(() => {
+          resize({ width, height });
+        });
       }
     });
     observer.observe(element);

@@ -5,6 +5,7 @@ import type { Account } from "@/lib/api/types";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { closestTo, present } from "@/test/dom";
 import { renderApp } from "@/test/render";
 import { unusableStatus } from "./duplicates-dialog";
 
@@ -15,8 +16,12 @@ const DANA_MASKED = "da***@no***.com";
 const COPY_ID = "dana-copy";
 const OTHER = "m.oyelaran@outlook.com";
 
+function seeded(match: (account: Account) => boolean): Account {
+  return present(mockDb.accounts.find(match), "seeded account");
+}
+
 function addDanaCopy(): Account {
-  const dana = mockDb.accounts.find((account) => account.email === DANA) as Account;
+  const dana = seeded((account) => account.email === DANA);
   mockDb.accounts.push({
     ...dana,
     id: COPY_ID,
@@ -44,7 +49,7 @@ async function openReview(
   noticeTitle = "1 duplicate account",
 ) {
   const title = await screen.findByText(noticeTitle);
-  const notice = title.closest<HTMLElement>('[data-slot="alert"]') as HTMLElement;
+  const notice = closestTo(title, '[data-slot="alert"]');
   await user.click(within(notice).getByRole("button", { name: "Review" }));
   return screen.findByRole("dialog", { name: "Duplicate accounts" });
 }
@@ -59,7 +64,9 @@ describe("Duplicate accounts", () => {
       }),
     );
     await renderAccounts();
-    await waitFor(() => expect(checked).toBe(true));
+    await waitFor(() => {
+      expect(checked).toBe(true);
+    });
     expect(screen.queryByText(/duplicate account/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Review" })).not.toBeInTheDocument();
   });
@@ -129,16 +136,18 @@ describe("Duplicate accounts", () => {
       "Merged the duplicates and deleted 1 extra copy. A backup was saved first.",
     );
     expect(bodies).toEqual([{ keepId: COPY_ID, ids: [dana.id, COPY_ID] }]);
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Duplicate accounts" })).not.toBeInTheDocument(),
-    );
-    await waitFor(() => expect(screen.queryByText("1 duplicate account")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Duplicate accounts" })).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.queryByText("1 duplicate account")).not.toBeInTheDocument();
+    });
     expect(mockDb.accounts.some((account) => account.id === dana.id)).toBe(false);
   });
 
   it("merges only the groups left switched on", async () => {
     const dana = addDanaCopy();
-    const other = mockDb.accounts.find((account) => account.email === OTHER) as Account;
+    const other = seeded((account) => account.email === OTHER);
     mockDb.accounts.push({ ...other, id: "other-copy", lastRefresh: other.lastRefresh - 3600 });
     const bodies: unknown[] = [];
     mockServer.use(
@@ -149,7 +158,7 @@ describe("Duplicate accounts", () => {
     );
     const { user } = await renderAccounts();
     const title = await screen.findByText("2 duplicate accounts");
-    const notice = title.closest<HTMLElement>('[data-slot="alert"]') as HTMLElement;
+    const notice = closestTo(title, '[data-slot="alert"]');
     await user.click(within(notice).getByRole("button", { name: "Review" }));
     const dialog = await screen.findByRole("dialog", { name: "Duplicate accounts" });
 
@@ -179,7 +188,7 @@ describe("Duplicate accounts", () => {
 
   it("names why a copy cannot serve requests instead of a vague warning", async () => {
     const dana = addDanaCopy();
-    const copy = mockDb.accounts.find((account) => account.id === COPY_ID) as Account;
+    const copy = seeded((account) => account.id === COPY_ID);
     copy.enabled = false;
     copy.lastRefresh = dana.lastRefresh + 60;
     const { user } = await renderAccounts();
@@ -192,7 +201,7 @@ describe("Duplicate accounts", () => {
 
   it("shows a copy's status with the accounts list's own pill", async () => {
     const dana = addDanaCopy();
-    const copy = mockDb.accounts.find((account) => account.id === COPY_ID) as Account;
+    const copy = seeded((account) => account.id === COPY_ID);
     copy.enabled = false;
     mockDb.accounts.push({ ...dana, id: "dana-banned", banStatus: "BANNED", banReason: "" });
     const { user } = await renderAccounts();

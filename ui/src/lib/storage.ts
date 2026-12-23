@@ -24,5 +24,7 @@ export function writeStorage(key: string, value: string | null, area: StorageAre
     if (!storage) return;
     if (value === null) storage.removeItem(key);
     else storage.setItem(key, value);
-  } catch {}
+  } catch {
+    // The setting still applies to this page.
+  }
 }

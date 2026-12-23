@@ -14,7 +14,6 @@ import {
   type JSX,
   type RefObject,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -70,15 +69,12 @@ interface DialogTarget {
 
 export function useDialogTarget(): [DialogTarget | null, (id: string) => void, () => void] {
   const [target, setTarget] = useState<DialogTarget | null>(null);
-  const open = useCallback(
-    (id: string) =>
-      setTarget((current) => ({ id, open: true, session: (current?.session ?? 0) + 1 })),
-    [],
-  );
-  const close = useCallback(
-    () => setTarget((current) => (current ? { ...current, open: false } : current)),
-    [],
-  );
+  const open = useCallback((id: string) => {
+    setTarget((current) => ({ id, open: true, session: (current?.session ?? 0) + 1 }));
+  }, []);
+  const close = useCallback(() => {
+    setTarget((current) => (current ? { ...current, open: false } : current));
+  }, []);
   return [target, open, close];
 }
 
@@ -213,7 +209,11 @@ function FixAction({
                 return;
               }
               if (document.activeElement === event.currentTarget) onRefreshFocus(row.account.id);
-              refresh.mutate(undefined, { onError: () => onRefreshFocus(null) });
+              refresh.mutate(undefined, {
+                onError: () => {
+                  onRefreshFocus(null);
+                },
+              });
             }}
             size="icon-sm"
             variant="outline"
@@ -285,13 +285,18 @@ export function NeedsAttention(): JSX.Element {
   const query = useQuery(accountsQuery());
   const reasonOf = useReason();
   const [detail, openDetail, closeDetail] = useDialogTarget();
-  const nowSec = Math.floor((query.dataUpdatedAt || Date.now()) / 1000);
+  const nowSec = Math.floor(query.dataUpdatedAt / 1000);
   const allowOverUsage = useAllowOverUsage();
   const rows = useMemo(
     () => (query.data ? attentionRows(query.data, nowSec, allowOverUsage) : []),
     [query.data, nowSec, allowOverUsage],
   );
-  const onDetails = useCallback((account: Account) => openDetail(account.id), [openDetail]);
+  const onDetails = useCallback(
+    (account: Account) => {
+      openDetail(account.id);
+    },
+    [openDetail],
+  );
 
   const listRef = useRef<HTMLUListElement>(null);
   const viewAllRef = useRef<HTMLElement>(null);
@@ -305,10 +310,8 @@ export function NeedsAttention(): JSX.Element {
   );
   const [failure, setFailure] = useState<AccountFailure | null>(null);
   const focusViewAll = useCallback(() => viewAllRef.current, []);
-  useEffect(() => {
-    const id = failure?.accountId;
-    if (id && query.data && !rows.some((row) => row.account.id === id)) setFailure(null);
-  }, [failure, query.data, rows]);
+  const failedId = failure?.accountId;
+  if (failedId && query.data && !rows.some((row) => row.account.id === failedId)) setFailure(null);
   useLayoutEffect(() => {
     const pending = focusAfterRefresh.current;
     if (!pending || rows.some((row) => row.account.id === pending.id)) return;
@@ -316,7 +319,7 @@ export function NeedsAttention(): JSX.Element {
     const active = document.activeElement;
     if (active && active !== document.body && active.isConnected) return;
     const fixes = Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-fix]") ?? []);
-    (fixes[Math.min(pending.index, fixes.length - 1)] ?? viewAllRef.current)?.focus();
+    (fixes.at(Math.min(pending.index, fixes.length - 1)) ?? viewAllRef.current)?.focus();
   }, [rows]);
 
   let body: JSX.Element;
@@ -410,7 +413,7 @@ export function NeedsAttention(): JSX.Element {
         {detail ? (
           <AccountDetailSheet
             accountId={detail.id}
-            key={`detail-${detail.session}`}
+            key={`detail-${String(detail.session)}`}
             onOpenChange={(open) => {
               if (!open) closeDetail();
             }}

@@ -30,7 +30,9 @@ describe("PublicLinkCard", () => {
   it("starts the helper download when switched on", async () => {
     const { user } = renderWithProviders(<PublicLinkCard />);
     await user.click(await screen.findByRole("switch", { name: "Public HTTPS link" }));
-    await waitFor(() => expect(mockDb.tunnel.enabled).toBe(true));
+    await waitFor(() => {
+      expect(mockDb.tunnel.enabled).toBe(true);
+    });
     expect(await screen.findByText(/Downloading the Tailscale helper/)).toBeInTheDocument();
   });
 
@@ -161,9 +163,9 @@ describe("PublicLinkCard", () => {
 
     mockDb.tunnel.pinned = { enabled: true, signedIn: true, state: "running", url: LINK };
     await queryClient.invalidateQueries({ queryKey: queryKeys.settings.tunnel() });
-    await waitFor(() =>
-      expect(screen.queryByRole("link", { name: "Disable key expiry" })).not.toBeInTheDocument(),
-    );
+    await waitFor(() => {
+      expect(screen.queryByRole("link", { name: "Disable key expiry" })).not.toBeInTheDocument();
+    });
   });
 
   it("warns while on without two-factor sign-in or an API key", async () => {
@@ -196,7 +198,9 @@ describe("PublicLinkCard", () => {
 
     await user.clear(field);
     await user.type(field, "kiro-home{Enter}");
-    await waitFor(() => expect(mockDb.tunnel.hostname).toBe("kiro-home"));
+    await waitFor(() => {
+      expect(mockDb.tunnel.hostname).toBe("kiro-home");
+    });
   });
 
   it("keeps focus after saving on Enter and does not save again on blur", async () => {
@@ -205,12 +209,16 @@ describe("PublicLinkCard", () => {
     await user.clear(field);
     await user.type(field, "kiro-home{Enter}");
     await user.tab();
-    await waitFor(() => expect(mockDb.tunnel.hostname).toBe("kiro-home"));
+    await waitFor(() => {
+      expect(mockDb.tunnel.hostname).toBe("kiro-home");
+    });
     await expectAnnounced("Your settings were saved.");
     expect(field).toHaveValue("kiro-home");
     await user.click(field);
     await user.type(field, "2{Enter}");
-    await waitFor(() => expect(mockDb.tunnel.hostname).toBe("kiro-home2"));
+    await waitFor(() => {
+      expect(mockDb.tunnel.hostname).toBe("kiro-home2");
+    });
     expect(field).toHaveFocus();
   });
 
@@ -238,7 +246,9 @@ describe("PublicLinkCard", () => {
 
     fail = false;
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(mockDb.tunnel.hostname).toBe("kiro-home"));
+    await waitFor(() => {
+      expect(mockDb.tunnel.hostname).toBe("kiro-home");
+    });
     expect(posts).toBe(2);
     expect(field).toHaveFocus();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -253,16 +263,20 @@ describe("PublicLinkCard", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("Sign out of Tailscale?")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Sign out of Tailscale" }));
-    await waitFor(() => expect(mockDb.tunnel.signedIn).toBe(false));
+    await waitFor(() => {
+      expect(mockDb.tunnel.signedIn).toBe(false);
+    });
     expect(mockDb.tunnel.enabled).toBe(false);
     await expectAnnounced("Signed out of Tailscale.");
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Sign out of Tailscale" })).toBeNull(),
-    );
-    await waitFor(() =>
-      expect(screen.getByRole("switch", { name: "Public HTTPS link" })).toHaveFocus(),
-    );
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Sign out of Tailscale" })).toBeNull();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("switch", { name: "Public HTTPS link" })).toHaveFocus();
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
     expect(screen.getByRole("switch", { name: "Public HTTPS link" })).toHaveFocus();
   });
 
@@ -287,7 +301,9 @@ describe("PublicLinkCard", () => {
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    await waitFor(() => expect(mockDb.tunnel.signedIn).toBe(false));
+    await waitFor(() => {
+      expect(mockDb.tunnel.signedIn).toBe(false);
+    });
     await expectAnnounced("Signed out of Tailscale.");
   });
 
@@ -304,7 +320,9 @@ describe("PublicLinkCard", () => {
       ),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Turn off" }));
-    await waitFor(() => expect(mockDb.tunnel.enabled).toBe(false));
+    await waitFor(() => {
+      expect(mockDb.tunnel.enabled).toBe(false);
+    });
   });
 
   it("turns off without asking on a page opened at the local address", async () => {
@@ -312,7 +330,9 @@ describe("PublicLinkCard", () => {
     mockDb.tunnel.pinned = { enabled: true, state: "running", url: LINK };
     const { user } = renderWithProviders(<PublicLinkCard />);
     await user.click(await screen.findByRole("switch", { name: "Public HTTPS link" }));
-    await waitFor(() => expect(mockDb.tunnel.enabled).toBe(false));
+    await waitFor(() => {
+      expect(mockDb.tunnel.enabled).toBe(false);
+    });
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
@@ -366,10 +386,12 @@ describe("PublicLinkCard", () => {
       screen.getByText("Your link becomes https://kiro-proxy.<tailnet>.ts.net."),
     ).toBeVisible();
     await user.tab();
-    await waitFor(() => expect(mockDb.tunnel.hostname).toBe("kiro-proxy"));
-    await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "Device name" })).toHaveValue("kiro-proxy"),
-    );
+    await waitFor(() => {
+      expect(mockDb.tunnel.hostname).toBe("kiro-proxy");
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Device name" })).toHaveValue("kiro-proxy");
+    });
     expect(
       screen.queryByText(
         "Use lowercase letters, digits and hyphens, starting and ending with a letter or digit.",

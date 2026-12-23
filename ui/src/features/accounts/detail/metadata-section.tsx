@@ -15,16 +15,25 @@ export function NotesRow({ account }: { account: Account }): JSX.Element {
   const mask = useMaskText();
   const save = useSaveAccountField(account.id);
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(account.notes ?? "");
+  const [draft, setDraft] = useState(account.notes);
 
   return (
     <EditableFieldRow
       onEdit={() => {
-        setDraft(account.notes ?? "");
+        setDraft(account.notes);
         setOpen(true);
       }}
       onOpenChange={setOpen}
-      onSubmit={() => save.mutate({ notes: draft.trim() }, { onSuccess: () => setOpen(false) })}
+      onSubmit={() => {
+        save.mutate(
+          { notes: draft.trim() },
+          {
+            onSuccess: () => {
+              setOpen(false);
+            },
+          },
+        );
+      }}
       open={open}
       save={save}
       multiline
@@ -36,7 +45,9 @@ export function NotesRow({ account }: { account: Account }): JSX.Element {
         <FieldLabel className="sr-only">{t("metadata.notes")}</FieldLabel>
         <Textarea
           maxLength={MAX_NOTES}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            setDraft(event.target.value);
+          }}
           placeholder={t("metadata.notesPlaceholder")}
           value={draft}
         />
@@ -57,7 +68,7 @@ export function TagsRow({ account }: { account: Account }): JSX.Element {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const tags = account.tags ?? [];
+  const tags = account.tags;
 
   const onSubmit = () => {
     const parsed = parseTagInput(draft);
@@ -70,7 +81,14 @@ export function TagsRow({ account }: { account: Account }): JSX.Element {
       return;
     }
     setError(null);
-    save.mutate({ tags: parsed.tags }, { onSuccess: () => setOpen(false) });
+    save.mutate(
+      { tags: parsed.tags },
+      {
+        onSuccess: () => {
+          setOpen(false);
+        },
+      },
+    );
   };
 
   return (

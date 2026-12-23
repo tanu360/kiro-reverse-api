@@ -58,8 +58,8 @@ function EndpointForm({ config }: { config: EndpointConfig }): JSX.Element {
   const { t } = useT("settings");
   const queryClient = useQueryClient();
   const draft = useDraft<EndpointConfig>({
-    preferredEndpoint: config.preferredEndpoint || "auto",
-    endpointFallback: config.endpointFallback !== false,
+    preferredEndpoint: config.preferredEndpoint,
+    endpointFallback: config.endpointFallback,
     chatApi: config.chatApi ?? "auto",
   });
   const { save, feedback } = useSectionSave((body: EndpointConfig) => updateEndpointConfig(body), {
@@ -87,13 +87,17 @@ function EndpointForm({ config }: { config: EndpointConfig }): JSX.Element {
       }
       hint={t("endpointSettingsHint")}
       id={SECTION_ID.endpoint}
-      onSubmit={() => save(draft.value)}
+      onSubmit={() => {
+        save(draft.value);
+      }}
       title={t("endpointSettings")}
     >
       <SettingsRow
         control={
           <OptionSelect
-            onChange={(chatApi) => draft.set((prev) => ({ ...prev, chatApi }))}
+            onChange={(chatApi) => {
+              draft.set((prev) => ({ ...prev, chatApi }));
+            }}
             options={CHAT_APIS.map((api) => ({
               value: api,
               label: t(CHAT_API_LABEL_KEYS[api]),
@@ -115,7 +119,9 @@ function EndpointForm({ config }: { config: EndpointConfig }): JSX.Element {
         control={
           <OptionSelect
             disabled={endpointsUnused}
-            onChange={(preferredEndpoint) => draft.set((prev) => ({ ...prev, preferredEndpoint }))}
+            onChange={(preferredEndpoint) => {
+              draft.set((prev) => ({ ...prev, preferredEndpoint }));
+            }}
             options={ENDPOINTS.map((endpoint) => ({
               value: endpoint,
               label: t(ENDPOINT_LABEL_KEYS[endpoint]),
@@ -130,7 +136,9 @@ function EndpointForm({ config }: { config: EndpointConfig }): JSX.Element {
       <SwitchField
         checked={draft.value.endpointFallback}
         description={fallbackHint}
-        onCheckedChange={(endpointFallback) => draft.set((prev) => ({ ...prev, endpointFallback }))}
+        onCheckedChange={(endpointFallback) => {
+          draft.set((prev) => ({ ...prev, endpointFallback }));
+        }}
         title={t("endpointFallback")}
       />
     </SettingsSection>

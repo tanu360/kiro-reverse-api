@@ -1,42 +1,12 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { mockDb } from "@/lib/mocks/db";
-import { mockServer } from "@/lib/mocks/node";
 import { renderWithProviders } from "@/test/render";
+import { trackWrites } from "@/test/requests";
 import { LogRetentionCard } from "./log-retention-card";
 import { SECTION_ID } from "./sections";
 
-interface Recorded {
-  method: string;
-  path: string;
-  body: unknown;
-}
-
-let recorded: Promise<Recorded>[] = [];
-
-function onRequestStart({ request }: { request: Request }): void {
-  const path = new URL(request.url).pathname.replace(/^\/admin\/api/, "");
-  recorded.push(
-    request
-      .clone()
-      .text()
-      .then((text) => ({ method: request.method, path, body: text ? JSON.parse(text) : null })),
-  );
-}
-
-async function writes(): Promise<Recorded[]> {
-  const all = await Promise.all(recorded);
-  return all.filter((r) => r.method !== "GET");
-}
-
-beforeEach(() => {
-  recorded = [];
-  mockServer.events.on("request:start", onRequestStart);
-});
-
-afterEach(() => {
-  mockServer.events.removeListener("request:start", onRequestStart);
-});
+const writes = trackWrites();
 
 async function renderCard() {
   const result = renderWithProviders(<LogRetentionCard />);
@@ -83,7 +53,9 @@ describe("LogRetentionCard", () => {
     await expectAnnounced("Your settings were saved.");
     expect(await writes()).toEqual([{ method: "POST", path: "/log-retention", body: { days: 0 } }]);
     expect(mockDb.logRetention.days).toBe(0);
-    await waitFor(() => expect(save).toHaveAttribute("aria-disabled", "true"));
+    await waitFor(() => {
+      expect(save).toHaveAttribute("aria-disabled", "true");
+    });
     expect(days).toHaveValue("0");
   });
 
@@ -118,6 +90,8 @@ describe("LogRetentionCard", () => {
       { method: "POST", path: "/log-retention", body: { days: 30 } },
     ]);
     expect(mockDb.logRetention.days).toBe(30);
-    await waitFor(() => expect(days).toHaveValue("30"));
+    await waitFor(() => {
+      expect(days).toHaveValue("30");
+    });
   });
 });

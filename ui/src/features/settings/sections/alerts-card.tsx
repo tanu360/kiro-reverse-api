@@ -65,7 +65,7 @@ import { settingsQuery } from "@/lib/api/settings";
 import { dateTimeFormat } from "@/lib/format";
 import { type TFunction, useT } from "@/lib/i18n";
 import { useMaskText } from "@/lib/privacy";
-import { cn } from "@/lib/utils";
+import { cn, omit } from "@/lib/utils";
 import { useDraft } from "../lib/dirty";
 import {
   CHAT_ID_MAX,
@@ -234,7 +234,7 @@ function rulesPatch(form: RulesForm) {
 
 function viewerTimeZone(): string {
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
   } catch {
     return "";
   }
@@ -325,7 +325,9 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
   const editing = editor.id
     ? config.channels.find((channel) => channel.id === editor.id)
     : undefined;
-  const savedClose = useSavedThenClose(() => setEditor((prev) => ({ ...prev, open: false })));
+  const savedClose = useSavedThenClose(() => {
+    setEditor((prev) => ({ ...prev, open: false }));
+  });
 
   const channels = useMutation({
     mutationFn: (vars: {
@@ -348,21 +350,21 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
   });
   const dialogError =
     channels.isError &&
-    channels.variables?.draft &&
+    channels.variables.draft &&
     channelFieldError(channels.error, channels.variables) === null
       ? channels.error
       : null;
   const removeFailedId =
-    channels.isError && channels.variables?.removedId ? channels.variables.removedId : null;
+    channels.isError && channels.variables.removedId ? channels.variables.removedId : null;
 
   const openEditor = (id: string | null) => {
     setServerErrors({});
-    if (channels.isError && channels.variables?.draft) channels.reset();
+    if (channels.isError && channels.variables.draft) channels.reset();
     savedClose.reset();
     setEditor((prev) => ({ open: true, session: prev.session + 1, id }));
   };
   const closeEditor = () => {
-    if (channels.isError && channels.variables?.draft) channels.reset();
+    if (channels.isError && channels.variables.draft) channels.reset();
     setEditor((prev) => ({ ...prev, open: false }));
   };
 
@@ -390,25 +392,27 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
 
   const [testing, setTesting] = useState<ReadonlySet<string>>(() => new Set());
   const [testErrors, setTestErrors] = useState<ReadonlyMap<string, unknown>>(() => new Map());
-  const clearTestError = (id: string) =>
+  const clearTestError = (id: string) => {
     setTestErrors((prev) => {
       if (!prev.has(id)) return prev;
       const next = new Map(prev);
       next.delete(id);
       return next;
     });
+  };
   const test = useMutation({
     mutationFn: (channel: AlertChannel) => testAlertChannel(channel.id),
     onMutate: (channel) => {
       clearTestError(channel.id);
       setTesting((prev) => new Set(prev).add(channel.id));
     },
-    onSettled: (_result, _error, channel) =>
+    onSettled: (_result, _error, channel) => {
       setTesting((prev) => {
         const next = new Set(prev);
         next.delete(channel.id);
         return next;
-      }),
+      });
+    },
     onSuccess: (result, channel) => {
       queryClient.setQueryData<AlertsConfig>(alertsQueryKey, (old) =>
         old
@@ -428,7 +432,9 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
         announce(t("testFailed", { name, reason }), { assertive: true });
       }
     },
-    onError: (error, channel) => setTestErrors((prev) => new Map(prev).set(channel.id, error)),
+    onError: (error, channel) => {
+      setTestErrors((prev) => new Map(prev).set(channel.id, error));
+    },
   });
 
   const [summaryResult, setSummaryResult] = useState<{ failed: number; count: number } | null>(
@@ -436,7 +442,9 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
   );
   const summaryTest = useMutation({
     mutationFn: testDailySummary,
-    onMutate: () => setSummaryResult(null),
+    onMutate: () => {
+      setSummaryResult(null);
+    },
     onSuccess: (data) => {
       const byId = new Map(data.results.map((result) => [result.channelId, result]));
       queryClient.setQueryData<AlertsConfig>(alertsQueryKey, (old) =>
@@ -446,8 +454,7 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
               channels: old.channels.map((item) => {
                 const result = byId.get(item.id);
                 if (!result) return item;
-                const { channelId: _id, ...lastResult } = result;
-                return { ...item, lastResult };
+                return { ...item, lastResult: omit(result, "channelId") };
               }),
             }
           : old,
@@ -518,7 +525,9 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
           <RowAction>
             <Button
               disabled={full}
-              onClick={() => openEditor(null)}
+              onClick={() => {
+                openEditor(null);
+              }}
               ref={addRef}
               size="sm"
               variant="secondary"
@@ -553,22 +562,32 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
                     ? {
                         action: "remove",
                         error: channels.error,
-                        retry: () => removeNow(channel),
+                        retry: () => {
+                          removeNow(channel);
+                        },
                         dismiss: channels.reset,
                       }
                     : testErrors.has(channel.id)
                       ? {
                           action: "test",
                           error: testErrors.get(channel.id),
-                          retry: () => test.mutate(channel),
-                          dismiss: () => clearTestError(channel.id),
+                          retry: () => {
+                            test.mutate(channel);
+                          },
+                          dismiss: () => {
+                            clearTestError(channel.id);
+                          },
                         }
                       : null
                 }
-                onEdit={() => openEditor(channel.id)}
+                onEdit={() => {
+                  openEditor(channel.id);
+                }}
                 onRemove={() => void onRemove(channel)}
-                onTest={() => test.mutate(channel)}
-                removing={channels.isPending && channels.variables?.removedId === channel.id}
+                onTest={() => {
+                  test.mutate(channel);
+                }}
+                removing={channels.isPending && channels.variables.removedId === channel.id}
                 testing={testing.has(channel.id)}
               />
             </li>
@@ -583,7 +602,9 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
       <SwitchField
         checked={draft.value.accountUsage}
         description={t("accountUsageHint")}
-        onCheckedChange={(accountUsage) => edit({ accountUsage })}
+        onCheckedChange={(accountUsage) => {
+          edit({ accountUsage });
+        }}
         title={t("accountUsage")}
       />
       <SettingsRow
@@ -594,12 +615,12 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
               autoComplete="off"
               disabled={!rulesFieldInUse(draft.value, "accountThresholds")}
               id={accountId}
-              onChange={(event) =>
+              onChange={(event) => {
                 edit(
                   { accountThresholds: keepThresholdChars(event.target.value) },
                   "accountThresholds",
-                )
-              }
+                );
+              }}
               placeholder={formatThresholds([80, 90, 100])}
               spellCheck={false}
               value={draft.value.accountThresholds}
@@ -613,7 +634,9 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
       <SwitchField
         checked={draft.value.poolUsage}
         description={t("poolUsageHint")}
-        onCheckedChange={(poolUsage) => edit({ poolUsage })}
+        onCheckedChange={(poolUsage) => {
+          edit({ poolUsage });
+        }}
         title={t("poolUsage")}
       />
       <SettingsRow
@@ -623,9 +646,9 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
               autoComplete="off"
               disabled={!rulesFieldInUse(draft.value, "poolThresholds")}
               id={poolId}
-              onChange={(event) =>
-                edit({ poolThresholds: keepThresholdChars(event.target.value) }, "poolThresholds")
-              }
+              onChange={(event) => {
+                edit({ poolThresholds: keepThresholdChars(event.target.value) }, "poolThresholds");
+              }}
               placeholder={formatThresholds([80, 90, 100])}
               spellCheck={false}
               value={draft.value.poolThresholds}
@@ -639,13 +662,17 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
       <SwitchField
         checked={draft.value.accountBanned}
         description={t("accountBannedHint")}
-        onCheckedChange={(accountBanned) => edit({ accountBanned })}
+        onCheckedChange={(accountBanned) => {
+          edit({ accountBanned });
+        }}
         title={t("accountBanned")}
       />
       <SwitchField
         checked={draft.value.allUnavailable}
         description={t("allUnavailableHint")}
-        onCheckedChange={(allUnavailable) => edit({ allUnavailable })}
+        onCheckedChange={(allUnavailable) => {
+          edit({ allUnavailable });
+        }}
         title={t("allUnavailable")}
       />
       <Field
@@ -658,7 +685,9 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
             <CooldownField
               disabled={!rulesFieldInUse(draft.value, "poolCooldownMinutes")}
               id={cooldownId}
-              onValueChange={(value) => edit({ poolCooldownMinutes: value }, "poolCooldownMinutes")}
+              onValueChange={(value) => {
+                edit({ poolCooldownMinutes: value }, "poolCooldownMinutes");
+              }}
               value={draft.value.poolCooldownMinutes}
             />
           }
@@ -675,7 +704,9 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
       <SwitchField
         checked={draft.value.dailySummary}
         description={t("dailySummaryHint")}
-        onCheckedChange={(dailySummary) => edit({ dailySummary })}
+        onCheckedChange={(dailySummary) => {
+          edit({ dailySummary });
+        }}
         title={t("dailySummary")}
       />
       <SettingsRow
@@ -683,7 +714,9 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
           <SummaryTimeSelect
             disabled={!draft.value.dailySummary}
             id={summaryTimeId}
-            onChange={(dailySummaryMinute) => edit({ dailySummaryMinute })}
+            onChange={(dailySummaryMinute) => {
+              edit({ dailySummaryMinute });
+            }}
             value={draft.value.dailySummaryMinute}
           />
         }
@@ -705,7 +738,9 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
               disabled={enabledCount === 0}
               loading={summaryTest.isPending}
               loadingText={t("sending")}
-              onClick={() => summaryTest.mutate()}
+              onClick={() => {
+                summaryTest.mutate();
+              }}
               ref={testAllRef}
               size="sm"
               variant="secondary"
@@ -725,7 +760,9 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
               error={summaryTest.error}
               focusTarget={testAllRef}
               onDismiss={summaryTest.reset}
-              onRetry={() => summaryTest.mutate()}
+              onRetry={() => {
+                summaryTest.mutate();
+              }}
             />
           ) : null
         }
@@ -762,7 +799,7 @@ function AlertsPanel({ config }: { config: AlertsConfig }): JSX.Element {
           }}
           onSave={saveDraft}
           saved={editing}
-          saving={channels.isPending && channels.variables?.removedId === undefined}
+          saving={channels.isPending && channels.variables.removedId === undefined}
           serverErrors={serverErrors}
         />
       </Dialog>
@@ -936,7 +973,7 @@ function LastResult({ result }: { result: AlertDelivery | null }): JSX.Element {
         <span>{t("attempts", { count: result.attempts })}</span>
       </p>
       {!result.ok && (result.error || result.errorCode) ? (
-        <p className="text-pretty text-destructive-foreground text-xs leading-normal wrap-anywhere">
+        <p className="text-pretty text-destructive-foreground text-xs/normal wrap-anywhere">
           {mask(alertDeliveryErrorText(result, t))}
         </p>
       ) : null}
@@ -997,7 +1034,7 @@ function ChannelEditor({
     onEdit();
     setDraft((prev) => ({ ...prev, ...patch }));
   };
-  const sameType = saved !== undefined && saved.type === draft.type;
+  const sameType = saved?.type === draft.type;
   const keepHint = (set: boolean | undefined) => (sameType && set ? t("secretKeep") : undefined);
   const error = (field: ChannelField) => {
     const problem = shown[field];
@@ -1029,7 +1066,9 @@ function ChannelEditor({
               <Label id={`${id}-type`}>{t("type")}</Label>
               <OptionSelect
                 aria-labelledby={`${id}-type`}
-                onChange={(type) => update({ type })}
+                onChange={(type) => {
+                  update({ type });
+                }}
                 options={ALERT_CHANNEL_TYPES.map((type) => ({
                   value: type,
                   label: t(`type.${type}`),
@@ -1042,7 +1081,9 @@ function ChannelEditor({
               <Input
                 autoComplete="off"
                 maxLength={NAME_MAX}
-                onChange={(event) => update({ name: event.target.value })}
+                onChange={(event) => {
+                  update({ name: event.target.value });
+                }}
                 placeholder={t(`type.${draft.type}`)}
                 value={draft.name}
               />
@@ -1057,7 +1098,9 @@ function ChannelEditor({
                 <PasswordInput
                   maxLength={SECRET_MAX}
                   autoComplete="off"
-                  onChange={(botToken) => update({ botToken })}
+                  onChange={(botToken) => {
+                    update({ botToken });
+                  }}
                   placeholder={keepHint(saved?.botTokenSet)}
                   value={draft.botToken}
                 />
@@ -1069,7 +1112,9 @@ function ChannelEditor({
                 <Input
                   maxLength={CHAT_ID_MAX}
                   autoComplete="off"
-                  onChange={(event) => update({ chatId: event.target.value })}
+                  onChange={(event) => {
+                    update({ chatId: event.target.value });
+                  }}
                   placeholder="-1001234567890"
                   spellCheck={false}
                   value={draft.chatId}
@@ -1084,7 +1129,9 @@ function ChannelEditor({
               <PasswordInput
                 maxLength={URL_MAX}
                 autoComplete="off"
-                onChange={(url) => update({ url })}
+                onChange={(url) => {
+                  update({ url });
+                }}
                 placeholder={keepHint(saved?.urlSet) ?? URL_PLACEHOLDER[draft.type]}
                 value={draft.url}
               />
@@ -1103,7 +1150,9 @@ function ChannelEditor({
                   maxLength={SECRET_MAX}
                   autoComplete="new-password"
                   disabled={draft.clearSecret}
-                  onChange={(secret) => update({ secret })}
+                  onChange={(secret) => {
+                    update({ secret });
+                  }}
                   placeholder={draft.clearSecret ? undefined : keepHint(saved?.secretSet)}
                   value={draft.secret}
                 />
@@ -1116,13 +1165,13 @@ function ChannelEditor({
                 </FieldDescription>
                 {error("secret")}
               </Field>
-              {draft.type === "webhook" && sameType && saved?.secretSet ? (
+              {draft.type === "webhook" && sameType && saved.secretSet ? (
                 <Label className="self-start" variant="option">
                   <Checkbox
                     checked={draft.clearSecret}
-                    onCheckedChange={(checked) =>
-                      update({ clearSecret: checked === true, secret: "" })
-                    }
+                    onCheckedChange={(checked) => {
+                      update({ clearSecret: checked, secret: "" });
+                    }}
                   />
                   {t("removeSecret")}
                 </Label>
@@ -1135,7 +1184,9 @@ function ChannelEditor({
             <Switch
               checked={draft.enabled}
               id={`${id}-enabled`}
-              onCheckedChange={(enabled) => update({ enabled })}
+              onCheckedChange={(enabled) => {
+                update({ enabled });
+              }}
             />
           </div>
           {saveError != null ? (

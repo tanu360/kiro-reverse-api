@@ -12,6 +12,7 @@ import { publishMockEvent } from "@/lib/mocks/events";
 import { makeCachedModelIds } from "@/lib/mocks/fixtures";
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
 import { lifetimeGrid } from "@/lib/mocks/lifetime";
+import { nonEmpty, omit } from "@/lib/utils";
 
 type StoredKey = ApiKey & { key: string };
 
@@ -90,7 +91,7 @@ function controlsError(body: KeyBody): Response | null {
         max: 50,
       });
     }
-    if (models.some((model) => [...model].length > 128)) {
+    if (models.some((model) => Array.from(model).length > 128)) {
       return jsonError(400, "a model name may be at most 128 characters", {
         code: "api_key_model_too_long",
         max: 128,
@@ -127,18 +128,8 @@ function generateKey(): string {
 }
 
 function view(stored: StoredKey): ApiKey {
-  const {
-    key: _secret,
-    tokenLimit,
-    creditLimit,
-    callLimit,
-    lastUsedAt,
-    name,
-    rpmLimit,
-    expiresAt,
-    expired: _expired,
-    ...rest
-  } = stored;
+  const { tokenLimit, creditLimit, callLimit, lastUsedAt, name, rpmLimit, expiresAt, ...rest } =
+    omit(stored, "key", "expired");
   return {
     ...rest,
     accountIds: [...(stored.accountIds ?? [])],
@@ -230,7 +221,9 @@ function lockout(): Response {
   return jsonError(409, "would lock out every client", { code: "api_key_lockout" });
 }
 
-const USAGE_RANGES: Record<string, { bucket: "hour" | "day"; seconds: number; count: number }> = {
+const USAGE_RANGES: Partial<
+  Record<string, { bucket: "hour" | "day"; seconds: number; count: number }>
+> = {
   "24h": { bucket: "hour", seconds: 3600, count: 24 },
   "7d": { bucket: "day", seconds: 86400, count: 7 },
   "30d": { bucket: "day", seconds: 86400, count: 30 },
@@ -374,12 +367,12 @@ export const handlers: HttpHandler[] = [
         code: "invalid_usage_ref",
       });
     }
-    const range = url.searchParams.get("range") || "24h";
+    const range = nonEmpty(url.searchParams.get("range")) ?? "24h";
     const spec = USAGE_RANGES[range];
     if (!spec && range !== "all") {
       return jsonError(400, "range must be 24h, 7d, 30d or all", { code: "invalid_usage_range" });
     }
-    const tzOffset = Number(url.searchParams.get("tzOffset") || "0") || 0;
+    const tzOffset = Number(nonEmpty(url.searchParams.get("tzOffset")) ?? "0") || 0;
     return HttpResponse.json(buildBreakdown(mockNowUnix(), ref, range, spec, tzOffset));
   }),
 
@@ -403,12 +396,12 @@ export const handlers: HttpHandler[] = [
     if (denied) return denied;
     await mockDelay();
     const url = new URL(request.url);
-    const range = url.searchParams.get("range") || "24h";
+    const range = nonEmpty(url.searchParams.get("range")) ?? "24h";
     const spec = USAGE_RANGES[range];
     if (!spec && range !== "all") {
       return jsonError(400, "range must be 24h, 7d, 30d or all", { code: "invalid_usage_range" });
     }
-    const tzRaw = url.searchParams.get("tzOffset") || "0";
+    const tzRaw = nonEmpty(url.searchParams.get("tzOffset")) ?? "0";
     const tzOffset = Number(tzRaw);
     if (!/^-?\d+$/.test(tzRaw) || Math.abs(tzOffset) > 840) {
       return jsonError(400, "tzOffset must be whole minutes between -840 and 840", {

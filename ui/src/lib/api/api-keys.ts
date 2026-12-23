@@ -18,7 +18,7 @@ const keyPath = (id: string, suffix = "") => `/api-keys/${encodeURIComponent(id)
 
 async function listApiKeys(): Promise<ApiKey[]> {
   const res = await apiRequest<ApiKeyListResponse>("/api-keys");
-  return res.apiKeys ?? [];
+  return res.apiKeys;
 }
 
 async function listKeyModels(): Promise<string[]> {

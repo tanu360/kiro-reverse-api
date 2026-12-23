@@ -33,6 +33,6 @@ export function arcPath(
       endAngle,
       cornerRadius,
       padAngle,
-    }) || ""
+    }) ?? ""
   );
 }

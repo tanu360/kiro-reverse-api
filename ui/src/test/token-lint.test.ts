@@ -161,7 +161,9 @@ describe("token lint", () => {
   it("finds no raw colours, arbitrary visual values, palette classes or native titles", () => {
     const fresh = offences
       .filter((offence) => !entries.some((entry) => same(offence, entry)))
-      .map((offence) => `${offence.file}:${offence.line} [${offence.rule}] ${offence.match}`);
+      .map(
+        (offence) => `${offence.file}:${String(offence.line)} [${offence.rule}] ${offence.match}`,
+      );
     expect(fresh, "use a theme token or a shared component, or allowlist with a reason").toEqual(
       [],
     );
@@ -170,7 +172,7 @@ describe("token lint", () => {
   it("gives every allowlist entry a one-line reason", () => {
     const bad = entries.filter(
       (entry) =>
-        typeof entry.reason !== "string" || !entry.reason.trim() || /\n/.test(entry.reason),
+        typeof entry.reason !== "string" || !entry.reason.trim() || entry.reason.includes("\n"),
     );
     expect(bad).toEqual([]);
   });

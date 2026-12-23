@@ -41,9 +41,13 @@ describe("TopAccounts", () => {
     const again = await within(card).findByRole("alert");
     fail = false;
     await user.click(within(again).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(calls).toHaveLength(3));
+    await waitFor(() => {
+      expect(calls).toHaveLength(3);
+    });
     expect(new Set(calls).size).toBe(1);
-    await waitFor(() => expect(within(card).queryByRole("alert")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(within(card).queryByRole("alert")).not.toBeInTheDocument();
+    });
     expect(refresh).toHaveFocus();
   });
 
@@ -66,11 +70,13 @@ describe("TopAccounts", () => {
 
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(rows[0].isConnected).toBe(false));
+    await waitFor(() => {
+      expect(rows[0].isConnected).toBe(false);
+    });
     expect(within(card).queryByRole("alert")).not.toBeInTheDocument();
-    await waitFor(() =>
-      expect(within(rows[1]).getByRole("button", { name: "More actions" })).toHaveFocus(),
-    );
+    await waitFor(() => {
+      expect(within(rows[1]).getByRole("button", { name: "More actions" })).toHaveFocus();
+    });
   });
 
   it("reads Cooling down for an active account the pool skips, as the Accounts page does", async () => {

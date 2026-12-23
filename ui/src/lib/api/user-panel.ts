@@ -18,6 +18,7 @@ import {
 } from "@/lib/auth/user-session";
 import { queryClient } from "@/lib/query-client";
 import type { TimeBucket } from "@/lib/time-buckets";
+import { noop } from "@/lib/utils";
 import { apiRequest } from "./client";
 import { ApiError, isApiError } from "./errors";
 import { queryKeys } from "./query-keys";
@@ -423,16 +424,15 @@ export async function signInWithKey(key: string, staySignedIn: boolean): Promise
 
 export async function signOutUser(): Promise<void> {
   const token = getUserToken();
-  try {
-    if (token) {
-      await apiRequest("/session", {
-        method: "DELETE",
-        auth: false,
-        base: USER_API_BASE,
-        headers: { "X-User-Token": token },
-      });
-    }
-  } catch {}
+  if (token) {
+    // The browser signs out even when the server cannot be reached.
+    await apiRequest("/session", {
+      method: "DELETE",
+      auth: false,
+      base: USER_API_BASE,
+      headers: { "X-User-Token": token },
+    }).catch(noop);
+  }
   clearUserToken("signed-out");
 }
 

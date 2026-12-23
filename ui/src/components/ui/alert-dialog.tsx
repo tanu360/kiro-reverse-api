@@ -127,7 +127,7 @@ export function AlertDialogDescription({
 }: AlertDialogPrimitive.Description.Props): React.ReactElement {
   return (
     <AlertDialogPrimitive.Description
-      className={cn("text-pretty text-muted-foreground text-sm leading-relaxed", className)}
+      className={cn("text-pretty text-muted-foreground text-sm/relaxed", className)}
       data-slot="alert-dialog-description"
       {...props}
     />

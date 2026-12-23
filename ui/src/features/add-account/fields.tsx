@@ -240,7 +240,9 @@ export function RegionField({
         autoCapitalize="off"
         autoComplete="off"
         disabled={disabled}
-        onChange={(event) => onChange(regionChars(event.target.value))}
+        onChange={(event) => {
+          onChange(regionChars(event.target.value));
+        }}
         placeholder="us-east-1"
         ref={inputRef}
         spellCheck={false}

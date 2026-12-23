@@ -35,7 +35,10 @@ function readStored(): string | null {
     return token;
   }
   // This can run during render, so notify after the current task.
-  if (dropped) queueMicrotask(() => notify(null, "expired"));
+  if (dropped)
+    queueMicrotask(() => {
+      notify(null, "expired");
+    });
   return null;
 }
 
@@ -83,7 +86,9 @@ function onStorage(event: StorageEvent): void {
 if (typeof window !== "undefined") window.addEventListener("storage", onStorage);
 
 function subscribeStore(onChange: () => void): () => void {
-  return subscribeUserSession(() => onChange());
+  return subscribeUserSession(() => {
+    onChange();
+  });
 }
 
 export function useUserToken(): string | null {

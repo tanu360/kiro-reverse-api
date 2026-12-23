@@ -19,6 +19,7 @@ import type {
   ThinkingConfig,
   UpstreamConfig,
 } from "@/lib/api/types";
+import { readStorage, writeStorage } from "@/lib/storage";
 import {
   annotateConversations,
   buildModelMix,
@@ -85,7 +86,7 @@ interface MockTwoFactor {
   recovery: string[];
   lastStep: number;
   pendingUntil: number;
-  challenges: Record<string, { expiresAt: number; failures: number }>;
+  challenges: Map<string, { expiresAt: number; failures: number }>;
   resetByEnv: boolean;
 }
 
@@ -109,7 +110,7 @@ function freshTwoFactor(): MockTwoFactor {
     recovery: [],
     lastStep: 0,
     pendingUntil: 0,
-    challenges: {},
+    challenges: new Map(),
     resetByEnv: false,
   };
 }
@@ -125,36 +126,26 @@ const MOCK_FIRST_RUN_KEY = "kiro_mock_first_run_done";
 
 function mockFirstRunPending(): boolean {
   if (import.meta.env.VITE_MOCK !== "1") return true;
-  try {
-    return localStorage.getItem(MOCK_FIRST_RUN_KEY) !== "1";
-  } catch {
-    return true;
-  }
+  return readStorage(MOCK_FIRST_RUN_KEY) !== "1";
 }
 
 export function claimMockPassword(password = mockDb.adminPassword): void {
   mockDb.adminPassword = password;
   mockDb.firstRunPending = false;
   if (import.meta.env.VITE_MOCK !== "1") return;
-  try {
-    localStorage.setItem(MOCK_PASSWORD_KEY, password);
-    localStorage.setItem(MOCK_FIRST_RUN_KEY, "1");
-  } catch {}
+  writeStorage(MOCK_PASSWORD_KEY, password);
+  writeStorage(MOCK_FIRST_RUN_KEY, "1");
 }
 
 function mockAdminPassword(): string {
   if (import.meta.env.MODE === "test") return "12345678";
   const pinned = import.meta.env.VITE_MOCK_PASSWORD;
   if (pinned) return pinned;
-  try {
-    const stored = localStorage.getItem(MOCK_PASSWORD_KEY);
-    if (stored) return stored;
-  } catch {}
+  const stored = readStorage(MOCK_PASSWORD_KEY);
+  if (stored) return stored;
   const [random] = crypto.getRandomValues(new Uint32Array(1));
   const password = String(random % 100_000_000).padStart(8, "0");
-  try {
-    localStorage.setItem(MOCK_PASSWORD_KEY, password);
-  } catch {}
+  writeStorage(MOCK_PASSWORD_KEY, password);
   return password;
 }
 

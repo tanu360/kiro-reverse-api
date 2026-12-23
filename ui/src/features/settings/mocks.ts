@@ -15,6 +15,7 @@ import type {
 import { claimMockPassword, mockDb, mockNowUnix } from "@/lib/mocks/db";
 import { publishMockEvent } from "@/lib/mocks/events";
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
+import { omit } from "@/lib/utils";
 import {
   listProblem,
   MAX_RESPONSE_HEADERS,
@@ -133,7 +134,7 @@ function imageResizeRangeError(patch: SettingsPatch): Response | null {
   if (dim !== undefined && (dim < IMAGE_RESIZE_DIMENSION.min || dim > IMAGE_RESIZE_DIMENSION.max)) {
     return jsonError(
       400,
-      `imageResizeMaxDimension must be between ${IMAGE_RESIZE_DIMENSION.min} and ${IMAGE_RESIZE_DIMENSION.max}`,
+      `imageResizeMaxDimension must be between ${String(IMAGE_RESIZE_DIMENSION.min)} and ${String(IMAGE_RESIZE_DIMENSION.max)}`,
       { code: "image_resize_dimension_range" },
     );
   }
@@ -141,7 +142,7 @@ function imageResizeRangeError(patch: SettingsPatch): Response | null {
   if (kb !== undefined && (kb < IMAGE_RESIZE_KB.min || kb > IMAGE_RESIZE_KB.max)) {
     return jsonError(
       400,
-      `imageResizeMaxKB must be between ${IMAGE_RESIZE_KB.min} and ${IMAGE_RESIZE_KB.max}`,
+      `imageResizeMaxKB must be between ${String(IMAGE_RESIZE_KB.min)} and ${String(IMAGE_RESIZE_KB.max)}`,
       { code: "image_resize_size_range" },
     );
   }
@@ -151,7 +152,7 @@ function imageResizeRangeError(patch: SettingsPatch): Response | null {
 function validateModelId(id: string): { error: string; code: string } | null {
   if (new TextEncoder().encode(id).length > MAX_MODEL_ID_BYTES) {
     return {
-      error: `model ID ${JSON.stringify(id.slice(0, 32))}... is longer than ${MAX_MODEL_ID_BYTES} bytes`,
+      error: `model ID ${JSON.stringify(id.slice(0, 32))}... is longer than ${String(MAX_MODEL_ID_BYTES)} bytes`,
       code: "model_id_too_long",
     };
   }
@@ -182,7 +183,7 @@ function normalizeMappings(input: ModelMappingRule[]): MappingResult {
       index: -1,
       code: "model_mappings_too_many",
       max: MAX_MAPPINGS,
-      error: `at most ${MAX_MAPPINGS} model mappings are allowed`,
+      error: `at most ${String(MAX_MAPPINGS)} model mappings are allowed`,
     };
   }
   const cleaned: ModelMappingRule[] = [];
@@ -194,7 +195,7 @@ function normalizeMappings(input: ModelMappingRule[]): MappingResult {
         ok: false,
         index: i,
         code: "model_mapping_empty",
-        error: `model mapping ${i + 1} is empty`,
+        error: `model mapping ${String(i + 1)} is empty`,
       };
     }
     if (!key) {
@@ -289,7 +290,7 @@ function readResponseHeaders(value: unknown): ResponseHeaderRule[] | null {
   if (!Array.isArray(value)) return null;
   const rules: ResponseHeaderRule[] = [];
   for (const item of value) {
-    const fields = item === null ? {} : item;
+    const fields: unknown = item === null ? {} : item;
     if (!isRecord(fields)) return null;
     const name = fields.name ?? "";
     const text = fields.value ?? "";
@@ -304,9 +305,9 @@ function responseHeaderReason(code: string, index: number, name: string, variabl
   const quoted = JSON.stringify(name);
   switch (code) {
     case "response_headers_too_many":
-      return `at most ${MAX_RESPONSE_HEADERS} response headers are allowed`;
+      return `at most ${String(MAX_RESPONSE_HEADERS)} response headers are allowed`;
     case "response_header_name_empty":
-      return `header ${index + 1} has no name`;
+      return `header ${String(index + 1)} has no name`;
     case "response_header_name_too_long":
       return "header name is longer than 128 characters";
     case "response_header_name_forbidden":
@@ -444,7 +445,7 @@ export const handlers: HttpHandler[] = [
         code: "account_rpm_limit_range",
       });
     }
-    if (patch.password && [...patch.password].length < MIN_PASSWORD_RUNES) {
+    if (patch.password && Array.from(patch.password).length < MIN_PASSWORD_RUNES) {
       return jsonError(400, "Password must be at least 8 characters", {
         code: "password_too_short",
       });
@@ -471,8 +472,8 @@ export const handlers: HttpHandler[] = [
     const { suffix, openaiFormat, claudeFormat } = mockDb.thinking;
     return HttpResponse.json({
       suffix: suffix || "-thinking",
-      openaiFormat: openaiFormat || "reasoning_content",
-      claudeFormat: claudeFormat || "thinking",
+      openaiFormat: openaiFormat,
+      claudeFormat: claudeFormat,
     });
   }),
 
@@ -525,7 +526,7 @@ export const handlers: HttpHandler[] = [
     if (!input) return invalidJson();
     const result = normalizeMappings(input);
     if (!result.ok) {
-      const { ok: _ok, error, ...fields } = result;
+      const { error, ...fields } = omit(result, "ok");
       return jsonError(400, error, fields);
     }
     mockDb.modelMappings = result.rules;
@@ -799,7 +800,7 @@ export const handlers: HttpHandler[] = [
     const days = body ? optional(body, "days", isInteger) : null;
     if (days === null) return invalidJson();
     if (days === undefined || days < 0 || days > MAX_LOG_RETENTION_DAYS) {
-      return jsonError(400, `days must be between 0 and ${MAX_LOG_RETENTION_DAYS}`, {
+      return jsonError(400, `days must be between 0 and ${String(MAX_LOG_RETENTION_DAYS)}`, {
         code: "log_retention_range",
       });
     }

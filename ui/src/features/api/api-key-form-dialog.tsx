@@ -9,10 +9,10 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createRef,
-  type FormEvent,
   type JSX,
   type ReactNode,
   type RefObject,
+  type SubmitEvent,
   useEffect,
   useId,
   useRef,
@@ -20,6 +20,7 @@ import {
 } from "react";
 import { ActionError } from "@/components/shared/action-error";
 import { OptionSelect } from "@/components/shared/option-select";
+import { useMinuteClock } from "@/components/shared/relative-time";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import {
   ResponsiveSheet,
@@ -97,11 +98,10 @@ const LIMIT_ERRORS: Readonly<Record<ApiKeyLimitField, string>> = {
 
 type ModelsError = "noModels" | "tooManyModels" | "modelTooLong";
 
-type FieldRefs = Readonly<Record<ApiKeyFormField | "name", RefObject<HTMLInputElement | null>>>;
+type FieldRefs = Readonly<Record<ApiKeyFormField, RefObject<HTMLInputElement | null>>>;
 
 function createFieldRefs(): FieldRefs {
   return {
-    name: createRef(),
     tokenLimit: createRef(),
     creditLimit: createRef(),
     callLimit: createRef(),
@@ -124,13 +124,13 @@ interface KeyForm {
   error: unknown;
   reject: (failure: ApiKeyFormFailure) => void;
   submit: (data: ApiKeyFormData) => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
 }
 
 function useKeyForm(
   target: ApiKeyDialogTarget,
   onOpenChange: (open: boolean) => void,
-  onCreated: (key: string) => void,
+  onCreated?: (key: string) => void,
 ): KeyForm {
   const { t } = useT("api");
   const queryClient = useQueryClient();
@@ -172,11 +172,11 @@ function useKeyForm(
   });
 
   // Per-mutate callbacks skip once unmounted, so a late save never closes a newer form.
-  const send = (data: ApiKeyFormData) =>
+  const send = (data: ApiKeyFormData) => {
     mutation.mutate(data, {
       onSuccess: (createdKey) => {
         if (createdKey) {
-          onCreated(createdKey);
+          onCreated?.(createdKey);
           onOpenChange(false);
           return;
         }
@@ -188,6 +188,7 @@ function useKeyForm(
         }, SAVED_CLOSE_MS);
       },
     });
+  };
 
   const set = <K extends keyof ApiKeyFormValues>(field: K, value: ApiKeyFormValues[K]) => {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -201,7 +202,7 @@ function useKeyForm(
     setRejected({ field: failure.field });
   };
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (mutation.isPending || saved) return;
     const parsed = parseApiKeyForm(values);
@@ -237,7 +238,15 @@ const rowClass = (place: RowPlace): string | undefined => (place === "dialog" ? 
 
 const picksClass = (place: RowPlace): string => cn("pb-3", place === "card" && SETTINGS_ROW_X);
 
-function NameRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.Element {
+function NameRow({
+  form,
+  place,
+  ref,
+}: {
+  form: KeyForm;
+  place: RowPlace;
+  ref?: RefObject<HTMLInputElement | null>;
+}): JSX.Element {
   const { t } = useT("api");
   const id = useId();
   return (
@@ -249,9 +258,11 @@ function NameRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.Eleme
           maxLength={64}
           autoComplete="off"
           id={id}
-          onValueChange={(value) => form.set("name", value)}
+          onValueChange={(value) => {
+            form.set("name", value);
+          }}
           placeholder={t("form.namePlaceholder")}
-          ref={form.refs.name}
+          ref={ref}
           value={form.values.name}
         />
       }
@@ -264,13 +275,19 @@ function NameRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.Eleme
 function ExpiresRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.Element {
   const { t } = useT("api");
   const { expiresAt } = form.values;
-  const past = expiresAt > 0 && expiresAt <= Math.floor(Date.now() / 1000);
+  const now = useMinuteClock() / 1000;
+  const past = expiresAt > 0 && expiresAt <= now;
   return (
     <SettingsRow
       className={rowClass(place)}
       compact
       control={
-        <ExpiryPicker onChange={(value) => form.set("expiresAt", value)} value={expiresAt} />
+        <ExpiryPicker
+          onChange={(value) => {
+            form.set("expiresAt", value);
+          }}
+          value={expiresAt}
+        />
       }
       description={past ? t("form.expiresAtPast") : t("form.expiresAtRowHint")}
       title={t("form.expiresAt")}
@@ -292,7 +309,9 @@ function CustomKeyRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.
           autoComplete="off"
           autoCorrect="off"
           id={id}
-          onValueChange={(value) => form.set("key", noSpaces(value))}
+          onValueChange={(value) => {
+            form.set("key", noSpaces(value));
+          }}
           spellCheck={false}
           value={form.values.key}
         />
@@ -332,7 +351,9 @@ function LimitNumber({
       id={id}
       max={field === "rpmLimit" ? MAX_KEY_RPM : undefined}
       min={0}
-      onValueChange={(value) => form.set(field, value)}
+      onValueChange={(value) => {
+        form.set(field, value);
+      }}
       step={field === "creditLimit" ? 0.01 : 1}
       value={form.values[field]}
     >
@@ -381,7 +402,9 @@ function RoutingSelect({ form, ...aria }: AriaProps & { form: KeyForm }): JSX.El
   const globalMode = useRoutingMode();
   return (
     <OptionSelect
-      onChange={(mode) => form.set("routingMode", mode)}
+      onChange={(mode) => {
+        form.set("routingMode", mode);
+      }}
       options={KEY_ROUTING_MODES.map((mode) => {
         const shown = mode === "inherit" ? globalMode : mode;
         const label = t(ROUTING_MODE_LABEL[shown]);
@@ -434,7 +457,14 @@ function ScopeSwitch<T extends string>({
   return (
     <SegmentedControl
       className="w-full"
-      render={<RadioGroupPrimitive onValueChange={(next) => onChange(next)} value={value} />}
+      render={
+        <RadioGroupPrimitive
+          onValueChange={(next) => {
+            onChange(next);
+          }}
+          value={value}
+        />
+      }
       {...aria}
     >
       {options.map((option) => (
@@ -468,7 +498,9 @@ function ModelsRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.Ele
         compact
         control={
           <ScopeSwitch
-            onChange={(scope) => form.set("modelScope", scope)}
+            onChange={(scope) => {
+              form.set("modelScope", scope);
+            }}
             options={[
               { value: "all", label: t("form.modelsAll") },
               { value: "selected", label: t("form.scopeSelected") },
@@ -483,7 +515,9 @@ function ModelsRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.Ele
         <div className={picksClass(place)}>
           <ModelPicks
             invalid={invalid}
-            onSelectedChange={(models) => form.set("allowedModels", models)}
+            onSelectedChange={(models) => {
+              form.set("allowedModels", models);
+            }}
             searchRef={form.refs.allowedModels}
             selected={form.values.allowedModels}
           />
@@ -502,7 +536,9 @@ function AccountsRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.E
         compact
         control={
           <ScopeSwitch
-            onChange={(scope) => form.set("accountScope", scope)}
+            onChange={(scope) => {
+              form.set("accountScope", scope);
+            }}
             options={[
               { value: "all", label: t("form.accountsAll") },
               { value: "selected", label: t("form.scopeSelected") },
@@ -517,8 +553,12 @@ function AccountsRow({ form, place }: { form: KeyForm; place: RowPlace }): JSX.E
         <div className={picksClass(place)}>
           <AccountPicks
             invalid={form.invalid === "accountIds"}
-            onSelectedChange={(ids) => form.set("accountIds", ids)}
-            onTagsChange={(tags) => form.set("accountTags", tags)}
+            onSelectedChange={(ids) => {
+              form.set("accountIds", ids);
+            }}
+            onTagsChange={(tags) => {
+              form.set("accountTags", tags);
+            }}
             searchRef={form.refs.accountIds}
             selected={form.values.accountIds}
             tags={form.values.accountTags}
@@ -540,12 +580,18 @@ function ServerError({ form }: { form: KeyForm }): ReactNode {
 
 const ROW_LIST = "flex min-w-0 flex-col divide-y divide-border-subtle";
 
-function BasicsRows({ form }: { form: KeyForm }): JSX.Element {
+function BasicsRows({
+  form,
+  nameRef,
+}: {
+  form: KeyForm;
+  nameRef: RefObject<HTMLInputElement | null>;
+}): JSX.Element {
   const { t } = useT("api");
   return (
     <>
       <div className={ROW_LIST}>
-        <NameRow form={form} place="dialog" />
+        <NameRow form={form} place="dialog" ref={nameRef} />
         <ExpiresRow form={form} place="dialog" />
         <CustomKeyRow form={form} place="dialog" />
       </div>
@@ -633,7 +679,7 @@ function ApiKeyCreateDialog({
   const backRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const refocus = useRef<"field" | "next" | null>(null);
-  const nameRef = form.refs.name;
+  const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const target = refocus.current;
@@ -646,7 +692,7 @@ function ApiKeyCreateDialog({
           : stepRef.current?.querySelector<HTMLElement>('[role="combobox"]');
       first?.focus();
     }
-  }, [step, nameRef]);
+  }, [step]);
 
   const goTo = (next: number) => {
     const active = document.activeElement;
@@ -655,7 +701,7 @@ function ApiKeyCreateDialog({
     setStep(next);
   };
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (form.pending) return;
     const parsed = parseApiKeyForm(form.values);
@@ -683,7 +729,9 @@ function ApiKeyCreateDialog({
             <Button
               disabled={form.pending}
               key="back"
-              onClick={() => goTo(step - 1)}
+              onClick={() => {
+                goTo(step - 1);
+              }}
               ref={backRef}
               variant="outline"
             >
@@ -703,7 +751,9 @@ function ApiKeyCreateDialog({
           <Button
             className={cn("order-first sm:me-auto", step > 0 && "max-sm:hidden")}
             key="cancel"
-            onClick={() => onOpenChange(false)}
+            onClick={() => {
+              onOpenChange(false);
+            }}
             variant="ghost"
           >
             {t("common:actions.cancel")}
@@ -737,7 +787,11 @@ function ApiKeyCreateDialog({
             onSubmit={onSubmit}
           >
             <div className="flex flex-col gap-4" ref={stepRef}>
-              {step === 0 ? <BasicsRows form={form} /> : <AccessRows form={form} />}
+              {step === 0 ? (
+                <BasicsRows form={form} nameRef={nameRef} />
+              ) : (
+                <AccessRows form={form} />
+              )}
             </div>
             {last ? <ServerError form={form} /> : null}
           </form>
@@ -757,7 +811,7 @@ function ApiKeyEditSheet({
   onOpenChange: (open: boolean) => void;
 }): JSX.Element {
   const { t } = useT("api");
-  const form = useKeyForm({ mode: "edit", apiKey }, onOpenChange, () => {});
+  const form = useKeyForm({ mode: "edit", apiKey }, onOpenChange);
   usePickLists();
 
   return (
@@ -808,7 +862,12 @@ function ApiKeyEditSheet({
         </form>
       </ResponsiveSheetPanel>
       <ResponsiveSheetFooter className="justify-end">
-        <FormActions form={form} onCancel={() => onOpenChange(false)} />
+        <FormActions
+          form={form}
+          onCancel={() => {
+            onOpenChange(false);
+          }}
+        />
       </ResponsiveSheetFooter>
     </ResponsiveSheet>
   );

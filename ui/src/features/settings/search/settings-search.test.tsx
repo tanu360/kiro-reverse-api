@@ -3,29 +3,10 @@ import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_BASE } from "@/lib/api/client";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
+import { mockViewportWidth } from "@/test/match-media";
 import { renderApp, renderWithProviders } from "@/test/render";
 import { SettingsPage } from "../settings-page";
-
-function setWidth(width: number): void {
-  vi.spyOn(window, "matchMedia").mockImplementation((query: string) => {
-    const max = /max-width:\s*(\d+)px/.exec(query);
-    const min = /min-width:\s*(\d+)px/.exec(query);
-    const matches =
-      !query.includes("pointer") &&
-      (!max || width <= Number(max[1])) &&
-      (!min || width >= Number(min[1]));
-    return {
-      matches,
-      media: query,
-      onchange: null,
-      addListener: () => {},
-      removeListener: () => {},
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      dispatchEvent: () => false,
-    } as MediaQueryList;
-  });
-}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -39,27 +20,30 @@ function stubLandingPasses(): () => void {
     class {
       private readonly run: () => void;
       constructor(callback: ResizeObserverCallback) {
-        this.run = () => callback([], this);
+        this.run = () => {
+          callback([], this);
+        };
       }
       observe(): void {
         passes.add(this.run);
       }
-      unobserve(): void {}
+      unobserve = noop;
       disconnect(): void {
         passes.delete(this.run);
       }
     },
   );
-  return () =>
+  return () => {
     act(() => {
       for (const pass of passes) pass();
     });
+  };
 }
 
 async function cardsLoaded(): Promise<void> {
-  await waitFor(() =>
-    expect(document.querySelector("[data-section-loading]")).not.toBeInTheDocument(),
-  );
+  await waitFor(() => {
+    expect(document.querySelector("[data-section-loading]")).not.toBeInTheDocument();
+  });
 }
 
 function rowTitle(name: string): HTMLElement {
@@ -74,7 +58,7 @@ async function renderRequests() {
 
 describe("settings search on a wide screen", () => {
   it("sits at the end of the page tabs and opens a row on this page", async () => {
-    setWidth(1440);
+    mockViewportWidth(1440);
     const { user } = await renderRequests();
     const field = screen.getByRole("combobox", { name: "Search settings" });
 
@@ -84,7 +68,9 @@ describe("settings search on a wide screen", () => {
     expect(within(list).getByRole("option", { name: /Allow overage/ })).toBeInTheDocument();
 
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(rowTitle("Allow overage")).toHaveFocus());
+    await waitFor(() => {
+      expect(rowTitle("Allow overage")).toHaveFocus();
+    });
     expect(document.getElementById("settings-usage")).toHaveAttribute("data-highlighted");
     expect(field).toHaveValue("overage");
     await user.click(field);
@@ -92,22 +78,26 @@ describe("settings search on a wide screen", () => {
   });
 
   it("opens the first result on Enter after the list comes back on a kept query", async () => {
-    setWidth(1440);
+    mockViewportWidth(1440);
     const { user } = await renderRequests();
     const field = screen.getByRole("combobox", { name: "Search settings" });
     await user.type(field, "overage");
     await screen.findByRole("listbox");
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    });
 
     await user.click(field);
     await screen.findByRole("listbox");
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(rowTitle("Allow overage")).toHaveFocus());
+    await waitFor(() => {
+      expect(rowTitle("Allow overage")).toHaveFocus();
+    });
   });
 
   it("marks the words that matched in the title", async () => {
-    setWidth(1440);
+    mockViewportWidth(1440);
     const { user } = await renderRequests();
     await user.type(screen.getByRole("combobox", { name: "Search settings" }), "over allow");
     const option = await screen.findByRole("option", { name: /Allow overage/ });
@@ -116,21 +106,23 @@ describe("settings search on a wide screen", () => {
   });
 
   it("says when nothing matches", async () => {
-    setWidth(1440);
+    mockViewportWidth(1440);
     const { user } = await renderRequests();
     await user.type(screen.getByRole("combobox", { name: "Search settings" }), "zzzz");
     expect(await screen.findByText("No settings match “zzzz”")).toBeInTheDocument();
   });
 
   it("closes the list on Escape and clears the field on a second Escape", async () => {
-    setWidth(1440);
+    mockViewportWidth(1440);
     const { user } = await renderRequests();
     const field = screen.getByRole("combobox", { name: "Search settings" });
     await user.type(field, "token");
     await screen.findByRole("listbox");
 
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    });
     expect(field).toHaveValue("token");
 
     await user.keyboard("{Escape}");
@@ -138,14 +130,14 @@ describe("settings search on a wide screen", () => {
   });
 
   it("focuses the field on /", async () => {
-    setWidth(1440);
+    mockViewportWidth(1440);
     const { user } = await renderRequests();
     await user.keyboard("/");
     expect(screen.getByRole("combobox", { name: "Search settings" })).toHaveFocus();
   });
 
   it("opens a result on another page at its row, keeping the query", async () => {
-    setWidth(1440);
+    mockViewportWidth(1440);
     const runPasses = stubLandingPasses();
     const { user, router } = await renderApp("/settings");
     await screen.findByRole("switch", { name: "Allow overage" });
@@ -155,7 +147,9 @@ describe("settings search on a wide screen", () => {
     window.location.hash = "settings-endpoint";
     await user.click(option);
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/server"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/settings/server");
+    });
     expect(router.state.location.hash).toBe("settings-endpoint");
     expect(screen.getByRole("combobox", { name: "Search settings" })).toHaveValue("preferred");
 
@@ -171,9 +165,9 @@ describe("settings search on a wide screen", () => {
   });
 
   it("scrolls to a result on another page once, after that page's cards load", async () => {
-    setWidth(1440);
+    mockViewportWidth(1440);
     const runPasses = stubLandingPasses();
-    let load = () => {};
+    let load: () => void = noop;
     const loaded = new Promise<void>((resolve) => {
       load = resolve;
     });
@@ -185,13 +179,15 @@ describe("settings search on a wide screen", () => {
     );
     const { user, router } = await renderApp("/settings");
     await screen.findByRole("switch", { name: "Allow overage" });
-    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(noop);
 
     await user.type(screen.getByRole("combobox", { name: "Search settings" }), "preferred");
     const option = await screen.findByRole("option", { name: /Preferred endpoint/ });
     window.location.hash = "settings-endpoint";
     await user.click(option);
-    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/server"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/settings/server");
+    });
     await screen.findByText("Preferred endpoint");
 
     runPasses();
@@ -206,7 +202,7 @@ describe("settings search on a wide screen", () => {
   });
 
   it("opens a whole card on another page with focus on its heading", async () => {
-    setWidth(1440);
+    mockViewportWidth(1440);
     const runPasses = stubLandingPasses();
     const { user, router } = await renderApp("/settings");
     await screen.findByRole("switch", { name: "Allow overage" });
@@ -216,7 +212,9 @@ describe("settings search on a wide screen", () => {
     window.location.hash = "settings-outbound-proxy";
     await user.click(option);
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/server"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/settings/server");
+    });
     const heading = await screen.findByRole("heading", { name: "Outbound proxy" });
     await cardsLoaded();
     runPasses();
@@ -227,7 +225,7 @@ describe("settings search on a wide screen", () => {
 
 describe("settings search on a phone", () => {
   it("opens from a button at the tabs' end and folds back after a pick", async () => {
-    setWidth(390);
+    mockViewportWidth(390);
     const { user } = await renderRequests();
     expect(screen.queryByRole("combobox", { name: "Search settings" })).not.toBeInTheDocument();
 
@@ -243,7 +241,7 @@ describe("settings search on a phone", () => {
   });
 
   it("closes and clears on Cancel", async () => {
-    setWidth(390);
+    mockViewportWidth(390);
     const { user } = await renderRequests();
     await user.click(screen.getByRole("button", { name: "Search settings" }));
     await user.type(screen.getByRole("combobox", { name: "Search settings" }), "token");

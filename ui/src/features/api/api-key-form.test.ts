@@ -282,7 +282,7 @@ describe("key controls", () => {
       ok: true,
       value: { allowedModels: ["auto"] },
     });
-    const many = Array.from({ length: 51 }, (_, i) => `model-${i}`);
+    const many = Array.from({ length: 51 }, (_, i) => `model-${String(i)}`);
     expect(picked(many)).toEqual({ ok: false, error: "tooManyModels", field: "allowedModels" });
     expect(picked(["m".repeat(129)])).toEqual({
       ok: false,

@@ -31,7 +31,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { ListCard } from "@/components/shared/list-card";
 import { RefreshButton } from "@/components/shared/page-header";
-import { RelativeTime } from "@/components/shared/relative-time";
+import { RelativeTime, useMinuteClock } from "@/components/shared/relative-time";
 import { SectionCard } from "@/components/shared/section-card";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { UnlimitedMark } from "@/components/shared/unlimited-mark";
@@ -164,11 +164,9 @@ export function ApiKeysCard(): JSX.Element {
   const shownFailure =
     failure && list.some((apiKey) => apiKey.id === failure.apiKey.id) ? failure : null;
 
-  useEffect(() => {
-    if (editingId && keys.data && !keys.data.some((k) => k.id === editingId)) {
-      setDialog((prev) => ({ ...prev, open: false }));
-    }
-  }, [editingId, keys.data]);
+  if (editingId && keys.data && !keys.data.some((k) => k.id === editingId)) {
+    setDialog({ ...dialog, open: false });
+  }
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: queryKeys.apiKeys.all });
 
@@ -196,17 +194,23 @@ export function ApiKeysCard(): JSX.Element {
 
   const toggle = useMutation({
     mutationFn: (apiKey: ApiKey) => updateApiKey(apiKey.id, { enabled: !apiKey.enabled }),
-    onMutate: () => setFailure(null),
+    onMutate: () => {
+      setFailure(null);
+    },
     onSuccess: (_result, apiKey) => {
       announce(apiKey.enabled ? t("keys.disabled") : t("keys.enabled"));
     },
-    onError: (error, apiKey) => setFailure({ action: "toggle", apiKey, error }),
+    onError: (error, apiKey) => {
+      setFailure({ action: "toggle", apiKey, error });
+    },
     onSettled: invalidate,
   });
 
   const reset = useMutation({
     mutationFn: (apiKey: ApiKey) => resetApiKeyUsage(apiKey.id),
-    onMutate: () => setFailure(null),
+    onMutate: () => {
+      setFailure(null);
+    },
     onSuccess: (_result, apiKey) => {
       announce(
         apiKey.enabled
@@ -217,22 +221,34 @@ export function ApiKeysCard(): JSX.Element {
             }),
       );
     },
-    onError: (error, apiKey) => setFailure({ action: "reset", apiKey, error }),
+    onError: (error, apiKey) => {
+      setFailure({ action: "reset", apiKey, error });
+    },
     onSettled: invalidate,
   });
 
   const regenerate = useMutation({
     mutationFn: (apiKey: ApiKey) => regenerateApiKey(apiKey.id),
-    onMutate: () => setFailure(null),
-    onSuccess: (result) => setCreatedKey(result.key),
-    onError: (error, apiKey) => setFailure({ action: "regenerate", apiKey, error }),
+    onMutate: () => {
+      setFailure(null);
+    },
+    onSuccess: (result) => {
+      setCreatedKey(result.key);
+    },
+    onError: (error, apiKey) => {
+      setFailure({ action: "regenerate", apiKey, error });
+    },
     onSettled: invalidate,
   });
 
   const remove = useMutation({
     mutationFn: (apiKey: ApiKey) => deleteApiKey(apiKey.id),
-    onMutate: () => setFailure(null),
-    onSuccess: () => announce(t("keys.deleted")),
+    onMutate: () => {
+      setFailure(null);
+    },
+    onSuccess: () => {
+      announce(t("keys.deleted"));
+    },
     onError: (error, apiKey) => {
       focusAfterDelete.current = null;
       setFailure({ action: "remove", apiKey, error });
@@ -264,7 +280,7 @@ export function ApiKeysCard(): JSX.Element {
   };
 
   const toggling = toggle.isPending ? toggle.variables : undefined;
-  const resettingId = reset.isPending ? reset.variables?.id : undefined;
+  const resettingId = reset.isPending ? reset.variables.id : undefined;
   const togglingText = (apiKey: ApiKey): string | null =>
     toggling?.id === apiKey.id
       ? toggling.enabled
@@ -316,10 +332,10 @@ export function ApiKeysCard(): JSX.Element {
   };
 
   const busyId =
-    (toggle.isPending && toggle.variables?.id) ||
-    (reset.isPending && reset.variables?.id) ||
-    (regenerate.isPending && regenerate.variables?.id) ||
-    (remove.isPending && remove.variables?.id) ||
+    (toggle.isPending && toggle.variables.id) ||
+    (reset.isPending && reset.variables.id) ||
+    (regenerate.isPending && regenerate.variables.id) ||
+    (remove.isPending && remove.variables.id) ||
     null;
 
   const actions = (apiKey: ApiKey) => (
@@ -329,13 +345,19 @@ export function ApiKeysCard(): JSX.Element {
       editing={editingId === apiKey.id}
       lastEnabledKey={wouldLockOutClients(list, apiKey.id, requireApiKey)}
       onDelete={() => void onDelete(apiKey)}
-      onEdit={() => openEdit(apiKey)}
+      onEdit={() => {
+        openEdit(apiKey);
+      }}
       onRegenerate={() => void onRegenerate(apiKey)}
-      onReset={() => reset.mutate(apiKey)}
-      onToggle={() => onToggle(apiKey)}
-      onUsage={() =>
-        setUsageFor((current) => ({ apiKey, open: true, session: (current?.session ?? 0) + 1 }))
-      }
+      onReset={() => {
+        reset.mutate(apiKey);
+      }}
+      onToggle={() => {
+        onToggle(apiKey);
+      }}
+      onUsage={() => {
+        setUsageFor((current) => ({ apiKey, open: true, session: (current?.session ?? 0) + 1 }));
+      }}
       triggerRef={triggerRef(apiKey.id)}
     />
   );
@@ -555,8 +577,12 @@ export function ApiKeysCard(): JSX.Element {
         <CardPanel>
           <ActionError
             error={shownFailure.error}
-            onDismiss={() => dismissFailure(shownFailure)}
-            onRetry={() => retry(shownFailure)}
+            onDismiss={() => {
+              dismissFailure(shownFailure);
+            }}
+            onRetry={() => {
+              retry(shownFailure);
+            }}
           />
         </CardPanel>
       ) : null}
@@ -590,13 +616,13 @@ export function ApiKeysCard(): JSX.Element {
             getRowId={(apiKey) => apiKey.id}
             inset
             loading={keys.isPending}
-            onRowClick={(apiKey) =>
+            onRowClick={(apiKey) => {
               setUsageFor((current) => ({
                 apiKey,
                 open: true,
                 session: (current?.session ?? 0) + 1,
-              }))
-            }
+              }));
+            }}
             renderCard={renderCard}
             rowLabel={(apiKey) => t("usage.open", { name: keyName(apiKey, t, mask) })}
           />
@@ -605,7 +631,9 @@ export function ApiKeysCard(): JSX.Element {
       <ApiKeyFormDialog
         key={dialog.session}
         onCreated={setCreatedKey}
-        onOpenChange={(open) => setDialog((prev) => ({ ...prev, open }))}
+        onOpenChange={(open) => {
+          setDialog((prev) => ({ ...prev, open }));
+        }}
         open={dialog.open}
         target={dialog.target}
       />
@@ -618,7 +646,9 @@ export function ApiKeysCard(): JSX.Element {
             keyMasked: usageFor.apiKey.keyMasked,
           }}
           key={usageFor.session}
-          onOpenChange={(open) => setUsageFor((current) => (current ? { ...current, open } : null))}
+          onOpenChange={(open) => {
+            setUsageFor((current) => (current ? { ...current, open } : null));
+          }}
           open={usageFor.open}
         />
       ) : null}
@@ -673,7 +703,7 @@ function useAccessItems(apiKey: ApiKey): AccessItem[] {
   const models = apiKey.allowedModels ?? [];
   const rpm = apiKey.rpmLimit ?? 0;
   const mode = apiKey.routingMode && apiKey.routingMode !== "inherit" ? apiKey.routingMode : null;
-  const now = Date.now() / 1000;
+  const now = useMinuteClock() / 1000;
   const expiresAt = apiKey.expiresAt ?? 0;
   const expiresSoon = expiresAt > now && expiresAt - now < EXPIRY_SOON_SEC;
   const items: AccessItem[] = [];
@@ -739,7 +769,7 @@ function KeyAccessLine({ apiKey }: { apiKey: ApiKey }): JSX.Element | null {
   const items = useAccessItems(apiKey);
   if (items.length === 0) return null;
   return (
-    <span className="flex w-full min-w-0 items-center gap-x-2.5 overflow-hidden whitespace-nowrap text-meta text-muted-foreground leading-tight">
+    <span className="flex w-full min-w-0 items-center gap-x-2.5 overflow-hidden whitespace-nowrap text-meta/tight text-muted-foreground">
       {items.map(({ id, icon, text, cuts }) => (
         <span
           className={cn("inline-flex items-center gap-1", cuts ? "min-w-0" : "shrink-0")}

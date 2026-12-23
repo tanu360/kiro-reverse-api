@@ -26,7 +26,9 @@ describe("ending the session on a mounted page", () => {
   it("sends no admin request without a token after a backup restore", async () => {
     const { router, user } = await renderApp("/backups", { queryClient });
     const table = await screen.findByRole("table", { name: "Backups, newest first" });
-    await waitFor(() => expect(within(table).getAllByRole("row").length).toBeGreaterThan(1));
+    await waitFor(() => {
+      expect(within(table).getAllByRole("row").length).toBeGreaterThan(1);
+    });
     const tokenless = recordTokenless();
 
     const firstRow = within(table).getAllByRole("row")[1];
@@ -35,7 +37,9 @@ describe("ending the session on a mounted page", () => {
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Restore" }),
     );
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/login");
+    });
     expect(tokenless).toEqual([]);
   });
 
@@ -46,8 +50,12 @@ describe("ending the session on a mounted page", () => {
       await screen.findByRole("table");
       const tokenless = recordTokenless();
 
-      act(() => clearSession(reason));
-      await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+      act(() => {
+        clearSession(reason);
+      });
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe("/login");
+      });
       expect(tokenless).toEqual([]);
     },
   );

@@ -280,7 +280,9 @@ export function ModelMixPanel({
   }, [t, lang, nameHeader, renderName]);
 
   const onRowHover = useCallback(
-    (row: MixRow | null) => setHovered(row ? mix.rows.indexOf(row) : null),
+    (row: MixRow | null) => {
+      setHovered(row ? mix.rows.indexOf(row) : null);
+    },
     [mix.rows],
   );
   const renderCard = useCallback(

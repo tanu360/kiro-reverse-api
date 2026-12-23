@@ -10,5 +10,5 @@ export function redirectToSectionPage(page: SettingsPageId, hash: string): void 
   const section = findSection(hash);
   if (!section) return;
   const target = sectionPage(section);
-  if (target !== page) throw redirect({ to: SETTINGS_PAGE_PATH[target], hash: section.id });
+  if (target !== page) redirect({ throw: true, to: SETTINGS_PAGE_PATH[target], hash: section.id });
 }

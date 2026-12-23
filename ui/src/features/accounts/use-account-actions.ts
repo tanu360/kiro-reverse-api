@@ -59,8 +59,9 @@ export function useToggleEnabled(account: Account, target?: Target) {
   const queryClient = useQueryClient();
   const invalidate = useInvalidateAccounts();
   const failures = useFailures();
-  const replaceRow = (next: (item: Account) => Account) =>
+  const replaceRow = (next: (item: Account) => Account) => {
     updateCachedAccount(queryClient, account.id, next);
+  };
   const mutation = useMutation({
     mutationFn: (enabled: boolean) => updateAccount(account.id, { enabled }),
     onMutate: async (enabled) => {
@@ -75,7 +76,9 @@ export function useToggleEnabled(account: Account, target?: Target) {
       if (before) replaceRow(() => before);
       failures.fail({
         error,
-        retry: () => mutation.mutate(enabled),
+        retry: () => {
+          mutation.mutate(enabled);
+        },
         target,
         accountId: account.id,
       });
@@ -97,7 +100,14 @@ export function useRefreshAccount(accountId: string, target?: Target) {
       return invalidate();
     },
     onError: (error) => {
-      failures.fail({ error, retry: () => mutation.mutate(), target, accountId });
+      failures.fail({
+        error,
+        retry: () => {
+          mutation.mutate();
+        },
+        target,
+        accountId,
+      });
     },
   });
   return mutation;
@@ -166,11 +176,15 @@ export function useDeleteAccount(target?: Target): {
   const mutation = useMutation({
     mutationFn: (account: Account) => deleteAccount(account.id),
     onMutate: () => failures.clear(),
-    onSuccess: () => announce(t("deleteSuccess")),
+    onSuccess: () => {
+      announce(t("deleteSuccess"));
+    },
     onError: (error, account) => {
       failures.fail({
         error,
-        retry: () => mutation.mutate(account),
+        retry: () => {
+          mutation.mutate(account);
+        },
         target,
         accountId: account.id,
       });

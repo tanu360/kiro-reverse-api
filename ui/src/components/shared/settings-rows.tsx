@@ -184,7 +184,8 @@ export function SettingsRow({
       {description}
     </p>
   ) : null;
-  const width = (compact && COMPACT_CONTROL_WIDTH[controlWidth]) || CONTROL_WIDTH[controlWidth];
+  const width =
+    (compact ? COMPACT_CONTROL_WIDTH[controlWidth] : undefined) ?? CONTROL_WIDTH[controlWidth];
   const slot = wired ? <div className={width}>{wired}</div> : null;
   // toArray drops null children, so an all-null list leaves no empty line.
   const hasChildren = Children.toArray(children).length > 0;
@@ -315,7 +316,9 @@ export function SwitchField({
           checked={checked}
           disabled={disabled}
           id={switchId}
-          onCheckedChange={(next) => onCheckedChange(next)}
+          onCheckedChange={(next) => {
+            onCheckedChange(next);
+          }}
           ref={switchRef}
         />
       }

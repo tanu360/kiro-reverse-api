@@ -102,11 +102,12 @@ function ModelChips({ models }: { models: readonly string[] }): JSX.Element {
 }
 
 export function KeyFacts({ apiKey }: { apiKey: UserKey | undefined }): JSX.Element {
+  const now = useMinuteClock() / 1000;
   const { t, lang } = useT("user-panel");
   const bar = <Skeleton className="my-0.5 h-4 w-24" />;
   return (
     <Card className="@container min-w-0" render={<section aria-label={t("details.title")} />}>
-      <dl className="grid grid-cols-2 @3xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.5fr)] [&>*]:border-border-subtle [&>*:nth-child(even)]:border-s [&>*:nth-child(n+3)]:border-t @3xl:[&>*+*]:border-s @3xl:[&>*:nth-child(n+3)]:border-t-0">
+      <dl className="grid grid-cols-2 @3xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.5fr)] *:border-border-subtle [&>*:nth-child(even)]:border-s [&>*:nth-child(n+3)]:border-t @3xl:[&>*+*]:border-s @3xl:[&>*:nth-child(n+3)]:border-t-0">
         <Fact icon={CircleGaugeIcon} label={t("details.rpm")}>
           {!apiKey ? (
             bar
@@ -132,7 +133,7 @@ export function KeyFacts({ apiKey }: { apiKey: UserKey | undefined }): JSX.Eleme
             bar
           ) : apiKey.lastUsedAt ? (
             // Clamp to now: a server clock ahead of the browser's would read as "in 2 minutes".
-            <RelativeTime value={Math.min(apiKey.lastUsedAt, Math.floor(Date.now() / 1000))} />
+            <RelativeTime value={Math.min(apiKey.lastUsedAt, now)} />
           ) : (
             <span className="text-muted-foreground">{t("details.neverUsed")}</span>
           )}

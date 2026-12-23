@@ -44,7 +44,9 @@ describe("sign-in with two-factor on", () => {
     expect(field).toHaveFocus();
     await user.type(field, await totpCodeAt(MOCK_TOTP_SECRET, totpStep()));
     await user.click(screen.getByRole("button", { name: "Verify" }));
-    await waitFor(() => expect(stored()).toMatch(/^mock-/));
+    await waitFor(() => {
+      expect(stored()).toMatch(/^mock-/);
+    });
   });
 
   it("refuses a wrong code and a code used before", async () => {
@@ -74,13 +76,15 @@ describe("sign-in with two-factor on", () => {
     expect(field).toHaveAttribute("inputmode", "text");
     await user.type(field, "ABCDE23456");
     await user.click(screen.getByRole("button", { name: "Verify" }));
-    await waitFor(() => expect(stored()).toMatch(/^mock-/));
+    await waitFor(() => {
+      expect(stored()).toMatch(/^mock-/);
+    });
     expect(mockDb.twoFactor.recovery).toEqual(["fghjk-34567"]);
   });
 
   it("goes back to the password when the sign-in timed out", async () => {
     const { user } = await passwordStep();
-    mockDb.twoFactor.challenges = {};
+    mockDb.twoFactor.challenges = new Map();
     await user.type(screen.getByLabelText("Code from the app"), "123456");
     await user.click(screen.getByRole("button", { name: "Verify" }));
     expect(
@@ -96,12 +100,16 @@ describe("sign-in with two-factor on", () => {
       await user.clear(field);
       await user.type(field, "000000");
       await user.click(screen.getByRole("button", { name: "Verify" }));
-      await waitFor(() => expect(mockDb.failedLogins).toBe(i));
+      await waitFor(() => {
+        expect(mockDb.failedLogins).toBe(i);
+      });
     }
     await user.clear(field);
     await user.type(field, "000000");
     await user.click(screen.getByRole("button", { name: "Verify" }));
-    await waitFor(() => expect(mockDb.failedLogins).toBe(5));
+    await waitFor(() => {
+      expect(mockDb.failedLogins).toBe(5);
+    });
     await user.clear(field);
     await user.type(field, "000000");
     await user.click(screen.getByRole("button", { name: "Verify" }));

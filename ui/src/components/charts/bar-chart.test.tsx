@@ -1,6 +1,7 @@
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { present } from "@/test/dom";
 import { Bar } from "./bar";
 import { BarChart } from "./bar-chart";
 import { BarXAxis } from "./bar-x-axis";
@@ -39,10 +40,10 @@ describe("BarChart", () => {
     const axis = [...container.querySelectorAll(".chart-tick")].map((el) => el.textContent);
     expect(axis).toEqual(["00:00", "01:00", "01:00", "02:00"]);
 
-    const plot = container.querySelector("svg g rect") as SVGRectElement;
+    const plot = present(container.querySelector("svg g rect"), "plot");
     await waitFor(() => {
       fireEvent.mouseMove(plot, { clientX: 260, clientY: 100 });
-      expect(document.body.textContent?.endsWith("01:00v3")).toBe(true);
+      expect(document.body.textContent.endsWith("01:00v3")).toBe(true);
     });
   });
 });

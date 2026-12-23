@@ -23,13 +23,11 @@ function groupLinesByYAxisId(lines: LineConfig[]): Map<string, LineConfig[]> {
 
 type YScale = ScaleLinear<number, number>;
 
-export function getPrimaryYScale(yScales: Record<string, YScale>, fallback: YScale): YScale {
-  const primary = yScales[DEFAULT_Y_AXIS_ID];
-  if (primary) {
-    return primary;
-  }
-  const first = Object.values(yScales)[0];
-  return first ?? fallback;
+export function getPrimaryYScale(
+  yScales: Partial<Record<string, YScale>>,
+  fallback: YScale,
+): YScale {
+  return yScales[DEFAULT_Y_AXIS_ID] ?? Object.values(yScales).at(0) ?? fallback;
 }
 
 export function buildYScalesForLines({
@@ -38,7 +36,6 @@ export function buildYScalesForLines({
   resolveDomain,
 }: {
   lines: LineConfig[];
-  data?: Record<string, unknown>[];
   innerHeight: number;
   resolveDomain: (dataKeys: string[]) => [number, number];
 }): Record<string, YScale> {
@@ -51,7 +48,7 @@ export function buildYScalesForLines({
     scales[axisId] = scaleLinear().domain(domain).nice().range([innerHeight, 0]);
   }
 
-  if (!scales[DEFAULT_Y_AXIS_ID]) {
+  if (!(DEFAULT_Y_AXIS_ID in scales)) {
     scales[DEFAULT_Y_AXIS_ID] = scaleLinear().domain([0, 100]).nice().range([innerHeight, 0]);
   }
 

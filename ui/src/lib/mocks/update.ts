@@ -1,6 +1,7 @@
 import { type HttpHandler, HttpResponse, http } from "msw";
 import { compareVersions } from "@/lib/api/system";
 import type { UpdateStatus } from "@/lib/api/update";
+import { readStorage, writeStorage } from "@/lib/storage";
 import { mockDb } from "./db";
 import { publishMockEvent } from "./events";
 import { apiUrl, jsonError, mockDelay, requireAuth } from "./http";
@@ -86,18 +87,11 @@ export function mockRestarting(now = Date.now()): boolean {
 function finishRestart(version: string): void {
   mockDb.version = version;
   mockDb.update = freshMockUpdate();
-  try {
-    sessionStorage.setItem(UPDATED_VERSION_KEY, version);
-  } catch {}
+  writeStorage(UPDATED_VERSION_KEY, version, "session");
 }
 
 export function applyUpdatedVersion(): void {
-  let version: string | null = null;
-  try {
-    version = sessionStorage.getItem(UPDATED_VERSION_KEY);
-  } catch {
-    return;
-  }
+  const version = readStorage(UPDATED_VERSION_KEY, "session");
   if (version && compareVersions(version, mockDb.version) > 0) mockDb.version = version;
 }
 
@@ -130,7 +124,9 @@ export const updateHandlers: HttpHandler[] = [
     if (status.state === "ready" && status.version === version) return HttpResponse.json(status);
     mockDb.update = { version, startedAt: Date.now(), restartAt: 0 };
     publishMockEvent("update_changed");
-    setTimeout(() => publishMockEvent("update_changed"), DOWNLOAD_MS + 50);
+    setTimeout(() => {
+      publishMockEvent("update_changed");
+    }, DOWNLOAD_MS + 50);
     return HttpResponse.json(mockUpdateStatus(), { status: 202 });
   }),
 
@@ -144,7 +140,9 @@ export const updateHandlers: HttpHandler[] = [
     }
     const version = status.version;
     mockDb.update = { ...mockDb.update, restartAt: Date.now() };
-    setTimeout(() => finishRestart(version), RESTART_MS);
+    setTimeout(() => {
+      finishRestart(version);
+    }, RESTART_MS);
     return HttpResponse.json(mockUpdateStatus(), { status: 202 });
   }),
 ];

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { seedModelMappings } from "@/lib/mocks/fixtures";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderApp, renderWithProviders } from "@/test/render";
 import { pageSections, SECTION_ID, type SettingsPageId } from "./sections/sections";
 import { SettingsPage } from "./settings-page";
@@ -80,7 +81,7 @@ describe("settings focus", () => {
   });
 
   it("keeps the Change password button focusable while it works", async () => {
-    let release: () => void = () => {};
+    let release: () => void = noop;
     mockServer.use(
       http.post(apiUrl("/settings"), async () => {
         await new Promise<void>((resolve) => {
@@ -100,7 +101,10 @@ describe("settings focus", () => {
     expect(busy).toHaveAttribute("aria-busy", "true");
     expect(busy).toHaveAttribute("aria-disabled", "true");
     expect(busy).not.toBeDisabled();
-    await act(async () => release());
+    await act(async () => {
+      release();
+      await Promise.resolve();
+    });
   });
 
   describe("model mapping", () => {
@@ -121,9 +125,9 @@ describe("settings focus", () => {
       await user.click(await screen.findByRole("menuitem", { name: "Delete mapping" }));
 
       expect(within(card).getAllByRole("listitem")).toHaveLength(seedModelMappings().length - 1);
-      await waitFor(() =>
-        expect(within(card).getByRole("button", { name: "Mapping 1 actions" })).toHaveFocus(),
-      );
+      await waitFor(() => {
+        expect(within(card).getByRole("button", { name: "Mapping 1 actions" })).toHaveFocus();
+      });
     });
 
     it("moves focus to the previous row after deleting the last, then to Add mapping", async () => {
@@ -141,15 +145,15 @@ describe("settings focus", () => {
       await user.click(await screen.findByRole("button", { name: "Mapping 2 actions" }));
       const card = section(SECTION_ID.modelMappings);
       await user.click(await screen.findByRole("menuitem", { name: "Delete mapping" }));
-      await waitFor(() =>
-        expect(within(card).getByRole("button", { name: "Mapping 1 actions" })).toHaveFocus(),
-      );
+      await waitFor(() => {
+        expect(within(card).getByRole("button", { name: "Mapping 1 actions" })).toHaveFocus();
+      });
 
       await user.click(within(card).getByRole("button", { name: "Mapping 1 actions" }));
       await user.click(await screen.findByRole("menuitem", { name: "Delete mapping" }));
-      await waitFor(() =>
-        expect(within(card).getByRole("button", { name: "Add mapping" })).toHaveFocus(),
-      );
+      await waitFor(() => {
+        expect(within(card).getByRole("button", { name: "Add mapping" })).toHaveFocus();
+      });
     });
 
     it("keeps an edited row mounted when the saved list comes back from the server", async () => {
@@ -163,13 +167,15 @@ describe("settings focus", () => {
       const source = within(dialog).getByLabelText("Model name contains");
       await user.clear(source);
       await user.type(source, "GPT-X{Enter}");
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
       await user.click(within(card).getByRole("button", { name: "Save" }));
 
       await expectAnnounced("Your settings were saved.");
-      await waitFor(() =>
-        expect(within(card).getAllByRole("listitem")[0]).toHaveTextContent("gpt-x"),
-      );
+      await waitFor(() => {
+        expect(within(card).getAllByRole("listitem")[0]).toHaveTextContent("gpt-x");
+      });
       expect(within(card).getAllByRole("listitem")[0]).toBe(row);
     });
   });
@@ -207,12 +213,12 @@ describe("settings focus", () => {
         window.dispatchEvent(new Event("scroll"));
         await new Promise((resolve) => requestAnimationFrame(resolve));
       });
-      await waitFor(() =>
+      await waitFor(() => {
         expect(within(nav()).getByRole("link", { name: "Auto-continue" })).toHaveAttribute(
           "aria-current",
           "true",
-        ),
-      );
+        );
+      });
     });
 
     it("keeps a section opened from the nav marked at the page end until the reader scrolls", async () => {
@@ -239,11 +245,12 @@ describe("settings focus", () => {
         act(async () => {
           await new Promise((resolve) => requestAnimationFrame(resolve));
         });
-      const current = (name: string) =>
+      const current = (name: string) => {
         expect(within(nav()).getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute(
           "aria-current",
           "true",
         );
+      };
       try {
         await user.click(within(nav()).getByRole("link", { name: "Log retention" }));
         current("Log retention");
@@ -258,12 +265,14 @@ describe("settings focus", () => {
         await frame();
         current("Log retention");
 
-        await act(async () => {
+        act(() => {
           window.dispatchEvent(new WheelEvent("wheel", { deltaY: 40 }));
           window.dispatchEvent(new Event("scroll"));
         });
         await frame();
-        await waitFor(() => current("Danger zone"));
+        await waitFor(() => {
+          current("Danger zone");
+        });
       } finally {
         delete (root as { scrollHeight?: number }).scrollHeight;
         if (ownScrollY) Object.defineProperty(window, "scrollY", ownScrollY);
@@ -329,7 +338,9 @@ describe("leaving with unsaved edits", () => {
     const dialog = await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" });
     await user.click(within(dialog).getByRole("button", { name: "Keep editing" }));
 
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
     expect(router.state.location.pathname).toBe("/settings");
     expect(
       screen.getByRole("switch", { name: "Continue answers cut off by the output limit" }),
@@ -338,7 +349,9 @@ describe("leaving with unsaved edits", () => {
     await user.click(apiLink);
     const again = await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" });
     await user.click(within(again).getByRole("button", { name: "Discard changes" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/api"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/api");
+    });
   });
 
   it("asks before another settings page drops the edits", async () => {
@@ -349,7 +362,9 @@ describe("leaving with unsaved edits", () => {
     await user.click(screen.getByRole("tab", { name: "Server" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" });
     await user.click(within(dialog).getByRole("button", { name: "Discard changes" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/server"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/settings/server");
+    });
     expect(await screen.findByRole("tab", { name: "Server", selected: true })).toBeInTheDocument();
   });
 
@@ -358,7 +373,9 @@ describe("leaving with unsaved edits", () => {
     await screen.findByRole("switch", { name: "Allow overage" });
     const [apiLink] = screen.getAllByRole("link", { name: "API" });
     await user.click(apiLink);
-    await waitFor(() => expect(router.state.location.pathname).toBe("/api"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/api");
+    });
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 });
@@ -388,8 +405,8 @@ describe("settings deep link", () => {
         observe(target: Element): void {
           callbacks.set(target, this.callback);
         }
-        unobserve(): void {}
-        disconnect(): void {}
+        unobserve = noop;
+        disconnect = noop;
       },
     );
     window.history.replaceState(null, "", `/settings/security#${SECTION_ID.alerts}`);
@@ -427,8 +444,8 @@ describe("settings deep link", () => {
         observe(target: Element): void {
           observed.push(target);
         }
-        unobserve(): void {}
-        disconnect(): void {}
+        unobserve = noop;
+        disconnect = noop;
       },
     );
     window.history.replaceState(null, "", `/settings/security#${SECTION_ID.adminPassword}`);

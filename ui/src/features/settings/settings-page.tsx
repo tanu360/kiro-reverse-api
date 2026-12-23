@@ -8,6 +8,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useBlocker, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
+  type ComponentProps,
   type ComponentType,
   type JSX,
   type MouseEvent,
@@ -191,7 +192,7 @@ function goToSection(id: SectionId): void {
 function findRow(card: HTMLElement, title: string): HTMLElement | null {
   for (const row of card.querySelectorAll<HTMLElement>('[data-slot="settings-row"]')) {
     const heading = row.querySelector("[data-row-title]");
-    if (heading?.textContent?.trim() === title) return row;
+    if (heading?.textContent.trim() === title) return row;
   }
   return null;
 }
@@ -341,6 +342,10 @@ interface NavEntry {
   danger: boolean;
 }
 
+function SectionLink({ children, ...props }: ComponentProps<"a">): JSX.Element {
+  return <a {...props}>{children}</a>;
+}
+
 function WideNavLink({
   entry,
   onClick,
@@ -363,10 +368,12 @@ function WideNavLink({
         render={
           <TooltipTrigger
             render={
-              <a
+              <SectionLink
                 aria-current={entry.current ? "true" : undefined}
                 href={`#${entry.id}`}
-                onClick={(event) => onClick(event, entry.id)}
+                onClick={(event) => {
+                  onClick(event, entry.id);
+                }}
               />
             }
           />
@@ -450,7 +457,7 @@ function SectionNav({
     "settings-auto-continue": settings?.autoContinue,
     "settings-tool-history": settings?.structuredToolHistory,
     "settings-refusal-fallback": settings ? settings.refusalFallbackModel !== "" : undefined,
-    "settings-image-resize": settings ? settings.imageResize !== false : undefined,
+    "settings-image-resize": settings ? settings.imageResize : undefined,
     "settings-outbound-proxy": proxy ? Boolean(proxy.proxyURL) : undefined,
     "settings-proxy-pool": proxyPool ? proxyPool.mode === "on" : undefined,
     "settings-self-heal": health?.enabled,
@@ -486,7 +493,9 @@ function SectionNav({
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(reveal);
     observer.observe(row);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+    };
   }, [active]);
 
   const onClick = (event: MouseEvent<HTMLAnchorElement>, id: SectionId) => {
@@ -512,7 +521,7 @@ function SectionNav({
             current: section.id === active,
             dirty: unsaved?.dirty.has(section.id) ?? false,
             on: switchState[section.id],
-            danger: "tone" in section && section.tone === "danger",
+            danger: "tone" in section,
           }),
         ),
     }),
@@ -557,7 +566,9 @@ function SectionNav({
                       aria-current={entry.current ? "true" : undefined}
                       className={cn(CHIP_CLASS, entry.danger && DANGER_CHIP_CLASS)}
                       href={`#${entry.id}`}
-                      onClick={(event) => onClick(event, entry.id)}
+                      onClick={(event) => {
+                        onClick(event, entry.id);
+                      }}
                     >
                       <HugeiconsIcon aria-hidden="true" icon={entry.icon} />
                       {entry.label}
@@ -682,7 +693,10 @@ function PageTabs({
     inputRef.current?.select();
   });
   const select = (result: SettingsResult) => {
-    if (phone) flushSync(() => setSearching(false));
+    if (phone)
+      flushSync(() => {
+        setSearching(false);
+      });
     onSelect(result, query);
   };
 
@@ -692,7 +706,9 @@ function PageTabs({
         inputRef={inputRef}
         onCancel={() => {
           setQuery("");
-          flushSync(() => setSearching(false));
+          flushSync(() => {
+            setSearching(false);
+          });
           searchButtonRef.current?.focus();
         }}
         onQueryChange={setQuery}
@@ -708,7 +724,9 @@ function PageTabs({
           <Button
             aria-keyshortcuts="/"
             aria-label={t("search.label")}
-            onClick={() => setSearching(true)}
+            onClick={() => {
+              setSearching(true);
+            }}
             ref={searchButtonRef}
             size="icon"
             variant="quiet"

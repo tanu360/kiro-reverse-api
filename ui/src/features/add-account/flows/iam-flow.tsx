@@ -1,4 +1,4 @@
-import { type FormEvent, type JSX, useRef, useState } from "react";
+import { type JSX, type SubmitEvent, useRef, useState } from "react";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { Input } from "@/components/ui/input";
 import { completeIamSso, startIamSso } from "@/lib/api/auth-flows";
@@ -60,7 +60,7 @@ export function IamFlow(): JSX.Element {
         reloginAccountId: relogin.accountId,
       });
       if (!sessions.isCurrent(generation)) return;
-      sessions.iamSession = res.sessionId;
+      sessions.startIam(res.sessionId);
       setStartedRegion(parsed.region);
       setAuthorizeUrl(res.authorizeUrl);
       focusAfter(stepFocus(formId, callbackRef));
@@ -92,7 +92,7 @@ export function IamFlow(): JSX.Element {
       if (!sessions.isCurrent(generation)) return;
       if (await relogin.resolveMismatch(error, setFailure)) {
         if (!sessions.isCurrent(generation)) return;
-        sessions.iamSession = "";
+        sessions.endIam();
         setAuthorizeUrl("");
         setCallbackUrl("");
         focusAfter(startUrlRef);
@@ -105,7 +105,7 @@ export function IamFlow(): JSX.Element {
     }
   };
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending) return;
     setFailure(null);
@@ -148,7 +148,9 @@ export function IamFlow(): JSX.Element {
                         autoComplete="off"
                         disabled={pending}
                         inputMode="url"
-                        onChange={(event) => setCallbackUrl(event.target.value)}
+                        onChange={(event) => {
+                          setCallbackUrl(event.target.value);
+                        }}
                         placeholder={t("iam.callbackUrlPlaceholder")}
                         ref={callbackRef}
                         spellCheck={false}
@@ -171,7 +173,9 @@ export function IamFlow(): JSX.Element {
               autoComplete="url"
               disabled={pending}
               inputMode="url"
-              onChange={(event) => setStartUrl(event.target.value)}
+              onChange={(event) => {
+                setStartUrl(event.target.value);
+              }}
               placeholder={t("iam.startUrlPlaceholder")}
               ref={startUrlRef}
               spellCheck={false}

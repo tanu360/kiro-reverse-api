@@ -72,7 +72,7 @@ export function StatusBadge({ record, size }: { record: RequestRecord; size?: "s
   return (
     <Badge icon={CircleXIcon} size={size} tone="destructive">
       {t("fail")}
-      {record.status ? ` ${record.status}` : ""}
+      {record.status ? ` ${String(record.status)}` : ""}
     </Badge>
   );
 }
@@ -210,7 +210,7 @@ export function useRequestSummary(accounts = true): (record: RequestRecord) => s
           ? t("errorType.refusal")
           : record.success
             ? t("ok")
-            : `${t("fail")}${record.status ? ` ${record.status}` : ""}`,
+            : `${t("fail")}${record.status ? ` ${String(record.status)}` : ""}`,
         accounts ? displayEmail(record.email, record.accountId) : "",
       ].filter(Boolean),
       lang,

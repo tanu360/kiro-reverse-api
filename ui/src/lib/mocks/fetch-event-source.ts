@@ -38,7 +38,8 @@ export class FetchEventSource implements EventSourceLike {
         headers: { accept: "text/event-stream" },
         signal: this.controller.signal,
       });
-      if (!response.ok || !response.body) throw new Error(`events: HTTP ${response.status}`);
+      if (!response.ok || !response.body)
+        throw new Error(`events: HTTP ${String(response.status)}`);
       this.readyState = FetchEventSource.OPEN;
       this.onopen?.(new Event("open"));
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();

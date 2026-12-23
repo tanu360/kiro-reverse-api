@@ -90,9 +90,9 @@ function FilterSelect({
       <FilterTrigger label={label} value={current} />
       <MenuPopup align="start">
         <MenuRadioGroup
-          onValueChange={(next) =>
-            onValueChange(next === ALL ? undefined : String(next).slice(OPTION_PREFIX.length))
-          }
+          onValueChange={(next) => {
+            onValueChange(next === ALL ? undefined : String(next).slice(OPTION_PREFIX.length));
+          }}
           value={value === undefined ? ALL : OPTION_PREFIX + value}
         >
           <MenuRadioItem closeOnClick meta={formatNumber(total, lang)} value={ALL}>
@@ -227,7 +227,9 @@ export const AccountsToolbar = memo(function AccountsToolbar({
           end={tabActions}
           label={t("filter.status")}
           loading={loading}
-          onValueChange={(next) => onFiltersChange({ status: next === ALL ? undefined : next })}
+          onValueChange={(next) => {
+            onFiltersChange({ status: next === ALL ? undefined : next });
+          }}
           tabs={tabs}
           value={tab}
         />
@@ -267,7 +269,9 @@ export const AccountsToolbar = memo(function AccountsToolbar({
               aria-keyshortcuts="/"
               aria-label={t("filter.search")}
               autoComplete="off"
-              onChange={(event) => onFiltersChange({ q: event.target.value || undefined })}
+              onChange={(event) => {
+                onFiltersChange({ q: event.target.value || undefined });
+              }}
               placeholder={t("filter.searchPlaceholder")}
               ref={searchRef}
               type="search"
@@ -294,11 +298,11 @@ export const AccountsToolbar = memo(function AccountsToolbar({
             {showIssue ? (
               <FilterSelect
                 label={t("filter.dim.issue")}
-                onValueChange={(value) =>
+                onValueChange={(value) => {
                   onFiltersChange({
                     status: (value as AccountStatus | undefined) ?? "attention",
-                  })
-                }
+                  });
+                }}
                 options={issueOptions}
                 total={groupCounts.attention}
                 value={issue}
@@ -310,7 +314,9 @@ export const AccountsToolbar = memo(function AccountsToolbar({
                 key={dimension}
                 label={dimension === "tag" ? t("metadata.tagFilter") : t(`filter.dim.${dimension}`)}
                 masked={dimension === "tag"}
-                onValueChange={(value) => onFiltersChange({ [dimension]: value })}
+                onValueChange={(value) => {
+                  onFiltersChange({ [dimension]: value });
+                }}
                 options={options[dimension]}
                 total={total}
                 value={dimension === "tag" ? filters.tag?.toLowerCase() : filters[dimension]}

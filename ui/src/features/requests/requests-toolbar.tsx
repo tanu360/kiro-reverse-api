@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { useElementWidth } from "@/hooks/use-element-width";
 import { useKeyShortcut } from "@/hooks/use-key-shortcut";
+import { useLatest } from "@/hooks/use-latest";
 import type { RequestCounts } from "@/lib/api/requests";
 import { formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
@@ -96,19 +97,22 @@ export function RequestsToolbar({
     searchable,
   );
   const width = useElementWidth(rowRef);
-  const latest = useRef({ search, onSearchChange });
-  latest.current = { search, onSearchChange };
+  const latest = useLatest({ search, onSearchChange });
 
-  useEffect(() => {
-    setText((current) => (current.trim() === search ? current : search));
-  }, [search]);
+  const [seenSearch, setSeenSearch] = useState(search);
+  if (search !== seenSearch) {
+    setSeenSearch(search);
+    if (text.trim() !== search) setText(search);
+  }
 
   useEffect(() => {
     const trimmed = text.trim();
     if (trimmed === latest.current.search) return;
     const timer = setTimeout(() => latest.current.onSearchChange?.(trimmed), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [text]);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [text, latest]);
 
   const all = counts ? counts.success + counts.failed : undefined;
   const tabs: StatusTab<StatusTabValue>[] = [
@@ -192,7 +196,9 @@ export function RequestsToolbar({
                   aria-keyshortcuts="/"
                   aria-label={t("search")}
                   autoComplete="off"
-                  onChange={(event) => setText(event.currentTarget.value)}
+                  onChange={(event) => {
+                    setText(event.currentTarget.value);
+                  }}
                   onKeyDown={(event) => {
                     if (event.key === "Escape" && text) {
                       event.preventDefault();

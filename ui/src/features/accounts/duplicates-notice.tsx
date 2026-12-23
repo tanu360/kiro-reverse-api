@@ -25,7 +25,9 @@ export function DuplicatesNotice(): JSX.Element | null {
           <AlertDescription>{t("duplicates.noticeDescription")}</AlertDescription>
           <AlertAction>
             <Button
-              onClick={() => setDialog((current) => ({ open: true, session: current.session + 1 }))}
+              onClick={() => {
+                setDialog((current) => ({ open: true, session: current.session + 1 }));
+              }}
               size="sm"
               variant="tone"
             >
@@ -37,7 +39,9 @@ export function DuplicatesNotice(): JSX.Element | null {
       <DuplicatesDialog
         groups={data.groups}
         key={dialog.session}
-        onOpenChange={(open) => setDialog((current) => ({ ...current, open }))}
+        onOpenChange={(open) => {
+          setDialog((current) => ({ ...current, open }));
+        }}
         open={dialog.open}
       />
     </>

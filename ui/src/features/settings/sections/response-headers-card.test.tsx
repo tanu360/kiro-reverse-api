@@ -1,42 +1,12 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { mockDb } from "@/lib/mocks/db";
-import { mockServer } from "@/lib/mocks/node";
 import { renderWithProviders } from "@/test/render";
+import { trackWrites } from "@/test/requests";
 import { ResponseHeadersCard } from "./response-headers-card";
 import { SECTION_ID } from "./sections";
 
-interface Recorded {
-  method: string;
-  path: string;
-  body: unknown;
-}
-
-let recorded: Promise<Recorded>[] = [];
-
-function onRequestStart({ request }: { request: Request }): void {
-  const path = new URL(request.url).pathname.replace(/^\/admin\/api/, "");
-  recorded.push(
-    request
-      .clone()
-      .text()
-      .then((text) => ({ method: request.method, path, body: text ? JSON.parse(text) : null })),
-  );
-}
-
-async function writes(): Promise<Recorded[]> {
-  const all = await Promise.all(recorded);
-  return all.filter((r) => r.method !== "GET");
-}
-
-beforeEach(() => {
-  recorded = [];
-  mockServer.events.on("request:start", onRequestStart);
-});
-
-afterEach(() => {
-  mockServer.events.removeListener("request:start", onRequestStart);
-});
+const writes = trackWrites();
 
 function card(): HTMLElement {
   const element = document.getElementById(SECTION_ID.responseHeaders);
@@ -66,7 +36,7 @@ describe("ResponseHeadersCard", () => {
     expect(apply).toBeDisabled();
 
     await user.type(within(dialog).getByLabelText("Header name"), "X-Trace");
-    const value = within(dialog).getByLabelText("Value") as HTMLInputElement;
+    const value = within(dialog).getByLabelText<HTMLInputElement>("Value");
     await user.type(value, "id=");
     await user.click(within(dialog).getByRole("button", { name: "{request_id}" }));
     expect(value).toHaveValue("id={request_id}");
@@ -79,7 +49,9 @@ describe("ResponseHeadersCard", () => {
     expect(value.selectionStart).toBe("{model}".length);
 
     await user.click(apply);
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
     expect(await writes()).toHaveLength(0);
 
     const [row] = within(card()).getAllByRole("listitem");
@@ -167,7 +139,7 @@ describe("ResponseHeadersCard", () => {
 
   it("deletes a header from its menu and stops adding at the limit", async () => {
     mockDb.responseHeaders = Array.from({ length: 20 }, (_, i) => ({
-      name: `X-H${i}`,
+      name: `X-H${String(i)}`,
       value: "{request_id}",
       enabled: true,
     }));

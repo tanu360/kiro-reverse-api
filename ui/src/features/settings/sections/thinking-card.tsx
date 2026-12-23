@@ -91,8 +91,8 @@ function ThinkingForm({ config }: { config: ThinkingConfig }): JSX.Element {
   const queryClient = useQueryClient();
   const draft = useDraft<ThinkingConfig>({
     suffix: config.suffix || DEFAULT_SUFFIX,
-    openaiFormat: config.openaiFormat || "reasoning_content",
-    claudeFormat: config.claudeFormat || "thinking",
+    openaiFormat: config.openaiFormat,
+    claudeFormat: config.claudeFormat,
   });
   const { save, feedback } = useSectionSave(updateThinkingConfig, {
     onSaved: (sent) => {
@@ -114,13 +114,13 @@ function ThinkingForm({ config }: { config: ThinkingConfig }): JSX.Element {
       }
       hint={t("thinkingHint")}
       id={SECTION_ID.thinking}
-      onSubmit={() =>
+      onSubmit={() => {
         save({
           suffix: draft.value.suffix.trim() || DEFAULT_SUFFIX,
           openaiFormat: draft.value.openaiFormat,
           claudeFormat: draft.value.claudeFormat,
-        })
-      }
+        });
+      }}
       title={t("thinkingSettings")}
     >
       <SettingsRow
@@ -147,14 +147,18 @@ function ThinkingForm({ config }: { config: ThinkingConfig }): JSX.Element {
       <FormatSelect
         hint={fillNodes(t("openaiFormatHint"), { path: <Code>/v1/chat/completions</Code> })}
         label={t("openaiFormat")}
-        onChange={(openaiFormat) => draft.set((prev) => ({ ...prev, openaiFormat }))}
+        onChange={(openaiFormat) => {
+          draft.set((prev) => ({ ...prev, openaiFormat }));
+        }}
         options={["reasoning_content", "thinking", "think"]}
         value={draft.value.openaiFormat}
       />
       <FormatSelect
         hint={fillNodes(t("claudeFormatHint"), { path: <Code>/v1/messages</Code> })}
         label={t("claudeFormat")}
-        onChange={(claudeFormat) => draft.set((prev) => ({ ...prev, claudeFormat }))}
+        onChange={(claudeFormat) => {
+          draft.set((prev) => ({ ...prev, claudeFormat }));
+        }}
         options={["thinking", "think"]}
         value={draft.value.claudeFormat}
       />

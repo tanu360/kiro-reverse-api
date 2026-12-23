@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { subscribeAnnouncements } from "@/lib/announce";
 import { fetchReleaseReady, fetchRemoteVersion } from "@/lib/api/system";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { CHECK_RESULT_MS, SILENT_CHECK_DELAY_MS, UpdateCheckProvider } from "./update-check";
 import { UserMenu } from "./user-menu";
@@ -109,7 +110,9 @@ describe("UserMenu", () => {
       await vi.advanceTimersByTimeAsync(200);
     });
     expect(fetchRemote).toHaveBeenCalledTimes(1);
-    await vi.waitFor(() => expect(announced("Version 2.2.0 is available.")).not.toBeNull());
+    await vi.waitFor(() => {
+      expect(announced("Version 2.2.0 is available.")).not.toBeNull();
+    });
   });
 
   it("stays silent when the remote version is the same", async () => {
@@ -151,7 +154,9 @@ describe("UserMenu", () => {
     expect(
       await screen.findByRole("menuitem", { name: "Kiro Proxy is up to date." }),
     ).toBeInTheDocument();
-    await vi.waitFor(() => expect(announced("Kiro Proxy is up to date.")).not.toBeNull());
+    await vi.waitFor(() => {
+      expect(announced("Kiro Proxy is up to date.")).not.toBeNull();
+    });
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(CHECK_RESULT_MS);
@@ -167,11 +172,11 @@ describe("UserMenu", () => {
     await user.click(screen.getByRole("button", { name: /^Admin menu/ }));
     await user.click(await screen.findByRole("menuitem", { name: "Check for updates" }));
     const failed = await screen.findByRole("menuitem", { name: "Could not check for updates." });
-    await vi.waitFor(() =>
+    await vi.waitFor(() => {
       expect(
         announced("Could not check for updates. GitHub did not answer. Try again later."),
-      ).not.toBeNull(),
-    );
+      ).not.toBeNull();
+    });
 
     await user.click(failed);
     expect(
@@ -213,7 +218,7 @@ describe("UserMenu with a newer release known", () => {
 
 describe("UserMenu manual check", () => {
   it("keeps the menu open with a busy row while it checks, then says the answer there", async () => {
-    let answer: (value: { version: string }) => void = () => {};
+    let answer: (value: { version: string }) => void = noop;
     fetchRemote.mockImplementation(
       () =>
         new Promise((resolve) => {
@@ -243,7 +248,7 @@ describe("UserMenu manual check", () => {
   });
 
   it("drops the answer of a check that outlives the shell", async () => {
-    let answer: (value: { version: string }) => void = () => {};
+    let answer: (value: { version: string }) => void = noop;
     fetchRemote.mockImplementation(
       () =>
         new Promise((resolve) => {
@@ -276,7 +281,9 @@ describe("UserMenu manual check", () => {
     await user.click(screen.getByRole("button", { name: /^Admin menu/ }));
     await user.click(await screen.findByRole("menuitem", { name: "Check for updates" }));
     expect(await screen.findByText("Version update")).toBeInTheDocument();
-    await vi.waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("menu")).toBeNull();
+    });
   });
 });
 

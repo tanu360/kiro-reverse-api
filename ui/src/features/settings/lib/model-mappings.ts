@@ -10,7 +10,7 @@ let nextRowId = 0;
 
 export function newRowId(): string {
   nextRowId += 1;
-  return `mapping-${nextRowId}`;
+  return `mapping-${String(nextRowId)}`;
 }
 
 export function rowsFromRules(
@@ -18,11 +18,9 @@ export function rowsFromRules(
   previous: readonly MappingRow[] = [],
 ): MappingRow[] {
   return rules.map((rule, i) => {
-    const before = previous[i];
+    const before = previous.at(i);
     const same =
-      before !== undefined &&
-      before.key.toLowerCase() === rule.key.toLowerCase() &&
-      before.value === rule.value;
+      before?.key.toLowerCase() === rule.key.toLowerCase() && before.value === rule.value;
     return { id: same ? before.id : newRowId(), key: rule.key, value: rule.value };
   });
 }

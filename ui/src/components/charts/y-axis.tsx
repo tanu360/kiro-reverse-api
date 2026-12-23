@@ -83,8 +83,8 @@ function resolveTickLabelColor(
       area.y2,
       yScale.domain() as [number, number],
     );
-    const topPixel = yScale(high) ?? 0;
-    const bottomPixel = yScale(low) ?? 0;
+    const topPixel = yScale(high);
+    const bottomPixel = yScale(low);
     const bandTop = Math.min(topPixel, bottomPixel);
     const bandBottom = Math.max(topPixel, bottomPixel);
     if (tickY >= bandTop && tickY <= bandBottom) {
@@ -143,7 +143,7 @@ const YAxisInner = memo(function YAxisInner({
   const ticks = useMemo(() => {
     const labels = tickLabels(tickValues, formatLargeNumbers, formatValue);
     return tickValues.map((value, index) => {
-      const y = (yScale(value) ?? 0) + margin.top;
+      const y = yScale(value) + margin.top;
       return {
         value,
         y,

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { BatchTagDialog } from "./batch-tag-dialog";
 
@@ -27,7 +28,7 @@ async function expectAnnounced(text: string): Promise<void> {
 function renderDialog(ids: string[], tagsInUse: string[] = []) {
   const onDone = vi.fn();
   const view = renderWithProviders(
-    <BatchTagDialog ids={ids} onDone={onDone} onOpenChange={() => {}} open tagsInUse={tagsInUse} />,
+    <BatchTagDialog ids={ids} onDone={onDone} onOpenChange={noop} open tagsInUse={tagsInUse} />,
     { privacy: true },
   );
   return { ...view, onDone };
@@ -37,12 +38,17 @@ function ReopenHarness() {
   const [open, setOpen] = useState(true);
   return (
     <>
-      <button onClick={() => setOpen(true)} type="button">
+      <button
+        onClick={() => {
+          setOpen(true);
+        }}
+        type="button"
+      >
         Open
       </button>
       <BatchTagDialog
         ids={[mockDb.accounts[0].id]}
-        onDone={() => {}}
+        onDone={noop}
         onOpenChange={setOpen}
         open={open}
         tagsInUse={[]}
@@ -59,7 +65,9 @@ describe("BatchTagDialog", () => {
     const { user, onDone } = renderDialog(ids);
     const dialog = await screen.findByRole("dialog", { name: "Edit tags for 2 accounts" });
     const input = within(dialog).getByRole("textbox", { name: "Tag" });
-    await waitFor(() => expect(input).toHaveFocus());
+    await waitFor(() => {
+      expect(input).toHaveFocus();
+    });
 
     await user.type(input, "  vip {Enter}");
     await expectAnnounced("Tagged 2 accounts.");
@@ -94,7 +102,9 @@ describe("BatchTagDialog", () => {
     expect(input).not.toHaveValue("ops@example.com");
     expect((input as HTMLInputElement).value).toMatch(/^op\S+@\S+\.com$/);
     await user.click(within(dialog).getByRole("button", { name: "Remove tag" }));
-    await waitFor(() => expect(bodies).toHaveLength(1));
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
     expect(bodies[0]).toEqual({ ids: [first.id], action: "removeTag", tag: "ops@example.com" });
   });
 
@@ -104,7 +114,7 @@ describe("BatchTagDialog", () => {
     const dialog = await screen.findByRole("dialog", { name: "Edit tags for 1 account" });
     const picks = within(dialog).getByRole("group", { name: "Tags in use" });
     await view.user.click(within(picks).getByRole("button", { name: /^op\S+@\S+\.com$/ }));
-    const input = within(dialog).getByRole("textbox", { name: "Tag" }) as HTMLInputElement;
+    const input = within(dialog).getByRole<HTMLInputElement>("textbox", { name: "Tag" });
     expect(input.value).toBe("op***@ex***.com");
     return { ...view, dialog, input };
   }
@@ -131,13 +141,15 @@ describe("BatchTagDialog", () => {
     await user.paste("ci");
     expect(input).toHaveValue("ci");
     await user.click(within(dialog).getByRole("button", { name: "Add tag" }));
-    await waitFor(() => expect(bodies).toHaveLength(1));
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
     expect(bodies[0]).toMatchObject({ action: "addTag", tag: "ci" });
   });
 
   it("names an account that already has the most tags in the dialog and hands back only it", async () => {
     const [full, other] = mockDb.accounts;
-    full.tags = Array.from({ length: 10 }, (_, i) => `t${i}`);
+    full.tags = Array.from({ length: 10 }, (_, i) => `t${String(i)}`);
     const { user, onDone } = renderDialog([full.id, other.id]);
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByRole("textbox", { name: "Tag" }), "new");
@@ -208,7 +220,9 @@ describe("BatchTagDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Add tag" }));
     expect(await within(dialog).findByText("Enter one tag at a time.")).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
 
     await user.click(screen.getByRole("button", { name: "Open" }));
     const reopened = await screen.findByRole("dialog");

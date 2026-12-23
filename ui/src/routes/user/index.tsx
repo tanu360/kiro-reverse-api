@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/user/")({
   beforeLoad: () => {
-    if (!isUserSignedIn()) throw redirect({ to: "/user/login", search: {} });
+    if (!isUserSignedIn()) redirect({ throw: true, to: "/user/login", search: {} });
   },
   component: UserPanelRoute,
 });

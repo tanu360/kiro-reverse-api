@@ -7,8 +7,7 @@ describe("cn", () => {
   });
 
   it("drops falsy inputs", () => {
-    const enabled = false;
-    expect(cn("a", enabled && "b")).toBe("a");
+    expect(cn("a", false, null, undefined)).toBe("a");
   });
 
   it("keeps a custom text size next to a text colour", () => {

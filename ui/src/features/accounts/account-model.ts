@@ -30,7 +30,7 @@ type SubscriptionTier = "power" | "proMax" | "proPlus" | "pro" | "free";
 
 // Order matters: PRO is a substring of the more specific plan types.
 export function subscriptionTier(type: string): SubscriptionTier | null {
-  const upper = (type ?? "").toUpperCase();
+  const upper = type.toUpperCase();
   if (upper.includes("POWER")) return "power";
   if (upper.includes("PRO_PLUS") || upper.includes("PROPLUS")) return "proPlus";
   if (upper.includes("PRO_MAX") || upper.includes("PROMAX")) return "proMax";
@@ -194,8 +194,8 @@ export function matchesQuery(account: Account, query: string): boolean {
   return (
     account.email.toLowerCase().includes(needle) ||
     account.nickname.toLowerCase().includes(needle) ||
-    (account.notes ?? "").toLowerCase().includes(needle) ||
-    (account.tags ?? []).some((tag) => tag.toLowerCase().includes(needle))
+    account.notes.toLowerCase().includes(needle) ||
+    account.tags.some((tag) => tag.toLowerCase().includes(needle))
   );
 }
 
@@ -239,22 +239,23 @@ export function defaultSortDesc(column: string): boolean {
 }
 
 export function usagePercent(fraction: number): number {
-  const pct = Number(fraction) * 100;
+  const pct = fraction * 100;
   if (!Number.isFinite(pct)) return 0;
   return Math.min(100, Math.max(0, pct));
 }
 
 export function formatCreditAmount(value: number, lang?: Lang): string {
-  const n = Number(value);
-  if (roundsToZero(n, 1)) return belowStep(1, lang);
-  return numberFormat(lang, { maximumFractionDigits: 1 }).format(Number.isFinite(n) ? n : 0);
+  if (roundsToZero(value, 1)) return belowStep(1, lang);
+  return numberFormat(lang, { maximumFractionDigits: 1 }).format(
+    Number.isFinite(value) ? value : 0,
+  );
 }
 
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 // A bare date is formatted in UTC so it never shifts with the viewer time zone.
 export function formatResetDate(value: string, lang?: Lang): string {
-  const text = (value ?? "").trim();
+  const text = value.trim();
   if (!text) return EMPTY;
   const dateOnly = DATE_ONLY_PATTERN.exec(text);
   const date = dateOnly
@@ -268,7 +269,7 @@ export function formatResetDate(value: string, lang?: Lang): string {
 }
 
 export function resetDateSec(value: string): number | null {
-  const text = (value ?? "").trim();
+  const text = value.trim();
   if (!text) return null;
   const dateOnly = DATE_ONLY_PATTERN.exec(text);
   const ms = dateOnly
@@ -374,9 +375,8 @@ export function buildCopyJson(account: AccountFull): Record<string, unknown> {
 }
 
 export function buildExportCopy(data: ExportData): Record<string, unknown>[] {
-  return (data.accounts ?? []).map((account) => {
-    const credentials =
-      account.credentials ?? ({} as ExportData["accounts"][number]["credentials"]);
+  return data.accounts.map((account) => {
+    const { credentials } = account;
     const { clientId, clientSecret, accessToken, refreshToken, authMethod, region } = credentials;
     if (authMethod === "api_key") return { kiroApiKey: accessToken, region, authMethod };
     if (authMethod === "external_idp") {
@@ -402,7 +402,7 @@ export function buildExportCopy(data: ExportData): Record<string, unknown>[] {
 
 export function exportFilename(date: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `kiro-accounts-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.json`;
+  return `kiro-accounts-${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.json`;
 }
 
 export function modelRate(model: Pick<ModelInfo, "rateMultiplier">): number {
@@ -418,11 +418,11 @@ export function sortModels(models: ModelInfo[]): ModelInfo[] {
 }
 
 export function overageEnabled(account: Pick<Account, "overageStatus">): boolean {
-  return (account.overageStatus ?? "").toUpperCase() === "ENABLED";
+  return account.overageStatus.toUpperCase() === "ENABLED";
 }
 
 export function overageCapable(account: Pick<Account, "overageCapability">): boolean {
-  return (account.overageCapability ?? "").toUpperCase() !== "NOT_OVERAGE_CAPABLE";
+  return account.overageCapability.toUpperCase() !== "NOT_OVERAGE_CAPABLE";
 }
 
 const FAILURE_NAMES_SHOWN = 3;
@@ -437,7 +437,7 @@ export function describeFailures(
     if (result.ok) continue;
     const reason =
       serverCodeMessage(result.code, result, t) ??
-      (result.status === "not_found" ? t("batch.notFound") : result.error || "");
+      (result.status === "not_found" ? t("batch.notFound") : (result.error ?? ""));
     const key = reason ? `reason:${reason}` : `id:${result.id}`;
     const group = groups.get(key);
     if (group) group.ids.push(result.id);

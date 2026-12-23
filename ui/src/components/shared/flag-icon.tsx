@@ -19,12 +19,12 @@ function band(from: number, to: number): string {
   const top = TOP + from;
   const bottom = TOP + to;
   return [
-    `M${LEFT} ${top}`,
-    `C6 ${top - LIFT} 11 ${top - LIFT} 16 ${top}`,
-    `S26 ${top + LIFT} ${RIGHT} ${top}`,
-    `L${RIGHT} ${bottom}`,
-    `C26 ${bottom + LIFT} 21 ${bottom + LIFT} 16 ${bottom}`,
-    `S6 ${bottom - LIFT} ${LEFT} ${bottom}`,
+    `M${String(LEFT)} ${String(top)}`,
+    `C6 ${String(top - LIFT)} 11 ${String(top - LIFT)} 16 ${String(top)}`,
+    `S26 ${String(top + LIFT)} ${String(RIGHT)} ${String(top)}`,
+    `L${String(RIGHT)} ${String(bottom)}`,
+    `C26 ${String(bottom + LIFT)} 21 ${String(bottom + LIFT)} 16 ${String(bottom)}`,
+    `S6 ${String(bottom - LIFT)} ${String(LEFT)} ${String(bottom)}`,
     "Z",
   ].join("");
 }
@@ -74,7 +74,7 @@ const FLAGS: Record<SupportedLang, ReactNode> = {
         width="12"
         x={LEFT}
         y="0"
-        viewBox={`${LEFT} 0 12 26`}
+        viewBox={`${String(LEFT)} 0 12 26`}
       >
         <path d={band(0, US_STRIPE * 7)} fill="#3c3b6e" />
       </svg>
@@ -82,7 +82,7 @@ const FLAGS: Record<SupportedLang, ReactNode> = {
         {US_STAR_ROWS.flatMap((y) =>
           US_STAR_COLUMNS.map((x) => {
             const [cx, cy] = onCloth(x, y);
-            return <circle cx={cx} cy={cy} key={`${x}-${y}`} r="0.55" />;
+            return <circle cx={cx} cy={cy} key={`${String(x)}-${String(y)}`} r="0.55" />;
           }),
         )}
       </g>
@@ -118,7 +118,7 @@ const FLAGS: Record<SupportedLang, ReactNode> = {
       <polygon fill="#ffdf00" points={points([3, 10], [15, 2.4], [27, 10], [15, 17.6])} />
       <circle cx={BR_X} cy={BR_Y} fill="#002776" r="5" />
       <path
-        d={`M${BR_X - 4.8} ${BR_Y + 0.6}A8 8 0 0 1 ${BR_X + 4.75} ${BR_Y + 1.5}`}
+        d={`M${String(BR_X - 4.8)} ${String(BR_Y + 0.6)}A8 8 0 0 1 ${String(BR_X + 4.75)} ${String(BR_Y + 1.5)}`}
         fill="none"
         stroke="#fff"
         strokeWidth="0.9"

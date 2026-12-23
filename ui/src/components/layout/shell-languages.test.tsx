@@ -22,11 +22,11 @@ describe.each(LANGUAGES.map((option) => option.code))("app shell in %s", (lang) 
     }
     expect(within(nav).getByText(text["nav.group.monitor"])).toBeInTheDocument();
     expect(document.documentElement.lang).toBe(lang);
-    await waitFor(() =>
+    await waitFor(() => {
       expect(document.title).toBe(
         text["shell.documentTitle"].replace("{page}", text["nav.backups"]),
-      ),
-    );
+      );
+    });
     if (lang !== "en") {
       expect(text["nav.settings"]).not.toBe(en["nav.settings"]);
     }

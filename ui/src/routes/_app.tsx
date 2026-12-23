@@ -10,8 +10,9 @@ import { AdminEventsProvider } from "@/lib/events/admin-events";
 export const Route = createFileRoute("/_app")({
   beforeLoad: ({ location }) => {
     if (!isAuthenticated()) {
-      if (isUserSignedIn()) throw redirect({ to: "/user" });
-      throw redirect({
+      if (isUserSignedIn()) redirect({ throw: true, to: "/user" });
+      redirect({
+        throw: true,
         to: "/login",
         search: { redirect: location.pathname + location.searchStr },
       });

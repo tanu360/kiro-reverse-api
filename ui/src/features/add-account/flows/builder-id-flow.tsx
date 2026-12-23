@@ -1,9 +1,11 @@
 import { ExternalLinkIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { type FormEvent, type JSX, useEffect, useRef, useState } from "react";
+import { type JSX, type SubmitEvent, useEffect, useRef, useState } from "react";
 import { CopyButton } from "@/components/shared/copy-button";
+import { ExternalLink } from "@/components/shared/external-link";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useLatest } from "@/hooks/use-latest";
 import { pollBuilderId, startBuilderId } from "@/lib/api/auth-flows";
 import { isApiError } from "@/lib/api/errors";
 import { useT } from "@/lib/i18n";
@@ -46,14 +48,17 @@ export function BuilderIdFlow(): JSX.Element {
   const regionRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLDivElement>(null);
 
-  const latest = useRef({ relogin, focusAfter });
-  latest.current = { relogin, focusAfter };
+  const latest = useLatest({ relogin, focusAfter });
 
-  useEffect(() => () => sessions.stopBuilderId(), [sessions]);
+  useEffect(
+    () => () => {
+      sessions.stopBuilderId();
+    },
+    [sessions],
+  );
 
   const schedule = (generation: number, intervalS: number, networkFailures: number) => {
-    sessions.builderIdTimer = setTimeout(async () => {
-      sessions.builderIdTimer = null;
+    const poll = async () => {
       const sessionId = sessions.builderIdSession;
       if (!sessionId || !sessions.isCurrent(generation)) return;
       const { relogin: again, focusAfter: refocus } = latest.current;
@@ -85,10 +90,11 @@ export function BuilderIdFlow(): JSX.Element {
         }
         refocus(regionRef);
       }
-    }, intervalS * 1000);
+    };
+    sessions.pollBuilderIdAfter(intervalS * 1000, () => void poll());
   };
 
-  const onStart = async (event: FormEvent<HTMLFormElement>) => {
+  const onStart = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (starting) return;
     setFailure(null);
@@ -107,8 +113,7 @@ export function BuilderIdFlow(): JSX.Element {
         reloginAccountId: relogin.accountId,
       });
       if (!sessions.isCurrent(generation)) return;
-      sessions.stopBuilderId();
-      sessions.builderIdSession = res.sessionId;
+      sessions.startBuilderId(res.sessionId);
       setCode({ userCode: res.userCode, verificationUri: res.verificationUri });
       focusAfter(codeRef);
       schedule(generation, res.interval || DEFAULT_INTERVAL_S, 0);
@@ -174,9 +179,7 @@ export function BuilderIdFlow(): JSX.Element {
           ]}
         />
         <FlowFooter>
-          <Button
-            render={<a href={code.verificationUri} rel="noopener noreferrer" target="_blank" />}
-          >
+          <Button render={<ExternalLink href={code.verificationUri} />}>
             {t("builderid.openPage")}
             <HugeiconsIcon aria-hidden="true" icon={ExternalLinkIcon} />
           </Button>
@@ -186,7 +189,12 @@ export function BuilderIdFlow(): JSX.Element {
   }
 
   return (
-    <form className="flex flex-col gap-5" id={formId} noValidate onSubmit={onStart}>
+    <form
+      className="flex flex-col gap-5"
+      id={formId}
+      noValidate
+      onSubmit={(event) => void onStart(event)}
+    >
       <FlowSteps
         steps={[
           {
@@ -214,7 +222,7 @@ export function BuilderIdFlow(): JSX.Element {
 }
 
 function UserCode({ code }: { code: string }): JSX.Element {
-  const chars = Array.from(code, (char, position) => ({ char, id: `${position}${char}` }));
+  const chars = Array.from(code, (char, position) => ({ char, id: `${String(position)}${char}` }));
   return (
     <kbd className="flex min-w-0 items-center gap-1 font-mono font-semibold text-xl sm:gap-1.5">
       <span className="sr-only">{code}</span>

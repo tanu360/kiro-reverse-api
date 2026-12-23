@@ -141,7 +141,7 @@ function embedJson(code: string, lines: ThemedToken[][], highlight: Highlight): 
     } catch {
       continue;
     }
-    const start = (match.index ?? 0) + 1;
+    const start = match.index + 1;
     ranges.push({ start, end: start + body.length, tokens: highlight(body, "json") });
   }
   if (ranges.length === 0) return lines;

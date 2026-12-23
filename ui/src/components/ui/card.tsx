@@ -73,7 +73,7 @@ const descriptionVariants = cva(
     variants: {
       variant: {
         inline: "text-muted-foreground text-sm",
-        stacked: "max-w-2xl text-pretty text-muted-foreground text-xs leading-normal",
+        stacked: "max-w-2xl text-pretty text-muted-foreground text-xs/normal",
       },
     },
   },
@@ -142,40 +142,39 @@ function useCompactActionsMeasure(): {
 } {
   const ref = React.useRef<HTMLDivElement>(null);
   const [compact, setCompact] = React.useState(false);
-  const [, rerender] = React.useReducer((count: number) => count + 1, 0);
   const kept = React.useRef({ fullWidth: 0, signature: "" });
 
-  React.useLayoutEffect(() => {
+  const measure = React.useEffectEvent(() => {
     const action = ref.current;
     const header = action?.parentElement;
     if (!action || !header) return;
     const room = roomForActions(header, action);
     if (room === null) return;
-    if (!window.matchMedia("(min-width: 40rem)").matches) {
-      setCompact(true);
-      return;
-    }
+    const phone = !window.matchMedia("(min-width: 40rem)").matches;
     const signature = compactSignature(header, action);
-    if (!compact) {
-      kept.current = { fullWidth: action.offsetWidth, signature };
-      setCompact(kept.current.fullWidth > room + 0.5);
-    } else if (signature !== kept.current.signature) {
-      setCompact(false);
-    } else {
-      setCompact(kept.current.fullWidth > room + 0.5);
-    }
+    if (!phone && !compact) kept.current = { fullWidth: action.offsetWidth, signature };
+    const { fullWidth, signature: measured } = kept.current;
+    setCompact(phone || (signature === measured && fullWidth > room + 0.5));
+  });
+
+  React.useLayoutEffect(() => {
+    measure();
   });
 
   React.useLayoutEffect(() => {
     const action = ref.current;
     const header = action?.parentElement;
     if (!action || !header || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => rerender());
+    const observer = new ResizeObserver(() => {
+      measure();
+    });
     observer.observe(header);
     observer.observe(action);
     const title = header.querySelector('[data-slot="card-title"]');
     if (title) observer.observe(title);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+    };
   }, []);
 
   return { ref, compact };

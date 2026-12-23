@@ -57,7 +57,7 @@ function verticalRampColor(top: string, end: string, offset: string): string {
   if (percent >= 100) {
     return end;
   }
-  return `color-mix(in srgb, ${end} ${percent}%, ${top})`;
+  return `color-mix(in srgb, ${end} ${String(percent)}%, ${top})`;
 }
 
 // Mount inner only when visible so useSpring starts at the real cursor x, not 0.

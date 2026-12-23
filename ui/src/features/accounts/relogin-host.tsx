@@ -11,15 +11,13 @@ const AddAccountDialog = lazy(() =>
 
 export function ReloginHost({ children }: { children: ReactNode }): JSX.Element {
   const [target, setTarget] = useState<{ id: string; open: boolean; session: number } | null>(null);
-  const onRelogin = useCallback(
-    (account: Account) =>
-      setTarget((current) => ({
-        id: account.id,
-        open: true,
-        session: (current?.session ?? 0) + 1,
-      })),
-    [],
-  );
+  const onRelogin = useCallback((account: Account) => {
+    setTarget((current) => ({
+      id: account.id,
+      open: true,
+      session: (current?.session ?? 0) + 1,
+    }));
+  }, []);
   const account = useAccount(target?.id);
   return (
     <ReloginProvider onRelogin={onRelogin}>
@@ -27,10 +25,10 @@ export function ReloginHost({ children }: { children: ReactNode }): JSX.Element 
       {target && account ? (
         <Suspense fallback={null}>
           <AddAccountDialog
-            key={`relogin-${target.session}`}
-            onOpenChange={(next) =>
-              setTarget((current) => (current ? { ...current, open: next } : null))
-            }
+            key={`relogin-${String(target.session)}`}
+            onOpenChange={(next) => {
+              setTarget((current) => (current ? { ...current, open: next } : null));
+            }}
             open={target.open}
             relogin={account}
           />

@@ -17,6 +17,7 @@ import type {
   BatchAccountsRequest,
   BatchAccountsResponse,
   ExportData,
+  ModelInfo,
   OverageResponse,
   RefreshAccountModelsResponse,
   RefreshAccountResponse,
@@ -145,17 +146,13 @@ export function testAccount(id: string, req: TestAccountRequest): Promise<TestAc
 }
 
 export function getAccountModels(id: string): Promise<AccountModelsResponse> {
-  return apiRequest<AccountModelsResponse>(accountPath(id, "/models")).then((res) => ({
-    ...res,
-    models: res.models ?? [],
-  }));
+  return apiRequest<Omit<AccountModelsResponse, "models"> & { models: ModelInfo[] | null }>(
+    accountPath(id, "/models"),
+  ).then((res) => ({ ...res, models: res.models ?? [] }));
 }
 
 export function getAccountModelsCached(id: string): Promise<AccountModelsCachedResponse> {
-  return apiRequest<AccountModelsCachedResponse>(accountPath(id, "/models/cached")).then((res) => ({
-    ...res,
-    models: res.models ?? [],
-  }));
+  return apiRequest(accountPath(id, "/models/cached"));
 }
 
 export function refreshAccountModels(id: string): Promise<RefreshAccountModelsResponse> {
@@ -175,10 +172,7 @@ export function setAccountOverage(id: string, enabled: boolean): Promise<Overage
 }
 
 export function getAccountProfiles(id: string): Promise<AccountProfilesResponse> {
-  return apiRequest<AccountProfilesResponse>(accountPath(id, "/profiles")).then((res) => ({
-    ...res,
-    profiles: res.profiles ?? [],
-  }));
+  return apiRequest(accountPath(id, "/profiles"));
 }
 
 export function setAccountProfile(

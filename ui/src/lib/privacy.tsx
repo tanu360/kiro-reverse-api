@@ -9,6 +9,7 @@ import {
 } from "react";
 import { EMPTY } from "@/lib/format";
 import { readStorage, writeStorage } from "@/lib/storage";
+import { noop } from "@/lib/utils";
 
 export const PRIVACY_STORAGE_KEY = "privacyMode";
 
@@ -22,8 +23,8 @@ interface PrivacyContextValue {
 
 const PrivacyContext = createContext<PrivacyContextValue>({
   enabled: true,
-  setEnabled() {},
-  toggle() {},
+  setEnabled: noop,
+  toggle: noop,
 });
 
 function storedPrivacy(): boolean {
@@ -65,7 +66,7 @@ function maskLabel(label: string): string {
 }
 
 export function maskEmail(email: string): string {
-  if (!email?.includes("@")) return email;
+  if (!email.includes("@")) return email;
   const at = email.lastIndexOf("@");
   const local = email.slice(0, at);
   const domain = email.slice(at + 1);

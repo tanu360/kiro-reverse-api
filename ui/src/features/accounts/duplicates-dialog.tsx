@@ -57,7 +57,7 @@ const POINTS = [
 function MergePoints(): JSX.Element {
   const { t } = useT("accounts");
   return (
-    <ul className="flex flex-col gap-2 text-sm leading-normal">
+    <ul className="flex flex-col gap-2 text-sm/normal">
       {POINTS.map((point) => (
         <li className="flex gap-2.5" key={point.key}>
           <HugeiconsIcon
@@ -194,7 +194,13 @@ export function DuplicatesDialog({
       dismissible={!merging}
       footer={
         <>
-          <Button disabled={merging} onClick={() => onOpenChange(false)} variant="ghost">
+          <Button
+            disabled={merging}
+            onClick={() => {
+              onOpenChange(false);
+            }}
+            variant="ghost"
+          >
             {tc("actions.cancel")}
           </Button>
           <Button
@@ -229,9 +235,9 @@ export function DuplicatesDialog({
                     <Switch
                       checked={on}
                       disabled={merging}
-                      onCheckedChange={(checked) =>
-                        setSkipped((current) => ({ ...current, [key]: !checked }))
-                      }
+                      onCheckedChange={(checked) => {
+                        setSkipped((current) => ({ ...current, [key]: !checked }));
+                      }}
                     />
                     {t("duplicates.include")}
                   </Label>
@@ -244,9 +250,9 @@ export function DuplicatesDialog({
                 aria-label={t("duplicates.keepLabel", { index: index + 1 })}
                 className="gap-2"
                 disabled={merging || !on}
-                onValueChange={(value) =>
-                  setChoices((current) => ({ ...current, [key]: String(value) }))
-                }
+                onValueChange={(value) => {
+                  setChoices((current) => ({ ...current, [key]: String(value) }));
+                }}
                 value={keeperOf(group)}
               >
                 {group.accounts.map((account) => (

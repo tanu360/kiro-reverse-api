@@ -95,7 +95,7 @@ function readPxRadius(element: HTMLElement): number | null {
 function correctedRadius(r: number, width: number, height: number): string {
   const x = width === 0 ? 0 : (r / width) * 100;
   const y = height === 0 ? 0 : (r / height) * 100;
-  return `${x}% / ${y}%`;
+  return `${String(x)}% / ${String(y)}%`;
 }
 
 const ratio = (drawn: number, layout: number) => (layout === 0 ? 1 : drawn / layout);
@@ -147,12 +147,13 @@ function drawPanelTween(
   const scaleY = ratio(drawn.panelHeight, target.panelHeight);
   const clipScaleX = ratio(drawn.clipWidth, target.clipWidth);
   const clipScaleY = ratio(drawn.clipHeight, target.clipHeight);
-  panel.style.transform = `scale(${scaleX}, ${scaleY})`;
+  panel.style.transform = `scale(${String(scaleX)}, ${String(scaleY)})`;
   const offsetX = clip.offsetLeft / scaleX - clip.offsetLeft;
   const offsetY = clip.offsetTop / scaleY - clip.offsetTop;
-  const translate = offsetX || offsetY ? `translate3d(${offsetX}px, ${offsetY}px, 0px) ` : "";
-  clip.style.transform = `${translate}scale(${clipScaleX / scaleX}, ${clipScaleY / scaleY})`;
-  content.style.transform = `scale(${1 / clipScaleX}, ${1 / clipScaleY})`;
+  const translate =
+    offsetX || offsetY ? `translate3d(${String(offsetX)}px, ${String(offsetY)}px, 0px) ` : "";
+  clip.style.transform = `${translate}scale(${String(clipScaleX / scaleX)}, ${String(clipScaleY / scaleY)})`;
+  content.style.transform = `scale(${String(1 / clipScaleX)}, ${String(1 / clipScaleY)})`;
   if (radii.panel !== null) {
     panel.style.borderRadius = correctedRadius(radii.panel, drawn.panelWidth, drawn.panelHeight);
   }
@@ -231,7 +232,9 @@ function usePanelSizeTween(
         controls = animate(0, 1000, {
           ...PANEL_SIZE_SPRING,
           velocity: 0,
-          onUpdate: (latest) => draw(latest / 1000),
+          onUpdate: (latest) => {
+            draw(latest / 1000);
+          },
           onComplete: () => {
             progress = 1;
             from = null;
@@ -393,7 +396,6 @@ function TooltipBoxInner({
   springConfig,
   animate = true,
   entrance = true,
-  exit: _exit,
   replayOnFlip = true,
   animateSize = true,
   panelStyle,
@@ -461,8 +463,8 @@ function TooltipBoxInner({
     const tx = target.left;
     const ty = target.top;
     if (!animate) {
-      const left = `${tx}px`;
-      const top = `${ty}px`;
+      const left = `${String(tx)}px`;
+      const top = `${String(ty)}px`;
       if (el.style.left !== left) {
         el.style.left = left;
       }

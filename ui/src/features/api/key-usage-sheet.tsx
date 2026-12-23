@@ -249,9 +249,9 @@ export function UsageChartCard({
         : [],
     [data, entry, metric],
   );
-  const empty = !bars.some((bar) => bar.parts.some((value) => (value ?? 0) > 0));
+  const empty = !bars.some((bar) => bar.parts.some((value) => value > 0));
   const nothingShown = !bars.some((bar) =>
-    bar.parts.some((value, index) => !stack[index]?.hidden && (value ?? 0) > 0),
+    bar.parts.some((value, index) => !stack.at(index)?.hidden && value > 0),
   );
   const formatValue = (value: number) =>
     metric === "credits" ? formatCredits(value, 2, lang) : formatNumber(value, lang);

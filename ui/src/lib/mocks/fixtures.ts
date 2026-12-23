@@ -25,6 +25,7 @@ import type {
   TestAccountResponse,
   ThinkingConfig,
 } from "@/lib/api/types";
+import { omit } from "@/lib/utils";
 import type { MockDb } from "./db";
 
 const HOUR = 3600;
@@ -109,7 +110,7 @@ function pad(n: number, width = 2): string {
 export function nextResetDate(): string {
   const d = new Date();
   const next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
-  return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-01`;
+  return `${String(next.getFullYear())}-${pad(next.getMonth() + 1)}-01`;
 }
 
 export function maskKey(key: string): string {
@@ -226,7 +227,7 @@ const MS_TENANT = "6a1d3f52-90c4-4b7e-8f3a-2c9d1e7b5a40";
 
 export function makeAccountFull(account: Account): AccountFull {
   const rng = createRng(hashSeed(account.id));
-  const { hasToken, activeRegion: _activeRegion, ...rest } = account;
+  const { hasToken, ...rest } = omit(account, "activeRegion");
   const apiKey = isApiKeyAccount(account);
   const microsoft = account.authMethod === "external_idp";
   const oidc = account.authMethod === "idc" || microsoft;
@@ -1255,14 +1256,14 @@ export function buildStatus(db: MockDb): StatusResponse {
 
 export function backupId(createdAt: number, rng: Rng): string {
   const d = new Date(createdAt * 1000);
-  const date = `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
+  const date = `${String(d.getUTCFullYear())}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
   const time = `${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}`;
   return `${date}-${time}-${pad(int(rng, 0, 999_999_999), 9)}-${hex(rng, 8)}`;
 }
 
 export function manualNote(createdAt: number): string {
   const d = new Date(createdAt * 1000);
-  return `manual backup ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(
+  return `manual backup ${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(
     d.getHours(),
   )}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }

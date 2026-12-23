@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { AccountDetailSheet } from "@/features/accounts/account-detail-sheet";
 import type { ProxyPoolView } from "@/lib/api/proxy-pool";
 import { mockDb } from "@/lib/mocks/db";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { resetProxyPoolMock, seedProxyPoolMock } from "./mocks";
 import { PoolProxyValue } from "./pool-assignment";
@@ -38,7 +39,9 @@ const view: ProxyPoolView = {
   assignments: { a1: "px_1", a2: "px_2" },
 };
 
-beforeEach(() => resetProxyPoolMock());
+beforeEach(() => {
+  resetProxyPoolMock();
+});
 
 describe("PoolProxyValue", () => {
   it("shows the assigned proxy's label, status and a Pool badge", () => {
@@ -80,7 +83,7 @@ describe("account detail", () => {
       ],
       assignments: { [account.id]: "px_a" },
     });
-    renderWithProviders(<AccountDetailSheet accountId={account.id} onOpenChange={() => {}} open />);
+    renderWithProviders(<AccountDetailSheet accountId={account.id} onOpenChange={noop} open />);
     const sheet = await screen.findByRole("dialog");
     const facts = await within(sheet).findByRole("region", { name: "Account" });
     expect(await within(facts).findByText("Tokyo")).toBeInTheDocument();
@@ -92,7 +95,7 @@ describe("account detail", () => {
   it("keeps the global proxy while the pool is off", async () => {
     const account = mockDb.accounts.find((a) => !a.proxyURL);
     if (!account) throw new Error("fixture missing");
-    renderWithProviders(<AccountDetailSheet accountId={account.id} onOpenChange={() => {}} open />);
+    renderWithProviders(<AccountDetailSheet accountId={account.id} onOpenChange={noop} open />);
     const sheet = await screen.findByRole("dialog");
     const facts = await within(sheet).findByRole("region", { name: "Account" });
     expect(await within(facts).findByText("Global")).toBeInTheDocument();

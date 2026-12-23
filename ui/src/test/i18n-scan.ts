@@ -376,7 +376,7 @@ export function scanSource(code: string, file: string): Finding[] {
 function dedupe(findings: Finding[]): Finding[] {
   const seen = new Set<string>();
   return findings.filter((finding) => {
-    const id = `${finding.file}:${finding.line}:${finding.kind}:${finding.text}`;
+    const id = `${finding.file}:${String(finding.line)}:${finding.kind}:${finding.text}`;
     if (seen.has(id)) return false;
     seen.add(id);
     return true;

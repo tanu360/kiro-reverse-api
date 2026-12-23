@@ -69,7 +69,7 @@ function toRecord(row: UserRequest): RequestRecord {
 }
 
 function rowId(record: RequestRecord, index: number): string {
-  return record.requestId ?? `${record.ts}-${index}`;
+  return record.requestId ?? `${String(record.ts)}-${String(index)}`;
 }
 
 export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Element {
@@ -192,7 +192,7 @@ export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Elemen
       ref={sectionRef}
     >
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-        <h2 className="font-semibold text-heading leading-6" id={headingId}>
+        <h2 className="font-semibold text-heading/6" id={headingId}>
           {t("requests.title")}
         </h2>
         <p className="text-muted-foreground text-sm">{t("requests.description")}</p>
@@ -247,7 +247,9 @@ export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Elemen
               getRowId={rowId}
               loading={!hasData && query.isPending}
               onRowClick={openRow}
-              onSortChange={(next) => changeSort(next.id, next.desc)}
+              onSortChange={(next) => {
+                changeSort(next.id, next.desc);
+              }}
               pageSize={shownSize}
               rowDescription={requestSummary}
               rowLabel={(row) => tr("detail.open", { time: formatDateTime(row.ts, lang) })}
@@ -266,7 +268,7 @@ export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Elemen
             total={Math.min(total, MAX_PAGED_ROWS)}
           />
           {total > MAX_PAGED_ROWS ? (
-            <p className="text-muted-foreground text-xs leading-normal">
+            <p className="text-muted-foreground text-xs/normal">
               {t("requests.pagingCap", { max: formatNumber(MAX_PAGED_ROWS, lang) })}
             </p>
           ) : null}

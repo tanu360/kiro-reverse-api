@@ -255,7 +255,9 @@ function AccountCard({
           <AccountFlags account={account} showPriority />
         </span>
       }
-      onOpen={() => onDetails(account)}
+      onOpen={() => {
+        onDetails(account);
+      }}
       openLabel={t("openDetails", { email: name.text })}
       selected={ctx.selected}
       title={

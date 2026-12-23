@@ -51,7 +51,7 @@ export function FilterBar({
           )}
         >
           {/* The -m-1/p-1 bleed keeps focus outlines unclipped by the scroller. */}
-          <ScrollArea className="-m-1 h-auto w-auto min-w-0 flex-1" scrollFade>
+          <ScrollArea className="-m-1 size-auto min-w-0 flex-1" scrollFade>
             <div className="flex w-max items-center gap-2 p-1">{children}</div>
           </ScrollArea>
           {end ? <div className="flex shrink-0 items-center gap-2">{end}</div> : null}
@@ -158,7 +158,9 @@ export function SortSelect<S extends string>({
           <>
             <MenuSeparator />
             <MenuRadioGroup
-              onValueChange={(value) => onChange(sort, value === "desc")}
+              onValueChange={(value) => {
+                onChange(sort, value === "desc");
+              }}
               value={desc ? "desc" : "asc"}
             >
               <MenuRadioItem closeOnClick value="asc">
@@ -189,7 +191,12 @@ export function PageSizeSelect({
     <Menu>
       <FilterTrigger compact label={t("table.rowsShort")} value={formatNumber(value, lang)} />
       <MenuPopup align="end">
-        <MenuRadioGroup onValueChange={(next) => onChange(Number(next))} value={String(value)}>
+        <MenuRadioGroup
+          onValueChange={(next) => {
+            onChange(Number(next));
+          }}
+          value={String(value)}
+        >
           {options.map((size) => (
             <MenuRadioItem closeOnClick key={size} value={String(size)}>
               {formatNumber(size, lang)}
@@ -215,7 +222,7 @@ function revealTab(tab: HTMLElement | null | undefined, smooth: boolean) {
   if (!hidden) return;
   const left = viewport.scrollLeft + rect.left + rect.width / 2 - (box.left + box.width / 2);
   const reduce = prefersReducedMotion();
-  viewport.scrollTo?.({ left, behavior: smooth && !reduce ? "smooth" : "auto" });
+  viewport.scrollTo({ left, behavior: smooth && !reduce ? "smooth" : "auto" });
 }
 
 function useSelectedTabInView(value: string, loading: boolean) {
@@ -233,11 +240,13 @@ function useSelectedTabInView(value: string, loading: boolean) {
   useEffect(() => {
     const list = listRef.current;
     if (!list || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() =>
-      revealTab(list.querySelector<HTMLElement>('[aria-selected="true"]'), false),
-    );
+    const observer = new ResizeObserver(() => {
+      revealTab(list.querySelector<HTMLElement>('[aria-selected="true"]'), false);
+    });
     observer.observe(list);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+    };
   }, []);
   return listRef;
 }
@@ -270,7 +279,9 @@ export function StatusTabs<V extends string>({
     <div className="flex min-w-0 items-stretch">
       <Tabs
         className="min-w-0 flex-1"
-        onValueChange={(next) => onValueChange(next as V)}
+        onValueChange={(next) => {
+          onValueChange(next as V);
+        }}
         value={value}
       >
         <TabsList aria-label={label} ref={listRef} variant="underline">

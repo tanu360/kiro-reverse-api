@@ -14,6 +14,7 @@ import { mockDb } from "@/lib/mocks/db";
 import { makeBackupEntry } from "@/lib/mocks/fixtures";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderApp, renderWithProviders } from "@/test/render";
 import { BackupsPage } from "./backups-page";
 
@@ -25,7 +26,7 @@ function AdminSignInNotice() {
 vi.mock("@/lib/download", () => ({ saveBlob: vi.fn(), saveJson: vi.fn() }));
 
 const sessionEvents: SessionChangeReason[] = [];
-let unsubscribe: () => void = () => {};
+let unsubscribe: () => void = noop;
 
 const layoutSheet = document.createElement("style");
 function showLayout(layout: "table" | "cards"): void {
@@ -121,7 +122,7 @@ function addOlderBackups(count: number): void {
 }
 
 function gate(): { wait: () => Promise<undefined>; release: () => void } {
-  let release: () => void = () => {};
+  let release: () => void = noop;
   const open = new Promise<void>((resolve) => {
     release = resolve;
   });
@@ -186,7 +187,7 @@ describe("BackupsPage", () => {
     await expectAnnounced("The backup was created.");
     expect(body).toEqual({
       kind: "manual",
-      note: expect.stringMatching(/^manual backup \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/),
+      note: expect.stringMatching(/^manual backup \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/) as unknown,
     });
   });
 
@@ -245,7 +246,9 @@ describe("BackupsPage", () => {
     const { user } = await renderPage();
     const [first] = newestFirst();
     await user.click(within(dataRows()[0]).getByRole("button", { name: "Download" }));
-    await waitFor(() => expect(saveBlob).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+      expect(saveBlob).toHaveBeenCalledTimes(1);
+    });
     const [blob, filename] = vi.mocked(saveBlob).mock.calls[0];
     expect(blob.type).toBe("application/json");
     expect(JSON.parse(await blob.text())).toMatchObject({
@@ -282,13 +285,17 @@ describe("BackupsPage", () => {
       `Restore the backup from ${formatDateTime(first.createdAt, "en")}?`,
     );
     await user.click(within(dialog()).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
     expect(restored).toEqual([]);
     expect(getSession()).not.toBeNull();
 
     await rowAction(user, dataRows()[0], "Restore");
     await user.click(within(dialog()).getByRole("button", { name: "Restore" }));
-    await waitFor(() => expect(order).toContain("session:restored"));
+    await waitFor(() => {
+      expect(order).toContain("session:restored");
+    });
     expect(restored).toEqual([first.id]);
     expect(order).toEqual(["session:restored"]);
     expect(getSession()).toBeNull();
@@ -301,9 +308,9 @@ describe("BackupsPage", () => {
       ),
     );
     const { user, queryClient } = await renderPage();
-    await waitFor(() =>
-      expect(queryClient.getQueryData(tunnelQuery().queryKey)?.viaLink).toBe(true),
-    );
+    await waitFor(() => {
+      expect(queryClient.getQueryData(tunnelQuery().queryKey)?.viaLink).toBe(true);
+    });
     await rowAction(user, dataRows()[0], "Restore");
     expect(dialog()).toHaveAccessibleDescription(
       `${RESTORE_BODY} You opened this page through the public link. If the backup's public link settings differ, this page disconnects: sign in again from the local address.`,
@@ -312,9 +319,9 @@ describe("BackupsPage", () => {
 
   it("says nothing about the link when the page did not come through it", async () => {
     const { user, queryClient } = await renderPage();
-    await waitFor(() =>
-      expect(queryClient.getQueryData(tunnelQuery().queryKey)?.viaLink).toBe(false),
-    );
+    await waitFor(() => {
+      expect(queryClient.getQueryData(tunnelQuery().queryKey)?.viaLink).toBe(false);
+    });
     await rowAction(user, dataRows()[0], "Restore");
     expect(dialog()).toHaveAccessibleDescription(RESTORE_BODY);
   });
@@ -322,12 +329,14 @@ describe("BackupsPage", () => {
   it("tells the sign-in page that ADMIN_PASSWORD kept its password over the backup's", async () => {
     mockDb.settings = { ...mockDb.settings, adminPasswordFromEnv: true };
     const { user, queryClient } = await renderPage();
-    await waitFor(() =>
-      expect(queryClient.getQueryData(settingsQuery().queryKey)?.adminPasswordFromEnv).toBe(true),
-    );
+    await waitFor(() => {
+      expect(queryClient.getQueryData(settingsQuery().queryKey)?.adminPasswordFromEnv).toBe(true);
+    });
     await rowAction(user, dataRows()[0], "Restore");
     await user.click(within(dialog()).getByRole("button", { name: "Restore" }));
-    await waitFor(() => expect(sessionEvents).toEqual(["restored"]));
+    await waitFor(() => {
+      expect(sessionEvents).toEqual(["restored"]);
+    });
     renderWithProviders(<AdminSignInNotice />);
     expect(
       screen.getByText(
@@ -341,7 +350,7 @@ describe("BackupsPage", () => {
     mockServer.use(
       http.post(apiUrl("/backups/:id/restore"), ({ params }) =>
         fail
-          ? HttpResponse.json({ error: `backup not found: ${params.id}` }, { status: 500 })
+          ? HttpResponse.json({ error: `backup not found: ${String(params.id)}` }, { status: 500 })
           : undefined,
       ),
     );
@@ -356,12 +365,14 @@ describe("BackupsPage", () => {
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    await waitFor(() => expect(sessionEvents).toEqual(["restored"]));
+    await waitFor(() => {
+      expect(sessionEvents).toEqual(["restored"]);
+    });
   });
 
   it("explains a rejected upload in words, keeps the raw reason as a detail and the session", async () => {
     const { user } = await renderPage();
-    const input = screen.getByTestId("backup-upload-input") as HTMLInputElement;
+    const input = screen.getByTestId<HTMLInputElement>("backup-upload-input");
     const file = new File(["not json at all"], "broken.json", { type: "application/json" });
     await user.upload(input, file);
     expect(input.value).toBe("");
@@ -383,7 +394,7 @@ describe("BackupsPage", () => {
 
   it("maps the wrong-format upload error the same way", async () => {
     const { user } = await renderPage();
-    const input = screen.getByTestId("backup-upload-input") as HTMLInputElement;
+    const input = screen.getByTestId<HTMLInputElement>("backup-upload-input");
     await user.upload(input, new File([JSON.stringify({ hello: "world" })], "other.json"));
     await user.click(within(dialog()).getByRole("button", { name: "Restore" }));
     expect(await actionError()).toHaveTextContent(
@@ -404,20 +415,22 @@ describe("BackupsPage", () => {
       }),
     );
     const { user } = await renderPage();
-    const input = screen.getByTestId("backup-upload-input") as HTMLInputElement;
+    const input = screen.getByTestId<HTMLInputElement>("backup-upload-input");
     await user.upload(input, new File(['{"x":1}'], "x.json"));
     await user.click(within(dialog()).getByRole("button", { name: "Restore" }));
     const notice = await actionError();
     expect(notice).toHaveTextContent("pre-restore snapshot failed: disk full");
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(sent).toEqual(['{"x":1}', '{"x":1}']));
+    await waitFor(() => {
+      expect(sent).toEqual(['{"x":1}', '{"x":1}']);
+    });
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Restore from file" })).toHaveFocus();
   });
 
   it("restores from a valid file, then signs out", async () => {
     const { user } = await renderPage();
-    const input = screen.getByTestId("backup-upload-input") as HTMLInputElement;
+    const input = screen.getByTestId<HTMLInputElement>("backup-upload-input");
     const backup = {
       format: "kiro-proxy-backup",
       version: 1,
@@ -427,7 +440,9 @@ describe("BackupsPage", () => {
     };
     await user.upload(input, new File([JSON.stringify(backup)], "good.json"));
     await user.click(within(dialog()).getByRole("button", { name: "Restore" }));
-    await waitFor(() => expect(sessionEvents).toEqual(["restored"]));
+    await waitFor(() => {
+      expect(sessionEvents).toEqual(["restored"]);
+    });
     const rollback = mockDb.backups.find(
       (row) => row.kind === "pre-restore" && row.restoredAccountCnt === 2,
     );
@@ -443,7 +458,7 @@ describe("BackupsPage", () => {
       }),
     );
     const { user } = await renderPage();
-    const input = screen.getByTestId("backup-upload-input") as HTMLInputElement;
+    const input = screen.getByTestId<HTMLInputElement>("backup-upload-input");
     const file = new File(["{}"], "huge.json", { type: "application/json" });
     Object.defineProperty(file, "size", { value: 40.5 * 1024 * 1024 });
     await user.upload(input, file);
@@ -470,7 +485,9 @@ describe("BackupsPage", () => {
     ).toBeInTheDocument();
     await user.click(within(dialog()).getByRole("button", { name: "Delete" }));
     await expectAnnounced("The backup was deleted.");
-    await waitFor(() => expect(dataRows()).toHaveLength(4));
+    await waitFor(() => {
+      expect(dataRows()).toHaveLength(4);
+    });
     expect(mockDb.backups.some((row) => row.id === first.id)).toBe(false);
   });
 
@@ -489,7 +506,9 @@ describe("BackupsPage", () => {
     expect(dataRows()).toHaveLength(5);
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(dataRows()).toHaveLength(6));
+    await waitFor(() => {
+      expect(dataRows()).toHaveLength(6);
+    });
     noActionError();
     await expectAnnounced("The backup was created.");
     expect(screen.getByRole("button", { name: "Create backup" })).toHaveFocus();
@@ -506,13 +525,17 @@ describe("BackupsPage", () => {
     await rowAction(user, dataRows()[0], "Download");
     const notice = await actionError();
     expect(notice).toHaveTextContent("read backup: busy");
-    act(() => within(notice).getByRole("button", { name: "Close" }).focus());
+    act(() => {
+      within(notice).getByRole("button", { name: "Close" }).focus();
+    });
     mockDb.backups.splice(
       mockDb.backups.findIndex((row) => row.id === first.id),
       1,
     );
     await act(() => queryClient.invalidateQueries());
-    await waitFor(() => expect(dataRows()).toHaveLength(4));
+    await waitFor(() => {
+      expect(dataRows()).toHaveLength(4);
+    });
     noActionError();
     expect(screen.getByRole("button", { name: "Create backup" })).toHaveFocus();
   });
@@ -565,7 +588,7 @@ describe("BackupsPage layout", () => {
     const row = dataRows()[0];
     for (const name of ["Download", "Restore", "Delete"]) {
       const button = within(row).getByRole("button", { name });
-      expect(button.textContent?.trim()).toBe("");
+      expect(button.textContent.trim()).toBe("");
     }
     expect(screen.queryByRole("list", { name: "Backups, newest first" })).not.toBeInTheDocument();
   });
@@ -579,12 +602,16 @@ describe("BackupsPage layout", () => {
     await user.click(within(card).getByRole("button", { name: /^Actions for backup / }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     await user.click(within(dialog()).getByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(4));
+    await waitFor(() => {
+      expect(within(list).getAllByRole("listitem")).toHaveLength(4);
+    });
     expect(mockDb.backups.some((row) => row.id === first.id)).toBe(false);
     const next = within(within(list).getAllByRole("listitem")[0]).getByRole("button", {
       name: /^Actions for backup /,
     });
-    await waitFor(() => expect(next).toHaveFocus());
+    await waitFor(() => {
+      expect(next).toHaveFocus();
+    });
   });
 
   it("opens a row hint on tap, so touch users can read it", async () => {
@@ -600,7 +627,7 @@ describe("BackupsPage layout", () => {
 describe("BackupsPage focus", () => {
   it("keeps focus on Create backup while it is pending and ignores a second press", async () => {
     let calls = 0;
-    let release: () => void = () => {};
+    let release: () => void = noop;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
@@ -614,7 +641,9 @@ describe("BackupsPage focus", () => {
     const { user } = await renderPage();
     const pending = screen.getByRole("button", { name: "Create backup" });
     await user.click(pending);
-    await waitFor(() => expect(pending).toHaveAttribute("aria-busy", "true"));
+    await waitFor(() => {
+      expect(pending).toHaveAttribute("aria-busy", "true");
+    });
     expect(pending).toHaveAccessibleName("Create backup");
     expect(pending).not.toBeDisabled();
     expect(pending).toHaveAttribute("aria-disabled", "true");
@@ -645,7 +674,9 @@ describe("BackupsPage focus", () => {
     await user.click(screen.getByRole("button", { name: "Page 2" }));
     create.release();
     await expectAnnounced("The backup was created.");
-    await waitFor(() => expect(dataRows()).toHaveLength(6));
+    await waitFor(() => {
+      expect(dataRows()).toHaveLength(6);
+    });
     expect(currentPage()).toBe("Page 2");
   });
 
@@ -657,17 +688,21 @@ describe("BackupsPage focus", () => {
     await user.click(screen.getByRole("button", { name: "Page 2" }));
     await user.click(screen.getByRole("button", { name: "Create backup" }));
     const download = within(dataRows()[0]).getByRole("button", { name: "Download" });
-    act(() => download.focus());
+    act(() => {
+      download.focus();
+    });
     create.release();
     await expectAnnounced("The backup was created.");
-    await waitFor(() => expect(dataRows()).toHaveLength(6));
+    await waitFor(() => {
+      expect(dataRows()).toHaveLength(6);
+    });
     expect(currentPage()).toBe("Page 2");
     expect(download).toHaveFocus();
   });
 
   it("keeps focus on Refresh while the list reloads", async () => {
     const { user } = await renderPage();
-    let release: () => void = () => {};
+    let release: () => void = noop;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
@@ -679,11 +714,15 @@ describe("BackupsPage focus", () => {
     );
     const refresh = screen.getByRole("button", { name: "Refresh" });
     await user.click(refresh);
-    await waitFor(() => expect(refresh).toHaveAttribute("aria-disabled", "true"));
+    await waitFor(() => {
+      expect(refresh).toHaveAttribute("aria-disabled", "true");
+    });
     expect(refresh).not.toBeDisabled();
     expect(refresh).toHaveFocus();
     release();
-    await waitFor(() => expect(refresh).not.toHaveAttribute("aria-disabled"));
+    await waitFor(() => {
+      expect(refresh).not.toHaveAttribute("aria-disabled");
+    });
     expect(refresh).toHaveFocus();
   });
 
@@ -710,19 +749,27 @@ describe("BackupsPage focus", () => {
     const [, second] = newestFirst();
     await rowAction(user, dataRows()[0], "Delete");
     await user.click(within(dialog()).getByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(dataRows()).toHaveLength(4));
+    await waitFor(() => {
+      expect(dataRows()).toHaveLength(4);
+    });
     const next = within(dataRows()[0]).getByRole("button", { name: "Download" });
     expect(next).toHaveAttribute("data-row-focus", second.id);
-    await waitFor(() => expect(next).toHaveFocus());
+    await waitFor(() => {
+      expect(next).toHaveFocus();
+    });
   });
 
   it("moves focus to the row above when the last row is deleted", async () => {
     const { user } = await renderPage();
     await rowAction(user, dataRows()[4], "Delete");
     await user.click(within(dialog()).getByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(dataRows()).toHaveLength(4));
+    await waitFor(() => {
+      expect(dataRows()).toHaveLength(4);
+    });
     const above = within(dataRows()[3]).getByRole("button", { name: "Download" });
-    await waitFor(() => expect(above).toHaveFocus());
+    await waitFor(() => {
+      expect(above).toHaveFocus();
+    });
   });
 
   it("moves focus to the header's Create backup after deleting the only backup", async () => {
@@ -733,7 +780,9 @@ describe("BackupsPage focus", () => {
     expect(await screen.findByText("No backups yet")).toBeInTheDocument();
     const card = screen.getByRole("region", { name: "Saved backups" });
     const create = within(card).getByRole("button", { name: "Create backup" });
-    await waitFor(() => expect(create).toHaveFocus());
+    await waitFor(() => {
+      expect(create).toHaveFocus();
+    });
   });
 });
 
@@ -795,7 +844,9 @@ describe("ScheduleCard", () => {
     expect(screen.getByRole("combobox", { name: "Frequency" })).toHaveTextContent("Daily");
 
     await user.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(posts).toEqual([{ enabled: false, cadence: "daily", keep: 14 }]));
+    await waitFor(() => {
+      expect(posts).toEqual([{ enabled: false, cadence: "daily", keep: 14 }]);
+    });
   });
 
   it("leaves Save inactive once a schedule that was off is off again, edits and all", async () => {
@@ -820,7 +871,9 @@ describe("ScheduleCard", () => {
     const save = screen.getByRole("button", { name: "Save" });
     await user.click(save);
     await expectAnnounced("The schedule was saved.");
-    await waitFor(() => expect(save).toHaveAccessibleName("Saved"));
+    await waitFor(() => {
+      expect(save).toHaveAccessibleName("Saved");
+    });
     expect(save).toHaveAttribute("aria-disabled", "true");
     expect(save).toBeInTheDocument();
     expect(save).toHaveFocus();
@@ -850,11 +903,15 @@ describe("ScheduleCard", () => {
       "Scheduled backups over the Keep latest count are still stored. The next save or scheduled run tries again. Details: remove backup: disk full",
     );
     expect(scheduleCard()).toContainElement(notice);
-    await waitFor(() => expect(save).toHaveAccessibleName("Saved"));
+    await waitFor(() => {
+      expect(save).toHaveAccessibleName("Saved");
+    });
     expect(keep).toHaveValue("5");
     expect(announced).toEqual([]);
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(posts).toBe(2));
+    await waitFor(() => {
+      expect(posts).toBe(2);
+    });
     expect(save).toHaveFocus();
     expect(await screen.findByTestId("schedule-prune-failed")).toBeInTheDocument();
   });
@@ -878,7 +935,9 @@ describe("ScheduleCard", () => {
     await user.clear(keep);
     await user.type(keep, "2");
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(bodies).toHaveLength(2));
+    await waitFor(() => {
+      expect(bodies).toHaveLength(2);
+    });
     expect(bodies[1]).toEqual({ enabled: true, cadence: "daily", keep: 5 });
     await screen.findByTestId("schedule-prune-failed");
     expect(keep).toHaveValue("2");
@@ -904,7 +963,9 @@ describe("ScheduleCard", () => {
     expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(save).toHaveAccessibleName("Saved"));
+    await waitFor(() => {
+      expect(save).toHaveAccessibleName("Saved");
+    });
     noActionError();
     expect(save).toHaveFocus();
     expect(mockDb.schedule.keep).toBe(30);
@@ -949,6 +1010,8 @@ describe("ScheduleCard", () => {
     const confirm = await screen.findByRole("alertdialog");
     expect(within(confirm).getByText("Discard unsaved changes?")).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Discard changes" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/settings"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/settings");
+    });
   });
 });

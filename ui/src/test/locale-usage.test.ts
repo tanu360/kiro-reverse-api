@@ -62,7 +62,7 @@ function scanFile(code: string, file: string): FileScan {
       scan.namespaces.add(isNode(arg, "StringLiteral") ? arg.value : DEFAULT_NAMESPACE);
     } else if (callee === "useUiT") {
       scan.namespaces.add(UI_NAMESPACE);
-    } else if (callee === "t" && arg) {
+    } else if (callee === "t") {
       const line = node.loc?.start.line ?? 0;
       if (isNode(arg, "StringLiteral")) scan.uses.push({ file, line, key: arg.value });
       else if (isNode(arg, "TemplateLiteral") && arg.expressions.length > 0) {
@@ -103,13 +103,13 @@ describe("locale key usage", () => {
         const raw = typeof use.key === "string" ? use.key : use.key.source;
         const named = typeof use.key === "string" ? NAMESPACED.exec(use.key) : null;
         if (named) {
-          if (!matches(named[1], named[2])) missing.push(`${use.file}:${use.line} ${raw}`);
+          if (!matches(named[1], named[2])) missing.push(`${use.file}:${String(use.line)} ${raw}`);
           continue;
         }
         if (use.key instanceof RegExp && use.key.source.startsWith("^[\\w.-]+")) continue;
         const candidates = scan.namespaces.size > 0 ? [...scan.namespaces] : namespaces;
         if (!candidates.some((ns) => matches(ns, use.key))) {
-          missing.push(`${use.file}:${use.line} ${raw}`);
+          missing.push(`${use.file}:${String(use.line)} ${raw}`);
         }
       }
     }

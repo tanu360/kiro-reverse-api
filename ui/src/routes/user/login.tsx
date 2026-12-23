@@ -11,7 +11,7 @@ export const Route = createFileRoute("/user/login")({
   beforeLoad: ({ search }) => {
     if (isUserSignedIn()) {
       const { to, search: targetSearch } = userRedirectTarget(search.redirect);
-      throw redirect({ to, search: () => targetSearch });
+      redirect({ throw: true, to, search: () => targetSearch });
     }
   },
   component: UserLoginRoute,

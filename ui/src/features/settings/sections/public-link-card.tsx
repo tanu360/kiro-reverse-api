@@ -19,6 +19,7 @@ import {
 } from "react";
 import { CopyField } from "@/components/shared/code-field";
 import { useConfirm } from "@/components/shared/confirm-dialog";
+import { ExternalLink } from "@/components/shared/external-link";
 import { SETTINGS_ROW_X, SettingsRow, SwitchField } from "@/components/shared/settings-rows";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -78,7 +79,9 @@ function PublicLinkPanel({ status }: { status: TunnelStatus }): JSX.Element {
   const save = useMutation({
     mutationFn: updateTunnel,
     onSuccess: (next) => setStatus(next),
-    onSettled: () => setPending(null),
+    onSettled: () => {
+      setPending(null);
+    },
   });
   const logout = useMutation({
     mutationFn: logoutTunnel,
@@ -96,8 +99,7 @@ function PublicLinkPanel({ status }: { status: TunnelStatus }): JSX.Element {
     switchRef.current?.focus();
   }, [status.signedIn, logout.isPending]);
   const enabled = pending ?? status.enabled;
-  const failedEnabled =
-    save.isError && save.variables?.enabled !== undefined ? save.variables.enabled : undefined;
+  const failedEnabled = save.isError ? save.variables.enabled : undefined;
 
   const setEnabled = (next: boolean) => {
     setPending(next);
@@ -122,7 +124,9 @@ function PublicLinkPanel({ status }: { status: TunnelStatus }): JSX.Element {
       <RowActionError
         error={save.error}
         onDismiss={save.reset}
-        onRetry={() => setEnabled(failedEnabled)}
+        onRetry={() => {
+          setEnabled(failedEnabled);
+        }}
       />
     );
 
@@ -172,7 +176,9 @@ function PublicLinkPanel({ status }: { status: TunnelStatus }): JSX.Element {
       {status.state === "off" ? null : (
         <StatusRow
           notice={status.state === "error" ? switchFailure : null}
-          onRetry={() => save.mutate({ enabled: true })}
+          onRetry={() => {
+            save.mutate({ enabled: true });
+          }}
           retrying={save.isPending}
           status={status}
         />
@@ -180,7 +186,7 @@ function PublicLinkPanel({ status }: { status: TunnelStatus }): JSX.Element {
       {status.enabled ? <Warnings status={status} /> : null}
       <DeviceNameRow
         status={status}
-        onSave={(hostname, onDone) =>
+        onSave={(hostname, onDone) => {
           save.mutate(
             { hostname },
             {
@@ -188,11 +194,12 @@ function PublicLinkPanel({ status }: { status: TunnelStatus }): JSX.Element {
                 announce(t("common:form.saved"));
                 onDone({ saved: next.hostname });
               },
-              onError: (error) =>
-                onDone({ refused: serverErrorCode(error) === "tunnel_hostname", error }),
+              onError: (error) => {
+                onDone({ refused: serverErrorCode(error) === "tunnel_hostname", error });
+              },
             },
-          )
-        }
+          );
+        }}
       />
       {status.signedIn ? (
         <SettingsRow
@@ -218,7 +225,9 @@ function PublicLinkPanel({ status }: { status: TunnelStatus }): JSX.Element {
                 error={logout.error}
                 focusTarget={signOutRef}
                 onDismiss={logout.reset}
-                onRetry={() => logout.mutate()}
+                onRetry={() => {
+                  logout.mutate();
+                }}
               />
             ) : null
           }
@@ -231,7 +240,7 @@ function PublicLinkPanel({ status }: { status: TunnelStatus }): JSX.Element {
 
 function TailscaleLink({ href, children }: { href: string; children: ReactNode }): JSX.Element {
   return (
-    <Button render={<a href={href} rel="noopener noreferrer" target="_blank" />} size="sm">
+    <Button render={<ExternalLink href={href} />} size="sm">
       {children}
       <HugeiconsIcon icon={ExternalLinkIcon} aria-hidden="true" />
     </Button>
@@ -531,13 +540,7 @@ function Warnings({ status }: { status: TunnelStatus }): JSX.Element | null {
           </AlertDescription>
           <AlertAction>
             <Button
-              render={
-                <a
-                  href={status.machineURL ?? TAILSCALE_MACHINES}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                />
-              }
+              render={<ExternalLink href={status.machineURL ?? TAILSCALE_MACHINES} />}
               size="xs"
               variant="tone"
             >
@@ -646,7 +649,13 @@ function DeviceNameRow({
       htmlFor={inputId}
       notice={
         failure === null ? null : (
-          <RowActionError error={failure} onDismiss={() => setFailure(null)} onRetry={commit} />
+          <RowActionError
+            error={failure}
+            onDismiss={() => {
+              setFailure(null);
+            }}
+            onRetry={commit}
+          />
         )
       }
       title={t("publicLink.deviceName")}

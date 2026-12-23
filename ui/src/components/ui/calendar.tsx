@@ -1,6 +1,6 @@
 "use client";
 
-import { type DateLib, DayPicker } from "@daypicker/react";
+import { DayPicker } from "@daypicker/react";
 import { ArrowLeft01Icon, ArrowRight01Icon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type * as React from "react";
@@ -86,15 +86,11 @@ export function Calendar({
     week_number: "size-(--cell-size) p-0 text-xs font-medium text-muted-foreground/72",
     weekday: "size-(--cell-size) p-0 text-xs font-medium text-muted-foreground/72",
   };
-  const mergedClassNames: typeof defaultClassNames = Object.keys(defaultClassNames).reduce(
-    (acc, key) => {
-      const userClass = classNames?.[key as keyof typeof classNames];
-      const baseClass = defaultClassNames[key as keyof typeof defaultClassNames];
-      acc[key as keyof typeof defaultClassNames] = userClass ? cn(baseClass, userClass) : baseClass;
-      return acc;
-    },
-    { ...defaultClassNames },
-  );
+  const mergedClassNames = { ...defaultClassNames };
+  for (const key of Object.keys(defaultClassNames) as (keyof typeof defaultClassNames)[]) {
+    const userClass = classNames?.[key];
+    if (userClass) mergedClassNames[key] = cn(defaultClassNames[key], userClass);
+  }
 
   const caption = (month: Date) =>
     dateTimeFormat(lang, { month: "long", year: "numeric" }).format(month);
@@ -107,8 +103,7 @@ export function Calendar({
     "data-slot": "calendar",
     formatters: {
       formatCaption: caption,
-      formatMonthDropdown: (month: Date, _dateLib: DateLib) =>
-        dateTimeFormat(lang, { month: "short" }).format(month),
+      formatMonthDropdown: (month: Date) => dateTimeFormat(lang, { month: "short" }).format(month),
       formatWeekdayName: (weekday: Date) =>
         dateTimeFormat(lang, { weekday: "short" }).format(weekday),
     } as CalendarProps["formatters"],

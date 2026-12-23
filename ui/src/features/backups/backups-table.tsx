@@ -114,16 +114,32 @@ function RowMenu({
         <HugeiconsIcon icon={EllipsisVerticalIcon} aria-hidden="true" />
       </MenuTrigger>
       <MenuPopup align="end">
-        <MenuItem disabled={busy} onClick={() => actions.onDownload(entry)}>
+        <MenuItem
+          disabled={busy}
+          onClick={() => {
+            actions.onDownload(entry);
+          }}
+        >
           <HugeiconsIcon icon={Download01Icon} aria-hidden="true" />
           {t("download")}
         </MenuItem>
-        <MenuItem disabled={busy} onClick={() => actions.onRestore(entry)}>
+        <MenuItem
+          disabled={busy}
+          onClick={() => {
+            actions.onRestore(entry);
+          }}
+        >
           <HugeiconsIcon icon={Undo02Icon} aria-hidden="true" />
           {t("restore")}
         </MenuItem>
         <MenuSeparator />
-        <MenuItem disabled={busy} onClick={() => actions.onDelete(entry)} variant="destructive">
+        <MenuItem
+          disabled={busy}
+          onClick={() => {
+            actions.onDelete(entry);
+          }}
+          variant="destructive"
+        >
           <HugeiconsIcon icon={Delete02Icon} aria-hidden="true" />
           {t("delete")}
         </MenuItem>
@@ -206,7 +222,9 @@ function RowActions({
         hint={t("downloadHint")}
         icon={Download01Icon}
         label={t("download")}
-        onClick={() => actions.onDownload(entry)}
+        onClick={() => {
+          actions.onDownload(entry);
+        }}
         running={running === "download"}
       />
       <RowIconButton
@@ -214,7 +232,9 @@ function RowActions({
         description={time}
         icon={Undo02Icon}
         label={t("restore")}
-        onClick={() => actions.onRestore(entry)}
+        onClick={() => {
+          actions.onRestore(entry);
+        }}
         running={running === "restore"}
       />
       <RowIconButton
@@ -223,7 +243,9 @@ function RowActions({
         destructive
         icon={Delete02Icon}
         label={t("delete")}
-        onClick={() => actions.onDelete(entry)}
+        onClick={() => {
+          actions.onDelete(entry);
+        }}
         running={running === "delete"}
       />
     </div>

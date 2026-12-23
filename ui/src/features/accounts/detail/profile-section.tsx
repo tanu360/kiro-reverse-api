@@ -23,7 +23,7 @@ import { useInvalidateAccounts } from "../use-account-actions";
 import { RegionValue } from "./region-value";
 
 function defaultArn(result: AccountProfilesResponse): string {
-  return (result.profiles.find((profile) => profile.current) ?? result.profiles[0])?.arn ?? "";
+  return (result.profiles.find((profile) => profile.current) ?? result.profiles.at(0))?.arn ?? "";
 }
 
 export function ProfileSection({ account }: { account: Account }): JSX.Element {
@@ -41,7 +41,9 @@ export function ProfileSection({ account }: { account: Account }): JSX.Element {
     onMutate: () => {
       if (pin.isError) pin.reset();
     },
-    onSuccess: (result) => setSelectedArn(defaultArn(result)),
+    onSuccess: (result) => {
+      setSelectedArn(defaultArn(result));
+    },
   });
 
   const pin = useMutation({
@@ -71,7 +73,9 @@ export function ProfileSection({ account }: { account: Account }): JSX.Element {
         <Button
           disabled={!supported}
           loading={load.isPending}
-          onClick={() => load.mutate()}
+          onClick={() => {
+            load.mutate();
+          }}
           ref={loadRef}
           size="sm"
           variant="secondary"
@@ -88,7 +92,9 @@ export function ProfileSection({ account }: { account: Account }): JSX.Element {
               <Button
                 disabled={pin.isPending && pin.variables !== ""}
                 loading={pin.isPending && pin.variables === ""}
-                onClick={() => pin.mutate("")}
+                onClick={() => {
+                  pin.mutate("");
+                }}
                 ref={unpinRef}
                 size="sm"
                 variant="secondary"
@@ -101,7 +107,9 @@ export function ProfileSection({ account }: { account: Account }): JSX.Element {
                 disabled={(pin.isPending && pin.variables === "") || !selectedArn}
                 loading={pin.isPending && pin.variables !== ""}
                 loadingText={t("detail.profileSaving")}
-                onClick={() => pin.mutate(selectedArn)}
+                onClick={() => {
+                  pin.mutate(selectedArn);
+                }}
                 ref={pinRef}
                 size="sm"
               >
@@ -144,7 +152,7 @@ export function ProfileSection({ account }: { account: Account }): JSX.Element {
             <p className="mt-4 text-destructive-foreground text-sm" role="alert">
               {t("detail.loadFailed", { reason: errorMessage(load.error, t) })}
             </p>
-          ) : result && result.profiles.length === 0 ? (
+          ) : result?.profiles.length === 0 ? (
             <p className="mt-4 text-muted-foreground text-sm">{t("detail.profileNone")}</p>
           ) : result ? (
             <RadioGroup
@@ -197,7 +205,7 @@ export function ProfileSection({ account }: { account: Account }): JSX.Element {
               }}
               onRetry={() => {
                 pinButton()?.focus();
-                pin.mutate(pin.variables ?? selectedArn);
+                pin.mutate(pin.variables);
               }}
             />
           ) : null}

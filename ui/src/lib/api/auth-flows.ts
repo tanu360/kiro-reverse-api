@@ -1,3 +1,4 @@
+import { noop } from "@/lib/utils";
 import { apiRequest } from "./client";
 import type {
   BuilderIdPollRequest,
@@ -50,9 +51,8 @@ export function selectMicrosoftProfile(
 }
 
 export async function cancelMicrosoftSso(req: MicrosoftCancelRequest): Promise<void> {
-  try {
-    await apiRequest("/auth/microsoft-sso/cancel", { method: "POST", body: req });
-  } catch {}
+  // Best effort: the server drops an unfinished login by itself after a while.
+  await apiRequest("/auth/microsoft-sso/cancel", { method: "POST", body: req }).catch(noop);
 }
 
 export function startBuilderId(req: BuilderIdStartRequest): Promise<BuilderIdStartResponse> {

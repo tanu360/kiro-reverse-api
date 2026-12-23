@@ -26,7 +26,7 @@ interface TagOption {
 function tagOptions(accounts: readonly Account[]): TagOption[] {
   const byKey = new Map<string, TagOption>();
   for (const account of accounts) {
-    for (const tag of account.tags ?? []) {
+    for (const tag of account.tags) {
       const option = byKey.get(tagKey(tag));
       if (option) option.count++;
       else byKey.set(tagKey(tag), { tag, count: 1 });
@@ -43,7 +43,7 @@ function scopedAccountIds(
   const out = new Set(ids);
   const keys = new Set(tags.map(tagKey));
   for (const account of accounts) {
-    if ((account.tags ?? []).some((tag) => keys.has(tagKey(tag)))) out.add(account.id);
+    if (account.tags.some((tag) => keys.has(tagKey(tag)))) out.add(account.id);
   }
   return out;
 }
@@ -56,6 +56,8 @@ interface AccountPicksProps {
   invalid: boolean;
   searchRef?: Ref<HTMLInputElement>;
 }
+
+const NO_ACCOUNTS: Account[] = [];
 
 export function AccountPicks({
   selected,
@@ -75,7 +77,7 @@ export function AccountPicks({
   const baseId = useId();
   const errorId = `${baseId}-error`;
   const loaded = accounts.data !== undefined;
-  const list = accounts.data ?? [];
+  const list = accounts.data ?? NO_ACCOUNTS;
 
   const picked = useMemo(() => new Set(selected), [selected]);
   const known = useMemo(() => new Set(list.map((account) => account.id)), [list]);
@@ -90,8 +92,9 @@ export function AccountPicks({
     : list;
   const visibleRemoved = needle ? removed.filter(matches) : removed;
 
-  const toggle = (id: string) =>
+  const toggle = (id: string) => {
     onSelectedChange(picked.has(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  };
 
   const options = useMemo(() => tagOptions(list), [list]);
   const pickedTags = new Set(tags.map(tagKey));
@@ -139,7 +142,9 @@ export function AccountPicks({
               <Checkbox
                 checked={picked.has(account.id)}
                 id={id}
-                onCheckedChange={() => toggle(account.id)}
+                onCheckedChange={() => {
+                  toggle(account.id);
+                }}
               />
             )}
             description={description(account) || undefined}
@@ -154,7 +159,13 @@ export function AccountPicks({
       {visibleRemoved.map((id) => (
         <ChoiceCard
           control={(controlId) => (
-            <Checkbox checked id={controlId} onCheckedChange={() => toggle(id)} />
+            <Checkbox
+              checked
+              id={controlId}
+              onCheckedChange={() => {
+                toggle(id);
+              }}
+            />
           )}
           key={id}
           title={t("form.accountsRemoved")}
@@ -187,7 +198,9 @@ export function AccountPicks({
                       checked={checked}
                       disabled={!checked && tags.length >= MAX_KEY_TAGS}
                       id={id}
-                      onCheckedChange={() => toggleTag(option.tag)}
+                      onCheckedChange={() => {
+                        toggleTag(option.tag);
+                      }}
                     />
                     <span className="min-w-0 truncate">{mask(option.tag)}</span>
                     <span className="shrink-0 text-muted-foreground tabular-nums">
@@ -201,7 +214,7 @@ export function AccountPicks({
             </div>
           </ScrollArea>
           {tags.length >= MAX_KEY_TAGS ? (
-            <p className="text-muted-foreground text-xs leading-normal">
+            <p className="text-muted-foreground text-xs/normal">
               {t("form.tagsAtMax", { max: MAX_KEY_TAGS })}
             </p>
           ) : null}
@@ -216,7 +229,9 @@ export function AccountPicks({
           aria-invalid={invalid || undefined}
           aria-label={t("form.accountsSearch")}
           autoComplete="off"
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+          }}
           placeholder={t("form.accountsSearch")}
           ref={searchRef}
           type="search"
@@ -224,13 +239,13 @@ export function AccountPicks({
         />
       </InputGroup>
       {invalid ? (
-        <p className="text-destructive-foreground text-xs leading-normal" id={errorId} role="alert">
+        <p className="text-destructive-foreground text-xs/normal" id={errorId} role="alert">
           {t("form.accountsRequired")}
         </p>
       ) : null}
       {rows}
       {loaded ? (
-        <div aria-live="polite" className="flex flex-col gap-1 text-xs leading-normal">
+        <div aria-live="polite" className="flex flex-col gap-1 text-xs/normal">
           <p className="text-muted-foreground tabular-nums">
             {tags.length > 0
               ? t("form.accountsReachedCount", {

@@ -28,7 +28,9 @@ export function useElementWidth(ref: RefObject<Element | null>): number {
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
-    return observeWidth(element, (next) => setWidth(Math.round(next * 2) / 2));
+    return observeWidth(element, (next) => {
+      setWidth(Math.round(next * 2) / 2);
+    });
   }, [ref]);
   return width;
 }

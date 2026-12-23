@@ -6,9 +6,9 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
+import { useLatest } from "@/hooks/use-latest";
 
 interface UnsavedChanges {
   dirty: ReadonlySet<string>;
@@ -24,8 +24,7 @@ const UnsavedActionsContext = createContext<Pick<UnsavedChanges, "isDirty" | "re
 
 export function UnsavedChangesProvider({ children }: { children: ReactNode }): JSX.Element {
   const [dirty, setDirty] = useState<ReadonlySet<string>>(() => new Set());
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
+  const dirtyRef = useLatest(dirty);
 
   const report = useCallback((sectionId: string, isDirty: boolean) => {
     setDirty((prev) => {
@@ -37,7 +36,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }): J
     });
   }, []);
 
-  const isDirty = useCallback(() => dirtyRef.current.size > 0, []);
+  const isDirty = useCallback(() => dirtyRef.current.size > 0, [dirtyRef]);
   const actions = useMemo(() => ({ isDirty, report }), [isDirty, report]);
   const value = useMemo(() => ({ dirty, isDirty, report }), [dirty, isDirty, report]);
   return (
@@ -67,6 +66,8 @@ export function useReportDirty(sectionId: string | undefined, dirty: boolean): v
   }, [report, sectionId, dirty]);
   useEffect(() => {
     if (!report || !sectionId) return;
-    return () => report(sectionId, false);
+    return () => {
+      report(sectionId, false);
+    };
   }, [report, sectionId]);
 }

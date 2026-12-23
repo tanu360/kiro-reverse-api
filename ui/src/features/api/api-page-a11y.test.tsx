@@ -5,6 +5,7 @@ import type { SettingsPatch } from "@/lib/api/types";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderApp, renderWithProviders } from "@/test/render";
 import { ApiPage } from "./api-page";
 
@@ -34,11 +35,16 @@ function keysTable(): HTMLElement {
 
 function seedManyKeys(): void {
   const first = mockDb.apiKeys[0];
-  if (!first) throw new Error("no seeded key");
   mockDb.apiKeys.splice(0);
   for (let index = 0; index < 30; index++) {
-    const id = `key-${index}`;
-    mockDb.apiKeys.push({ ...first, id, name: `client-${index}`, key: `sk-${id}`, keyMasked: id });
+    const id = `key-${String(index)}`;
+    mockDb.apiKeys.push({
+      ...first,
+      id,
+      name: `client-${String(index)}`,
+      key: `sk-${id}`,
+      keyMasked: id,
+    });
   }
 }
 
@@ -73,7 +79,7 @@ describe("API keys layout", () => {
 
 describe("API keys focus", () => {
   it("keeps the row menu trigger enabled and focused while Reset usage runs", async () => {
-    let release: () => void = () => {};
+    let release: () => void = noop;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
@@ -87,9 +93,13 @@ describe("API keys focus", () => {
     const trigger = within(keysTable()).getByRole("button", { name: "Actions for team-a" });
     await user.click(trigger);
     await user.click(await screen.findByRole("menuitem", { name: "Reset usage" }));
-    await waitFor(() => expect(trigger).toHaveAttribute("aria-busy", "true"));
+    await waitFor(() => {
+      expect(trigger).toHaveAttribute("aria-busy", "true");
+    });
     expect(trigger).toBeEnabled();
-    await waitFor(() => expect(trigger).toHaveFocus());
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
+    });
     release();
     expect(await screen.findByText("The key's usage was reset.")).toBeInTheDocument();
     expect(trigger).toHaveFocus();
@@ -102,7 +112,9 @@ describe("API keys focus", () => {
     await user.click(trigger);
     await user.click(await screen.findByRole("menuitem", { name: "Disable" }));
     expect(await screen.findByText("The API key was disabled.")).toBeInTheDocument();
-    await waitFor(() => expect(trigger).toHaveFocus());
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
+    });
   });
 
   it("moves focus to the next row's menu after a delete", async () => {
@@ -111,12 +123,14 @@ describe("API keys focus", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const confirm = await screen.findByRole("alertdialog");
     await user.click(within(confirm).getByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(screen.queryByText("team-a")).not.toBeInTheDocument());
-    await waitFor(() =>
+    await waitFor(() => {
+      expect(screen.queryByText("team-a")).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
       expect(screen.getAllByRole("button", { name: "Actions for Unnamed key" })).toContain(
         document.activeElement,
-      ),
-    );
+      );
+    });
   });
 
   it("moves focus to Create API key after the last key is deleted", async () => {
@@ -129,9 +143,9 @@ describe("API keys focus", () => {
     );
     expect(await screen.findByText("No API keys yet")).toBeInTheDocument();
     const header = screen.getByRole("region", { name: "API keys" });
-    await waitFor(() =>
-      expect(within(header).getAllByRole("button", { name: "Create API key" })[0]).toHaveFocus(),
-    );
+    await waitFor(() => {
+      expect(within(header).getAllByRole("button", { name: "Create API key" })[0]).toHaveFocus();
+    });
   });
 
   it("opens the limit-reached hint on a tap, not only on hover", async () => {
@@ -155,7 +169,9 @@ describe("API access", () => {
     expect(save).not.toHaveAttribute("aria-disabled");
     await user.click(save);
     expect(await screen.findByText("Your settings were saved.")).toBeInTheDocument();
-    await waitFor(() => expect(save).toHaveAttribute("aria-disabled", "true"));
+    await waitFor(() => {
+      expect(save).toHaveAttribute("aria-disabled", "true");
+    });
     expect(save).toHaveFocus();
     expect(save).toBeEnabled();
   });
@@ -171,7 +187,9 @@ describe("API access", () => {
     const confirm = await screen.findByRole("alertdialog");
     expect(within(confirm).getByText("Discard unsaved changes?")).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Keep editing" }));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
     expect(router.state.location.pathname).toBe("/api");
     expect(screen.getByRole("switch", { name: "Require an API key" })).toHaveAttribute(
       "aria-checked",
@@ -184,7 +202,9 @@ describe("API access", () => {
     await user.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard" }),
     );
-    await waitFor(() => expect(router.state.location.pathname).toBe("/settings"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/settings");
+    });
   });
 
   it("leaves without asking when nothing changed", async () => {
@@ -193,7 +213,9 @@ describe("API access", () => {
     act(() => {
       void router.navigate({ to: "/settings" });
     });
-    await waitFor(() => expect(router.state.location.pathname).toBe("/settings"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/settings");
+    });
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 });

@@ -37,7 +37,13 @@ function DemoKeyList({ onPick }: { onPick: (key: string) => void }): JSX.Element
       <ul className="flex flex-col gap-1">
         {keys.map(({ id, key }) => (
           <li key={id}>
-            <Button onClick={() => onPick(key)} type="button" variant="link-inline">
+            <Button
+              onClick={() => {
+                onPick(key);
+              }}
+              type="button"
+              variant="link-inline"
+            >
               {t(`demoKeys.${id}.label`)}
             </Button>
             <span aria-hidden="true" className="mx-1.5">

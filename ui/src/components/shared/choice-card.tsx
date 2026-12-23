@@ -38,7 +38,7 @@ export function ChoiceCard({
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="wrap-break-word font-medium text-foreground text-sm/5">{title}</span>
         {description ? (
-          <span className="text-muted-foreground text-xs leading-normal">{description}</span>
+          <span className="text-muted-foreground text-xs/normal">{description}</span>
         ) : null}
         {children}
       </span>

@@ -1,5 +1,6 @@
 import type { AnyRouter } from "@tanstack/react-router";
 import { waitFor } from "@testing-library/react";
+import { noop } from "@/lib/utils";
 
 // A navigation outliving its test throws "window is not defined" and fails the run.
 const active = new Set<AnyRouter>();
@@ -14,7 +15,7 @@ export async function settleRouters(): Promise<void> {
       if (router.state.status !== "idle" || router.state.isLoading) {
         throw new Error("router still loading");
       }
-    }).catch(() => {});
+    }).catch(noop);
   }
   active.clear();
 }

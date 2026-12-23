@@ -108,12 +108,10 @@ export function AuthHeader({
       {eyebrow ? (
         <p className="mb-2 font-medium text-meta text-muted-foreground">{eyebrow}</p>
       ) : null}
-      <h1 className="text-balance font-heading font-semibold text-2xl leading-tight sm:text-display">
+      <h1 className="text-balance font-heading font-semibold text-2xl/tight sm:text-display/tight">
         {title}
       </h1>
-      <p className="mt-2.5 text-balance text-muted-foreground text-sm leading-relaxed">
-        {description}
-      </p>
+      <p className="mt-2.5 text-balance text-muted-foreground text-sm/relaxed">{description}</p>
     </div>
   );
 }

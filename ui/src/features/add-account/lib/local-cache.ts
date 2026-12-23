@@ -53,7 +53,7 @@ export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 
 export function jwtClaims(token: string): Record<string, unknown> {
   try {
-    const part = String(token || "").split(".")[1];
+    const part = token.split(".").at(1);
     if (!part) return {};
     const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
     const claims: unknown = JSON.parse(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)));

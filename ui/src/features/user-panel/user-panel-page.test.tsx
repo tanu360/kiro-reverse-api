@@ -46,7 +46,7 @@ function request(index: number): UserRequest {
   const failed = index % 5 === 4;
   return {
     ts: mockNowUnix() - index * 60,
-    model: failed ? "claude-failing" : `claude-model-${index}`,
+    model: failed ? "claude-failing" : `claude-model-${String(index)}`,
     endpoint: "claude",
     client: index % 2 === 0 ? "claude-code" : "",
     inTokens: 1200,
@@ -59,7 +59,7 @@ function request(index: number): UserRequest {
     status: failed ? 429 : 200,
     durationMs: index === 0 ? 4_500_000 : 2_000,
     errorType: failed ? "rate_limit" : "",
-    requestId: `req_${index}`,
+    requestId: `req_${String(index)}`,
     tries: failed ? 3 : 1,
   };
 }
@@ -104,7 +104,9 @@ function serveRequests(newest: Partial<UserRequest> = {}): URLSearchParams[] {
 
 async function requestsTable(): Promise<HTMLElement> {
   const table = await screen.findByRole("table", { name: "Recent requests" });
-  await waitFor(() => expect(within(table).getAllByRole("row").length).toBeGreaterThan(1));
+  await waitFor(() => {
+    expect(within(table).getAllByRole("row").length).toBeGreaterThan(1);
+  });
   return table;
 }
 
@@ -171,7 +173,9 @@ describe("userKeyStatus", () => {
 describe("/user", () => {
   it("sends a visitor without a session to the key sign-in page", async () => {
     const { router } = await renderApp("/user", { authed: false });
-    await waitFor(() => expect(router.state.location.pathname).toBe("/user/login"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/user/login");
+    });
     expect(
       await screen.findByRole("heading", { level: 1, name: "Check your API key" }),
     ).toBeInTheDocument();
@@ -231,9 +235,9 @@ describe("/user", () => {
     expect(within(usage).getByText("1.9M of 2M")).toBeInTheDocument();
     expect(within(usage).getByText("94% of key limit")).toHaveClass("text-warning-foreground");
     expect(within(usage).getByText("46.20 of 50.00")).toBeInTheDocument();
-    await waitFor(() =>
-      expect(usage.querySelector('[data-slot="usage-kpis"]')).not.toHaveAttribute("aria-busy"),
-    );
+    await waitFor(() => {
+      expect(usage.querySelector('[data-slot="usage-kpis"]')).not.toHaveAttribute("aria-busy");
+    });
     expect(
       within(usage).getAllByText(/vs previous 24 hours|the 24 hours before/).length,
     ).toBeGreaterThanOrEqual(3);
@@ -388,7 +392,9 @@ describe("/user", () => {
     expect(fact(dialog, "Credits")).toHaveTextContent(/^0\.05$/);
     expect(fact(dialog, "Output")).toHaveTextContent("300150 tok/s");
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
 
     bodyRows(table)[0].focus();
     await user.keyboard("{Enter}");
@@ -398,7 +404,9 @@ describe("/user", () => {
     ).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Previous request" })).toBeDisabled();
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
 
     const open = screen.getAllByRole("button", { name: /^Request details, / });
     expect(open).toHaveLength(10);
@@ -421,11 +429,15 @@ describe("/user", () => {
     expect(seen.at(-1)?.get("status")).toBe("all");
 
     await user.click(screen.getByRole("button", { name: "Next" }));
-    await waitFor(() => expect(screen.getByText("11–20 of 23")).toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.getByText("11–20 of 23")).toBeInTheDocument();
+    });
     expect(seen.at(-1)?.get("page")).toBe("2");
 
     await user.click(screen.getByRole("tab", { name: /^Failed/ }));
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(4));
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(4);
+    });
     expect(seen.at(-1)?.get("status")).toBe("error");
     expect(seen.at(-1)?.get("page")).toBe("1");
     for (const row of bodyRows(table)) {
@@ -438,8 +450,12 @@ describe("/user", () => {
     expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /^Succeeded/ }));
-    await waitFor(() => expect(seen.at(-1)?.get("status")).toBe("success"));
-    await waitFor(() => expect(screen.getByText("1–10 of 19")).toBeInTheDocument());
+    await waitFor(() => {
+      expect(seen.at(-1)?.get("status")).toBe("success");
+    });
+    await waitFor(() => {
+      expect(screen.getByText("1–10 of 19")).toBeInTheDocument();
+    });
   });
 
   it("sorts on the server from a header or Sort by, offering no account sorts", async () => {
@@ -448,15 +464,23 @@ describe("/user", () => {
     const { user } = await renderPanel();
     const table = await requestsTable();
     await user.click(screen.getByRole("button", { name: "Next" }));
-    await waitFor(() => expect(seen.at(-1)?.get("page")).toBe("2"));
+    await waitFor(() => {
+      expect(seen.at(-1)?.get("page")).toBe("2");
+    });
 
     await user.click(within(table).getByRole("button", { name: "Model" }));
-    await waitFor(() => expect(seen.at(-1)?.get("sort")).toBe("model"));
+    await waitFor(() => {
+      expect(seen.at(-1)?.get("sort")).toBe("model");
+    });
     expect(seen.at(-1)?.get("order")).toBe("asc");
     expect(seen.at(-1)?.get("page")).toBe("1");
-    await waitFor(() => expect(bodyRows(table)[0]).toHaveTextContent("claude-failing"));
+    await waitFor(() => {
+      expect(bodyRows(table)[0]).toHaveTextContent("claude-failing");
+    });
     await user.click(within(table).getByRole("button", { name: "Model" }));
-    await waitFor(() => expect(seen.at(-1)?.get("order")).toBe("desc"));
+    await waitFor(() => {
+      expect(seen.at(-1)?.get("order")).toBe("desc");
+    });
 
     await user.click(screen.getByRole("button", { name: "Sort by: Model" }));
     const options = (await screen.findAllByRole("menuitemradio")).map((item) => item.textContent);
@@ -471,14 +495,20 @@ describe("/user", () => {
       "Descending",
     ]);
     await user.click(screen.getByRole("menuitemradio", { name: "Tokens" }));
-    await waitFor(() => expect(seen.at(-1)?.get("sort")).toBe("tokens"));
+    await waitFor(() => {
+      expect(seen.at(-1)?.get("sort")).toBe("tokens");
+    });
     expect(seen.at(-1)?.get("order")).toBe("asc");
     expect(screen.getByRole("button", { name: "Sort by: Tokens" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Rows: 10" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "25" }));
-    await waitFor(() => expect(seen.at(-1)?.get("pageSize")).toBe("25"));
-    await waitFor(() => expect(bodyRows(table)).toHaveLength(23));
+    await waitFor(() => {
+      expect(seen.at(-1)?.get("pageSize")).toBe("25");
+    });
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(23);
+    });
   });
 
   it("says when a filter has no requests and offers all of them", async () => {
@@ -495,9 +525,9 @@ describe("/user", () => {
     await user.click(screen.getByRole("tab", { name: /^Failed/ }));
     expect(await screen.findByText("No matches")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
-    await waitFor(() =>
-      expect(screen.getByRole("tab", { name: /^All/ })).toHaveAttribute("aria-selected", "true"),
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: /^All/ })).toHaveAttribute("aria-selected", "true");
+    });
     expect(screen.getByRole("tab", { name: /^All/ })).toHaveFocus();
   });
 
@@ -513,8 +543,10 @@ describe("/user", () => {
     const { router, user } = await renderPanel();
     const navigate = vi.spyOn(router, "navigate");
     await user.click(screen.getByRole("button", { name: "Sign out" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/user/login"));
-    const toLogin = navigate.mock.calls.filter(([options]) => options?.to === "/user/login");
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/user/login");
+    });
+    const toLogin = navigate.mock.calls.filter(([options]) => options.to === "/user/login");
     expect(toLogin).toHaveLength(1);
     expect(toLogin[0]?.[0]).toMatchObject({ replace: true });
     expect(deleted).toBe(1);
@@ -531,7 +563,9 @@ describe("/user", () => {
       ),
     );
     await queryClient.refetchQueries();
-    await waitFor(() => expect(router.state.location.pathname).toBe("/user/login"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/user/login");
+    });
     const notice = await screen.findByText("Your session expired. Sign in again.");
     expect(notice.closest("[role=alert]")).not.toBeNull();
     expect(getUserToken()).toBeNull();

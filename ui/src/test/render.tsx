@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
-  type AnyRouter,
   createMemoryHistory,
   createRootRoute,
   createRouter,
+  type RegisteredRouter,
   RouterContextProvider,
   RouterProvider,
 } from "@tanstack/react-router";
@@ -15,7 +15,7 @@ import { ThemeProvider } from "@/components/layout/theme-provider";
 import { ConfirmProvider } from "@/components/shared/confirm-dialog";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { setSession } from "@/lib/auth/session";
-import { I18nProvider, type Lang } from "@/lib/i18n";
+import { I18nProvider, type Lang, setActiveLang } from "@/lib/i18n";
 import { PrivacyProvider } from "@/lib/privacy";
 import { routeTree } from "@/routeTree.gen";
 import { trackRouter } from "./routers";
@@ -36,28 +36,27 @@ function createTestQueryClient(): QueryClient {
   });
 }
 
-function prepare(options: RenderOptions): { queryClient: QueryClient; lang: Lang } {
+function prepare(options: RenderOptions): QueryClient {
   const queryClient = options.queryClient ?? createTestQueryClient();
   if (options.authed ?? true) {
     setSession({ token: "mock-test", expiresAt: Date.now() + 3_600_000, remember: false });
   }
-  return { queryClient, lang: options.lang ?? "en" };
+  setActiveLang(options.lang ?? "en");
+  return queryClient;
 }
 
 function Providers({
   children,
   queryClient,
-  lang,
   privacy,
 }: {
   children: ReactNode;
   queryClient: QueryClient;
-  lang: Lang;
   privacy?: boolean;
 }): ReactElement {
   return (
     <ThemeProvider>
-      <I18nProvider initialLang={lang}>
+      <I18nProvider>
         <PrivacyProvider initialEnabled={privacy}>
           <QueryClientProvider client={queryClient}>
             <TooltipProvider>
@@ -75,7 +74,7 @@ export function renderWithProviders(
   ui: ReactElement,
   options: RenderOptions = {},
 ): RenderResult & { user: UserEvent; queryClient: QueryClient } {
-  const { queryClient, lang } = prepare(options);
+  const queryClient = prepare(options);
   const rootRoute = createRootRoute({ component: () => ui });
   const router = createRouter({
     routeTree: rootRoute,
@@ -83,7 +82,7 @@ export function renderWithProviders(
   });
   const user = userEvent.setup();
   const result = render(
-    <Providers lang={lang} privacy={options.privacy} queryClient={queryClient}>
+    <Providers privacy={options.privacy} queryClient={queryClient}>
       <RouterContextProvider router={router}>{ui}</RouterContextProvider>
     </Providers>,
   );
@@ -93,8 +92,8 @@ export function renderWithProviders(
 export async function renderApp(
   path: string,
   options: RenderOptions = {},
-): Promise<RenderResult & { user: UserEvent; queryClient: QueryClient; router: AnyRouter }> {
-  const { queryClient, lang } = prepare(options);
+): Promise<RenderResult & { user: UserEvent; queryClient: QueryClient; router: RegisteredRouter }> {
+  const queryClient = prepare(options);
   const router = createRouter({
     routeTree,
     context: { queryClient },
@@ -103,7 +102,7 @@ export async function renderApp(
   trackRouter(router);
   const user = userEvent.setup();
   const result = render(
-    <Providers lang={lang} privacy={options.privacy} queryClient={queryClient}>
+    <Providers privacy={options.privacy} queryClient={queryClient}>
       <RouterProvider router={router} />
     </Providers>,
   );

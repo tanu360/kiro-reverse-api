@@ -6,14 +6,20 @@ import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { maskEmail } from "@/lib/privacy";
+import { noop } from "@/lib/utils";
 import { renderApp, renderWithProviders } from "@/test/render";
 import { RequestDetailSheet } from "./request-detail-sheet";
 
-function conversationRecord(): { record: RequestRecord; turns: RequestRecord[] } {
+function conversationRecord(): {
+  record: RequestRecord;
+  conversationId: string;
+  turns: RequestRecord[];
+} {
   for (const record of mockDb.requests) {
-    if (!record.conversationId || !record.hasBody || record.replayOf) continue;
-    const turns = mockDb.requests.filter((item) => item.conversationId === record.conversationId);
-    if (turns.length >= 2) return { record, turns };
+    const { conversationId } = record;
+    if (!conversationId || !record.hasBody || record.replayOf) continue;
+    const turns = mockDb.requests.filter((item) => item.conversationId === conversationId);
+    if (turns.length >= 2) return { record, conversationId, turns };
   }
   throw new Error("no conversation in the seed");
 }
@@ -22,7 +28,7 @@ function renderSheet(record: RequestRecord, onShowConversation = vi.fn()) {
   const result = renderWithProviders(
     <RequestDetailSheet
       count={1}
-      onOpenChange={() => {}}
+      onOpenChange={noop}
       onShowConversation={onShowConversation}
       open
       position={1}
@@ -33,7 +39,7 @@ function renderSheet(record: RequestRecord, onShowConversation = vi.fn()) {
 }
 
 beforeEach(() => {
-  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  vi.spyOn(window, "scrollTo").mockImplementation(noop);
 });
 
 afterEach(() => {
@@ -55,7 +61,7 @@ describe("conversations", () => {
       .getAllByRole("listitem")
       .find((item) => item.getAttribute("aria-current") === "true");
     expect(current && within(current).getByText("This request")).toBeTruthy();
-    expect(within(sheet).getByText(`${turns.length}`)).toBeInTheDocument();
+    expect(within(sheet).getByText(String(turns.length))).toBeInTheDocument();
 
     await user.click(within(sheet).getByRole("button", { name: "Show in the log" }));
     expect(onShowConversation).toHaveBeenCalledWith(record.conversationId);
@@ -86,22 +92,20 @@ describe("conversations", () => {
   });
 
   it("filters the log to one conversation from the address, with a way back", async () => {
-    const { record, turns } = conversationRecord();
-    const { user } = await renderApp(`/requests?conversation=${record.conversationId}`);
+    const { conversationId, turns } = conversationRecord();
+    const { user } = await renderApp(`/requests?conversation=${conversationId}`);
     expect(
-      await screen.findByText(
-        `Showing the turns of conversation ${record.conversationId?.slice(0, 8)}.`,
-      ),
+      await screen.findByText(`Showing the turns of conversation ${conversationId.slice(0, 8)}.`),
     ).toBeInTheDocument();
-    await waitFor(() =>
+    await waitFor(() => {
       expect(within(screen.getByRole("table")).getAllByRole("row").slice(1)).toHaveLength(
         Math.min(turns.length, 25),
-      ),
-    );
+      );
+    });
     await user.click(screen.getByRole("button", { name: "Show all requests" }));
-    await waitFor(() =>
-      expect(screen.queryByText(/Showing the turns of conversation/)).not.toBeInTheDocument(),
-    );
+    await waitFor(() => {
+      expect(screen.queryByText(/Showing the turns of conversation/)).not.toBeInTheDocument();
+    });
     expect(screen.getByRole("tab", { selected: true })).toHaveFocus();
   });
 });
@@ -113,7 +117,9 @@ describe("replay", () => {
     const { user } = renderSheet(record);
     await user.click(await screen.findByRole("button", { name: "Replay" }));
 
-    const dialog = await screen.findByRole("dialog", { name: `Replay request #${record.id}` });
+    const dialog = await screen.findByRole("dialog", {
+      name: `Replay request #${String(record.id)}`,
+    });
     expect(
       within(dialog).getByText(
         "A replay is a real request: it spends the chosen account's credits.",
@@ -132,13 +138,17 @@ describe("replay", () => {
     const logged = mockDb.requests[0];
     expect(logged.replayOf).toBe(record.id);
     expect(logged.model).toBe("claude-haiku-4.5");
-    expect(within(dialog).getByText(`Logged as request #${logged.id}.`)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(`Logged as request #${String(logged.id)}.`),
+    ).toBeInTheDocument();
   });
 
   async function openReplay(record: RequestRecord) {
     const view = renderSheet(record);
     await view.user.click(await screen.findByRole("button", { name: "Replay" }));
-    const dialog = await screen.findByRole("dialog", { name: `Replay request #${record.id}` });
+    const dialog = await screen.findByRole("dialog", {
+      name: `Replay request #${String(record.id)}`,
+    });
     expect(await within(dialog).findByText(/Kept body: /)).toBeInTheDocument();
     return { ...view, dialog };
   }
@@ -151,11 +161,11 @@ describe("replay", () => {
     const { user, dialog } = await openReplay(record);
     const run = within(dialog).getByRole("button", { name: "Run replay" });
     const select = within(dialog).getByRole("combobox", { name: "Account" });
-    await waitFor(() =>
+    await waitFor(() => {
       expect(select).toHaveAccessibleDescription(
         "The account this request used is disabled. Choose another one.",
-      ),
-    );
+      );
+    });
     expect(select).toHaveTextContent("Choose an account");
     expect(run).toBeDisabled();
 
@@ -176,11 +186,11 @@ describe("replay", () => {
     Object.assign(account, { enabled: true, silent: true });
     const { dialog } = await openReplay(record);
     const select = within(dialog).getByRole("combobox", { name: "Account" });
-    await waitFor(() =>
+    await waitFor(() => {
       expect(select).toHaveAccessibleDescription(
         "The account this request used is disabled. Choose another one.",
-      ),
-    );
+      );
+    });
     expect(within(dialog).getByRole("button", { name: "Run replay" })).toBeDisabled();
   });
 
@@ -210,15 +220,17 @@ describe("replay", () => {
 
   it("cannot run until the kept body has loaded", async () => {
     const { record } = conversationRecord();
-    mockServer.use(http.get(apiUrl("/observe/requests/:id/body"), () => new Promise(() => {})));
+    mockServer.use(http.get(apiUrl("/observe/requests/:id/body"), () => new Promise(noop)));
     const { user } = renderSheet(record);
     await user.click(await screen.findByRole("button", { name: "Replay" }));
-    const dialog = await screen.findByRole("dialog", { name: `Replay request #${record.id}` });
-    await waitFor(() =>
+    const dialog = await screen.findByRole("dialog", {
+      name: `Replay request #${String(record.id)}`,
+    });
+    await waitFor(() => {
       expect(within(dialog).getByRole("combobox", { name: "Account" })).not.toHaveTextContent(
         "Choose an account",
-      ),
-    );
+      );
+    });
     expect(within(dialog).getByRole("button", { name: "Run replay" })).toBeDisabled();
   });
 

@@ -51,10 +51,12 @@ export function PasswordInput({
       ) : null}
       <InputGroupInput
         aria-describedby={describedBy}
-        aria-invalid={invalid || undefined}
+        aria-invalid={invalid ? true : undefined}
         spellCheck={false}
         {...inputProps}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
         size={size}
         type={visible ? "text" : "password"}
         value={value}
@@ -66,7 +68,9 @@ export function PasswordInput({
               <Button
                 aria-label={label}
                 className={size === "lg" ? "max-sm:me-0.5" : undefined}
-                onClick={() => setVisible((shown) => !shown)}
+                onClick={() => {
+                  setVisible((shown) => !shown);
+                }}
                 size="icon-sm"
                 variant="quiet"
               />

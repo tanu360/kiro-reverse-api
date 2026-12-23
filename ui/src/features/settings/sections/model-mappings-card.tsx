@@ -50,6 +50,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
+import { useLatest } from "@/hooks/use-latest";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { isApiError } from "@/lib/api/errors";
 import { queryKeys } from "@/lib/api/query-keys";
@@ -109,11 +110,29 @@ export function ModelMappingsCard(): JSX.Element {
 function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Element {
   const { t } = useT("settings");
   const queryClient = useQueryClient();
-  const rowsRef = useRef<readonly MappingRow[]>([]);
-  const server = useMemo(() => rowsFromRules(data.mappings, rowsRef.current), [data.mappings]);
-  const draft = useDraft<readonly MappingRow[]>(server, sameMappings);
+  const [server, setServer] = useState(() => ({
+    mappings: data.mappings,
+    rows: rowsFromRules(data.mappings),
+  }));
+  const draft = useDraft<readonly MappingRow[]>(server.rows, sameMappings);
   const rows = draft.value;
-  rowsRef.current = rows;
+  if (data.mappings !== server.mappings) {
+    setServer({ mappings: data.mappings, rows: rowsFromRules(data.mappings, rows) });
+  }
+  const [filter, setFilter] = useState("");
+  const needle = filter.trim().toLowerCase();
+  const shown = useMemo(
+    () =>
+      rows
+        .map((row, index) => ({ row, index }))
+        .filter(
+          ({ row }) =>
+            !needle ||
+            row.key.toLowerCase().includes(needle) ||
+            row.value.toLowerCase().includes(needle),
+        ),
+    [rows, needle],
+  );
   const [errorRowId, setErrorRowId] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -123,7 +142,6 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
   const [pendingFocus, setPendingFocus] = useState<{ rowId: string | null }>();
   useLayoutEffect(() => {
     if (!pendingFocus) return;
-    setPendingFocus(undefined);
     if (pendingFocus.rowId === null) (filterInput.current ?? addButton.current)?.focus();
     else menuButtons.current.get(pendingFocus.rowId)?.focus();
   }, [pendingFocus]);
@@ -172,9 +190,9 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
   const removeRow = (rowId: string) => {
     if (rowId === errorRowId) clearError();
     const index = shown.findIndex(({ row }) => row.id === rowId);
-    const neighbour = (shown[index + 1] ?? shown[index - 1])?.row;
+    const neighbour = shown.at(index + 1) ?? (index > 0 ? shown[index - 1] : undefined);
     draft.set((prev) => prev.filter((row) => row.id !== rowId));
-    setPendingFocus({ rowId: neighbour?.id ?? null });
+    setPendingFocus({ rowId: neighbour?.row.id ?? null });
   };
 
   const move = (from: number, to: number) => {
@@ -188,7 +206,7 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
     value: "",
     session: 0,
   });
-  const openEditor = (row: MappingRow | null) =>
+  const openEditor = (row: MappingRow | null) => {
     setEditor((prev) => ({
       open: true,
       rowId: row?.id ?? null,
@@ -196,6 +214,7 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
       value: row?.value ?? "",
       session: prev.session + 1,
     }));
+  };
   const applyEditor = (key: string, value: string) => {
     const { rowId } = editor;
     if (rowId === null) {
@@ -207,20 +226,6 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
     setEditor((prev) => ({ ...prev, open: false }));
   };
 
-  const [filter, setFilter] = useState("");
-  const needle = filter.trim().toLowerCase();
-  const shown = useMemo(
-    () =>
-      rows
-        .map((row, index) => ({ row, index }))
-        .filter(
-          ({ row }) =>
-            !needle ||
-            row.key.toLowerCase().includes(needle) ||
-            row.value.toLowerCase().includes(needle),
-        ),
-    [rows, needle],
-  );
   const sortableIds = useMemo(() => rows.map((row) => row.id), [rows]);
 
   const reload = () => {
@@ -233,11 +238,25 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
     useSensor(KeyboardSensor, KEYBOARD_OPTIONS),
   );
 
-  const latest = useRef({ removeRow, openEditor, move });
-  latest.current = { removeRow, openEditor, move };
-  const onRowDelete = useCallback((rowId: string) => latest.current.removeRow(rowId), []);
-  const onRowEdit = useCallback((row: MappingRow) => latest.current.openEditor(row), []);
-  const onRowMove = useCallback((from: number, to: number) => latest.current.move(from, to), []);
+  const latest = useLatest({ removeRow, openEditor, move });
+  const onRowDelete = useCallback(
+    (rowId: string) => {
+      latest.current.removeRow(rowId);
+    },
+    [latest],
+  );
+  const onRowEdit = useCallback(
+    (row: MappingRow) => {
+      latest.current.openEditor(row);
+    },
+    [latest],
+  );
+  const onRowMove = useCallback(
+    (from: number, to: number) => {
+      latest.current.move(from, to);
+    },
+    [latest],
+  );
 
   const position = (id: UniqueIdentifier | undefined) =>
     id === undefined ? 0 : rows.findIndex((row) => row.id === id) + 1;
@@ -262,7 +281,14 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
   return (
     <SettingsSection
       actions={
-        <Button onClick={() => openEditor(null)} ref={addButton} size="sm" variant="secondary">
+        <Button
+          onClick={() => {
+            openEditor(null);
+          }}
+          ref={addButton}
+          size="sm"
+          variant="secondary"
+        >
           <HugeiconsIcon icon={PlusSignIcon} aria-hidden="true" />
           {t("modelMappings.add")}
         </Button>
@@ -293,7 +319,9 @@ function ModelMappingsForm({ data }: { data: ModelMappingsResponse }): JSX.Eleme
             </InputGroupAddon>
             <InputGroupInput
               aria-label={t("modelMappings.filter")}
-              onChange={(event) => setFilter(event.target.value)}
+              onChange={(event) => {
+                setFilter(event.target.value);
+              }}
               placeholder={t("modelMappings.filter")}
               ref={filterInput}
               spellCheck={false}
@@ -399,7 +427,9 @@ const MappingRowItem = memo(function MappingRowItem({
   const { t } = useT("settings");
   const rowId = row.id;
   const menuRef = useCallback(
-    (element: HTMLElement | null) => register(rowId, element),
+    (element: HTMLElement | null) => {
+      register(rowId, element);
+    },
     [register, rowId],
   );
   const reduceMotion = usePrefersReducedMotion();
@@ -507,23 +537,39 @@ const MappingRowItem = memo(function MappingRowItem({
           <HugeiconsIcon icon={EllipsisVerticalIcon} aria-hidden="true" />
         </MenuTrigger>
         <MenuPopup align="end" className="min-w-44">
-          <MenuItem onClick={() => onEdit(row)}>
+          <MenuItem
+            onClick={() => {
+              onEdit(row);
+            }}
+          >
             <HugeiconsIcon icon={PencilEdit01Icon} aria-hidden="true" />
             {t("modelMappings.edit")}
           </MenuItem>
-          <MenuItem disabled={filtering || index === 0} onClick={() => onMove(index, index - 1)}>
+          <MenuItem
+            disabled={filtering || index === 0}
+            onClick={() => {
+              onMove(index, index - 1);
+            }}
+          >
             <HugeiconsIcon icon={ArrowUp02Icon} aria-hidden="true" />
             {t("modelMappings.moveUp")}
           </MenuItem>
           <MenuItem
             disabled={filtering || index === count - 1}
-            onClick={() => onMove(index, index + 1)}
+            onClick={() => {
+              onMove(index, index + 1);
+            }}
           >
             <HugeiconsIcon icon={ArrowDown02Icon} aria-hidden="true" />
             {t("modelMappings.moveDown")}
           </MenuItem>
           <MenuSeparator />
-          <MenuItem onClick={() => onDelete(rowId)} variant="destructive">
+          <MenuItem
+            onClick={() => {
+              onDelete(rowId);
+            }}
+            variant="destructive"
+          >
             <HugeiconsIcon icon={Delete02Icon} aria-hidden="true" />
             {t("modelMappings.delete")}
           </MenuItem>
@@ -531,7 +577,7 @@ const MappingRowItem = memo(function MappingRowItem({
       </Menu>
       {error ? (
         <p
-          className="col-span-full pt-1 pb-1 text-destructive-foreground text-xs sm:col-start-3"
+          className="col-span-full py-1 text-destructive-foreground text-xs sm:col-start-3"
           role="alert"
         >
           {error}
@@ -583,7 +629,9 @@ function MappingEditor({
               <InputGroupInput
                 maxLength={256}
                 autoComplete="off"
-                onChange={(event) => setKey(noSpaces(event.target.value))}
+                onChange={(event) => {
+                  setKey(noSpaces(event.target.value));
+                }}
                 placeholder={t("modelMappings.matchPlaceholder")}
                 spellCheck={false}
                 value={key}
@@ -602,7 +650,9 @@ function MappingEditor({
               <InputGroupInput
                 maxLength={256}
                 autoComplete="off"
-                onChange={(event) => setValue(noSpaces(event.target.value))}
+                onChange={(event) => {
+                  setValue(noSpaces(event.target.value));
+                }}
                 placeholder={t("modelMappings.targetPlaceholder")}
                 spellCheck={false}
                 value={value}

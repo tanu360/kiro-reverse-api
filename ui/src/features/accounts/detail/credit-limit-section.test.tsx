@@ -5,6 +5,7 @@ import type { Account } from "@/lib/api/types";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { AccountDetailSheet } from "../account-detail-sheet";
 
@@ -16,7 +17,7 @@ function dana(): Account {
 
 async function openSheet(account: Account) {
   const view = renderWithProviders(
-    <AccountDetailSheet accountId={account.id} onOpenChange={() => {}} open />,
+    <AccountDetailSheet accountId={account.id} onOpenChange={noop} open />,
   );
   const sheet = await screen.findByRole("dialog");
   await within(sheet).findByRole("region", { name: "Account" });
@@ -38,7 +39,9 @@ describe("CreditLimitRow", () => {
     const input = await within(sheet).findByRole("textbox", { name: "Credit limit" });
     expect(input).toHaveValue("");
     await user.type(input, "250.5{Enter}");
-    await waitFor(() => expect(puts).toEqual([{ creditLimit: 250.5 }]));
+    await waitFor(() => {
+      expect(puts).toEqual([{ creditLimit: 250.5 }]);
+    });
     expect(await within(sheet).findByText("250.5")).toBeInTheDocument();
   });
 

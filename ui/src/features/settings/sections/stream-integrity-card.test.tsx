@@ -33,7 +33,9 @@ describe("StreamIntegrityCard and runaway replies", () => {
     const toggle = screen.getByRole("switch", { name: "Stop replies that repeat themselves" });
     expect(toggle).not.toBeChecked();
     await userEvent.setup().click(toggle);
-    await waitFor(() => expect(mockDb.settings.stopRepetition).toBe(true));
+    await waitFor(() => {
+      expect(mockDb.settings.stopRepetition).toBe(true);
+    });
     expect(toggle).toBeChecked();
   });
 });

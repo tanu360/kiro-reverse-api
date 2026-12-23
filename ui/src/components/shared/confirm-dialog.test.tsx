@@ -48,9 +48,13 @@ describe("useConfirm", () => {
     await user.keyboard("{Enter}");
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("Delete this account?");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus());
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    });
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(results).toEqual([false]));
+    await waitFor(() => {
+      expect(results).toEqual([false]);
+    });
   });
 
   it("opens on the dialog itself after a click, so no button shows a ring", async () => {
@@ -58,7 +62,9 @@ describe("useConfirm", () => {
     const { user } = renderWithProviders(<Harness results={results} />);
     await user.click(screen.getByRole("button", { name: "Ask" }));
     const dialog = await screen.findByRole("alertdialog");
-    await waitFor(() => expect(dialog).toHaveFocus());
+    await waitFor(() => {
+      expect(dialog).toHaveFocus();
+    });
     await user.keyboard("{Enter}");
     expect(results).toEqual([]);
     await user.tab();
@@ -70,7 +76,9 @@ describe("useConfirm", () => {
     const { user } = renderWithProviders(<Harness results={results} />);
     await user.click(screen.getByRole("button", { name: "Ask" }));
     await user.click(await screen.findByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(results).toEqual([true]));
+    await waitFor(() => {
+      expect(results).toEqual([true]);
+    });
   });
 
   it("opens a default confirm on its confirm button", async () => {
@@ -83,7 +91,9 @@ describe("useConfirm", () => {
     );
     screen.getByRole("button", { name: "Ask with options" }).focus();
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Sign out" })).toHaveFocus());
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Sign out" })).toHaveFocus();
+    });
   });
 
   it("sets the target apart inside the title", async () => {
@@ -107,7 +117,9 @@ describe("useConfirm", () => {
     const { user } = renderWithProviders(<Harness results={results} />);
     await user.click(screen.getByRole("button", { name: "Ask" }));
     await user.click(await screen.findByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(results).toEqual([false]));
+    await waitFor(() => {
+      expect(results).toEqual([false]);
+    });
   });
 
   it("resolves false on Escape", async () => {
@@ -116,7 +128,9 @@ describe("useConfirm", () => {
     await user.click(screen.getByRole("button", { name: "Ask" }));
     await screen.findByRole("alertdialog");
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(results).toEqual([false]));
+    await waitFor(() => {
+      expect(results).toEqual([false]);
+    });
   });
 
   it("resolves false on a backdrop click", async () => {
@@ -127,16 +141,22 @@ describe("useConfirm", () => {
     const viewport = document.querySelector<HTMLElement>('[data-slot="alert-dialog-viewport"]');
     if (!viewport) throw new Error("viewport not rendered");
     await user.click(viewport);
-    await waitFor(() => expect(results).toEqual([false]));
+    await waitFor(() => {
+      expect(results).toEqual([false]);
+    });
   });
 
   it("resolves the first confirm with false when a second one opens", async () => {
     const results: boolean[] = [];
     const { user } = renderWithProviders(<Harness results={results} />);
     await user.click(screen.getByRole("button", { name: "Ask twice" }));
-    await waitFor(() => expect(results).toEqual([false]));
+    await waitFor(() => {
+      expect(results).toEqual([false]);
+    });
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("Second?");
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(results).toEqual([false, true]));
+    await waitFor(() => {
+      expect(results).toEqual([false, true]);
+    });
   });
 });

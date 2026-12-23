@@ -7,7 +7,7 @@ async function getRecentRequests(
   params: RecentRequestsParams,
   signal?: AbortSignal,
 ): Promise<RecentRequestsResponse> {
-  const res = await apiRequest<RecentRequestsResponse>("/observe/recent-requests", {
+  return apiRequest("/observe/recent-requests", {
     signal,
     query: {
       page: params.page,
@@ -20,7 +20,6 @@ async function getRecentRequests(
       order: params.order,
     },
   });
-  return { ...res, requests: res.requests ?? [] };
 }
 
 export interface RequestCounts {
@@ -80,12 +79,7 @@ export function conversationQuery(id: string) {
   return queryOptions({
     queryKey: queryKeys.requests.conversation(id),
     queryFn: ({ signal }) =>
-      apiRequest<Conversation>(`/observe/conversations/${encodeURIComponent(id)}`, {
-        signal,
-      }).then((res) => ({
-        ...res,
-        turns: res.turns ?? [],
-      })),
+      apiRequest<Conversation>(`/observe/conversations/${encodeURIComponent(id)}`, { signal }),
   });
 }
 
@@ -100,7 +94,8 @@ interface RequestBody {
 export function requestBodyQuery(id: number) {
   return queryOptions({
     queryKey: queryKeys.requests.body(id),
-    queryFn: ({ signal }) => apiRequest<RequestBody>(`/observe/requests/${id}/body`, { signal }),
+    queryFn: ({ signal }) =>
+      apiRequest<RequestBody>(`/observe/requests/${String(id)}/body`, { signal }),
     staleTime: Number.POSITIVE_INFINITY,
   });
 }
@@ -120,5 +115,5 @@ export function replayRequest(
   id: number,
   body: { accountId: string; model: string },
 ): Promise<ReplayResult> {
-  return apiRequest(`/observe/requests/${id}/replay`, { method: "POST", body });
+  return apiRequest(`/observe/requests/${String(id)}/replay`, { method: "POST", body });
 }

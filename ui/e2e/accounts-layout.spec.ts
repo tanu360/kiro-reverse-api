@@ -55,7 +55,7 @@ const SIDEBAR_OPEN = [
 ];
 
 for (const { width, shown, hidden } of SIDEBAR_OPEN) {
-  test(`a ${width} px window with the sidebar open shows the table and its columns`, async ({
+  test(`a ${String(width)} px window with the sidebar open shows the table and its columns`, async ({
     page,
   }) => {
     await openAccounts(page, width);
