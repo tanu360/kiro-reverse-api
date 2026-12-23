@@ -495,11 +495,11 @@ func TestResponsesContinuationInstructionsFollowPreviousHistory(t *testing.T) {
 	if len(messages) != 4 {
 		t.Fatalf("expected previous, instructions, and current message, got %#v", messages)
 	}
-	if messages[0].Role != "user" || messages[1].Role != "assistant" {
-		t.Fatalf("expected previous history first, got %#v", messages)
+	if messages[0].Role != "system" || messages[0].Content != "speak only French" {
+		t.Fatalf("expected the instructions first, got %#v", messages)
 	}
-	if messages[2].Role != "system" || messages[2].Content != "speak only French" {
-		t.Fatalf("expected continuation instructions after history, got %#v", messages)
+	if messages[1].Role != "user" || messages[2].Role != "assistant" || messages[3].Role != "user" {
+		t.Fatalf("expected the previous turns, then the current message, got %#v", messages)
 	}
 }
 

@@ -83,7 +83,12 @@ func TestOpenAIEstimateCountsWhatEachRoleSends(t *testing.T) {
 				estimateApproxTokens(minimalFallbackUserContent)},
 			{"system", []OpenAIMessage{{Role: "system", Content: content}}, estimateApproxTokens("I will follow these instructions.")},
 		} {
-			messages := append(append(append([]OpenAIMessage(nil), padding...), tc.messages...), current)
+			before, after := padding, tc.messages
+			if tc.role == "system" {
+				// A system message is the system prompt only where it opens the conversation.
+				before, after = after, before
+			}
+			messages := append(append(append([]OpenAIMessage(nil), before...), after...), current)
 			req := &OpenAIRequest{Model: "claude-sonnet-4.5", Messages: messages, Tools: openAICodingTools()}
 			history := estimateOpenAIRequestInputTokens(req, false) - estimateOpenAIMessageTokens(current)
 			profile := newPromptCacheTracker(time.Hour).BuildOpenAIProfile(OpenAIToKiro(req, false), 1<<20)

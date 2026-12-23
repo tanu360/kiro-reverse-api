@@ -1124,6 +1124,9 @@ type OpenAIMessage struct {
 	// FunctionCall is an assistant message's legacy call; applyLegacyFunctionCalling moves it
 	// into ToolCalls.
 	FunctionCall *OpenAIFunctionCall `json:"function_call,omitempty"`
+	// turnText is, on the last of a run of tool messages, the text its user turn carries next to
+	// the results; see splitOpenAISystemMessages.
+	turnText string
 }
 
 type ToolCall struct {
@@ -1175,20 +1178,7 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 	modelID := MapModel(req.Model)
 	origin := "AI_EDITOR"
 
-	var systemPrompt string
-	var nonSystemMessages []OpenAIMessage
-
-	for _, msg := range req.Messages {
-		//! "developer" is the newer OpenAI name for "system"; matching only "system"
-		//! let developer messages fall through the role switch below and vanish.
-		if msg.Role == "system" || msg.Role == "developer" {
-			if s := extractOpenAIMessageText(msg.Content); s != "" {
-				systemPrompt += s + "\n"
-			}
-		} else {
-			nonSystemMessages = append(nonSystemMessages, msg)
-		}
-	}
+	systemPrompt, messages := splitOpenAISystemMessages(req.Messages)
 
 	//! The prompt filters (Settings > System prompt filter) clean every API's system prompt, as
 	//! buildClaudeSystemPrompt does for /v1/messages.
@@ -1203,8 +1193,8 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 	var currentDocuments []KiroDocument
 	var currentToolResults []KiroToolResult
 
-	for i, msg := range nonSystemMessages {
-		isLast := i == len(nonSystemMessages)-1
+	for i, msg := range messages {
+		isLast := i == len(messages)-1
 
 		switch msg.Role {
 		case "user":
@@ -1276,10 +1266,13 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 			})
 
 			nextIdx := i + 1
-			if nextIdx >= len(nonSystemMessages) || nonSystemMessages[nextIdx].Role != "tool" {
-				if !isLast {
+			if nextIdx >= len(messages) || messages[nextIdx].Role != "tool" {
+				if isLast {
+					currentContent = msg.turnText
+				} else {
 					history = append(history, KiroHistoryMessage{
 						UserInputMessage: &KiroUserInputMessage{
+							Content: msg.turnText,
 							ModelID: modelID,
 							Origin:  origin,
 							Images:  currentImages,
@@ -1353,7 +1346,7 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 		payload.ForcedToolChoice = choice
 	}
 	payload.ConversationState.ChatTriggerType = "MANUAL"
-	payload.ConversationState.ConversationID = buildConversationID(modelID, systemPrompt, firstOpenAIConversationAnchor(nonSystemMessages))
+	payload.ConversationState.ConversationID = buildConversationID(modelID, systemPrompt, firstOpenAIConversationAnchor(req.Messages))
 	payload.ConversationState.CurrentMessage.UserInputMessage = KiroUserInputMessage{
 		Content:   finalContent,
 		ModelID:   modelID,

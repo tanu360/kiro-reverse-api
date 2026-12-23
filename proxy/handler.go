@@ -260,7 +260,7 @@ func validateOpenAIRequestShapeAs(req *OpenAIRequest, checks openAIRequestChecks
 	hasUserContext := false
 	lastRole := ""
 	for _, msg := range req.Messages {
-		if msg.Role != "system" && msg.Role != "developer" {
+		if !isOpenAISystemRole(msg.Role) {
 			hasNonSystem = true
 			lastRole = msg.Role
 		}

@@ -97,10 +97,12 @@ func prepareResponsesRequest(req *OpenAIResponsesRequest, previous []OpenAIMessa
 	}
 
 	messagesForKiro := make([]OpenAIMessage, 0, len(previous)+len(currentMessages)+1)
-	messagesForKiro = append(messagesForKiro, previous...)
+	//! First, before the stored turns: a later system message stays in place, and instructions are
+	//! not stored, so between the turns they would move, and break the prompt cache, every turn.
 	if instructionText := strings.TrimSpace(extractOpenAIMessageText(responsesContentToOpenAIContent(req.Instructions))); instructionText != "" {
 		messagesForKiro = append(messagesForKiro, OpenAIMessage{Role: "system", Content: instructionText})
 	}
+	messagesForKiro = append(messagesForKiro, previous...)
 	messagesForKiro = append(messagesForKiro, currentMessages...)
 
 	openaiReq := OpenAIRequest{

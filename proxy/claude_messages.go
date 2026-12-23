@@ -26,9 +26,7 @@ func normalizeClaudeMessageRoles(messages []ClaudeMessage) []ClaudeMessage {
 		}
 		if message.Role == "user" && len(result) > 0 && result[len(result)-1].Role == "user" && (isSystem || previousSystem) {
 			previous := &result[len(result)-1]
-			//! Text blocks are concatenated without a separator; keep the turns apart.
-			blocks := append(claudeMessageBlocks(previous.Content), map[string]interface{}{"type": "text", "text": "\n"})
-			previous.Content = append(blocks, claudeMessageBlocks(message.Content)...)
+			previous.Content = joinMessageContent(previous.Content, message.Content)
 		} else {
 			result = append(result, message)
 		}
@@ -37,7 +35,14 @@ func normalizeClaudeMessageRoles(messages []ClaudeMessage) []ClaudeMessage {
 	return result
 }
 
-func claudeMessageBlocks(content interface{}) []interface{} {
+// joinMessageContent is the content of two messages, of either API, as one message's.
+func joinMessageContent(first, second interface{}) []interface{} {
+	//! Text blocks are concatenated without a separator; keep the turns apart.
+	blocks := append(messageBlocks(first), map[string]interface{}{"type": "text", "text": "\n"})
+	return append(blocks, messageBlocks(second)...)
+}
+
+func messageBlocks(content interface{}) []interface{} {
 	switch value := content.(type) {
 	case string:
 		return []interface{}{map[string]interface{}{"type": "text", "text": value}}
