@@ -1387,6 +1387,43 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 				}
 			}
 
+			var openTool openToolCall
+			var toolBlockIndex int
+			sendToolInput := func(input KiroToolInput) {
+				if openTool.begin(input) {
+					processClaudeText("", false, true)
+					ensureMessageStart()
+					closeActiveBlock()
+					toolBlockIndex = nextContentIndex
+					nextContentIndex++
+					h.sendSSE(w, flusher, "content_block_start", map[string]interface{}{
+						"type":  "content_block_start",
+						"index": toolBlockIndex,
+						"content_block": map[string]interface{}{
+							"type":  "tool_use",
+							"id":    input.ToolUseID,
+							"name":  input.Name,
+							"input": map[string]interface{}{},
+						},
+					})
+				}
+				h.sendSSE(w, flusher, "content_block_delta", map[string]interface{}{
+					"type":  "content_block_delta",
+					"index": toolBlockIndex,
+					"delta": map[string]interface{}{
+						"type":         "input_json_delta",
+						"partial_json": input.Fragment,
+					},
+				})
+			}
+			closeToolBlock := func() {
+				openTool.end()
+				h.sendSSE(w, flusher, "content_block_stop", map[string]interface{}{
+					"type":  "content_block_stop",
+					"index": toolBlockIndex,
+				})
+			}
+
 			callback := &KiroStreamCallback{
 				//! Kiro can stay silent for minutes once it accepts a turn (silent reasoning); committing
 				//! now gives the client message_start and pings meanwhile instead of not even headers.
@@ -1402,40 +1439,18 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 					}
 					processClaudeText(text, isThinking, false)
 				},
+				OnToolInput: sendToolInput,
 				OnToolUse: func(tu KiroToolUse) {
-					processClaudeText("", false, true)
 					toolUses = append(toolUses, tu)
-					ensureMessageStart()
-					closeActiveBlock()
-
-					idx := nextContentIndex
-					nextContentIndex++
-
-					h.sendSSE(w, flusher, "content_block_start", map[string]interface{}{
-						"type":  "content_block_start",
-						"index": idx,
-						"content_block": map[string]interface{}{
-							"type":  "tool_use",
-							"id":    tu.ToolUseID,
-							"name":  tu.Name,
-							"input": map[string]interface{}{},
-						},
-					})
-
-					inputJSON, _ := json.Marshal(tu.Input)
-					h.sendSSE(w, flusher, "content_block_delta", map[string]interface{}{
-						"type":  "content_block_delta",
-						"index": idx,
-						"delta": map[string]interface{}{
-							"type":         "input_json_delta",
-							"partial_json": string(inputJSON),
-						},
-					})
-
-					h.sendSSE(w, flusher, "content_block_stop", map[string]interface{}{
-						"type":  "content_block_stop",
-						"index": idx,
-					})
+					if openTool.id != tu.ToolUseID || openTool.id == "" {
+						inputJSON, _ := json.Marshal(tu.Input)
+						sendToolInput(KiroToolInput{ToolUseID: tu.ToolUseID, Name: tu.Name, Fragment: string(inputJSON)})
+					}
+					closeToolBlock()
+				},
+				OnToolCut: func(string) {
+					openTool.cut = true
+					closeToolBlock()
 				},
 				OnComplete: func(inTok, outTok int) {
 					inputTokens = inTok
@@ -1521,7 +1536,7 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 			if !thinking {
 				thinkingOutput = ""
 			}
-			estimatedOutputTokens := estimateClaudeOutputTokens(outputContent, thinkingOutput, toolUses)
+			estimatedOutputTokens := estimateClaudeOutputTokens(outputContent, thinkingOutput, toolUses) + openTool.cutTokens()
 			inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), cut, inputTokens, outputTokens, estimatedInputTokens, realInputTokens, estimatedOutputTokens)
 			//! The log and the API key count the prompt message_delta reports with message_start's split.
 			inputTokens = reportedClaudeInputTokens(inputTokens, cacheUsage)
@@ -1534,7 +1549,7 @@ func (h *Handler) handleClaudeStream(w http.ResponseWriter, r *http.Request, pay
 			h.pool.RecordOutcome(account.ID, true, inputTokens+outputTokens, credits)
 			h.promptCache.Update(account.ID, cacheProfile)
 
-			stopReason := mapClaudeStopReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), len(toolUses))
+			stopReason := mapClaudeStopReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), openTool.finished(len(toolUses)))
 
 			ensureMessageStart()
 			h.sendSSE(w, flusher, "message_delta", map[string]interface{}{
@@ -2182,6 +2197,17 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 				}
 			}
 
+			var openTool openToolCall
+			sendToolInput := func(input KiroToolInput) {
+				if openTool.begin(input) {
+					processText("", false, true)
+					sendDelta(chatToolCallDelta(payload, toolCallIndex, input))
+					toolCallIndex++
+					return
+				}
+				sendDelta(chatToolArgumentsDelta(payload, toolCallIndex-1, input.Fragment))
+			}
+
 			callback := &KiroStreamCallback{
 				OnText: func(text string, isThinking bool) {
 					if text == "" {
@@ -2194,34 +2220,21 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 					}
 					processText(text, isThinking, false)
 				},
+				OnToolInput: sendToolInput,
 				OnToolUse: func(tu KiroToolUse) {
-					processText("", false, true)
-
 					args, _ := json.Marshal(tu.Input)
+					if openTool.id != tu.ToolUseID || openTool.id == "" {
+						sendToolInput(KiroToolInput{ToolUseID: tu.ToolUseID, Name: tu.Name, Fragment: string(args)})
+					}
+					openTool.end()
 					tc := ToolCall{ID: tu.ToolUseID, Type: "function"}
 					tc.Function.Name = tu.Name
 					tc.Function.Arguments = string(args)
 					toolCalls = append(toolCalls, tc)
-
-					chunk := map[string]interface{}{
-						"id":      chatID,
-						"object":  "chat.completion.chunk",
-						"created": time.Now().Unix(),
-						"model":   model,
-						"choices": []map[string]interface{}{{
-							"index":         0,
-							"delta":         chatToolCallDelta(payload, toolCallIndex, tu, string(args)),
-							"finish_reason": nil,
-						}},
-					}
-					toolCallIndex++
-					if !responseStarted {
-						withAssistantRole(chunk)
-					}
-					data, _ := json.Marshal(chunk)
-					fmt.Fprintf(w, "data: %s\n\n", string(data))
-					flusher.Flush()
-					responseStarted = true
+				},
+				OnToolCut: func(string) {
+					openTool.cut = true
+					openTool.end()
 				},
 				OnComplete: func(inTok, outTok int) {
 					inputTokens = inTok
@@ -2296,6 +2309,7 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 				estimatedOutputTokens += estimateApproxTokens(tc.Function.Name)
 				estimatedOutputTokens += estimateApproxTokens(tc.Function.Arguments)
 			}
+			estimatedOutputTokens += openTool.cutTokens()
 			inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), cut, inputTokens, outputTokens, searches.promptEstimate(estimatedInputTokens), realInputTokens, estimatedOutputTokens)
 			inputTokens, outputTokens = searches.total(inputTokens, outputTokens)
 
@@ -2307,7 +2321,7 @@ func (h *Handler) handleOpenAIStream(w http.ResponseWriter, r *http.Request, pay
 			h.rememberAccount(r.Context(), payload, account)
 			h.pool.RecordOutcome(account.ID, true, inputTokens+outputTokens, credits)
 
-			finishReason := chatFinishReason(payload, mapOpenAIFinishReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), len(toolCalls)))
+			finishReason := chatFinishReason(payload, mapOpenAIFinishReason(inferMaxTokensStop(upstreamStopReason, outputTokens, requestedMaxTokens(payload)), openTool.finished(len(toolCalls))))
 
 			if annotations := chatURLAnnotations(searchCitations(streamedContent.String(), searches.searches)); len(annotations) > 0 {
 				//! The cited search results, as OpenAI's search models stream them: in a delta after the text.

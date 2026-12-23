@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -599,6 +600,66 @@ func (h *Handler) handleOpenAIResponsesStream(ctx context.Context, w http.Respon
 				emitReasoningDelta(text)
 			}
 
+			var openTool openToolCall
+			var customInput customToolInput
+			// toolItem is the call's item as output_item.added announced it, nil between calls.
+			var toolItem map[string]interface{}
+			var toolOutputIndex int
+			openToolItem := func(item map[string]interface{}) {
+				ensureStarted()
+				//! Items stream one at a time: reasoning and text that precede the call are
+				//! closed before it, so clients record them in the order the model wrote them.
+				splitter.Flush(emitTextDelta, emitTagThinking)
+				finishReasoning()
+				finishMessage()
+				toolOutputIndex = nextOutputIndex
+				nextOutputIndex++
+				toolItem = maps.Clone(item)
+				toolItem["status"] = "in_progress"
+				if field, _ := responsesToolInputField(item); field != "" {
+					toolItem[field] = ""
+				}
+				reserveOutputItem(toolOutputIndex, toolItem)
+				sendResponsesSSE(w, flusher, "response.output_item.added", map[string]interface{}{
+					"type":         "response.output_item.added",
+					"output_index": toolOutputIndex,
+					"item":         toolItem,
+				})
+			}
+			sendToolDelta := func(delta string) {
+				if delta == "" {
+					return
+				}
+				_, event := responsesToolInputField(toolItem)
+				sendResponsesSSE(w, flusher, event+".delta", map[string]interface{}{"type": event + ".delta", "item_id": toolItem["id"], "output_index": toolOutputIndex, "delta": delta})
+			}
+			sendToolInput := func(input KiroToolInput) {
+				openTool.begin(input)
+				if toolItem == nil {
+					item := buildPreparedResponsesToolOutputItem(prepared, KiroToolUse{ToolUseID: input.ToolUseID, Name: input.Name})
+					if field, _ := responsesToolInputField(item); field == "" {
+						return
+					}
+					openToolItem(item)
+				}
+				if toolItem["type"] == "custom_tool_call" {
+					sendToolDelta(customInput.push(input.Fragment))
+					return
+				}
+				sendToolDelta(input.Fragment)
+			}
+			closeToolItem := func(item map[string]interface{}) {
+				reserveOutputItem(toolOutputIndex, item)
+				sendResponsesSSE(w, flusher, "response.output_item.done", map[string]interface{}{
+					"type":         "response.output_item.done",
+					"output_index": toolOutputIndex,
+					"item":         item,
+				})
+				openTool.end()
+				toolItem = nil
+				customInput = customToolInput{}
+			}
+
 			callback := &KiroStreamCallback{
 				OnText: func(text string, isThinking bool) {
 					if text == "" {
@@ -613,48 +674,43 @@ func (h *Handler) handleOpenAIResponsesStream(ctx context.Context, w http.Respon
 					}
 					splitter.Push(text, emitTextDelta, emitTagThinking)
 				},
+				OnToolInput: sendToolInput,
 				OnToolUse: func(tu KiroToolUse) {
-					ensureStarted()
-					//! Items stream one at a time: reasoning and text that precede the call are
-					//! closed before it, so clients record them in the order the model wrote them.
-					splitter.Flush(emitTextDelta, emitTagThinking)
-					finishReasoning()
-					finishMessage()
 					toolUses = append(toolUses, tu)
 					item := buildPreparedResponsesToolOutputItem(prepared, tu)
-					outputIndex := nextOutputIndex
-					nextOutputIndex++
-					reserveOutputItem(outputIndex, item)
-					added := make(map[string]interface{}, len(item))
-					for key, value := range item {
-						added[key] = value
+					if toolItem == nil {
+						openToolItem(item)
 					}
-					added["status"] = "in_progress"
-					//! tool_search_call has no argument delta events; its arguments arrive whole.
-					field, event := "", ""
-					switch item["type"] {
-					case "function_call":
-						field, event = "arguments", "response.function_call_arguments"
-					case "custom_tool_call":
-						field, event = "input", "response.custom_tool_call_input"
-					}
+					field, event := responsesToolInputField(item)
 					if field != "" {
-						added[field] = ""
+						//! What streamed is what the client has, so the finished item repeats it byte for byte.
+						if field == "input" {
+							sendToolDelta(customInput.finish(item[field].(string)))
+							item[field] = customInput.text.String()
+						} else if openTool.id == "" {
+							sendToolDelta(item[field].(string))
+						} else {
+							item[field] = openTool.text.String()
+						}
+						item["id"] = toolItem["id"]
+						sendResponsesSSE(w, flusher, event+".done", map[string]interface{}{"type": event + ".done", "item_id": item["id"], "output_index": toolOutputIndex, field: item[field]})
 					}
-					sendResponsesSSE(w, flusher, "response.output_item.added", map[string]interface{}{
-						"type":         "response.output_item.added",
-						"output_index": outputIndex,
-						"item":         added,
-					})
-					if field != "" {
-						sendResponsesSSE(w, flusher, event+".delta", map[string]interface{}{"type": event + ".delta", "item_id": item["id"], "output_index": outputIndex, "delta": item[field]})
-						sendResponsesSSE(w, flusher, event+".done", map[string]interface{}{"type": event + ".done", "item_id": item["id"], "output_index": outputIndex, field: item[field]})
+					closeToolItem(item)
+				},
+				OnToolCut: func(string) {
+					openTool.cut = true
+					if toolItem == nil {
+						openTool.end()
+						return
 					}
-					sendResponsesSSE(w, flusher, "response.output_item.done", map[string]interface{}{
-						"type":         "response.output_item.done",
-						"output_index": outputIndex,
-						"item":         item,
-					})
+					item := maps.Clone(toolItem)
+					item["status"] = "incomplete"
+					if field, _ := responsesToolInputField(item); field == "input" {
+						item[field] = customInput.text.String()
+					} else {
+						item[field] = openTool.text.String()
+					}
+					closeToolItem(item)
 				},
 				OnComplete: func(inTok, outTok int) { inputTokens = inTok; outputTokens = outTok },
 				OnCredits:  func(c float64) { credits = c },
@@ -740,7 +796,7 @@ func (h *Handler) handleOpenAIResponsesStream(ctx context.Context, w http.Respon
 			if !thinking {
 				reasoningContent = ""
 			}
-			estimatedOutputTokens := estimateOpenAIOutputTokens(finalContent, reasoningContent, toolUses)
+			estimatedOutputTokens := estimateOpenAIOutputTokens(finalContent, reasoningContent, toolUses) + openTool.cutTokens()
 			inputTokens, outputTokens = h.promptOverheads.finalizeUsage(currentMessageModelID(payload), cut, inputTokens, outputTokens, searches.promptEstimate(estimatedInputTokens), realInputTokens, estimatedOutputTokens)
 			inputTokens, outputTokens = searches.total(inputTokens, outputTokens)
 
@@ -768,7 +824,7 @@ func (h *Handler) handleOpenAIResponsesStream(ctx context.Context, w http.Respon
 			}
 			finishReasoning()
 			finishMessage()
-			if !messageAdded && len(toolUses) == 0 && !emptyRefusal(upstreamStopReason, finalContent, toolUses) {
+			if !messageAdded && len(toolUses) == 0 && !openTool.cut && !emptyRefusal(upstreamStopReason, finalContent, toolUses) {
 				reserveOutputItem(nextOutputIndex, buildResponsesMessageOutputItem(messageItemID, finalContent))
 				nextOutputIndex++
 			}

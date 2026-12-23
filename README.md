@@ -74,6 +74,7 @@ If this project helps you, a Star would mean a lot.
 - Structured output: OpenAI `response_format` (`json_object`, `json_schema`), Claude `output_config.format` and Responses `text.format` return bare JSON, checked against the schema (see [Structured Output](#-structured-output)).
 - Thinking signatures: on `/v1/messages`, a thinking block carries the `signature` Kiro sends (`signature_delta` when streaming), and `redacted_thinking` blocks pass through.
 - Tool-call rescue: tool calls that Kiro leaks into the answer as markup are turned back into real tool calls (switch off with `KIRO_TOOL_MARKUP_RESCUE=off`).
+- Long tool calls stream while the model writes them, on all three APIs: after the first 256 bytes of a call's arguments, the rest arrives as Kiro sends it. Shorter calls, forced tool choice and turns with hosted web search still get each call whole.
 - Request body decompression (gzip/deflate) for clients that pre-compress payloads.
 
 ### 🧰 Request handling

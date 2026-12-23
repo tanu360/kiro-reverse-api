@@ -74,6 +74,7 @@
 - 结构化输出：OpenAI `response_format`（`json_object`、`json_schema`）、Claude `output_config.format` 与 Responses `text.format` 返回纯 JSON，并按 Schema 校验（见[结构化输出](#-结构化输出)）。
 - Thinking 签名：在 `/v1/messages` 中，思考块会携带 Kiro 返回的 `signature`（流式输出时为 `signature_delta`），`redacted_thinking` 块原样透传。
 - 工具调用还原：Kiro 以标记形式混入回复文本的工具调用会被还原为真正的工具调用（可用 `KIRO_TOOL_MARKUP_RESCUE=off` 关闭）。
+- 三种 API 上的长工具调用都会边生成边推送：参数超过前 256 字节后，其余部分随 Kiro 的输出即时到达。较短的调用、强制 tool choice 以及带托管网页搜索的轮次仍会一次性收到完整调用。
 - 支持请求体解压（gzip/deflate），方便预压缩负载的客户端接入。
 
 ### 🧰 请求处理

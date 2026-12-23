@@ -118,17 +118,26 @@ func legacyToolChoice(value interface{}, tools []OpenAITool) (interface{}, strin
 
 // chatToolCallDelta is the stream delta that hands the client a tool call: an entry of
 // tool_calls, or the function_call a client that declared functions reads.
-func chatToolCallDelta(payload *KiroPayload, index int, tu KiroToolUse, arguments string) map[string]interface{} {
-	function := map[string]string{"name": tu.Name, "arguments": arguments}
+func chatToolCallDelta(payload *KiroPayload, index int, call KiroToolInput) map[string]interface{} {
+	function := map[string]string{"name": call.Name, "arguments": call.Fragment}
 	if payload.LegacyFunctionCall {
 		return map[string]interface{}{"function_call": function}
 	}
 	return map[string]interface{}{"tool_calls": []map[string]interface{}{{
 		"index":    index,
-		"id":       tu.ToolUseID,
+		"id":       call.ToolUseID,
 		"type":     "function",
 		"function": function,
 	}}}
+}
+
+// chatToolArgumentsDelta is the streamed delta that adds to the arguments of a call already begun.
+func chatToolArgumentsDelta(payload *KiroPayload, index int, arguments string) map[string]interface{} {
+	function := map[string]string{"arguments": arguments}
+	if payload.LegacyFunctionCall {
+		return map[string]interface{}{"function_call": function}
+	}
+	return map[string]interface{}{"tool_calls": []map[string]interface{}{{"index": index, "function": function}}}
 }
 
 // chatFinishReason is the reply's finish_reason: "function_call" where a client that declared

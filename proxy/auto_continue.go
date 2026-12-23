@@ -127,10 +127,11 @@ type continuationHop struct {
 	splitter thinkingTagSplitter
 	answer   strings.Builder
 	// tail is the end of the answer so far; a continuation's opening text is held until it can be compared.
-	tail         string
-	held         strings.Builder
-	released     bool
-	followup     *KiroPayload
+	tail     string
+	held     strings.Builder
+	released bool
+	followup *KiroPayload
+	// toolCount is above zero once a call reached the client, whole or in part.
 	toolCount    int
 	stopReason   string
 	inputTokens  int
@@ -164,6 +165,15 @@ func (h *continuationHop) callback() *KiroStreamCallback {
 		}
 		if h.downstream.OnToolUse != nil {
 			h.downstream.OnToolUse(toolUse)
+		}
+	}
+	if onToolInput := h.downstream.OnToolInput; onToolInput != nil {
+		cb.OnToolInput = func(input KiroToolInput) {
+			h.toolCount++
+			if h.continuation {
+				h.flush()
+			}
+			onToolInput(input)
 		}
 	}
 	if h.continuation {

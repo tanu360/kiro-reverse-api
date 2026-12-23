@@ -155,6 +155,7 @@ func (a *structuredAttempt) callback() *KiroStreamCallback {
 		cb.OnRedactedThinking = nil
 	}
 	cb.OnToolUse = func(toolUse KiroToolUse) { a.toolUses = append(a.toolUses, toolUse) }
+	cb.OnToolInput, cb.OnToolCut = nil, nil
 	cb.onFollowupPayload = func(payload *KiroPayload) { a.followup = payload }
 	cb.OnStopReason = func(reason string) { a.stopReason = reason }
 	cb.OnCredits = func(credits float64) { a.credits += credits }
@@ -302,6 +303,12 @@ func callKiroStructuredStream(ctx context.Context, account *config.Account, payl
 		cb.OnToolUse = func(toolUse KiroToolUse) {
 			flush()
 			callback.OnToolUse(toolUse)
+		}
+	}
+	if callback.OnToolInput != nil {
+		cb.OnToolInput = func(input KiroToolInput) {
+			flush()
+			callback.OnToolInput(input)
 		}
 	}
 	if callback.OnStopReason != nil {

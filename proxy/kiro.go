@@ -333,9 +333,15 @@ type InferenceConfig struct {
 
 type KiroStreamCallback struct {
 	// OnStreamOpen runs when Kiro accepted the request (HTTP 200), before its first event.
-	OnStreamOpen   func()
-	OnText         func(text string, isThinking bool)
-	OnToolUse      func(toolUse KiroToolUse)
+	OnStreamOpen func()
+	OnText       func(text string, isThinking bool)
+	OnToolUse    func(toolUse KiroToolUse)
+	// OnToolInput receives a long tool call's arguments as Kiro writes them; OnToolUse then
+	// finishes that call. Without it every call arrives whole, through OnToolUse alone.
+	OnToolInput func(input KiroToolInput)
+	// OnToolCut ends a call OnToolInput began that the model could not finish: the answer
+	// ended first, and OnStopReason says why.
+	OnToolCut      func(toolUseID string)
 	OnComplete     func(inputTokens, outputTokens int)
 	OnError        func(err error)
 	OnCredits      func(credits float64)
@@ -469,6 +475,14 @@ func callKiroAPIContextOnce(ctx context.Context, account *config.Account, payloa
 				tu.Name = original
 			}
 			originalOnToolUse(tu)
+		}
+		if onToolInput := callback.OnToolInput; onToolInput != nil {
+			wrapped.OnToolInput = func(input KiroToolInput) {
+				if original, ok := nameMap[input.Name]; ok {
+					input.Name = original
+				}
+				onToolInput(input)
+			}
 		}
 		callback = &wrapped
 	}
@@ -797,6 +811,15 @@ func consumeKiroEvents(source kiroEventSource, callback *KiroStreamCallback) (em
 			originalOnToolUse(toolUse)
 		}
 	}
+	if onToolInput := tracked.OnToolInput; onToolInput != nil {
+		tracked.OnToolInput = func(input KiroToolInput) {
+			if pending.open.Sent == len(input.Fragment) {
+				emitAssistantText(markup.beforeToolUse())
+			}
+			emitted = true
+			onToolInput(input)
+		}
+	}
 	callback = &tracked
 	emitAssistantText = func(content string) {
 		if content == "" {
@@ -817,9 +840,16 @@ func consumeKiroEvents(source kiroEventSource, callback *KiroStreamCallback) (em
 	}()
 
 	for {
-		next, srcErr := source()
+		next, srcErr := pending.next(source)
 		if srcErr == io.EOF {
-			break
+			if pending.open == nil {
+				break
+			}
+			//! What waited for the open call is read after it.
+			if err := pending.endOpen(turn, callback); err != nil {
+				return emitted, err
+			}
+			continue
 		}
 		if srcErr != nil {
 			return emitted, srcErr
@@ -858,7 +888,7 @@ func consumeKiroEvents(source kiroEventSource, callback *KiroStreamCallback) (em
 			}
 		case kiroToolUseDropEvent:
 			if id := firstStringField(event, "toolUseId"); id != "" {
-				pending.remove(id)
+				pending.drop(id)
 			}
 		case "meteringEvent":
 			turn.sawTrailer = true
@@ -1214,6 +1244,10 @@ type toolUseState struct {
 	Name        string
 	InputBuffer strings.Builder
 	GeneratedID bool
+	// Sent is how much of InputBuffer went out through OnToolInput.
+	Sent int
+	// Dropped marks a call upstream gave up on after part of it went out.
+	Dropped bool
 }
 
 type pendingToolUses struct {
@@ -1222,6 +1256,14 @@ type pendingToolUses struct {
 	byID   map[string]*toolUseState
 	order  []string
 	lastID string
+
+	// open is the call whose arguments are going out through OnToolInput; waiting holds the
+	// events that must follow it, and lastWaiting the ID of the last call among them.
+	open        *toolUseState
+	waiting     []kiroStreamEvent
+	lastWaiting string
+	// ended is set once the source has nothing more.
+	ended bool
 }
 
 func (p *pendingToolUses) get(id string) *toolUseState {
@@ -1258,7 +1300,20 @@ func (p *pendingToolUses) rekey(state *toolUseState, newID string) {
 	}
 }
 
+// drop discards a call upstream gave up on. An open one is settled at the stream's end, when
+// the stop reason is known.
+func (p *pendingToolUses) drop(id string) {
+	if p.open != nil && p.open.ToolUseID == id {
+		p.open.Dropped = true
+		return
+	}
+	p.remove(id)
+}
+
 func (p *pendingToolUses) remove(id string) {
+	if p.open != nil && p.open.ToolUseID == id {
+		p.open = nil
+	}
 	delete(p.byID, id)
 	for i, existing := range p.order {
 		if existing == id {
@@ -1286,9 +1341,13 @@ func (p *pendingToolUses) flushAll(callback *KiroStreamCallback) error {
 	return nil
 }
 
+func toolEventID(event map[string]interface{}) string {
+	return firstStringField(event, "toolUseId", "toolUseID", "tool_use_id", "id")
+}
+
 func handleToolUseEvent(event map[string]interface{}, pending *pendingToolUses, callback *KiroStreamCallback) error {
 	//! A fragment without toolUseId continues the most recently seen tool.
-	toolUseID := firstStringField(event, "toolUseId", "toolUseID", "tool_use_id", "id")
+	toolUseID := toolEventID(event)
 	name := firstStringField(event, "name", "toolName", "tool_name")
 	isStop := firstBoolField(event, "stop", "isStop", "done")
 
@@ -1337,13 +1396,24 @@ func handleToolUseEvent(event map[string]interface{}, pending *pendingToolUses, 
 	if input, ok := event["input"].(string); ok {
 		state.InputBuffer.WriteString(input)
 	} else if inputObj, ok := event["input"].(map[string]interface{}); ok {
+		if state.Sent > 0 {
+			return fmt.Errorf("%w: %s: the arguments started over", errIncompleteKiroToolInput, state.Name)
+		}
 		data, _ := json.Marshal(inputObj)
 		state.InputBuffer.Reset()
 		state.InputBuffer.Write(data)
 	}
 
+	if !isStop || state == pending.open {
+		pending.forwardInput(state, callback)
+	}
 	if isStop {
 		if err := finishToolUse(state, callback); err != nil {
+			if state == pending.open {
+				//! The stop reason, still to come, says whether the output cap cut it.
+				pending.drop(state.ToolUseID)
+				return nil
+			}
 			return err
 		}
 		pending.remove(state.ToolUseID)

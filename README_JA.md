@@ -74,6 +74,7 @@
 - 構造化出力：OpenAI の `response_format`（`json_object`、`json_schema`）、Claude の `output_config.format`、Responses の `text.format` は、スキーマで検証した JSON だけを返します（[構造化出力](#-構造化出力) を参照）。
 - 思考の署名：`/v1/messages` では、思考ブロックに Kiro が送る `signature`（ストリーミング時は `signature_delta`）が含まれ、`redacted_thinking` ブロックはそのまま渡されます。
 - ツール呼び出しの復元：Kiro が回答の中にマークアップとして漏らしたツール呼び出しを、本来のツール呼び出しに戻します（`KIRO_TOOL_MARKUP_RESCUE=off` で無効にできます）。
+- 3 つの API すべてで、長いツール呼び出しはモデルが書いている間にストリームされます。引数の最初の 256 バイトを過ぎると、残りは Kiro から届いた順に送られます。短い呼び出し、tool choice の強制、ホスト型ウェブ検索を使うターンでは、これまでどおり呼び出し全体がまとめて届きます。
 - ペイロードを事前に圧縮するクライアント向けに、リクエストボディの展開（gzip/deflate）に対応します。
 
 ### 🧰 リクエスト処理

@@ -74,6 +74,7 @@ Se este projeto ajuda você, uma Star significaria muito.
 - Saída estruturada: `response_format` da OpenAI (`json_object`, `json_schema`), `output_config.format` do Claude e `text.format` da Responses devolvem JSON puro, conferido contra o schema (veja [Saída estruturada](#-saída-estruturada)).
 - Assinaturas de raciocínio: em `/v1/messages`, um bloco de raciocínio traz a `signature` que o Kiro envia (`signature_delta` no streaming), e blocos `redacted_thinking` passam direto.
 - Resgate de chamadas de ferramenta: chamadas de ferramenta que o Kiro vaza na resposta como marcação voltam a ser chamadas de ferramenta reais (desative com `KIRO_TOOL_MARKUP_RESCUE=off`).
+- Chamadas de ferramenta longas são transmitidas enquanto o modelo as escreve, nas três APIs: depois dos primeiros 256 bytes dos argumentos, o resto chega conforme o Kiro envia. Chamadas curtas, tool choice forçado e turnos com busca na web hospedada continuam recebendo cada chamada inteira.
 - Descompressão do corpo da requisição (gzip/deflate) para clientes que comprimem o payload antes de enviar.
 
 ### 🧰 Tratamento de requisições

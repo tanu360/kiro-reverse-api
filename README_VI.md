@@ -74,6 +74,7 @@ Nếu dự án này giúp ích cho bạn, một Star sẽ rất có ý nghĩa.
 - Đầu ra có cấu trúc: `response_format` của OpenAI (`json_object`, `json_schema`), `output_config.format` của Claude và `text.format` của Responses trả về JSON thuần, được kiểm tra theo schema (xem [Đầu ra có cấu trúc](#-đầu-ra-có-cấu-trúc)).
 - Chữ ký thinking: trên `/v1/messages`, khối thinking mang `signature` do Kiro gửi (`signature_delta` khi stream), và các khối `redacted_thinking` được chuyển tiếp nguyên vẹn.
 - Khôi phục lệnh gọi tool: lệnh gọi tool mà Kiro để lọt vào câu trả lời dưới dạng markup được chuyển lại thành lệnh gọi tool thật (tắt bằng `KIRO_TOOL_MARKUP_RESCUE=off`).
+- Lời gọi công cụ dài được truyền ngay khi mô hình đang viết, trên cả ba API: sau 256 byte đầu của tham số, phần còn lại đến ngay khi Kiro gửi. Lời gọi ngắn, tool choice bắt buộc và các lượt có tìm kiếm web tích hợp vẫn nhận trọn từng lời gọi.
 - Giải nén body yêu cầu (gzip/deflate) cho các client nén payload trước khi gửi.
 
 ### 🧰 Xử lý yêu cầu

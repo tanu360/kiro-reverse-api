@@ -484,6 +484,7 @@ func callKiroWithHostedSearch(ctx context.Context, account *config.Account, payl
 			}
 		}
 		cb.OnToolUse = func(tu KiroToolUse) { tools = append(tools, tu) }
+		cb.OnToolInput, cb.OnToolCut = nil, nil
 		cb.OnComplete = func(in, out int) { roundIn, roundOut = in, out }
 		cb.OnContextUsage = func(pct float64) { contextUsage = append(contextUsage, pct) }
 		cb.OnCredits = func(c float64) { totalCredits += c }
