@@ -656,7 +656,7 @@ endpointLoop:
 				}
 				logger.Warnf("[KiroAPI] Endpoint %s failed: %s", epName, proxypool.LogText(err))
 				if hostFailed && !connected() {
-					markHostDown(epURL)
+					markHostDown(epURL, err)
 					deadHosts[hostOf(epURL)] = true
 				}
 				//! A timeout with a connection means Kiro has the request, so it is not sent again. One

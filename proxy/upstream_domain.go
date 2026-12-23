@@ -88,8 +88,8 @@ func acrossDomains(ctx context.Context, service, awsURL, region string, call fun
 		if err == nil || ctx.Err() != nil || !isHostFailure(err) {
 			return err
 		}
-		if (isUpstreamTransportError(err) || proxypool.IsProxyError(err)) && !connected() {
-			markHostDown(target)
+		if isUpstreamTransportError(err) && !connected() {
+			markHostDown(target, err)
 		}
 		if i+1 == len(domains) {
 			return err
@@ -145,7 +145,12 @@ func watchConnect(ctx context.Context) (context.Context, func() bool) {
 	}), connected.Load
 }
 
-func markHostDown(rawURL string) {
+// markHostDown makes every account try rawURL's host last for a while. err is why nothing could
+// connect to it; a proxy that cannot reach the host says nothing about the accounts not using it.
+func markHostDown(rawURL string, err error) {
+	if _, atProxy := proxypool.Describe(err); atProxy {
+		return
+	}
 	downHosts.Store(hostOf(rawURL), time.Now().Add(hostDownFor))
 }
 

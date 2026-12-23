@@ -370,6 +370,11 @@ func TestProxyThatCannotReachTheHostTriesTheOtherDomain(t *testing.T) {
 			if !reflect.DeepEqual(tunnels, tc.want) {
 				t.Fatalf("tunnels = %v, want %v", tunnels, tc.want)
 			}
+			for _, host := range []string{testRuntimeHost, testManagementHost, testQHost, testCWHost} {
+				if hostIsDown("https://" + host) {
+					t.Errorf("one account's proxy marked %s down for every account", host)
+				}
+			}
 		})
 	}
 
