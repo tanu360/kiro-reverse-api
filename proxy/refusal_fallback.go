@@ -21,6 +21,8 @@ import (
 //!   - The reply names the model that answered, and the request log that one and the one that
 //!     refused. The refused try stays in the request's attempts, and its credits are added to
 //!     the request's.
+//!   - Never when Kiro names the subject as the reason (bio, cbrn, ...): no other model should be
+//!     tried with it either. "cyber" is the exception, for it often hits harmless code work.
 //!   - Never when Kiro refuses the account rather than the prompt (restrictedModelError): that is
 //!     an error, and another account answers with the model the client asked for.
 
@@ -79,6 +81,8 @@ func (h *Handler) refusalFallbackModel(ctx context.Context, account *config.Acco
 	}
 	reason := ""
 	switch {
+	case refusal.Category != "" && refusal.Category != "cyber":
+		reason = "it was refused as " + refusal.Category
 	case apiKeyModelRefusal(ctx, model) != "":
 		reason = "the API key may not use it"
 	case !h.pool.AllowedKnowsModel(allowedAccountsFromContext(ctx), model):

@@ -164,7 +164,7 @@
   "refusalFallback": "Dự phòng khi bị từ chối",
   "refusalFallbackModel": "Model dự phòng",
   "refusalFallbackHint": "Khi model được yêu cầu từ chối trả lời, proxy hỏi model này một lần thay thế. Tắt theo mặc định: nó đổi model trả lời và tính phí thêm một yêu cầu.",
-  "refusalFallbackMore": "Model này chỉ tiếp quản khi client chưa nhận được phần nào của câu trả lời, nên luồng đã hiện văn bản hoặc suy luận vẫn giữ lời từ chối. Câu trả lời và nhật ký yêu cầu ghi tên model đã trả lời. API key không được dùng model này vẫn nhận lời từ chối.",
+  "refusalFallbackMore": "Model này chỉ tiếp quản khi client chưa nhận được phần nào của câu trả lời, nên luồng đã hiện văn bản hoặc suy luận vẫn giữ lời từ chối. Câu trả lời và nhật ký yêu cầu ghi tên model đã trả lời. API key không được dùng model này vẫn nhận lời từ chối. Yêu cầu bị từ chối vì chủ đề nguy hiểm, như vũ khí sinh học, không bao giờ được hỏi lại.",
   "refusalFallback.off": "Tắt",
   "endpointSettings": "Endpoint Kiro",
   "endpointSettingsHint": "Chọn endpoint Kiro nhận yêu cầu.",

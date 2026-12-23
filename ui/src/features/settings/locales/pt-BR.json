@@ -173,7 +173,7 @@
   "refusalFallback": "Alternativa para recusas",
   "refusalFallbackModel": "Modelo alternativo",
   "refusalFallbackHint": "Quando o modelo solicitado recusa uma resposta, o proxy consulta este modelo uma vez no lugar dele. Vem desabilitado: muda o modelo que responde e cobra uma segunda requisição.",
-  "refusalFallbackMore": "Ele só assume antes de qualquer parte da resposta chegar ao cliente, então um stream que já mostrou texto ou raciocínio mantém a recusa. A resposta e o log de requisições informam o modelo que respondeu. Uma chave de API que não pode usar este modelo continua recebendo a recusa.",
+  "refusalFallbackMore": "Ele só assume antes de qualquer parte da resposta chegar ao cliente, então um stream que já mostrou texto ou raciocínio mantém a recusa. A resposta e o log de requisições informam o modelo que respondeu. Uma chave de API que não pode usar este modelo continua recebendo a recusa. Uma requisição recusada por um assunto perigoso, como armas biológicas, nunca é refeita.",
   "refusalFallback.off": "Desabilitado",
   "endpointSettings": "Endpoint do Kiro",
   "endpointSettingsHint": "Escolha qual endpoint do Kiro recebe as requisições.",

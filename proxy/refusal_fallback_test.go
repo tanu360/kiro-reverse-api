@@ -258,3 +258,27 @@ func TestFallbackBillsBothTurnsToTheKeyAndTheAccount(t *testing.T) {
 		t.Fatalf("account credits = %v", got)
 	}
 }
+
+func TestRefusalFallbackDependsOnTheCategory(t *testing.T) {
+	for category, wantAsked := range map[string]int{"": 2, "CYBER": 2, "BIO": 1, "CBRN": 1, "something_new": 1} {
+		var asked []string
+		h := newFallbackHandler(t, func(w http.ResponseWriter, r *http.Request) {
+			model := requestedKiroModel(t, r)
+			asked = append(asked, model)
+			if model == fallbackTestModel {
+				writeKiroEvents(t, w, "END_TURN", awsEventStreamFrame(t, "assistantResponseEvent", map[string]interface{}{"content": "Sure."}))
+				return
+			}
+			writeFrames(w, awsEventStreamFrame(t, "metadataEvent", map[string]interface{}{
+				"stopReason":  "CONTENT_FILTERED",
+				"stopDetails": map[string]interface{}{"refusal": map[string]interface{}{"category": category}},
+			}), meteringFrame(t))
+		})
+		r := httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(`{"model":"claude-sonnet-4.5","max_tokens":100,"messages":[{"role":"user","content":"hi"}]}`))
+		rec := httptest.NewRecorder()
+		h.handleClaudeMessages(rec, withRequestTrace(r, requestEndpointClaude))
+		if len(asked) != wantAsked || strings.Contains(rec.Body.String(), `"stop_reason":"refusal"`) != (wantAsked == 1) {
+			t.Errorf("%q: asked %v: %s", category, asked, rec.Body)
+		}
+	}
+}
