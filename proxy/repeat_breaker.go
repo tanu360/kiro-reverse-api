@@ -8,10 +8,9 @@ import "kiro-proxy/config"
 //! such a reply the way it ends one at max_tokens.
 //!
 //! Text only counts when it repeats exactly, with nothing else in between: 8 KB of one phrase of
-//! up to 200 bytes, at least 100 times over. Separators, tables, indentation, ASCII art and
-//! minified data stay far below that, and a list whose items differ in one digit never counts. A
-//! reply that was asked for ("write a thousand zeros in a row", times eight) can reach it, so it
-//! is off by default. Tool call arguments are not checked: a file may well be 8 KB of zeros, and
+//! up to 200 bytes, at least 100 times over. Rows that differ in one digit never count, and
+//! separators and indentation stay far below that. Hundreds of identical rows that were asked for
+//! (an empty table, a zero-filled CSV or hex dump) do reach it, so it is off by default. Tool call arguments are not checked: a file may well be 8 KB of zeros, and
 //! a call cut in half is worth nothing.
 
 const (
