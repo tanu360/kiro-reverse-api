@@ -137,7 +137,7 @@ func responsesUserItems(msg *KiroUserInputMessage) []map[string]interface{} {
 			items = append(items, map[string]interface{}{
 				"type":    "function_call_output",
 				"call_id": result.ToolUseID,
-				"output":  strings.Join(parts, "\n"),
+				"output":  result.markedText(strings.Join(parts, "\n")),
 			})
 		}
 	}

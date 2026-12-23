@@ -657,7 +657,7 @@ func extractClaudeUserContent(content interface{}) (string, []KiroImage, []KiroT
 				toolResults = append(toolResults, KiroToolResult{
 					ToolUseID: kiroToolUseID(toolUseID),
 					Content:   []KiroResultContent{{Text: resultContent}},
-					Status:    "success",
+					Status:    claudeToolResultStatus(block),
 				})
 			}
 		}
@@ -1272,7 +1272,9 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 			currentToolResults = append(currentToolResults, KiroToolResult{
 				ToolUseID: kiroToolUseID(msg.ToolCallID),
 				Content:   []KiroResultContent{{Text: content}},
-				Status:    "success",
+				//! Neither OpenAI API says that a tool failed: a Chat tool message has no such field,
+				//! and a function_call_output's status is the item's own state, not the tool's.
+				Status: toolResultSuccess,
 				Name:      msg.Name,
 			})
 
@@ -1583,6 +1585,31 @@ func stripPollutedToolCallText(content string) string {
 	return strings.TrimSpace(cleaned)
 }
 
+// The states Kiro takes in a toolResult's status.
+const (
+	toolResultSuccess = "success"
+	toolResultError   = "error"
+)
+
+// toolErrorPrefix marks a failed tool result wherever it travels as text only: narrated history,
+// the summary next to structured results, and CreateResponse, whose outputs have no status.
+const toolErrorPrefix = "[Tool error] "
+
+func claudeToolResultStatus(block map[string]interface{}) string {
+	if failed, _ := block["is_error"].(bool); failed {
+		return toolResultError
+	}
+	return toolResultSuccess
+}
+
+// markedText is text, one of the result's, with the failure mark when the tool failed.
+func (r KiroToolResult) markedText(text string) string {
+	if r.Status == toolResultError {
+		return toolErrorPrefix + text
+	}
+	return text
+}
+
 func narrateToolResults(toolResults []KiroToolResult, names map[string]string) string {
 	if len(toolResults) == 0 {
 		return ""
@@ -1599,6 +1626,7 @@ func narrateToolResults(toolResults []KiroToolResult, names map[string]string) s
 		if strings.TrimSpace(body) == "" {
 			body = "(no output)"
 		}
+		body = tr.markedText(body)
 		name := names[tr.ToolUseID]
 		if name == "" {
 			name = tr.Name
@@ -1996,7 +2024,7 @@ func buildToolResultsContinuation(toolResults []KiroToolResult) string {
 		}
 		for _, c := range tr.Content {
 			if strings.TrimSpace(c.Text) != "" {
-				parts = append(parts, c.Text)
+				parts = append(parts, tr.markedText(c.Text))
 			}
 		}
 	}

@@ -166,9 +166,9 @@ func resolveWebSearchToolResults(ctx context.Context, account *config.Account, t
 		search.done = true
 		hooks.report(search)
 		text := formatWebSearchResults(search.results)
-		status := "success"
+		status := toolResultSuccess
 		if err := search.err; err != nil {
-			status = "error"
+			status = toolResultError
 			text = "web_search failed: " + err.Error()
 		}
 		results = append(results, KiroToolResult{

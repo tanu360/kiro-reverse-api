@@ -699,6 +699,7 @@ func appendWebSearchRound(req *ClaudeRequest, round *claudeWebSearchRound, toolU
 		results = append(results, map[string]interface{}{
 			"type":        "tool_result",
 			"tool_use_id": tu.ToolUseID,
+			"is_error":    outcomes[i].errorCode != "",
 			"content":     webSearchOutcomeToolResultText(outcomes[i]),
 		})
 	}
