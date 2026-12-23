@@ -43,6 +43,7 @@ const refusedRequestMessage = "The model refused this request (stop reason: refu
 // fine), but the log and the server log say so: it looked like an empty answer.
 func recordObservedSuccess(ctx context.Context, apiKeyReservation *apiKeyUsageReservation, account *config.Account, model string, inTokens, outTokens int, credits float64, cache cacheTokenCounts, stopReason string) {
 	accountID, email := accountIdentity(account)
+	noteStopReason(ctx, stopReason)
 	message := ""
 	if mapClaudeStopReason(stopReason, 0) == "refusal" {
 		message = refusedRequestMessage

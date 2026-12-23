@@ -1,6 +1,7 @@
 import {
   CircleCheckIcon,
   CircleXIcon,
+  HandIcon,
   ListChecksIcon,
   Search01Icon,
   XIcon,
@@ -12,6 +13,7 @@ import {
   FilterBar,
   PageSizeSelect,
   SortSelect,
+  type StatusTab,
   StatusTabs,
 } from "@/components/shared/table-toolbar";
 import { Button } from "@/components/ui/button";
@@ -21,7 +23,7 @@ import { useKeyShortcut } from "@/hooks/use-key-shortcut";
 import type { RequestCounts } from "@/lib/api/requests";
 import { formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
-import { REQUEST_SORTS, type RequestSort } from "@/routes/-search";
+import { REQUEST_SORTS, type RequestSort, type RequestsSearch } from "@/routes/-search";
 import { defaultSortDesc, PAGE_SIZES } from "./request-model";
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -29,8 +31,8 @@ const SEARCH_DEBOUNCE_MS = 250;
 /** Below this filter-row width (the @md container step, 28rem) the placeholder is the short one. */
 const SHORT_PLACEHOLDER_BELOW = 448;
 
-type StatusValue = "success" | "failed" | undefined;
-type StatusTabValue = "all" | "success" | "failed";
+type StatusValue = RequestsSearch["status"];
+type StatusTabValue = "all" | NonNullable<StatusValue>;
 const ALL = "all";
 
 /** The column header each sort is named after. */
@@ -75,7 +77,7 @@ interface RequestsToolbarProps {
 }
 
 /**
- * The Accounts toolbar's layout: status tabs (All, Succeeded, Failed, with counts), then a row
+ * The Accounts toolbar's layout: status tabs (All, Succeeded, Failed, Refused, with counts), then a row
  * with the search (a row of its own below a 64rem card), "Sort by", Clear, the result count and
  * "Rows" at the end. It lives in DataTableCard's toolbar slot. Without `searchable` (a key
  * holder's own requests) the row holds only "Sort by" and "Rows".
@@ -130,11 +132,22 @@ export function RequestsToolbar({
   }, [text]);
 
   const all = counts ? counts.success + counts.failed : undefined;
-  const tabs = [
+  const tabs: StatusTab<StatusTabValue>[] = [
     { value: ALL, label: t("allStatuses"), count: all, icon: ListChecksIcon },
     { value: "success", label: t("ok"), count: counts?.success, icon: CircleCheckIcon },
     { value: "failed", label: t("fail"), count: counts?.failed, icon: CircleXIcon },
-  ] as const;
+    // A key holder's API does not filter by it.
+    ...(searchable
+      ? [
+          {
+            value: "refused" as const,
+            label: t("refused"),
+            count: counts?.refused,
+            icon: HandIcon,
+          },
+        ]
+      : []),
+  ];
   const tabTotal = status ? counts?.[status] : all;
   const sortOptions = sorts.map((column) => ({
     value: column,

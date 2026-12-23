@@ -70,6 +70,7 @@ import {
   requestTries,
   rowKey,
 } from "./request-model";
+import { effortText, stopReasonText } from "./request-outcome";
 import { type RequestViewOptions, StatusBadge } from "./requests-columns";
 
 /** The footer's previous and next record keys (KeyboardEvent.key, letters lower case). */
@@ -625,6 +626,12 @@ const RequestDetailBody = memo(function RequestDetailBody({
         ),
     });
   }
+
+  if (record.stopReason) {
+    facts.push({ label: t("stopReason"), value: stopReasonText(record.stopReason, t) });
+  }
+  const effort = effortText(record, t);
+  if (effort) facts.push({ label: t("effort"), value: effort });
 
   // IDs run the card's full width: UUIDs in mono fit there and not in half of it. The request's
   // own ID is a short number, so it sits in the card's header instead. The client's request ID

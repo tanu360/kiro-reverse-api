@@ -1081,6 +1081,15 @@ export interface RequestRecord {
   durationMs?: number;
   /** only when !success */
   errorType?: RequestErrorType;
+  /**
+   * Why the reply ended, in Anthropic's names ("end_turn", "tool_use", "refusal") or as Kiro
+   * wrote it when the server knows no name; absent when Kiro gave none, and on older rows.
+   */
+  stopReason?: string;
+  /** The reasoning effort the client asked for */
+  effort?: string;
+  /** The level Kiro got: the nearest one the model has; absent for a model without levels */
+  effortSent?: string;
   /** upstream attempts in order; absent on rows logged before the chain existed */
   attempts?: RequestAttempt[];
   /**
@@ -1103,7 +1112,7 @@ export interface RecentRequestsParams {
   /** default 25, clamp 200 (alias: limit) */
   pageSize?: number;
   search?: string;
-  status?: "success" | "failed" | "";
+  status?: "success" | "failed" | "refused" | "";
   /** Only failed rows of this error type (a search that names a type by its label). */
   errorType?: string;
   /** Only the turns of one conversation. */

@@ -87,6 +87,7 @@ func (h *Handler) handleOpenAIResponses(w http.ResponseWriter, r *http.Request) 
 	buildPayload := func(chat *OpenAIRequest) *KiroPayload {
 		payload := OpenAIToKiro(chat, thinking)
 		h.applyReasoningEffort(payload, chat.Model, chat.ReasoningEffort)
+		noteRequestEffort(r.Context(), chat.ReasoningEffort, payload)
 		h.applyThinkingInstruction(payload)
 		return payload
 	}

@@ -79,7 +79,8 @@ export interface RequestsSearch {
   page?: number;
   pageSize?: 10 | 25 | 50 | 100;
   search?: string;
-  status?: "success" | "failed";
+  /** `refused`: replies the model refused, whether logged as succeeded or not. */
+  status?: "success" | "failed" | "refused";
   /** Only the turns of one conversation (its id). */
   conversation?: string;
   sort?: RequestSort;
@@ -162,7 +163,7 @@ export function validateRequestsSearch(input: Record<string, unknown>): Requests
     page: pageNumber(input.page),
     pageSize: pageSize(input.pageSize),
     search: text(input.search),
-    status: oneOf(input.status, ["success", "failed"] as const),
+    status: oneOf(input.status, ["success", "failed", "refused"] as const),
     conversation: conversationId(input.conversation),
     sort: oneOf(input.sort, REQUEST_SORTS),
     order: oneOf(input.order, ["asc", "desc"] as const),

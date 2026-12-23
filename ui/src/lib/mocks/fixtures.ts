@@ -669,6 +669,15 @@ export function mockClient(
   }
 }
 
+/** How a seeded request ended and its effort, by its index: a refusal is rare. */
+function mockOutcome(i: number): Pick<RequestRecord, "stopReason" | "effort" | "effortSent"> {
+  if (i === 40) return {};
+  const stopReason = i % 97 === 11 ? "refusal" : i % 3 === 0 ? "end_turn" : "tool_use";
+  if (i % 4 === 1) return { stopReason, effort: "max", effortSent: "xhigh" };
+  if (i % 4 === 2) return { stopReason, effort: "high", effortSent: "high" };
+  return i % 8 === 3 ? { stopReason, effort: "medium" } : { stopReason };
+}
+
 const ERROR_TYPES: readonly RequestErrorType[] = [
   "client_closed",
   "api_key_limit",
@@ -828,6 +837,7 @@ export function seedRequests(nowUnix: number, count: number): RequestRecord[] {
         endpoint: rowEndpoint,
         // Logged before endpoints were, so before clients were too.
         ...(rowEndpoint ? {} : { client: undefined }),
+        ...mockOutcome(i),
         durationMs,
       }),
     );

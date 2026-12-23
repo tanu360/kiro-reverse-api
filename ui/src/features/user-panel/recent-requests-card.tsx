@@ -251,7 +251,8 @@ export const RecentRequestsCard = memo(function RecentRequestsCard(): JSX.Elemen
               }}
               onSortChange={changeSort}
               onStatusChange={(next) => {
-                setStatus(next);
+                // This toolbar has no Refused tab (searchable is off).
+                if (next !== "refused") setStatus(next);
                 setPage(1);
               }}
               pageSize={shownSize}

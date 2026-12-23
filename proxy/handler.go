@@ -1101,6 +1101,7 @@ func (h *Handler) handleClaudeMessagesInternal(w http.ResponseWriter, r *http.Re
 	kiroPayload := ClaudeToKiro(&req, thinking)
 	kiroPayload.StopSequences = req.StopSequences
 	h.applyReasoningEffort(kiroPayload, req.Model, claudeOutputEffort(&req))
+	noteRequestEffort(r.Context(), claudeOutputEffort(&req), kiroPayload)
 	applyClaudeThinkingBudget(kiroPayload, req.Thinking)
 	h.applyThinkingInstruction(kiroPayload)
 	attachStructuredOutput(kiroPayload, claudeStructuredOutputSpec(&req), req.Stream)
@@ -1933,6 +1934,7 @@ func (h *Handler) handleOpenAIChat(w http.ResponseWriter, r *http.Request) {
 	kiroPayload := OpenAIToKiro(&req, thinking)
 	kiroPayload.StopSequences, _ = openAIStopSequences(req.Stop)
 	h.applyReasoningEffort(kiroPayload, req.Model, req.ReasoningEffort)
+	noteRequestEffort(r.Context(), req.ReasoningEffort, kiroPayload)
 	h.applyThinkingInstruction(kiroPayload)
 	attachStructuredOutput(kiroPayload, chatStructuredOutputSpec(&req), req.Stream)
 

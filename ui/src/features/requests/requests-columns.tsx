@@ -34,6 +34,7 @@ import {
 } from "./request-cells";
 import { CallerLabel, requestCaller } from "./request-client";
 import { isKnownEndpoint, normalizeApiKeyMask } from "./request-model";
+import { RefusedBadge } from "./request-outcome";
 
 /*
  * Width caps that keep the table inside a 1024 px desktop with the sidebar open (and a 768-820 px
@@ -171,6 +172,9 @@ function TimeCell({
               type={record.errorType}
             />
           ) : null}
+          <span className={cn("empty:hidden", errorShown)}>
+            <RefusedBadge record={record} />
+          </span>
         </WhenStack>
       </span>
     </>
@@ -241,7 +245,9 @@ function ErrorCell({
   showMessage: boolean;
   showStatus: boolean;
 }): JSX.Element {
-  if (record.success) return <Muted />;
+  if (record.success) {
+    return record.stopReason === "refusal" ? <RefusedBadge record={record} /> : <Muted />;
+  }
   return (
     <span className="flex min-w-0 max-w-40 flex-col items-start gap-1 @7xl/requests:max-w-64">
       <ErrorPill record={record} status={showStatus} />
@@ -352,6 +358,7 @@ export function RequestCard({
             id={record.accountId}
           />
         ) : null}
+        <RefusedBadge record={record} />
         {record.success ? null : (
           <div className="flex min-w-0 flex-col items-start gap-1">
             <ErrorPill record={record} status />

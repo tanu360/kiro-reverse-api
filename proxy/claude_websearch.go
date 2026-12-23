@@ -526,6 +526,7 @@ func (h *Handler) runClaudeWebSearchLoop(w http.ResponseWriter, r *http.Request,
 			h.promptCache.Update(accountID, cacheProfile)
 		}
 		h.recordSuccessForApiKey(apiKeyReservation, usage.inTokens, usage.outTokens, usage.credits)
+		noteStopReason(ctx, round.stopReason)
 		finish(true, http.StatusOK, "")
 
 		h.writeClaudeWebSearchResponse(w, req.Stream, req.Model, content, stopReason, usage.inTokens, usage.outTokens, searches, cacheUsage)
@@ -584,6 +585,7 @@ func (h *Handler) recordWebSearchLoop(ctx context.Context, apiKeyReservation *ap
 func (h *Handler) callClaudeRoundWithFailover(ctx context.Context, req *ClaudeRequest, thinking bool, estimatedInputTokens int) (*claudeWebSearchRound, *config.Account, error) {
 	payload := ClaudeToKiro(req, thinking)
 	h.applyReasoningEffort(payload, req.Model, claudeOutputEffort(req))
+	noteRequestEffort(ctx, claudeOutputEffort(req), payload)
 	applyClaudeThinkingBudget(payload, req.Thinking)
 	h.applyThinkingInstruction(payload)
 	excluded := make(map[string]bool)

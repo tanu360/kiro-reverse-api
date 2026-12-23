@@ -20,7 +20,7 @@ interface NormalizedQuery {
   page: number;
   pageSize: number;
   search: string;
-  status: "" | "success" | "failed";
+  status: "" | "success" | "failed" | "refused";
   errorType: string;
   conversation: string;
   sort: RequestSort;
@@ -49,7 +49,7 @@ function normalizeQuery(url: URL): NormalizedQuery {
     page,
     pageSize,
     search: (q.get("search") ?? "").trim(),
-    status: status === "success" || status === "failed" ? status : "",
+    status: status === "success" || status === "failed" || status === "refused" ? status : "",
     errorType: (q.get("errorType") ?? "").trim().toLowerCase(),
     conversation: (q.get("conversation") ?? "").trim(),
     sort: (SORTS as readonly string[]).includes(sort) ? (sort as RequestSort) : "time",
@@ -74,6 +74,7 @@ function rawKey(record: RequestRecord): string {
 function matches(record: RequestRecord, query: NormalizedQuery): boolean {
   if (query.status === "success" && !record.success) return false;
   if (query.status === "failed" && record.success) return false;
+  if (query.status === "refused" && record.stopReason !== "refusal") return false;
   if (query.errorType && (record.success || record.errorType !== query.errorType)) return false;
   if (query.conversation && record.conversationId !== query.conversation) return false;
   if (!query.search) return true;

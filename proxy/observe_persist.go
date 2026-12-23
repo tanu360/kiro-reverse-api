@@ -24,11 +24,11 @@ func persistRequestRecord(rec requestRecord) (int64, error) {
 		success = 1
 	}
 	res, err := d.Exec(`INSERT INTO requests
-(ts, account_id, api_key_id, api_key, email, model, in_tokens, out_tokens, total_tokens, credits, success, status, message, endpoint, duration_ms, error_type, cache_read_tokens, cache_write_tokens, attempts_json, request_id, api_key_hash, conversation_id, replay_of, client)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+(ts, account_id, api_key_id, api_key, email, model, in_tokens, out_tokens, total_tokens, credits, success, status, message, endpoint, duration_ms, error_type, cache_read_tokens, cache_write_tokens, attempts_json, request_id, api_key_hash, conversation_id, replay_of, client, stop_reason, effort, effort_sent)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		rec.TS, rec.AccountID, rec.APIKeyID, rec.APIKey, rec.Email, rec.Model, rec.InTokens, rec.OutTokens, rec.TotalTokens,
 		rec.Credits, success, rec.Status, rec.Message, rec.Endpoint, rec.DurationMs, rec.ErrorType, rec.CacheRead, rec.CacheWrite, encodeAttempts(rec.Attempts), rec.RequestID, rec.APIKeyHash,
-		rec.ConversationID, rec.ReplayOf, rec.Client)
+		rec.ConversationID, rec.ReplayOf, rec.Client, rec.StopReason, rec.Effort, rec.EffortSent)
 	if err != nil {
 		return 0, err
 	}
@@ -225,7 +225,7 @@ func enqueuePersistRequestRecord(rec requestRecord) int64 {
 }
 
 // requestColumns is the SELECT list scanRequestRow reads, in its order.
-const requestColumns = `id, ts, account_id, api_key_id, api_key, email, model, in_tokens, out_tokens, total_tokens, credits, success, status, message, endpoint, duration_ms, error_type, cache_read_tokens, cache_write_tokens, attempts_json, request_id, api_key_hash, conversation_id, replay_of, client, EXISTS(SELECT 1 FROM request_bodies b WHERE b.request_id = requests.id)`
+const requestColumns = `id, ts, account_id, api_key_id, api_key, email, model, in_tokens, out_tokens, total_tokens, credits, success, status, message, endpoint, duration_ms, error_type, cache_read_tokens, cache_write_tokens, attempts_json, request_id, api_key_hash, conversation_id, replay_of, client, stop_reason, effort, effort_sent, EXISTS(SELECT 1 FROM request_bodies b WHERE b.request_id = requests.id)`
 
 type rowScanner interface{ Scan(dest ...any) error }
 
@@ -234,7 +234,7 @@ func scanRequestRow(rows rowScanner) (requestRecord, error) {
 	var rec requestRecord
 	var success, hasBody int
 	var attemptsJSON string
-	if err := rows.Scan(&rec.ID, &rec.TS, &rec.AccountID, &rec.APIKeyID, &rec.APIKey, &rec.Email, &rec.Model, &rec.InTokens, &rec.OutTokens, &rec.TotalTokens, &rec.Credits, &success, &rec.Status, &rec.Message, &rec.Endpoint, &rec.DurationMs, &rec.ErrorType, &rec.CacheRead, &rec.CacheWrite, &attemptsJSON, &rec.RequestID, &rec.APIKeyHash, &rec.ConversationID, &rec.ReplayOf, &rec.Client, &hasBody); err != nil {
+	if err := rows.Scan(&rec.ID, &rec.TS, &rec.AccountID, &rec.APIKeyID, &rec.APIKey, &rec.Email, &rec.Model, &rec.InTokens, &rec.OutTokens, &rec.TotalTokens, &rec.Credits, &success, &rec.Status, &rec.Message, &rec.Endpoint, &rec.DurationMs, &rec.ErrorType, &rec.CacheRead, &rec.CacheWrite, &attemptsJSON, &rec.RequestID, &rec.APIKeyHash, &rec.ConversationID, &rec.ReplayOf, &rec.Client, &rec.StopReason, &rec.Effort, &rec.EffortSent, &hasBody); err != nil {
 		return rec, err
 	}
 	rec.Success = success == 1
@@ -288,6 +288,8 @@ func queryPersistedRequestsContext(ctx context.Context, q requestQuery) (request
 		where = append(where, "success = 1")
 	case "failed":
 		where = append(where, "success = 0")
+	case "refused":
+		where = append(where, "stop_reason = 'refusal'")
 	}
 	if q.ErrorType != "" {
 		where = append(where, "success = 0 AND error_type = ?")
