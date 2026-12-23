@@ -330,6 +330,7 @@ func (h *Handler) handleResponsesCompaction(ctx context.Context, w http.Response
 			h.pool.RecordSuccess(account.ID)
 			h.rememberAccount(ctx, payload, account)
 
+			noteStopReason(ctx, result.stopReason)
 			if err := result.failure(); err != nil {
 				//! The call worked and was billed; only its answer is no summary.
 				status := http.StatusBadGateway

@@ -18,6 +18,10 @@ func (p *AccountPool) CooldownRetryAfter(model string, allowed map[string]bool) 
 		if model != "" && !p.accountHasModel(acc.ID, model) {
 			continue
 		}
+		//! Its credit limit still holds it out when the cooldown ends.
+		if p.overCreditLimitLocked(acc, now) {
+			continue
+		}
 		until, ok := p.cooldowns[acc.ID]
 		if !ok || !now.Before(until) {
 			continue

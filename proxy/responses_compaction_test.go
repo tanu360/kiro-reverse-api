@@ -236,10 +236,11 @@ func TestCompactionWithoutASummaryFails(t *testing.T) {
 		calls  int
 		event  string
 		want   string
+		logged string
 	}{
-		"tool call twice": {func(t *testing.T, _ int, w http.ResponseWriter) { writeKiroEvents(t, w, "tool_use", tool(t)) }, 2, "response.failed", "called a tool"},
-		"refusal":         {func(t *testing.T, _ int, w http.ResponseWriter) { writeKiroEvents(t, w, "content_filtered", text(t)) }, 1, "response.failed", `"invalid_prompt"`},
-		"output limit":    {func(t *testing.T, _ int, w http.ResponseWriter) { writeKiroEvents(t, w, "max_tokens", text(t)) }, 1, "response.incomplete", `"max_output_tokens"`},
+		"tool call twice": {func(t *testing.T, _ int, w http.ResponseWriter) { writeKiroEvents(t, w, "tool_use", tool(t)) }, 2, "response.failed", "called a tool", "tool_use"},
+		"refusal":         {func(t *testing.T, _ int, w http.ResponseWriter) { writeKiroEvents(t, w, "content_filtered", text(t)) }, 1, "response.failed", `"invalid_prompt"`, "refusal"},
+		"output limit":    {func(t *testing.T, _ int, w http.ResponseWriter) { writeKiroEvents(t, w, "max_tokens", text(t)) }, 1, "response.incomplete", `"max_output_tokens"`, "max_tokens"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var bodies []string
@@ -251,6 +252,9 @@ func TestCompactionWithoutASummaryFails(t *testing.T) {
 			}
 			if strings.Contains(body, `"encrypted_content"`) {
 				t.Fatalf("a failed compaction handed over an item: %s", body)
+			}
+			if logged := getObserveStore().RecentRequests(1)[0]; logged.StopReason != tc.logged {
+				t.Fatalf("logged stop reason %q, want %q", logged.StopReason, tc.logged)
 			}
 		})
 	}

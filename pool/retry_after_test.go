@@ -26,4 +26,9 @@ func TestCooldownRetryAfterIsTheSoonestCooldownEnd(t *testing.T) {
 	if wait := p.CooldownRetryAfter("claude-haiku-4.5", nil); wait <= 45*time.Second {
 		t.Fatalf("an account without the model does not count: wait = %v", wait)
 	}
+	p.accounts[2].CreditLimit, p.accounts[2].UsageCurrent = 10, 10
+	p.cooldowns["c"] = now.Add(5 * time.Second)
+	if wait := p.CooldownRetryAfter("", nil); wait <= 15*time.Second {
+		t.Fatalf("an account at its credit limit does not count: wait = %v", wait)
+	}
 }
