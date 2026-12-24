@@ -633,7 +633,6 @@ func RefreshAccountInfo(account *config.Account) (*config.AccountInfo, error) {
 func refreshAccountInfo(account *config.Account, markFailure bool) (*config.AccountInfo, error) {
 	info := &config.AccountInfo{
 		LastRefresh: time.Now().Unix(),
-		Bonuses:     []config.AccountBonus{},
 	}
 
 	usage, err := GetUsageLimits(account)
@@ -708,9 +707,14 @@ func refreshAccountInfo(account *config.Account, markFailure bool) (*config.Acco
 		}
 	}
 
-	if ts := unixSeconds(usage.NextDateReset); ts > 0 {
-		info.NextResetDate = time.Unix(ts, 0).Format("2006-01-02")
-		info.NextResetAt = ts
+	if usage.NextDateReset != "" {
+		if ts, err := usage.NextDateReset.Int64(); err == nil && ts > 0 {
+			info.NextResetDate = time.Unix(ts, 0).Format("2006-01-02")
+			info.NextResetAt = ts
+		} else if f, err := usage.NextDateReset.Float64(); err == nil && f > 0 {
+			info.NextResetDate = time.Unix(int64(f), 0).Format("2006-01-02")
+			info.NextResetAt = int64(f)
+		}
 	}
 
 	if breakdown := creditUsageBreakdown(usage.UsageBreakdownList); breakdown != nil {
@@ -721,33 +725,18 @@ func refreshAccountInfo(account *config.Account, markFailure bool) (*config.Acco
 				info.TrialUsagePercent = info.TrialUsageCurrent / info.TrialUsageLimit
 			}
 			info.TrialStatus = breakdown.FreeTrialInfo.FreeTrialStatus
-			info.TrialExpiresAt = unixSeconds(breakdown.FreeTrialInfo.FreeTrialExpiry)
-		}
-		for _, b := range breakdown.Bonuses {
-			info.Bonuses = append(info.Bonuses, config.AccountBonus{
-				Code:         b.BonusCode,
-				Type:         b.BonusType,
-				Name:         b.DisplayName,
-				UsageCurrent: b.CurrentUsage,
-				UsageLimit:   b.UsageLimit,
-				Status:       b.Status,
-				ExpiresAt:    unixSeconds(b.ExpiresAt),
-			})
+
+			if breakdown.FreeTrialInfo.FreeTrialExpiry != "" {
+				if ts, err := breakdown.FreeTrialInfo.FreeTrialExpiry.Int64(); err == nil && ts > 0 {
+					info.TrialExpiresAt = ts
+				} else if f, err := breakdown.FreeTrialInfo.FreeTrialExpiry.Float64(); err == nil && f > 0 {
+					info.TrialExpiresAt = int64(f)
+				}
+			}
 		}
 	}
 
 	return info, nil
-}
-
-// unixSeconds reads a Kiro timestamp, sent as whole or fractional seconds; 0 when absent.
-func unixSeconds(n json.Number) int64 {
-	if ts, err := n.Int64(); err == nil {
-		return max(ts, 0)
-	}
-	if f, err := n.Float64(); err == nil {
-		return max(int64(f), 0)
-	}
-	return 0
 }
 
 func creditUsageBreakdown(breakdowns []UsageBreakdown) *UsageBreakdown {
@@ -842,7 +831,6 @@ func (f FreeTrialInfo) UsageLimitValue() float64 {
 
 type BonusInfo struct {
 	BonusCode    string      `json:"bonusCode"`
-	BonusType    string      `json:"bonusType"`
 	DisplayName  string      `json:"displayName"`
 	CurrentUsage float64     `json:"currentUsage"`
 	UsageLimit   float64     `json:"usageLimit"`

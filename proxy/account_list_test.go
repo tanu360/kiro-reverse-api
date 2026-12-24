@@ -75,10 +75,6 @@ func TestAccountListStatusTakesTheWorstState(t *testing.T) {
 		{"suspended", with(func(a *config.Account) { a.BanStatus, a.BanReason = "BANNED", banReasonSuspended }), false, false, "suspended"},
 		{"no token before no credits", with(func(a *config.Account) { a.AccessToken = ""; a.UsageCurrent = 100 }), false, false, "noToken"},
 		{"no credits before the cap", spent, true, false, "outOfCredits"},
-		{"bonus credits let it work", with(func(a *config.Account) {
-			a.UsageCurrent = 100
-			a.Bonuses = []config.AccountBonus{{Code: "c#0", UsageLimit: 500, Status: "ACTIVE", ExpiresAt: now.Unix() + 60}}
-		}), false, false, "active"},
 		{"over usage lets it work", spent, false, true, "active"},
 		{"its own overage lets it work", with(func(a *config.Account) { a.UsageCurrent = 100; a.OverageStatus = "enabled" }), false, false, "active"},
 		{"the cap holds with over usage", spent, true, true, "creditLimit"},

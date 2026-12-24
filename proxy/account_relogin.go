@@ -443,7 +443,6 @@ func mergeRelogin(current, incoming config.Account, identityReplaced bool) confi
 		merged.TrialUsagePercent = 0
 		merged.TrialStatus = ""
 		merged.TrialExpiresAt = 0
-		merged.Bonuses = nil
 		merged.OverageStatus = ""
 		merged.OverageCapability = ""
 		merged.OverageCap = 0
