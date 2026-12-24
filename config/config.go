@@ -293,7 +293,7 @@ type AccountInfo struct {
 	TrialExpiresAt    int64
 }
 
-const Version = "4.3.9"
+const Version = "4.4.0"
 
 var (
 	cfg     *Config
