@@ -60,7 +60,7 @@
   "errorType.unknown": "Không xác định",
   "stopReason": "Lý do dừng",
   "stopReason.end_turn": "Hoàn tất",
-  "stopReason.tool_use": "Đã gọi công cụ",
+  "stopReason.tool_use": "Đã gọi tool",
   "stopReason.max_tokens": "Chạm giới hạn đầu ra",
   "stopReason.stop_sequence": "Chuỗi dừng",
   "stopReason.model_context_window_exceeded": "Đầy cửa sổ ngữ cảnh",

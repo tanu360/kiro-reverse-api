@@ -20,7 +20,7 @@
   "card.empty": "プロキシはまだありません。追加すると、アカウントを複数の送信元 IP アドレスに分散できます。",
   "card.checkedAt": "最終チェック：{time}",
   "card.notChecked": "未チェック",
-  "card.signsInAs": "認証ユーザー：{user}",
+  "card.signsInAs": "{user} として認証",
   "card.accounts_other": "{count} 件のアカウント",
   "card.lastError": "前回のエラー：{error}",
   "card.lastErrorDetails": "詳細",

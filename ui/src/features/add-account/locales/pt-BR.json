@@ -10,7 +10,7 @@
   "regionInvalid": "Informe uma região como us-east-1.",
   "relogin.title": "Entrar novamente",
   "relogin.target": "Entre novamente como {name}. A conta mantém apelido, notas, tags, prioridade, peso, proxy, estatísticas e histórico.",
-  "relogin.staysOff": "Ela continua desligada. Ligue-a depois para que volte à rotação.",
+  "relogin.staysOff": "Ela continua desabilitada. Habilite-a depois para que volte à rotação.",
   "relogin.submit": "Entrar novamente",
   "relogin.success": "Login de {name} refeito.",
   "relogin.singleOnly": "Para entrar novamente, use uma única credencial. Cole apenas uma.",

@@ -99,6 +99,10 @@ describe("Chinese copy", () => {
     expect(bad).toEqual([]);
   });
 
+  it("writes a credit limit as Credits 限额, never Credit 上限", () => {
+    expect(zh.filter(([, text]) => /Credits? ?上限/.test(text)).map(([key]) => key)).toEqual([]);
+  });
+
   it("writes in-progress text as 正在…", () => {
     expect(
       zh.filter(([, text]) => text.endsWith("中…") && !text.startsWith("正在")).map(([key]) => key),
@@ -141,9 +145,9 @@ describe("Vietnamese copy", () => {
     expect(vi.filter(([, text]) => text.includes("...")).map(([key]) => key)).toEqual([]);
   });
 
-  it("writes xóa, hủy, khóa, tùy with the modern tone mark, and model, not mô hình", () => {
+  it("writes xóa, hủy, khóa, tùy with the modern tone mark, model and tool, not mô hình or công cụ", () => {
     const bad = vi
-      .filter(([, text]) => /(?:xoá|huỷ|khoá|tuỳ|hoá)(?!\p{L})|mô hình/iu.test(text))
+      .filter(([, text]) => /(?:xoá|huỷ|khoá|tuỳ|hoá)(?!\p{L})|mô hình|công cụ/iu.test(text))
       .map(([key]) => key);
     expect(bad).toEqual([]);
   });
@@ -159,7 +163,9 @@ describe("Portuguese copy", () => {
   it("keeps the glossary terms: requisição, habilitar/desabilitar, perfil do Kiro", () => {
     const bad = pt
       .filter(([, text]) =>
-        /solicitaç|\b(?:des)?ativ(?:ar|ad[ao]s?|e|em|ando)\b|\bperf(?:il|is) Kiro\b/i.test(text),
+        /solicitaç|\b(?:des)?(?:ativ|lig)(?:ar|ad[ao]s?|e|em|ando)\b|\bperf(?:il|is) Kiro\b/i.test(
+          text,
+        ),
       )
       .map(([key]) => key);
     expect(bad).toEqual([]);

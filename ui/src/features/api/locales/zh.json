@@ -228,7 +228,7 @@
   "snippets.apiRequest": "API 请求",
   "snippets.claudeCode": "Claude Code",
   "snippets.codex": "Codex",
-  "snippets.endpoint": "端点",
+  "snippets.endpoint": "接口",
   "snippets.api.messages": "Messages",
   "snippets.api.chat": "Completions",
   "snippets.api.responses": "Responses",
