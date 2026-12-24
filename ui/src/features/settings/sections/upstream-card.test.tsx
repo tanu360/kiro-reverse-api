@@ -5,6 +5,7 @@ import type { ChatApi } from "@/lib/api/types";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { pasteText } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
 import { SECTION_ID } from "./sections";
 import { UpstreamCard } from "./upstream-card";
@@ -77,7 +78,7 @@ describe("UpstreamCard", () => {
   it("sends a typed sign-in region lowercased", async () => {
     const { user, card } = await renderCard();
 
-    await user.type(within(card).getByLabelText("Sign-in region"), " EU-West-1 ");
+    await pasteText(user, within(card).getByLabelText("Sign-in region"), " EU-West-1 ");
     await user.click(within(card).getByRole("button", { name: "Save" }));
 
     await expectAnnounced("Your settings were saved.");
@@ -90,7 +91,7 @@ describe("UpstreamCard", () => {
     const { user, card } = await renderCard();
     const input = within(card).getByLabelText("Sign-in region");
 
-    await user.type(input, "evil.example/x");
+    await pasteText(user, input, "evil.example/x");
     await user.click(within(card).getByRole("button", { name: "Save" }));
 
     expect(
@@ -138,7 +139,7 @@ describe("UpstreamCard", () => {
     );
     const { user, card } = await renderCard();
 
-    await user.type(within(card).getByLabelText("Sign-in region"), "eu-west-1");
+    await pasteText(user, within(card).getByLabelText("Sign-in region"), "eu-west-1");
     await user.click(within(card).getByRole("button", { name: "Save" }));
     const notice = await within(card).findByRole("alert");
 
@@ -164,13 +165,13 @@ describe("UpstreamCard", () => {
     const { user, card } = await renderCard();
     const region = within(card).getByLabelText("Sign-in region");
 
-    await user.type(region, "eu-west-1");
+    await pasteText(user, region, "eu-west-1");
     await user.click(within(card).getByRole("button", { name: "Save" }));
     await within(card).findByRole("alert");
     await user.clear(region);
     expect(within(card).queryByRole("alert")).not.toBeInTheDocument();
 
-    await user.type(region, "eu-west-2");
+    await pasteText(user, region, "eu-west-2");
     expect(within(card).getByText("Unsaved changes")).toBeInTheDocument();
     expect(within(card).queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -183,7 +184,7 @@ describe("UpstreamCard", () => {
     );
     const { user, card } = await renderCard();
 
-    await user.type(within(card).getByLabelText("Sign-in region"), "eu-west-1");
+    await pasteText(user, within(card).getByLabelText("Sign-in region"), "eu-west-1");
     await user.click(within(card).getByRole("button", { name: "Save" }));
     const notice = await within(card).findByRole("alert");
     await user.click(within(notice).getByRole("button", { name: "Close" }));

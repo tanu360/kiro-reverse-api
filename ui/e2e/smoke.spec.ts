@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { FIRST_RUN_STATE, firstSignIn } from "../src/test/e2e";
+
+test.use({ storageState: FIRST_RUN_STATE });
 
 test("first visit goes to setup, signs in with the first-run password and stays signed in", async ({
   page,
@@ -21,4 +24,14 @@ test("first visit goes to setup, signs in with the first-run password and stays 
   await page.reload();
   await expect(page).toHaveURL(/^https?:\/\/[^/]+\/?$/);
   await expect(page.locator("main#main h1")).toHaveText("Overview");
+});
+
+test("sign-out drops the change-password hint", async ({ page }) => {
+  await firstSignIn(page);
+  const hint = page.locator('[data-slot="change-password-notice"]');
+  await expect(hint).toHaveText("Change the generated password in Settings.");
+  await page.getByRole("button", { name: "Admin menu" }).first().click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/(login|setup)/);
+  await expect(hint).toBeHidden();
 });

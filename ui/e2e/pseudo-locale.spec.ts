@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, type Page, test } from "@playwright/test";
-import { signIn } from "../src/test/e2e-sign-in";
+import { FIRST_RUN_STATE, openApp } from "../src/test/e2e";
 
 const OPEN = "⟦";
 const CLOSE = "⟧";
@@ -170,27 +170,29 @@ test.describe("pseudo locale", () => {
     await page.route("https://raw.githubusercontent.com/**", (route) => route.abort());
   });
 
-  test("the setup page renders only translated text", async ({ page }) => {
-    const serverStrings = collectServerStrings(page);
-    await page.goto("/");
-    await page.waitForURL(/\/setup/);
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expectAllTranslated(page, serverStrings, "setup");
+  test.describe("before the first sign-in", () => {
+    test.use({ storageState: FIRST_RUN_STATE });
+
+    test("the setup page renders only translated text", async ({ page }) => {
+      const serverStrings = collectServerStrings(page);
+      await page.goto("/");
+      await page.waitForURL(/\/setup/);
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+      await expectAllTranslated(page, serverStrings, "setup");
+    });
   });
 
   for (const route of ["", "accounts", "requests", "api", "settings", "backups", "no-such-page"]) {
     test(`/${route} renders only translated text`, async ({ page }) => {
       const serverStrings = collectServerStrings(page);
-      await signIn(page);
-      await page.goto(`/${route}`);
-      await expect(page.locator("main#main")).toBeVisible();
+      await openApp(page, `/${route}`);
       await expectAllTranslated(page, serverStrings, `/${route}`);
     });
   }
 
   test("the login page after sign-out renders only translated text", async ({ page }) => {
     const serverStrings = collectServerStrings(page);
-    await signIn(page);
+    await openApp(page);
     await page.getByRole("button", { name: /Admin/ }).first().click();
     await page.getByRole("menuitem", { name: /Sign out/ }).click();
     await page.waitForURL(/\/login/);
@@ -199,7 +201,7 @@ test.describe("pseudo locale", () => {
 
   test("dialogs, menus and sheets render only translated text", async ({ page }) => {
     const serverStrings = collectServerStrings(page);
-    await signIn(page);
+    await openApp(page);
 
     await page.keyboard.press("Control+k");
     await expect(page.getByRole("combobox", { name: /Search/ })).toBeVisible();

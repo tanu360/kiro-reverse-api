@@ -7,6 +7,7 @@ import { mockDb } from "@/lib/mocks/db";
 import { apiUrl, jsonError } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { noop } from "@/lib/utils";
+import { pasteText } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
 import { AccountDetailSheet } from "./account-detail-sheet";
 import { isApiKeyAccount, supportsKiroProfiles } from "./account-model";
@@ -97,7 +98,7 @@ describe("AccountDetailSheet", () => {
     const row = await openEditor(sheet, user, "Machine ID");
     const input = within(row).getByPlaceholderText("UUID");
     await user.clear(input);
-    await user.type(input, "not-a-uuid");
+    await pasteText(user, input, "not-a-uuid");
     await user.click(within(row).getByRole("button", { name: "Save" }));
     expect(
       await within(row).findByText("Enter a UUID or 32 hex characters, or leave the field empty."),
@@ -159,7 +160,7 @@ describe("AccountDetailSheet", () => {
     const puts = capture("put", "/accounts/:id");
     const { sheet, user } = await openSheet(dana());
     const row = await openEditor(sheet, user, "Account proxy");
-    await user.type(within(row).getByPlaceholderText("socks5://host:port"), "socks5://x:1");
+    await pasteText(user, within(row).getByPlaceholderText("socks5://host:port"), "socks5://x:1");
     await user.keyboard("{Escape}");
     await waitFor(() => {
       expect(editingRow(sheet)).toBeNull();

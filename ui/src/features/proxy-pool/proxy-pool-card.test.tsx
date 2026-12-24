@@ -5,6 +5,7 @@ import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { noop } from "@/lib/utils";
+import { pasteText } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
 import { trackWrites } from "@/test/requests";
 import { resetProxyPoolMock, seedProxyPoolMock } from "./mocks";
@@ -71,7 +72,7 @@ describe("ProxyPoolCard", () => {
     await user.click(screen.getByRole("button", { name: "Add proxy" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText(/^Label/), "Home");
-    await user.type(within(dialog).getByLabelText("Host"), "proxy.local");
+    await pasteText(user, within(dialog).getByLabelText("Host"), "proxy.local");
     await user.type(within(dialog).getByLabelText("Port"), "1080");
     await user.type(within(dialog).getByLabelText("Username"), "alice");
     await user.type(within(dialog).getByLabelText("Password"), "pw");
@@ -364,7 +365,7 @@ describe("ProxyPoolCard", () => {
     const { user } = await renderCard();
     await user.click(screen.getByRole("button", { name: "Add proxy" }));
     let dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("Host"), "proxy.local");
+    await pasteText(user, within(dialog).getByLabelText("Host"), "proxy.local");
     await user.type(within(dialog).getByLabelText("Port"), "1080");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
@@ -387,7 +388,7 @@ describe("ProxyPoolCard", () => {
     const { user } = await renderCard();
     await user.click(screen.getByRole("button", { name: "Add proxy" }));
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("Host"), "10.0.0.1");
+    await pasteText(user, within(dialog).getByLabelText("Host"), "10.0.0.1");
     await user.type(within(dialog).getByLabelText("Port"), "1080");
     await user.type(within(dialog).getByLabelText("Username"), "bob");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));

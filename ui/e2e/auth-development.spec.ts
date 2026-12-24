@@ -1,5 +1,8 @@
 /// <reference lib="dom" />
 import { expect, test } from "@playwright/test";
+import { FIRST_RUN_STATE } from "../src/test/e2e";
+
+test.use({ storageState: FIRST_RUN_STATE });
 
 test("mock sign-in survives reloads and new tabs, and re-login returns to Accounts", async ({
   page,

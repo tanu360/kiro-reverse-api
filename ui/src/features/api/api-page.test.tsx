@@ -9,6 +9,7 @@ import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { noop } from "@/lib/utils";
+import { pasteText } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
 import { AccountPicks } from "./account-picker";
 import { ApiAccessCard } from "./api-access-card";
@@ -164,7 +165,7 @@ describe("ApiPage", () => {
     expect(within(dialog).getByText("Step 1 of 2 · Basics")).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
     const name = within(dialog).getByRole("textbox", { name: "Name" });
-    await user.type(name, "  laptop  ");
+    await pasteText(user, name, "  laptop  ");
     const form = name.closest("form");
     if (!form) throw new Error("no form");
     fireEvent.submit(form);
@@ -445,10 +446,10 @@ describe("ApiPage", () => {
     expect(search).toHaveFocus();
     expect(sent("POST", "/api-keys")).toHaveLength(0);
 
-    await user.type(search, "whitfield");
+    await pasteText(user, search, "whitfield");
     expect(within(dialog).getByText("No matches")).toBeInTheDocument();
     await user.clear(search);
-    await user.type(search, "team primary");
+    await pasteText(user, search, "team primary");
     const option = within(dialog).getByRole("checkbox", { name: /da\*\*\*@no\*\*\*\.com/ });
     expect(within(dialog).queryByText(dana.email, { exact: false })).not.toBeInTheDocument();
     await user.click(option);

@@ -8,6 +8,7 @@ import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { noop } from "@/lib/utils";
+import { pasteText } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
 import { AddAccountDialog, type AddAccountMethod } from "./add-account-dialog";
 
@@ -140,7 +141,7 @@ describe("AddAccountDialog in re-login mode", () => {
     expect(screen.queryByRole("textbox", { name: "Kiro API keys" })).not.toBeInTheDocument();
     expect(screen.queryByText(/One per line/)).not.toBeInTheDocument();
     expect(screen.getByText("Sign in again with Kiro API Key.")).toBeInTheDocument();
-    await user.type(screen.getByRole("textbox", { name: "Kiro API Key" }), "ksk_fresh");
+    await pasteText(user, screen.getByRole("textbox", { name: "Kiro API Key" }), "ksk_fresh");
     await user.click(screen.getByRole("button", { name: "Sign in again" }));
     await waitFor(() => {
       expect(imports.count).toBe(1);
@@ -157,7 +158,7 @@ describe("AddAccountDialog in re-login mode", () => {
     const account = { ...accountBy("APIKey"), region: "us-west-2" };
     const { user } = renderWithProviders(<Harness account={account} />);
     const region = await screen.findByRole("combobox", { name: "Region" });
-    await user.type(screen.getByRole("textbox", { name: "Kiro API Key" }), "ksk_fresh");
+    await pasteText(user, screen.getByRole("textbox", { name: "Kiro API Key" }), "ksk_fresh");
     await user.click(screen.getByRole("button", { name: "Sign in again" }));
     expect(
       await screen.findByText(
@@ -169,7 +170,7 @@ describe("AddAccountDialog in re-login mode", () => {
     });
     expect(imports.count).toBe(0);
 
-    await user.type(screen.getByRole("textbox", { name: "Kiro API Key" }), "|eu-central-1");
+    await pasteText(user, screen.getByRole("textbox", { name: "Kiro API Key" }), "|eu-central-1");
     await user.click(screen.getByRole("button", { name: "Sign in again" }));
     await waitFor(() => {
       expect(imports.count).toBe(1);

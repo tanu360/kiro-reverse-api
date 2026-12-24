@@ -8,6 +8,7 @@ import { makeTestResult } from "@/lib/mocks/fixtures";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { noop } from "@/lib/utils";
+import { pasteText } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
 import { MAX_LOG_LINES, TestAccountDialog } from "./test-account-dialog";
 
@@ -387,7 +388,7 @@ describe("TestAccountDialog", () => {
     const tested = recordTests();
     const { dialog, user } = await openDialog(dana());
     const picker = await openPicker(dialog, user);
-    await user.type(within(picker).getByRole("combobox"), "my-custom-model");
+    await pasteText(user, within(picker).getByRole("combobox"), "my-custom-model");
     expect(
       within(picker).getByRole("option", { name: "Add “my-custom-model”" }),
     ).toBeInTheDocument();

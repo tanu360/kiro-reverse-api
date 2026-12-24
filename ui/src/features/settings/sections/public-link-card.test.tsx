@@ -5,6 +5,7 @@ import { queryKeys } from "@/lib/api/query-keys";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { pasteText } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
 import { PublicLinkCard } from "./public-link-card";
 
@@ -186,7 +187,7 @@ describe("PublicLinkCard", () => {
     const { user } = renderWithProviders(<PublicLinkCard />);
     const field = await screen.findByRole("textbox", { name: "Device name" });
     await user.clear(field);
-    await user.type(field, "-Kiro Home");
+    await pasteText(user, field, "-Kiro Home");
     expect(field).toHaveValue("-kirohome");
     await user.tab();
     expect(

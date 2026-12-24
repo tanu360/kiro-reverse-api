@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, type Page, test } from "@playwright/test";
-import { signIn } from "../src/test/e2e-sign-in";
+import { openApp } from "../src/test/e2e";
 
 const ALWAYS = ["Account", "Status", "Usage", "Enabled"];
 const REQUESTS = "Requests";
@@ -10,8 +10,7 @@ const EXPIRY = "Token expiry";
 async function openAccounts(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await signIn(page);
-  await page.goto("/accounts");
+  await openApp(page, "/accounts");
   await expect(page.locator("main#main h1")).toHaveText("Accounts");
   await page.evaluate(() => document.fonts.ready);
 }

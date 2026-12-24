@@ -6,7 +6,7 @@ import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { noop } from "@/lib/utils";
-import { closestTo } from "@/test/dom";
+import { closestTo, pasteText } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
 import { trackWrites } from "@/test/requests";
 import { AlertsCard } from "./alerts-card";
@@ -161,8 +161,9 @@ describe("AlertsCard", () => {
     expect(within(dialog).getByText("Required.")).toBeInTheDocument();
     expect(await writes()).toEqual([]);
 
-    await user.type(within(dialog).getByLabelText("Name"), "Receiver");
-    await user.type(
+    await pasteText(user, within(dialog).getByLabelText("Name"), "Receiver");
+    await pasteText(
+      user,
       within(dialog).getByLabelText("Webhook URL"),
       "https://hooks.example.com/secret-path",
     );
@@ -202,8 +203,12 @@ describe("AlertsCard", () => {
     expect(
       within(dialog).queryByRole("checkbox", { name: "Remove the saved secret" }),
     ).not.toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText("Name"), "Receiver");
-    await user.type(within(dialog).getByLabelText("Webhook URL"), "https://hooks.example.com/x");
+    await pasteText(user, within(dialog).getByLabelText("Name"), "Receiver");
+    await pasteText(
+      user,
+      within(dialog).getByLabelText("Webhook URL"),
+      "https://hooks.example.com/x",
+    );
     await user.type(within(dialog).getByLabelText("Signing secret"), "s3cret");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => {
@@ -251,7 +256,8 @@ describe("AlertsCard", () => {
     await user.click(await screen.findByRole("option", { name: "Feishu / Lark" }));
     expect(within(dialog).queryByLabelText("Signing secret")).not.toBeInTheDocument();
 
-    await user.type(
+    await pasteText(
+      user,
       within(dialog).getByLabelText("Webhook URL"),
       "https://open.feishu.cn/hooks/wrong",
     );
@@ -266,7 +272,7 @@ describe("AlertsCard", () => {
 
     const url = within(dialog).getByLabelText("Webhook URL");
     await user.clear(url);
-    await user.type(url, "https://open.feishu.cn/open-apis/bot/v2/hook/tok-secret");
+    await pasteText(user, url, "https://open.feishu.cn/open-apis/bot/v2/hook/tok-secret");
     await user.type(within(dialog).getByLabelText("Signature secret"), "s3cret");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
@@ -323,7 +329,7 @@ describe("AlertsCard", () => {
     const dialog = await screen.findByRole("dialog", { name: "Add channel" });
     await user.click(within(dialog).getByRole("combobox", { name: "Type" }));
     await user.click(await screen.findByRole("option", { name: "Telegram" }));
-    await user.type(within(dialog).getByLabelText("Bot token"), "123456:ABC-DEF");
+    await pasteText(user, within(dialog).getByLabelText("Bot token"), "123456:ABC-DEF");
     await user.type(within(dialog).getByLabelText("Chat ID"), "@ops");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
@@ -337,8 +343,12 @@ describe("AlertsCard", () => {
     const { user } = await renderCard();
     await user.click(screen.getByRole("button", { name: "Add channel" }));
     const dialog = await screen.findByRole("dialog", { name: "Add channel" });
-    await user.type(within(dialog).getByLabelText("Name"), "Receiver");
-    await user.type(within(dialog).getByLabelText("Webhook URL"), "https://hooks.example.com/x");
+    await pasteText(user, within(dialog).getByLabelText("Name"), "Receiver");
+    await pasteText(
+      user,
+      within(dialog).getByLabelText("Webhook URL"),
+      "https://hooks.example.com/x",
+    );
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "Add channel" })).not.toBeInTheDocument();
@@ -359,7 +369,7 @@ describe("AlertsCard", () => {
     const { user } = await renderCard();
     const thresholds = screen.getByLabelText("Account thresholds (%)");
     await user.clear(thresholds);
-    await user.type(thresholds, "5a0, 7x5%; 10o0");
+    await pasteText(user, thresholds, "5a0, 7x5%; 10o0");
     expect(thresholds).toHaveValue("50, 75%; 100");
   });
 
@@ -376,7 +386,7 @@ describe("AlertsCard", () => {
     expect(await writes()).toEqual([]);
 
     await user.clear(thresholds);
-    await user.type(thresholds, "50 75 100");
+    await pasteText(user, thresholds, "50 75 100");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await expectAnnounced("Your settings were saved.");
     expect(await writes()).toEqual([

@@ -5,6 +5,7 @@ import { seedModelMappings } from "@/lib/mocks/fixtures";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { noop } from "@/lib/utils";
+import { pasteText } from "@/test/dom";
 import { renderApp, renderWithProviders } from "@/test/render";
 import { pageSections, SECTION_ID, type SettingsPageId } from "./sections/sections";
 import { SettingsPage } from "./settings-page";
@@ -92,7 +93,7 @@ describe("settings focus", () => {
     );
     const { user } = await renderPage("security");
     const card = section(SECTION_ID.adminPassword);
-    await user.type(within(card).getByLabelText("New password"), "a-new-password");
+    await pasteText(user, within(card).getByLabelText("New password"), "a-new-password");
     await user.click(within(card).getByRole("button", { name: "Change password" }));
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: "Change password" }));

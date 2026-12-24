@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test } from "@playwright/test";
-import { signIn } from "../src/test/e2e-sign-in";
+import { openApp } from "../src/test/e2e";
 
 for (const lang of ["vi", "pt-BR", "ja"]) {
   test.describe(`${lang} layout`, () => {
@@ -15,14 +15,13 @@ for (const lang of ["vi", "pt-BR", "ja"]) {
     });
 
     test("the boot script sets <html lang> before the app loads", async ({ page }) => {
-      await page.route("**/src/main.tsx", (route) => route.abort());
+      await page.route("**/assets/*.js", (route) => route.abort());
       await page.goto("/");
       await expect(page.locator("html")).toHaveAttribute("lang", lang);
     });
 
     test("the accounts table fits 1440 px without sideways scroll", async ({ page }) => {
-      await signIn(page);
-      await page.goto("/accounts");
+      await openApp(page, "/accounts");
       const container = page.locator('[data-slot="table-container"]');
       await expect(container.locator("tbody tr:not([aria-hidden])").first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);

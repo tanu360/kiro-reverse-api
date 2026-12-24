@@ -7,6 +7,7 @@ import { getUserToken, setUserToken, USER_TOKEN_KEY } from "@/lib/auth/user-sess
 import { mockDb } from "@/lib/mocks/db";
 import { jsonError } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
+import { pasteText } from "@/test/dom";
 import { renderApp } from "@/test/render";
 import { userRedirectTarget, validateUserLoginSearch } from "./redirect";
 
@@ -122,7 +123,7 @@ describe("UserLoginPage", () => {
   it("shows the translated error for a wrong key and selects it for retyping", async () => {
     const { user, router } = await renderApp("/user/login", { authed: false, lang: "ja" });
     const input = screen.getByLabelText<HTMLInputElement>("API キー");
-    await user.type(input, "sk-wrong");
+    await pasteText(user, input, "sk-wrong");
     await user.click(screen.getByRole("button", { name: "サインイン" }));
     expect(await screen.findByText("API キーが正しくありません。")).toBeInTheDocument();
     expect(input).toHaveAccessibleDescription("API キーが正しくありません。");
@@ -162,7 +163,7 @@ describe("UserLoginPage", () => {
         ),
       );
       const { user } = await renderApp("/user/login", { authed: false });
-      await user.type(keyInput(), "sk-wrong");
+      await pasteText(user, keyInput(), "sk-wrong");
       await user.click(submitButton());
 
       const notice = await screen.findByText("Too many attempts. Try again in 1m 30s.", {

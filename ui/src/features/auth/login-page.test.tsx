@@ -5,7 +5,7 @@ import { TOKEN_KEY } from "@/lib/auth/session";
 import { mockDb } from "@/lib/mocks/db";
 import { apiUrl, jsonError } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
-import { closestTo } from "@/test/dom";
+import { closestTo, pasteText } from "@/test/dom";
 import { renderApp } from "@/test/render";
 
 const PASSWORD = "12345678";
@@ -83,7 +83,7 @@ describe("LoginPage", () => {
 
   it("shows Incorrect password for a wrong password and stores no token", async () => {
     const { user, router } = await renderApp("/login", { authed: false });
-    await user.type(passwordInput(), "wrong-password");
+    await pasteText(user, passwordInput(), "wrong-password");
     await user.keyboard("{Enter}");
     expect(await screen.findByText("Incorrect password.")).toBeInTheDocument();
     expect(passwordInput()).toHaveAccessibleDescription("Incorrect password.");
@@ -93,7 +93,7 @@ describe("LoginPage", () => {
 
   it("puts focus back in the field with the wrong password selected after a click", async () => {
     const { user } = await renderApp("/login", { authed: false });
-    await user.type(passwordInput(), "wrong-password");
+    await pasteText(user, passwordInput(), "wrong-password");
     await user.click(submitButton());
     expect(await screen.findByText("Incorrect password.")).toBeInTheDocument();
     const input = passwordInput();
@@ -142,7 +142,7 @@ describe("LoginPage", () => {
         ),
       );
       const { user } = await renderApp("/login", { authed: false });
-      await user.type(passwordInput(), "wrong-password");
+      await pasteText(user, passwordInput(), "wrong-password");
       await user.click(submitButton());
 
       const notice = await screen.findByText("Too many attempts. Try again in 3s.", {
@@ -179,7 +179,7 @@ describe("LoginPage", () => {
         ),
       );
       const { user } = await renderApp("/login", { authed: false });
-      await user.type(passwordInput(), "wrong-password");
+      await pasteText(user, passwordInput(), "wrong-password");
       await user.click(submitButton());
 
       await screen.findByText("Too many attempts. Try again in 1m 30s.", {

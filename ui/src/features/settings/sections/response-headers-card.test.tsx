@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { mockDb } from "@/lib/mocks/db";
+import { pasteText } from "@/test/dom";
 import { renderWithProviders } from "@/test/render";
 import { trackWrites } from "@/test/requests";
 import { ResponseHeadersCard } from "./response-headers-card";
@@ -88,12 +89,12 @@ describe("ResponseHeadersCard", () => {
     const name = within(dialog).getByLabelText("Header name");
     const value = within(dialog).getByLabelText("Value");
 
-    await user.type(name, "Content-Type");
+    await pasteText(user, name, "Content-Type");
     expect(
       within(dialog).getByText("The proxy manages Content-Type, so it cannot be set here."),
     ).toBeInTheDocument();
     await user.clear(name);
-    await user.type(name, "Bad Name:");
+    await pasteText(user, name, "Bad Name:");
     expect(name).toHaveValue("BadName");
     expect(
       within(dialog).queryByText(
@@ -101,7 +102,7 @@ describe("ResponseHeadersCard", () => {
       ),
     ).not.toBeInTheDocument();
     await user.clear(name);
-    await user.type(name, "x-request-id");
+    await pasteText(user, name, "x-request-id");
     expect(within(dialog).getByText("x-request-id is already in the list.")).toBeInTheDocument();
 
     await user.clear(name);

@@ -115,7 +115,7 @@ function testProjects(): TestProjectConfiguration[] {
 export default defineConfig(async ({ mode }) => {
   const isMock = loadEnv(mode, rootDir, "VITE_").VITE_MOCK === "1";
   const sequencer = process.env.VITEST
-    ? (await import("./vitest-timings")).TimedSequencer
+    ? (await import("./vitest-timings.ts")).TimedSequencer
     : undefined;
   return {
     // Simultaneous mock and live servers must not share optimized dependencies.

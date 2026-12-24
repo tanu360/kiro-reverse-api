@@ -7,6 +7,7 @@ import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { noop } from "@/lib/utils";
+import { pasteText } from "@/test/dom";
 import { mockMatchMedia } from "@/test/match-media";
 import { renderWithProviders } from "@/test/render";
 import { AddAccountDialog, type AddAccountMethod } from "./add-account-dialog";
@@ -231,7 +232,7 @@ describe("Builder ID", () => {
 
     const region = await screen.findByRole("textbox", { name: "Region" });
     await user.clear(region);
-    await user.type(region, "eu-west-9");
+    await pasteText(user, region, "eu-west-9");
     await user.click(screen.getByRole("button", { name: "Start sign-in" }));
     await screen.findByText("ABCD-EFGH");
     await untilPolls(polls, 1);
@@ -290,13 +291,21 @@ describe("Microsoft SSO", () => {
     expect(await screen.findByText("Paste the callback URL first.")).toBeInTheDocument();
     expect(screen.getByText(/fails to load\. That is expected/)).toBeInTheDocument();
 
-    await user.type(callback, "http://localhost:3128/signin/callback?login_option=external_idp");
+    await pasteText(
+      user,
+      callback,
+      "http://localhost:3128/signin/callback?login_option=external_idp",
+    );
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
     await expectCurrentStep("Sign in with Microsoft");
     const second = screen.getByRole("textbox", { name: "Callback URL" });
     expect(second).toHaveValue("");
 
-    await user.type(second, "  http://localhost:3128/oauth/callback?code=c&state=s&profiles=2 ");
+    await pasteText(
+      user,
+      second,
+      "  http://localhost:3128/oauth/callback?code=c&state=s&profiles=2 ",
+    );
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
     const radios = await screen.findAllByRole("radio");
     expect(radios).toHaveLength(2);
@@ -324,10 +333,18 @@ describe("Microsoft SSO", () => {
     const onAdded = vi.fn();
     const { user } = renderWithProviders(<Harness initialMethod="microsoft" onAdded={onAdded} />);
     await user.click(await screen.findByRole("button", { name: "Start sign-in" }));
-    await user.type(await screen.findByRole("textbox", { name: "Callback URL" }), "http://x/leg1");
+    await pasteText(
+      user,
+      await screen.findByRole("textbox", { name: "Callback URL" }),
+      "http://x/leg1",
+    );
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
     await expectCurrentStep("Sign in with Microsoft");
-    await user.type(screen.getByRole("textbox", { name: "Callback URL" }), "http://x/?noprofile");
+    await pasteText(
+      user,
+      screen.getByRole("textbox", { name: "Callback URL" }),
+      "http://x/?noprofile",
+    );
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
 
     const close = await expectSavedWarning(
@@ -376,7 +393,7 @@ describe("Microsoft SSO", () => {
       selectionId: "late-selection",
       profiles: [{ arn: "arn:aws:codewhisperer:us-east-1:1:profile/LATE", region: "us-east-1" }],
     });
-    await user.type(screen.getByRole("textbox", { name: "Callback URL" }), "http://x/leg1");
+    await pasteText(user, screen.getByRole("textbox", { name: "Callback URL" }), "http://x/leg1");
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Close" })).toBeDisabled();
@@ -416,7 +433,8 @@ describe("IAM Identity Center", () => {
   it("stays on step 2 with the error above its buttons when completion fails", async () => {
     const { user } = renderWithProviders(<Harness initialMethod="iam" />);
 
-    await user.type(
+    await pasteText(
+      user,
       await screen.findByRole("textbox", { name: "Start URL" }),
       "https://acme.awsapps.com/start",
     );
@@ -424,7 +442,7 @@ describe("IAM Identity Center", () => {
     expect(await screen.findByText("Sign-in URL")).toBeInTheDocument();
 
     const callback = screen.getByRole("textbox", { name: "Callback URL" });
-    await user.type(callback, "http://127.0.0.1/oauth/callback?error=denied");
+    await pasteText(user, callback, "http://127.0.0.1/oauth/callback?error=denied");
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
 
     await expectFlowError("The callback URL is not valid. Copy the full address again.");
@@ -442,12 +460,14 @@ describe("IAM Identity Center", () => {
     const completes = logRequests("/auth/iam-sso/complete");
     const onAdded = vi.fn();
     const { user } = renderWithProviders(<Harness initialMethod="iam" onAdded={onAdded} />);
-    await user.type(
+    await pasteText(
+      user,
       await screen.findByRole("textbox", { name: "Start URL" }),
       "https://acme.awsapps.com/start",
     );
     await user.click(screen.getByRole("button", { name: "Start sign-in" }));
-    await user.type(
+    await pasteText(
+      user,
       await screen.findByRole("textbox", { name: "Callback URL" }),
       "  http://127.0.0.1/oauth/callback?code=c&state=s  ",
     );
@@ -471,12 +491,14 @@ describe("IAM Identity Center", () => {
       ),
     );
     const { user } = renderWithProviders(<Harness initialMethod="iam" />);
-    await user.type(
+    await pasteText(
+      user,
       await screen.findByRole("textbox", { name: "Start URL" }),
       "https://acme.awsapps.com/start",
     );
     await user.click(screen.getByRole("button", { name: "Start sign-in" }));
-    await user.type(
+    await pasteText(
+      user,
       await screen.findByRole("textbox", { name: "Callback URL" }),
       "http://127.0.0.1/oauth/callback?code=c&state=s",
     );
@@ -591,7 +613,7 @@ describe("Kiro API Key", () => {
     const options = await screen.findAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual(["us-east-1", "eu-central-1"]);
     await user.click(screen.getByRole("option", { name: "eu-central-1" }));
-    await user.type(screen.getByRole("textbox", { name: "Kiro API keys" }), "ksk_plain");
+    await pasteText(user, screen.getByRole("textbox", { name: "Kiro API keys" }), "ksk_plain");
     await user.click(screen.getByRole("button", { name: "Add" }));
     await expectClosed();
     expect(imports.bodies).toEqual([
@@ -623,7 +645,7 @@ describe("Kiro API Key", () => {
     const { user } = renderWithProviders(<Harness initialMethod="apikey" />);
     await screen.findByRole("combobox", { name: "Region" });
     const keys = screen.getByRole("textbox", { name: "Kiro API keys" });
-    await user.type(keys, "ksk_abc|");
+    await pasteText(user, keys, "ksk_abc|");
     await user.click(screen.getByRole("button", { name: "Add" }));
     expect(await screen.findByText("Enter a region like us-east-1.")).toBeInTheDocument();
     expect(keys).toHaveAttribute("aria-invalid", "true");
@@ -659,7 +681,7 @@ describe("Focus after a failed submit or a step change", () => {
     await user.click(await screen.findByRole("button", { name: "Start sign-in" }));
     await screen.findByRole("textbox", { name: "Callback URL" });
     deferred("/auth/microsoft-sso/complete", { success: true, stage: "complete" });
-    await user.type(screen.getByRole("textbox", { name: "Callback URL" }), "http://x/leg1");
+    await pasteText(user, screen.getByRole("textbox", { name: "Callback URL" }), "http://x/leg1");
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
     await waitFor(() => {
       expect(within(rail).getByRole("button", { name: "AWS Builder ID" })).toBeDisabled();
@@ -677,14 +699,14 @@ describe("Focus after a failed submit or a step change", () => {
     expect(startUrl).toHaveAttribute("aria-invalid", "true");
 
     // jsdom skips Enter submission for this form, so click the button.
-    await user.type(startUrl, "https://acme.awsapps.com/start");
+    await pasteText(user, startUrl, "https://acme.awsapps.com/start");
     await user.click(screen.getByRole("button", { name: "Start sign-in" }));
     const callback = await screen.findByRole("textbox", { name: "Callback URL" });
     await waitFor(() => {
       expect(callback).toHaveFocus();
     });
 
-    await user.type(callback, "http://127.0.0.1/oauth/callback?error=denied");
+    await pasteText(user, callback, "http://127.0.0.1/oauth/callback?error=denied");
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
     await expectFlowError("The callback URL is not valid. Copy the full address again.");
     await waitFor(() => {
@@ -698,7 +720,7 @@ describe("Focus after a failed submit or a step change", () => {
     try {
       const { user } = renderWithProviders(<Harness initialMethod="iam" />);
       const startUrl = await screen.findByRole("textbox", { name: "Start URL" });
-      await user.type(startUrl, "https://acme.awsapps.com/start");
+      await pasteText(user, startUrl, "https://acme.awsapps.com/start");
       await user.click(screen.getByRole("button", { name: "Start sign-in" }));
       const callback = await screen.findByRole("textbox", { name: "Callback URL" });
       await waitFor(() => {
@@ -770,7 +792,11 @@ describe("Focus after a failed submit or a step change", () => {
       expect(screen.getByRole("textbox", { name: "Callback URL" })).toHaveFocus();
     });
 
-    await user.type(screen.getByRole("textbox", { name: "Callback URL" }), "http://x/?profiles=2");
+    await pasteText(
+      user,
+      screen.getByRole("textbox", { name: "Callback URL" }),
+      "http://x/?profiles=2",
+    );
     await user.keyboard("{Enter}");
     const radios = await screen.findAllByRole("radio");
     await waitFor(() => {
@@ -781,10 +807,18 @@ describe("Focus after a failed submit or a step change", () => {
   it("Microsoft: every profile card shows title, region, then ARN", async () => {
     const { user } = renderWithProviders(<Harness initialMethod="microsoft" />);
     await user.click(await screen.findByRole("button", { name: "Start sign-in" }));
-    await user.type(await screen.findByRole("textbox", { name: "Callback URL" }), "http://x/leg1");
+    await pasteText(
+      user,
+      await screen.findByRole("textbox", { name: "Callback URL" }),
+      "http://x/leg1",
+    );
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
     await expectCurrentStep("Sign in with Microsoft");
-    await user.type(screen.getByRole("textbox", { name: "Callback URL" }), "http://x/?profiles=2");
+    await pasteText(
+      user,
+      screen.getByRole("textbox", { name: "Callback URL" }),
+      "http://x/?profiles=2",
+    );
     await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
     await screen.findAllByRole("radio");
 

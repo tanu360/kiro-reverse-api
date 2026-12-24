@@ -8,6 +8,7 @@ import { seedModelMappings } from "@/lib/mocks/fixtures";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { noop } from "@/lib/utils";
+import { pasteText } from "@/test/dom";
 import { mockMatchMedia } from "@/test/match-media";
 import { renderWithProviders } from "@/test/render";
 import { trackWrites } from "@/test/requests";
@@ -275,9 +276,9 @@ describe("SettingsPage", () => {
       const dialog = await screen.findByRole("dialog", { name: "Add mapping" });
       const apply = within(dialog).getByRole("button", { name: "Add mapping" });
       expect(apply).toBeDisabled();
-      await user.type(within(dialog).getByLabelText("Model name contains"), "my-model");
+      await pasteText(user, within(dialog).getByLabelText("Model name contains"), "my-model");
       expect(apply).toBeDisabled();
-      await user.type(within(dialog).getByLabelText("Map to"), "claude-opus-5");
+      await pasteText(user, within(dialog).getByLabelText("Map to"), "claude-opus-5");
       await user.click(apply);
       await waitFor(() => {
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -437,7 +438,7 @@ describe("SettingsPage", () => {
       });
       const card = section(SECTION_ID.adminPassword);
 
-      await user.type(within(card).getByLabelText("New password"), "correct horse");
+      await pasteText(user, within(card).getByLabelText("New password"), "correct horse");
       await user.click(within(card).getByRole("button", { name: "Change password" }));
       const dialog = await screen.findByRole("alertdialog");
       expect(within(dialog).getByText("Change the admin password?")).toBeInTheDocument();
@@ -487,7 +488,7 @@ describe("SettingsPage", () => {
       const port = within(dialog).getByLabelText("Port");
 
       await user.clear(host);
-      await user.type(host, "1.2.3.4:8080");
+      await pasteText(user, host, "1.2.3.4:8080");
       await user.clear(port);
       await user.type(port, "9");
       await user.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -496,7 +497,7 @@ describe("SettingsPage", () => {
       ).toBeInTheDocument();
 
       await user.clear(host);
-      await user.type(host, "exa mple.com");
+      await pasteText(user, host, "exa mple.com");
       await user.click(within(dialog).getByRole("button", { name: "Save" }));
       expect(
         within(dialog).getByText("Enter a host name or IP address with no spaces or slashes."),
@@ -534,7 +535,7 @@ describe("SettingsPage", () => {
       expect(within(dialog).getByLabelText("Password")).toHaveValue("p@ss");
 
       await user.clear(within(dialog).getByLabelText("Host"));
-      await user.type(within(dialog).getByLabelText("Host"), "proxy.example");
+      await pasteText(user, within(dialog).getByLabelText("Host"), "proxy.example");
       await user.clear(within(dialog).getByLabelText("Username"));
       await user.type(within(dialog).getByLabelText("Username"), "us@r");
       await user.clear(within(dialog).getByLabelText("Password"));

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { TOKEN_KEY } from "@/lib/auth/session";
 import { mockDb } from "@/lib/mocks/db";
 import { MOCK_TOTP_SECRET, totpCodeAt, totpStep } from "@/lib/mocks/totp";
+import { pasteText } from "@/test/dom";
 import { renderApp } from "@/test/render";
 
 const PASSWORD = "12345678";
@@ -74,7 +75,7 @@ describe("sign-in with two-factor on", () => {
     await user.click(screen.getByRole("button", { name: "Use a recovery code" }));
     const field = screen.getByLabelText("Recovery code");
     expect(field).toHaveAttribute("inputmode", "text");
-    await user.type(field, "ABCDE23456");
+    await pasteText(user, field, "ABCDE23456");
     await user.click(screen.getByRole("button", { name: "Verify" }));
     await waitFor(() => {
       expect(stored()).toMatch(/^mock-/);

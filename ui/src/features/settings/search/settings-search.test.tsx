@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_BASE } from "@/lib/api/client";
 import { mockServer } from "@/lib/mocks/node";
 import { noop } from "@/lib/utils";
+import { pasteText } from "@/test/dom";
 import { mockViewportWidth } from "@/test/match-media";
 import { renderApp, renderWithProviders } from "@/test/render";
 import { SettingsPage } from "../settings-page";
@@ -99,7 +100,7 @@ describe("settings search on a wide screen", () => {
   it("marks the words that matched in the title", async () => {
     mockViewportWidth(1440);
     const { user } = await renderRequests();
-    await user.type(screen.getByRole("combobox", { name: "Search settings" }), "over allow");
+    await pasteText(user, screen.getByRole("combobox", { name: "Search settings" }), "over allow");
     const option = await screen.findByRole("option", { name: /Allow overage/ });
     const marks = [...option.querySelectorAll("mark")].map((mark) => mark.textContent);
     expect(marks).toEqual(["Allow", "over"]);
@@ -142,7 +143,7 @@ describe("settings search on a wide screen", () => {
     const { user, router } = await renderApp("/settings");
     await screen.findByRole("switch", { name: "Allow overage" });
 
-    await user.type(screen.getByRole("combobox", { name: "Search settings" }), "preferred");
+    await pasteText(user, screen.getByRole("combobox", { name: "Search settings" }), "preferred");
     const option = await screen.findByRole("option", { name: /Preferred endpoint/ });
     window.location.hash = "settings-endpoint";
     await user.click(option);
@@ -181,7 +182,7 @@ describe("settings search on a wide screen", () => {
     await screen.findByRole("switch", { name: "Allow overage" });
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(noop);
 
-    await user.type(screen.getByRole("combobox", { name: "Search settings" }), "preferred");
+    await pasteText(user, screen.getByRole("combobox", { name: "Search settings" }), "preferred");
     const option = await screen.findByRole("option", { name: /Preferred endpoint/ });
     window.location.hash = "settings-endpoint";
     await user.click(option);
@@ -207,7 +208,7 @@ describe("settings search on a wide screen", () => {
     const { user, router } = await renderApp("/settings");
     await screen.findByRole("switch", { name: "Allow overage" });
 
-    await user.type(screen.getByRole("combobox", { name: "Search settings" }), "outbound");
+    await pasteText(user, screen.getByRole("combobox", { name: "Search settings" }), "outbound");
     const option = await screen.findByRole("option", { name: /^Outbound proxy/ });
     window.location.hash = "settings-outbound-proxy";
     await user.click(option);

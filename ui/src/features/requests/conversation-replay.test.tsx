@@ -7,6 +7,7 @@ import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { maskEmail } from "@/lib/privacy";
 import { noop } from "@/lib/utils";
+import { pasteText } from "@/test/dom";
 import { renderApp, renderWithProviders } from "@/test/render";
 import { RequestDetailSheet } from "./request-detail-sheet";
 
@@ -129,7 +130,7 @@ describe("replay", () => {
     const model = within(dialog).getByLabelText("Model");
     expect(model).toHaveValue(record.model);
     await user.clear(model);
-    await user.type(model, "claude-haiku-4.5");
+    await pasteText(user, model, "claude-haiku-4.5");
     await user.click(within(dialog).getByRole("button", { name: "Run replay" }));
 
     expect(await within(dialog).findByText("HTTP 200")).toBeInTheDocument();

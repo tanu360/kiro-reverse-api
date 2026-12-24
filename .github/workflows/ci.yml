@@ -41,6 +41,22 @@ jobs:
           git ls-files '*.ts' '*.tsx' '*.mjs' | awk 'NR % 4 == ${{ matrix.shard }} - 1' |
             xargs npx --no-install eslint --max-warnings 0 --concurrency 4 --no-warn-ignored
 
+  ui-lint-classes:
+    name: UI lint (Tailwind classes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up the UI
+        uses: ./.github/actions/setup-ui
+
+      - name: Lint Tailwind classes
+        working-directory: ui
+        run: npm run lint:classes
+
   ui-checks:
     name: UI format, dead code, typecheck and build
     runs-on: ubuntu-latest
@@ -95,13 +111,13 @@ jobs:
         run: npm test -- --shard=${{ matrix.shard }}/6 --maxWorkers=100%
 
   ui-e2e:
-    name: UI e2e tests (${{ matrix.shard }}/2)
+    name: UI e2e tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
 
     steps:
       - name: Checkout
@@ -145,7 +161,7 @@ jobs:
 
       - name: E2E UI
         working-directory: ui
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/2
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
 
       - name: Upload Playwright results
         if: failure()

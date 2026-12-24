@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "../src/test/e2e-sign-in";
+import { openApp } from "../src/test/e2e";
 
 test("hiding the tallest series rescales the traffic chart to the rest", async ({ page }) => {
-  await signIn(page);
-  await page.goto("/?range=24h");
+  await openApp(page, "/?range=24h");
   const traffic = page.getByRole("region", { name: "Traffic", exact: true });
   const succeeded = traffic.getByRole("button", { name: /^Succeeded/ });
   await expect(succeeded).toHaveAttribute("aria-pressed", "true");

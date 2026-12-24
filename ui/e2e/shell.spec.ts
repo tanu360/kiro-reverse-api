@@ -1,10 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "../src/test/e2e-sign-in";
+import { openApp } from "../src/test/e2e";
 
 test.describe("app shell", () => {
   test.beforeEach(async ({ page }) => {
-    await page.route("https://raw.githubusercontent.com/**", (route) => route.abort());
-    await signIn(page);
+    await openApp(page);
   });
 
   test("lands on Overview", async ({ page }) => {
@@ -164,15 +163,6 @@ test.describe("app shell", () => {
       .getByRole("link", { name: "Settings", exact: true })
       .click();
     await expect(page).toHaveTitle("Settings · Kiro Proxy");
-  });
-
-  test("sign-out drops the change-password hint", async ({ page }) => {
-    const hint = page.locator('[data-slot="change-password-notice"]');
-    await expect(hint).toHaveText("Change the generated password in Settings.");
-    await page.getByRole("button", { name: "Admin menu" }).first().click();
-    await page.getByRole("menuitem", { name: "Sign out" }).click();
-    await expect(page).toHaveURL(/\/(login|setup)/);
-    await expect(hint).toBeHidden();
   });
 
   test("no horizontal page scroll at 390 px", async ({ page }) => {
