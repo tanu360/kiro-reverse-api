@@ -1,5 +1,5 @@
 {
-  "version": "4.4.2",
-  "changelog": "🧩 A new account loads its models right after sign-in, with every sign-in method. Before, Builder ID, IAM Identity Center, SSO token and Microsoft accounts had no model list at first.\n🧪 The Test account dialog shows the account's real models instead of a fixed claude-sonnet-4.6.\n🎨 Icons in the API key badges are drawn correctly again, and the Enabled label in the account details has the right size.",
+  "version": "4.4.3",
+  "changelog": "🎁 The account details show bonus credits, such as the trial credits of a first upgrade: how much is used and when they expire.\n🔋 An account whose plan credits are used up keeps serving while it has active bonus credits. Status, metrics and the forecast count them too.\n🔗 The public link helper uses Tailscale 1.106.8.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
