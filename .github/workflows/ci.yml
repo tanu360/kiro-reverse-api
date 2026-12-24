@@ -18,9 +18,10 @@ concurrency:
 # Each job runs one part of the suite, all at once, so the run takes as long as its slowest job.
 # Every job runs the whole of its part on every push: nothing is skipped for an unchanged path.
 jobs:
-  # The type-checked ESLint rules are the slow part, so ESLint splits the files across the shards.
+  # The type-checked ESLint rules are slow, so the shards split the files. Two threads each: every
+  # thread loads the whole TypeScript program, and a runner has two real cores.
   ui-lint:
-    name: UI lint (${{ matrix.shard }}/4)
+    name: UI typed lint (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -39,12 +40,17 @@ jobs:
         working-directory: ui
         run: |
           git ls-files '*.ts' '*.tsx' '*.mjs' | awk 'NR % 4 == ${{ matrix.shard }} - 1' |
-            xargs npx --no-install eslint --max-warnings 0 --concurrency 4 --no-warn-ignored
+            xargs npx --no-install eslint --max-warnings 0 --concurrency 2 --no-warn-ignored
 
-  ui-lint-classes:
-    name: UI lint (Tailwind classes)
+  # The rules that need no types have a config of their own, so they skip loading the whole program.
+  ui-lint-jsx:
+    name: UI JSX lint (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     steps:
       - name: Checkout
@@ -53,9 +59,11 @@ jobs:
       - name: Set up the UI
         uses: ./.github/actions/setup-ui
 
-      - name: Lint Tailwind classes
+      - name: Lint UI
         working-directory: ui
-        run: npm run lint:classes
+        run: |
+          git ls-files 'src/**/*.tsx' | awk 'NR % 2 == ${{ matrix.shard }} - 1' |
+            xargs npx --no-install eslint --config eslint.jsx.config.mjs --max-warnings 0 --concurrency 2
 
   ui-checks:
     name: UI format, dead code, typecheck and build

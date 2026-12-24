@@ -34,6 +34,9 @@ Element.prototype.releasePointerCapture = noop;
 
 Element.prototype.getAnimations = () => [];
 
+// Skullet then skips its @scope stylesheet, which jsdom matches against the page on every style read.
+document.documentElement.style.setProperty("--skullet", "1");
+
 URL.createObjectURL = () => "blob:mock";
 
 URL.revokeObjectURL = noop;

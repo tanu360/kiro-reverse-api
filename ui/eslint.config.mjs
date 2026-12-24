@@ -1,7 +1,5 @@
 import js from "@eslint/js";
 import { defineConfig, globalIgnores } from "eslint/config";
-import jsxA11y from "eslint-plugin-jsx-a11y-x";
-import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
@@ -21,10 +19,6 @@ export default defineConfig([
       noInlineConfig: true,
       reportUnusedDisableDirectives: "error",
     },
-  },
-  {
-    files: ["**/*.tsx"],
-    extends: [reactHooks.configs.flat["recommended-latest"], jsxA11y.configs.recommended],
   },
   {
     // execCommand is the only way to copy on a plain-HTTP panel, where navigator.clipboard is missing

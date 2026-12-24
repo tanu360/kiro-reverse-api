@@ -1,7 +1,7 @@
 name: Set up the UI
 description: >-
-  Node 22 and ui/node_modules. node_modules comes whole from the cache, keyed on the lockfile and
-  package.json; a miss installs it with pnpm --frozen-lockfile and caches the result.
+  Node 22 and ui/node_modules. node_modules comes whole from the cache, keyed on the
+  lockfile; a miss installs it with pnpm --frozen-lockfile and caches the result.
 
 runs:
   using: composite
@@ -11,7 +11,7 @@ runs:
       uses: actions/cache/restore@v6
       with:
         path: ui/node_modules
-        key: ui-node-modules-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('ui/pnpm-lock.yaml', 'ui/package.json') }}
+        key: ui-node-modules-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('ui/pnpm-lock.yaml') }}
 
     # pnpm is needed only to install; the jobs run scripts with npm run, which every Node ships.
     - name: Set up pnpm
