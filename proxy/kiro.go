@@ -86,13 +86,6 @@ func init() {
 	InitKiroHttpClient("")
 }
 
-func GetClientForProxy(proxyURL string) *http.Client {
-	if c, ok := poolClientFor(proxyURL, true); ok {
-		return c
-	}
-	return outboundStreamClient(proxyURL)
-}
-
 // outboundStreamClient is the stream client through an account's own or the global proxy, or direct ("").
 func outboundStreamClient(proxyURL string) *http.Client {
 	if proxyURL == "" {
@@ -128,12 +121,6 @@ func outboundRestClient(proxyURL string) *http.Client {
 	}, proxyURL)
 	proxyClientCache.Store(cacheKey, client)
 	return client
-}
-
-// ResolveAccountProxyURL is the account's route: its own proxy, then the
-// proxy pool, then the global proxy, then direct ("").
-func ResolveAccountProxyURL(account *config.Account) string {
-	return proxypool.Default().ResolveURL(account)
 }
 
 func buildKiroTransport(proxyURL string) *http.Transport {
@@ -822,15 +809,6 @@ func waitForStreamRetry(ctx context.Context, delay time.Duration) error {
 	case <-timer.C:
 		return nil
 	}
-}
-
-func parseEventStream(body io.Reader, callback *KiroStreamCallback) error {
-	_, err := parseEventStreamTracked(body, callback)
-	return err
-}
-
-func parseEventStreamTracked(body io.Reader, callback *KiroStreamCallback) (emitted bool, err error) {
-	return consumeKiroEvents(eventStreamSource(body), callback)
 }
 
 // kiroStreamEvent is one upstream event in generateAssistantResponse's vocabulary: the

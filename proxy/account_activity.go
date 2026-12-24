@@ -56,13 +56,6 @@ func (t *accountRateTracker) record(accountID string, tsUnix int64) {
 	slot.n++
 }
 
-// count returns the account's requests finished in (nowUnix-60, nowUnix].
-func (t *accountRateTracker) count(accountID string, nowUnix int64) int {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return countRateRing(t.rings[accountID], nowUnix)
-}
-
 // snapshot returns every account's live RPM and drops the rings that hold
 // nothing in the window any more, so idle and deleted accounts free their ring.
 func (t *accountRateTracker) snapshot(nowUnix int64) map[string]int {

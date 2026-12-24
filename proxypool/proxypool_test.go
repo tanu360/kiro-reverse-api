@@ -263,8 +263,8 @@ func TestResolveNoHealthyUnavailable(t *testing.T) {
 	if !r.Unavailable || r.URL != UnavailableURL {
 		t.Fatalf("all failed, no fallback: %+v", r)
 	}
-	if m.ResolveURL(acc) != UnavailableURL {
-		t.Fatal("ResolveURL did not return UnavailableURL")
+	if m.Resolve(acc).URL != UnavailableURL {
+		t.Fatal("Resolve did not return UnavailableURL")
 	}
 }
 

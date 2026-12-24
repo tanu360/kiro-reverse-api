@@ -73,14 +73,6 @@ func kiroAccountRegion(account *config.Account, profileArn string) string {
 	return defaultKiroRegion
 }
 
-func regionalizeURL(rawURL string, account *config.Account) string {
-	return regionalizeURLForProfile(rawURL, account, "")
-}
-
-func regionalizeURLForProfile(rawURL string, account *config.Account, profileArn string) string {
-	return regionalizeURLForRegion(rawURL, kiroRegionForProfile(account, profileArn))
-}
-
 func regionalizeURLForRegion(rawURL, region string) string {
 	//! The CodeWhisperer host only exists in us-east-1; other regions are served by the regional Amazon Q host.
 	region = strings.ToLower(strings.TrimSpace(region))

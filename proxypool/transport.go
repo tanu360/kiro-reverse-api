@@ -287,19 +287,13 @@ func roundTripWithin(base http.RoundTripper, req *http.Request) (*http.Response,
 	return resp, connectOutcome{ready: true, fresh: fresh.Load()}, nil
 }
 
-// BoundConnect gives a transport that dials through an outbound proxy outside the pool (an
+// BoundConnectReporting gives a transport that dials through an outbound proxy outside the pool (an
 // account's own or the global proxy) the pool's connectTimeout: Go gives a CONNECT a full
 // minute and a SOCKS handshake no deadline, so a proxy that accepts and then stalls held every
 // try that long. As for a pool proxy, a failure before the connection exists is the proxy's:
 // DescribeProxyFailure names it, a CONNECT the proxy dropped (Go's bare "unexpected EOF")
 // included. Its text stays Go's, for the server and request logs. The outcome counts toward
-// the proxy's detected entry (see BoundConnectReporting); nothing routes around it.
-func BoundConnect(base http.RoundTripper) http.RoundTripper {
-	return BoundConnectReporting(base, "")
-}
-
-// BoundConnectReporting is BoundConnect for a transport that dials through dialURL: a new
-// connection and a failure before one exists are recorded on the proxy's detected entry.
+// the detected entry of the proxy at dialURL; nothing routes around it.
 func BoundConnectReporting(base http.RoundTripper, dialURL string) http.RoundTripper {
 	if base == nil {
 		base = http.DefaultTransport

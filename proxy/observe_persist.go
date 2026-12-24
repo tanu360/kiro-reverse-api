@@ -268,10 +268,6 @@ var requestSortColumns = map[string]string{
 	"duration": "duration_ms",
 }
 
-func queryPersistedRequests(q requestQuery) (requestPage, error) {
-	return queryPersistedRequestsContext(context.Background(), q)
-}
-
 // queryPersistedRequestsContext reads one page of the request log. Ending ctx (the client
 // went away) stops its queries, so an abandoned search does not keep the database busy.
 func queryPersistedRequestsContext(ctx context.Context, q requestQuery) (requestPage, error) {
@@ -554,7 +550,7 @@ func maxLoggedIDs() (requestID, errorID int64, err error) {
 	return requestID, errorID, nil
 }
 
-// modelWarmup is the model-mix half of a LoadFromDB, left to run later: it
+// modelWarmup is the model-mix half of loading the store from SQLite, left to run later: it
 // sums every row up to the ids logged when the rings were rebuilt.
 type modelWarmup struct {
 	store                    *observeStore
@@ -562,17 +558,6 @@ type modelWarmup struct {
 	// generation is the store's reset count the rings were rebuilt at; a
 	// reset since then (a stats reset) makes the logged totals stale.
 	generation uint64
-}
-
-// LoadFromDB rebuilds the store from SQLite: the last day of minute rings, the
-// model mix and the recent request and error lists. It replaces what the store
-// held, so calling it twice counts nothing twice.
-func (s *observeStore) LoadFromDB() error {
-	warmup, err := s.loadWindowFromDB()
-	if err != nil {
-		return err
-	}
-	return warmup.run()
 }
 
 // loadWindowFromDB resets the store and rebuilds the rings and recent lists,

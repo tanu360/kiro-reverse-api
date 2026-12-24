@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -255,7 +256,7 @@ func TestTwoFactorRecoveryCodesReplace(t *testing.T) {
 func TestTwoFactorResetByEnvAtStart(t *testing.T) {
 	h := newRegionTestAdmin(t)
 	enableTOTP(t, h)
-	path := db.Path()
+	path := filepath.Join(db.DataDir(), "kiro.db")
 	t.Setenv(config.ResetAdminTOTPEnv, "1")
 	if err := config.Init(path); err != nil {
 		t.Fatal(err)

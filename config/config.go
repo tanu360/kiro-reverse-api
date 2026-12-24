@@ -673,10 +673,6 @@ func UpdateAccountOverageStatus(id, status, capability string, cap, rate, curren
 	return nil
 }
 
-func DisableAccountOverage(id string) error {
-	return UpdateAccountOverageStatus(id, "DISABLED", "", 0, 0, 0, time.Now().Unix())
-}
-
 func SetAccountEnabled(id string, enabled bool) (err error) {
 	defer func() {
 		if err == nil {

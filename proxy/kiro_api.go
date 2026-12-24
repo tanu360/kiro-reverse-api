@@ -472,14 +472,6 @@ type KiroProfile struct {
 	Region string `json:"region"`
 }
 
-func listAvailableProfiles(ctx context.Context, account *config.Account, region string) (string, error) {
-	profiles, err := listKiroProfiles(ctx, account, region, true)
-	if err != nil {
-		return "", err
-	}
-	return profiles[0].ARN, nil
-}
-
 // listKiroProfiles returns the valid profiles in one region. firstOnly stops
 // paging at the first one, which is all request-time resolution needs.
 func listKiroProfiles(ctx context.Context, account *config.Account, region string, firstOnly bool) ([]KiroProfile, error) {

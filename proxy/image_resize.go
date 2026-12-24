@@ -98,13 +98,6 @@ func resizePayloadImages(p *KiroPayload) {
 	}
 }
 
-// resizeKiroImage replaces img's bytes and format with a smaller encoding when the
-// image is over a limit. It reports whether img changed. An image that cannot be
-// decoded, or whose re-encode would not help, is left untouched.
-func resizeKiroImage(img *KiroImage, lim imageResizeLimits) bool {
-	return resizeImage(img, lim, newResizeAllowance())
-}
-
 // logUndecodableImage notes an inbound image dropped because its base64 does not decode. The
 // model then answers as if no image was sent, so this line is the only trace of it. It is a
 // debug line: validation, token counting and translation each parse the content, so one bad
@@ -124,7 +117,10 @@ func newResizeAllowance() *resizeAllowance {
 	return &resizeAllowance{decodes: resizeMaxDecodesPerPayload, deadline: time.Now().Add(resizeBudgetWait)}
 }
 
-// resizeImage is resizeKiroImage drawing on a request's allowance of full decodes.
+// resizeImage replaces img's bytes and format with a smaller encoding when the image is
+// over a limit, drawing on a request's allowance of full decodes. It reports whether img
+// changed. An image that cannot be decoded, or whose re-encode would not help, is left
+// untouched.
 // An image skipped for the allowance or a full memory budget is not cached, so a
 // later request can still resize it.
 func resizeImage(img *KiroImage, lim imageResizeLimits, allow *resizeAllowance) bool {
@@ -624,12 +620,4 @@ func (c *resizeLRU) put(key resizeCacheKey, entry resizeCacheEntry) {
 		delete(c.items, oldest.key)
 		c.used -= oldest.entry.cost()
 	}
-}
-
-func (c *resizeLRU) reset() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.order.Init()
-	clear(c.items)
-	c.used = 0
 }

@@ -36,10 +36,6 @@ func markStructuredToolHistoryRejected() {
 	structuredToolHistoryRejectedAt.Store(time.Now().UnixNano())
 }
 
-func resetStructuredToolHistoryRejection() {
-	structuredToolHistoryRejectedAt.Store(0)
-}
-
 // structuredToolHistoryNames maps every name a historical toolUse may carry (the
 // client name or the Kiro name) to the Kiro name declared in this request. It is
 // nil when history must be narrated: the feature is off or recently rejected, or

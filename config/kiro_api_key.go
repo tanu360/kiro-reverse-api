@@ -139,7 +139,3 @@ func hasKiroAPIKey(accounts []Account, apiKey string) bool {
 	}
 	return false
 }
-
-func AccountAPIKeyExists(apiKey string) bool {
-	return hasKiroAPIKey(GetAccounts(), strings.TrimSpace(apiKey))
-}

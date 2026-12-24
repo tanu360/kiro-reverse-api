@@ -42,12 +42,8 @@ func adminRemoteHost(r *http.Request) string {
 	return host
 }
 
-// Check and count guesses under one lock so parallel failures cannot bypass the budget.
-func (l *adminGuessLimiter) allow(host string, now time.Time) time.Duration {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.allowLocked(host, now)
-}
+// allowLocked checks and counts a guess under the caller's lock, so parallel failures cannot
+// bypass the budget.
 func (l *adminGuessLimiter) allowLocked(host string, now time.Time) time.Duration {
 	if l.clients == nil {
 		l.clients = make(map[string]adminGuessBucket)

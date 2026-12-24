@@ -346,9 +346,6 @@ func TestAddAccountRejectsDuplicateAPIKey(t *testing.T) {
 	if err := AddAccount(second); !errors.Is(err, ErrDuplicateKiroAPIKey) {
 		t.Fatalf("expected ErrDuplicateKiroAPIKey, got %v", err)
 	}
-	if !AccountAPIKeyExists(" ksk_dup ") {
-		t.Fatal("expected AccountAPIKeyExists to find the stored key")
-	}
 	if n := len(GetAccounts()); n != 1 {
 		t.Fatalf("expected 1 account after duplicate rejection, got %d", n)
 	}

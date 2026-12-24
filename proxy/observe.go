@@ -339,14 +339,6 @@ func (s *observeStore) RecordError(accountID, email, model string, status int, m
 	}
 }
 
-func (s *observeStore) RecordRequest(accountID, email, model string, inTokens, outTokens int, credits float64, success bool, status int, message string) {
-	s.RecordRequestWithAPIKey(accountID, "", "", email, model, inTokens, outTokens, credits, success, status, message)
-}
-
-func (s *observeStore) RecordRequestWithAPIKey(accountID, apiKeyID, apiKey, email, model string, inTokens, outTokens int, credits float64, success bool, status int, message string) {
-	s.RecordTracedRequest(nil, accountID, apiKeyID, apiKey, email, model, inTokens, outTokens, credits, success, status, message)
-}
-
 func (s *observeStore) RecordTracedRequest(trace *requestTrace, accountID, apiKeyID, apiKey, email, model string, inTokens, outTokens int, credits float64, success bool, status int, message string) {
 	s.RecordTracedRequestWithCache(trace, accountID, apiKeyID, apiKey, email, model, inTokens, outTokens, credits, success, status, message, cacheTokenCounts{})
 }
@@ -634,10 +626,6 @@ type HeatmapOptions struct {
 	Top int
 	// Sparse leaves out cells with no traffic.
 	Sparse bool
-}
-
-func (s *observeStore) Heatmap(windowMin int) HeatmapResponse {
-	return s.HeatmapWith(HeatmapOptions{WindowMin: windowMin})
 }
 
 func (s *observeStore) HeatmapWith(opts HeatmapOptions) HeatmapResponse {

@@ -278,10 +278,6 @@ func DataDir() string {
 	return dataDir
 }
 
-func Path() string {
-	return filepath.Join(DataDir(), fileName)
-}
-
 // Get returns the writer: one connection, so writes never wait on each other's locks.
 func Get() (*sql.DB, error) {
 	mu.RLock()

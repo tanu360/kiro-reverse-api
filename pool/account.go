@@ -567,52 +567,6 @@ func (p *AccountPool) calculateQuotaCooldown(accountID string) time.Time {
 	return time.Now().Add(24 * time.Hour)
 }
 
-func IsAuthFailure(err error) bool {
-	if err == nil {
-		return false
-	}
-	msg := err.Error()
-	lower := strings.ToLower(msg)
-
-	//! Match standalone status codes only; request IDs like 401abc must not disable accounts.
-	if hasStatusToken(msg, "401") || hasStatusToken(msg, "403") {
-		return true
-	}
-	if strings.Contains(lower, "bad credentials") ||
-		strings.Contains(lower, "invalid_grant") ||
-		strings.Contains(lower, "invalid grant") ||
-		strings.Contains(lower, "invalid_token") ||
-		strings.Contains(lower, "invalid token") ||
-		strings.Contains(lower, "token expired") ||
-		strings.Contains(lower, "token has expired") ||
-		strings.Contains(lower, "unauthorized") {
-		return true
-	}
-	return false
-}
-
-func hasStatusToken(s, status string) bool {
-	for {
-		idx := strings.Index(s, status)
-		if idx < 0 {
-			return false
-		}
-		leftOK := idx == 0 || !isAlphaNumeric(s[idx-1])
-		rightIdx := idx + len(status)
-		rightOK := rightIdx >= len(s) || !isAlphaNumeric(s[rightIdx])
-		if leftOK && rightOK {
-			return true
-		}
-		s = s[idx+len(status):]
-	}
-}
-
-func isAlphaNumeric(b byte) bool {
-	return (b >= '0' && b <= '9') ||
-		(b >= 'a' && b <= 'z') ||
-		(b >= 'A' && b <= 'Z')
-}
-
 func (p *AccountPool) DisableAccount(id, reason string) {
 	if err := config.SetAccountBanStatus(id, "DISABLED", reason); err != nil {
 

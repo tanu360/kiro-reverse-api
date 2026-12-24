@@ -1,7 +1,6 @@
 package pool
 
 import (
-	"errors"
 	"kiro-proxy/config"
 	"path/filepath"
 	"strconv"
@@ -362,46 +361,6 @@ func TestSingleUsableAccountCanRepeat(t *testing.T) {
 	second := p.GetNext()
 	if first == nil || second == nil || first.ID != "only" || second.ID != "only" {
 		t.Fatalf("expected single account to remain selectable, got %#v then %#v", first, second)
-	}
-}
-
-func TestIsAuthFailureRecognizes401And403(t *testing.T) {
-	positives := []string{
-		"HTTP 401 from server",
-		"received 403 Forbidden",
-		"bad credentials",
-		"invalid_grant",
-		"invalid_token",
-		"token expired",
-		"token has expired",
-		"unauthorized",
-	}
-	for _, msg := range positives {
-		if !IsAuthFailure(errors.New(msg)) {
-			t.Errorf("IsAuthFailure(%q) = false, want true", msg)
-		}
-	}
-}
-
-func TestIsAuthFailureIgnoresFalsePositives(t *testing.T) {
-
-	negatives := []string{
-		"status code 4011 found",
-		"error 14013 exceeded",
-		"request id req-401abc failed upstream",
-		"some random error",
-		"status 200 OK",
-	}
-	for _, msg := range negatives {
-		if IsAuthFailure(errors.New(msg)) {
-			t.Errorf("IsAuthFailure(%q) = true, want false", msg)
-		}
-	}
-}
-
-func TestIsAuthFailureNilError(t *testing.T) {
-	if IsAuthFailure(nil) {
-		t.Fatal("IsAuthFailure(nil) = true, want false")
 	}
 }
 

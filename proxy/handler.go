@@ -150,10 +150,6 @@ func validateClaudeRequestShape(req *ClaudeRequest) string {
 
 const budgetUnderMaxTokens = "thinking.budget_tokens must be less than max_tokens"
 
-func validateClaudeThinkingConfig(thinking *ClaudeThinkingConfig, maxTokens int) string {
-	return validateClaudeThinkingBudget(thinking, maxTokens, false)
-}
-
 // validateClaudeThinkingBudget checks the thinking config. With interleaved thinking the
 // budget covers every thinking block of the turn, so it may exceed max_tokens, as in the API.
 func validateClaudeThinkingBudget(thinking *ClaudeThinkingConfig, maxTokens int, interleaved bool) string {

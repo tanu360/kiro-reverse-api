@@ -1276,7 +1276,9 @@ func TestAccountFieldWritesAndCooldownsPublishAccountsChanged(t *testing.T) {
 		name  string
 		write func() error
 	}{
-		{"overage", func() error { return config.DisableAccountOverage("acc") }},
+		{"overage", func() error {
+			return config.UpdateAccountOverageStatus("acc", "DISABLED", "", 0, 0, 0, time.Now().Unix())
+		}},
 		{"profile", func() error { return config.UpdateAccountProfileArn("acc", "arn:aws:codewhisperer:profile/x") }},
 		{"pin", func() error { return config.PinAccountProfileArn("acc", "arn:aws:codewhisperer:profile/y") }},
 		{"token", func() error { return config.UpdateAccountToken("acc", "access", "refresh", 1) }},

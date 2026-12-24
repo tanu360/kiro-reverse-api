@@ -35,7 +35,7 @@ const (
 	SourceDirect   = "direct"
 )
 
-// UnavailableURL is what ResolveURL returns when the pool has no proxy for an
+// UnavailableURL is the URL Resolve returns when the pool has no proxy for an
 // account and may not fall back. It is not a dialable URL: the proxy package
 // maps it to a client that fails at once with ErrNoHealthyProxy.
 const UnavailableURL = "proxypool://unavailable"
@@ -282,18 +282,6 @@ func (m *Manager) persistLocked() {
 	m.timer = time.AfterFunc(persistDelay, func() { m.flush(gen) })
 }
 
-// Flush writes the state at once.
-func (m *Manager) Flush() {
-	m.mu.Lock()
-	if m.timer != nil {
-		m.timer.Stop()
-		m.timer = nil
-	}
-	gen := m.gen
-	m.mu.Unlock()
-	m.flush(gen)
-}
-
 func (m *Manager) flush(gen uint64) {
 	proxies := proxyIDs(config.GetProxyPool())
 	pooled := pooledAccounts()
@@ -443,11 +431,6 @@ func (m *Manager) Resolve(account *config.Account) Route {
 	return Route{Source: SourceDirect}
 }
 
-// ResolveURL is Resolve's URL; UnavailableURL when the pool has no proxy to give.
-func (m *Manager) ResolveURL(account *config.Account) string {
-	return m.Resolve(account).URL
-}
-
 func (m *Manager) pick(accountID string, pool []config.PoolProxy) (config.PoolProxy, bool) {
 	m.mu.Lock()
 	m.ensureLoadedLocked()
@@ -471,15 +454,6 @@ func (m *Manager) pick(accountID string, pool []config.PoolProxy) (config.PoolPr
 		m.fire(false)
 	}
 	return p, ok
-}
-
-// Assignment is the pool proxy an account is assigned to, if any.
-func (m *Manager) Assignment(accountID string) (string, bool) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.ensureLoadedLocked()
-	id, ok := m.assign[accountID]
-	return id, ok
 }
 
 // LookupURL finds the pool proxy whose dial URL is full.
@@ -600,11 +574,6 @@ func (m *Manager) moveAccountsLocked(pool []config.PoolProxy, id string) int {
 		}
 	}
 	return moved
-}
-
-// ReportSuccess marks proxy id healthy after a new connection through it.
-func (m *Manager) ReportSuccess(id string) {
-	m.reportSuccess(id, "")
 }
 
 // reportSuccess is ReportSuccess for a connection dialed at dialURL; like

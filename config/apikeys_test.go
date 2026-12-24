@@ -110,10 +110,10 @@ func TestApiKeyUsageReservationGuardsTokenLimit(t *testing.T) {
 		t.Fatalf("add key: %v", err)
 	}
 
-	if err := ReserveApiKeyUsage(created.ID, 7, 0); err != nil {
+	if _, err := ReserveApiKeyRequestUsage(created.ID, 7); err != nil {
 		t.Fatalf("reserve usage: %v", err)
 	}
-	if err := ReserveApiKeyUsage(created.ID, 4, 0); err == nil {
+	if _, err := ReserveApiKeyRequestUsage(created.ID, 4); err == nil {
 		t.Fatalf("expected reservation beyond token limit to fail")
 	}
 	got := GetApiKeyEntry(created.ID)
@@ -127,7 +127,7 @@ func TestApiKeyUsageReservationGuardsTokenLimit(t *testing.T) {
 	if got == nil || got.TokensUsed != 6 || got.CreditsUsed != 0.25 || got.RequestsCount != 1 || got.LastUsedAt == 0 {
 		t.Fatalf("unexpected finalized usage: %#v", got)
 	}
-	if err := ReserveApiKeyUsage(created.ID, 5, 0); err == nil {
+	if _, err := ReserveApiKeyRequestUsage(created.ID, 5); err == nil {
 		t.Fatalf("expected projected token limit to fail")
 	}
 }

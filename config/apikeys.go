@@ -300,13 +300,6 @@ func RecordApiKeyUsage(id string, tokens int64, credits float64) error {
 	return ErrApiKeyNotFound
 }
 
-func ReserveApiKeyUsage(id string, tokens int64, credits float64) error {
-	if tokens < 0 || credits < 0 {
-		return errors.New("usage reservation must be zero or positive")
-	}
-	return reserveApiKeyUsageLocked(id, tokens, credits)
-}
-
 func ReserveApiKeyRequestUsage(id string, tokens int64) (float64, error) {
 	if tokens < 0 {
 		return 0, errors.New("usage reservation must be zero or positive")
@@ -334,21 +327,6 @@ func ReserveApiKeyRequestUsage(id string, tokens int64) (float64, error) {
 		return credits, nil
 	}
 	return 0, ErrApiKeyNotFound
-}
-
-func reserveApiKeyUsageLocked(id string, tokens int64, credits float64) error {
-	cfgLock.Lock()
-	defer cfgLock.Unlock()
-	if cfg == nil {
-		return errors.New("config not initialized")
-	}
-	for i := range cfg.ApiKeys {
-		if cfg.ApiKeys[i].ID != id {
-			continue
-		}
-		return reserveApiKeyUsageAtIndexLocked(i, tokens, credits)
-	}
-	return ErrApiKeyNotFound
 }
 
 func reserveApiKeyUsageAtIndexLocked(i int, tokens int64, credits float64) error {

@@ -157,12 +157,6 @@ func (f *microsoftFlows) saveAccountLocked(sessionID string, account config.Acco
 	return config.UpsertAccount(account)
 }
 
-// addAccountLocked is saveAccountLocked for a caller that needs only the error.
-func (f *microsoftFlows) addAccountLocked(sessionID string, account config.Account) error {
-	_, _, err := f.saveAccountLocked(sessionID, account)
-	return err
-}
-
 func writeMicrosoftAddError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, errMicrosoftSSOCanceled), errors.Is(err, errMicrosoftAccountExists):
@@ -176,10 +170,6 @@ func writeMicrosoftAddError(w http.ResponseWriter, err error) {
 // code and upstream detail the admin UI translates it by.
 type microsoftWarning struct {
 	text, code, detail string
-}
-
-func (h *Handler) writeMicrosoftAdded(w http.ResponseWriter, account config.Account, warning microsoftWarning) {
-	h.writeMicrosoftSaved(w, account, warning, false)
 }
 
 // writeMicrosoftSaved answers a saved login; updated is a login that refreshed

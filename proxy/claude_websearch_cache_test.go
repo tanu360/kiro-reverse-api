@@ -48,7 +48,7 @@ func TestClaudeWebSearchLoopReportsAndRecordsTheCacheSplit(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("stream=%v: status=%d body=%s", stream, rec.Code, rec.Body.String())
 		}
-		usage := map[string]interface{}{}
+		var usage map[string]interface{}
 		if stream {
 			start, delta := claudeStreamUsages(t, rec.Body.String())
 			requireSameUsage(t, start, delta, claudeCacheUsageKeys)

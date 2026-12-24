@@ -174,18 +174,11 @@ type schemaValidator struct {
 	errs  []string
 }
 
-// validateJSONSchema checks a value decoded with UseNumber against the common JSON Schema
+// validateJSONSchemaWithin checks a value decoded with UseNumber against the common JSON Schema
 // keywords: type, properties, required, enum, const, items, prefixItems, additionalProperties,
 // anyOf, oneOf, allOf and local $ref. Other keywords are ignored. additionalProperties:false is
-// enforced only when strict. It returns at most maxSchemaErrors problems.
-func validateJSONSchema(value interface{}, schema map[string]interface{}, strict bool) []string {
-	steps := maxSchemaSteps
-	errs, _ := validateJSONSchemaWithin(value, schema, strict, &steps)
-	return errs
-}
-
-// validateJSONSchemaWithin is validateJSONSchema drawing on a step budget the caller may share
-// across values. complete is false when the budget ran out or a $ref chain went past
+// enforced only when strict. It returns at most maxSchemaErrors problems and draws on a step
+// budget the caller may share across values. complete is false when the budget ran out or a $ref chain went past
 // maxSchemaRefHops: the problems found up to then are real, and the part of the value left
 // unchecked counts as matching.
 func validateJSONSchemaWithin(value interface{}, schema map[string]interface{}, strict bool, steps *int) (errs []string, complete bool) {
