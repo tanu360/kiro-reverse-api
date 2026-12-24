@@ -162,6 +162,7 @@ func UpdateCredentialInfo(id string, info AccountInfo) error {
 			credentials[i].TrialUsagePercent = info.TrialUsagePercent
 			credentials[i].TrialStatus = info.TrialStatus
 			credentials[i].TrialExpiresAt = info.TrialExpiresAt
+			credentials[i].Bonuses = info.Bonuses
 			return saveCredentialAtLocked(i)
 		}
 	}

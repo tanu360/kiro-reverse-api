@@ -97,6 +97,8 @@ type Account struct {
 	TrialUsagePercent float64 `json:"trialUsagePercent,omitempty"`
 	TrialStatus       string  `json:"trialStatus,omitempty"`
 	TrialExpiresAt    int64   `json:"trialExpiresAt,omitempty"`
+	// Bonuses are the extra credit grants Kiro lists beside the plan's, as of LastRefresh.
+	Bonuses []AccountBonus `json:"bonuses,omitempty"`
 
 	RequestCount int     `json:"requestCount,omitempty"`
 	ErrorCount   int     `json:"errorCount,omitempty"`
@@ -291,6 +293,19 @@ type AccountInfo struct {
 	TrialUsagePercent float64
 	TrialStatus       string
 	TrialExpiresAt    int64
+	Bonuses           []AccountBonus
+}
+
+// AccountBonus is one grant of extra credits beside the plan's, such as the trial
+// credits of a first upgrade. ExpiresAt is unix seconds, 0 when Kiro gave none.
+type AccountBonus struct {
+	Code         string  `json:"code"`
+	Type         string  `json:"type"`
+	Name         string  `json:"name"`
+	UsageCurrent float64 `json:"usageCurrent"`
+	UsageLimit   float64 `json:"usageLimit"`
+	Status       string  `json:"status"`
+	ExpiresAt    int64   `json:"expiresAt"`
 }
 
 const Version = "4.4.2"
@@ -955,6 +970,7 @@ func UpdateAccountInfo(id string, info AccountInfo) (err error) {
 			cfg.Accounts[i].TrialUsagePercent = info.TrialUsagePercent
 			cfg.Accounts[i].TrialStatus = info.TrialStatus
 			cfg.Accounts[i].TrialExpiresAt = info.TrialExpiresAt
+			cfg.Accounts[i].Bonuses = info.Bonuses
 			return Save()
 		}
 	}

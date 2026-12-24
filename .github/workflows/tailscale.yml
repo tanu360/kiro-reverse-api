@@ -5,7 +5,7 @@ name: Update Tailscale
 # ships it. A failed run changes nothing.
 on:
   schedule:
-    - cron: '23 4 * * *'
+    - cron: '30 4 * * *'
   workflow_dispatch:
 
 permissions:
