@@ -335,7 +335,7 @@ export function AccountSheetActions({
           {t("actions.refreshUsage")}
         </Button>
         <div className="ms-auto flex items-center gap-2">
-          <span aria-hidden="true" className="text-muted-foreground max-sm:hidden">
+          <span aria-hidden="true" className="text-muted-foreground text-sm max-sm:hidden">
             {t("columns.enabled")}
           </span>
           <EnabledSwitch account={account} />

@@ -629,7 +629,7 @@ export function ApiKeysCard(): JSX.Element {
         )}
       </div>
       <ApiKeyFormDialog
-        key={dialog.session}
+        key={`dialog-${String(dialog.session)}`}
         onCreated={setCreatedKey}
         onOpenChange={(open) => {
           setDialog((prev) => ({ ...prev, open }));
@@ -645,7 +645,7 @@ export function ApiKeysCard(): JSX.Element {
             name: usageFor.apiKey.name,
             keyMasked: usageFor.apiKey.keyMasked,
           }}
-          key={usageFor.session}
+          key={`usage-${String(usageFor.session)}`}
           onOpenChange={(open) => {
             setUsageFor((current) => (current ? { ...current, open } : null));
           }}

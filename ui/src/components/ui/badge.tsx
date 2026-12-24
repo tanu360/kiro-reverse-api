@@ -2,6 +2,16 @@
 
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
+import {
+  AlertCircleIcon,
+  CircleCheckIcon,
+  CircleMinusIcon,
+  CircleSlashIcon,
+  CircleXIcon,
+  Clock01Icon,
+  PauseCircleIcon,
+  Time04Icon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { cva, type VariantProps } from "class-variance-authority";
 import type React from "react";
@@ -58,7 +68,6 @@ export interface BadgeProps extends useRender.ComponentProps<"span"> {
   variant?: BadgeVariant;
   size?: VariantProps<typeof badgeVariants>["size"];
   icon?: IconSvgElement;
-  iconStyle?: "disc" | "line";
   dot?: boolean;
   live?: boolean;
 }
@@ -74,14 +83,26 @@ function BadgeDot({ live = false }: { live?: boolean }): React.ReactElement {
   );
 }
 
-export function BadgeIcon({
-  icon: Icon,
-  iconStyle = "disc",
-}: {
-  icon: IconSvgElement;
-  iconStyle?: "disc" | "line";
-}): React.ReactElement {
-  return <HugeiconsIcon icon={Icon} aria-hidden="true" data-badge-icon={iconStyle} />;
+// The disc style fills an icon's first shape, so it suits only an icon drawn inside a circle.
+const DISC_ICONS: ReadonlySet<IconSvgElement> = new Set([
+  AlertCircleIcon,
+  CircleCheckIcon,
+  CircleMinusIcon,
+  CircleSlashIcon,
+  CircleXIcon,
+  Clock01Icon,
+  PauseCircleIcon,
+  Time04Icon,
+]);
+
+export function BadgeIcon({ icon: Icon }: { icon: IconSvgElement }): React.ReactElement {
+  return (
+    <HugeiconsIcon
+      icon={Icon}
+      aria-hidden="true"
+      data-badge-icon={DISC_ICONS.has(Icon) ? "disc" : "line"}
+    />
+  );
 }
 
 export function Badge({
@@ -90,7 +111,6 @@ export function Badge({
   variant,
   size,
   icon,
-  iconStyle = "disc",
   dot = false,
   live = false,
   render,
@@ -98,11 +118,7 @@ export function Badge({
   ...props
 }: BadgeProps): React.ReactElement {
   const leading: React.ReactNode =
-    dot || live ? (
-      <BadgeDot live={live} />
-    ) : icon ? (
-      <BadgeIcon icon={icon} iconStyle={iconStyle} />
-    ) : null;
+    dot || live ? <BadgeDot live={live} /> : icon ? <BadgeIcon icon={icon} /> : null;
   const defaultProps = {
     className: cn(badgeVariants({ className, size, tone, variant })),
     "data-slot": "badge",

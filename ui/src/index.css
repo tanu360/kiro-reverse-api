@@ -996,6 +996,11 @@
     animation-iteration-count: 1;
     transition-duration: 0.01ms;
   }
+
+  /* Base UI reads any animation duration on a panel that starts open as a second animation. */
+  :root [data-slot="collapsible-panel"] {
+    animation-duration: 0s;
+  }
 }
 
 /* Dark must come last, or the light values would also apply to the dark root. */

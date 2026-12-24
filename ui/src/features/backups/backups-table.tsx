@@ -66,7 +66,7 @@ const KIND_ICONS: Record<string, IconSvgElement> = {
 function KindBadge({ kind, t }: { kind: string; t: TFunction }): JSX.Element {
   const tone = kindTone(kind);
   return (
-    <Badge data-tone={tone} icon={KIND_ICONS[kind] ?? ArchiveIcon} iconStyle="line" tone={tone}>
+    <Badge data-tone={tone} icon={KIND_ICONS[kind] ?? ArchiveIcon} tone={tone}>
       {kindLabel(kind, t)}
     </Badge>
   );

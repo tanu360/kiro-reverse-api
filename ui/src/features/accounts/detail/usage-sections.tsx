@@ -26,6 +26,9 @@ import { formatCreditAmount, formatResetDate, resetDateSec } from "../account-mo
 
 const HOURS = 24;
 const CHART_HEIGHT = 48;
+// Drawn only as the loading skeleton, so its bars are as wide as real text.
+const SAMPLE_REQUESTS = 128;
+const SAMPLE_CACHE_USAGE = { inTokens: 8_000_000, cacheReadTokens: 4_000_000 };
 
 const ActivityChart = lazy(() => import("./activity-chart"));
 
@@ -88,29 +91,31 @@ function CacheHitLine({ accountId }: { accountId: string }): JSX.Element | null 
   const { t, lang } = useT("accounts");
   const query = useQuery(accountCacheUsageQuery());
   if (query.isError && !query.data) return null;
-  const usage = query.data?.accounts[accountId];
+  const usage = query.isPending ? SAMPLE_CACHE_USAGE : query.data.accounts[accountId];
   return (
     <div className="flex items-baseline justify-between gap-3 border-border-subtle border-t px-4 py-3 text-meta text-muted-foreground">
       <InfoHint className="shrink-0" hint={t("detail.cacheHitHint")}>
         {t("detail.cacheHit")}
       </InfoHint>
-      <SkulletSkeleton label={t("detail.cacheHit")} loading={query.isPending}>
-        <span className="min-w-0 text-end tabular-nums">
-          {usage ? (
-            <>
-              {t("detail.cacheHitTokens", {
-                read: formatCompact(usage.cacheReadTokens, lang),
-                input: formatCompact(usage.inTokens, lang),
-              })}
-              <span className="ms-2 font-semibold text-foreground">
-                {formatHitRate(usage.cacheReadTokens / usage.inTokens, lang)}
-              </span>
-            </>
-          ) : (
-            t("detail.cacheHitNone")
-          )}
-        </span>
-      </SkulletSkeleton>
+      <div className="min-w-0 flex-1 text-end tabular-nums">
+        <SkulletSkeleton label={t("detail.cacheHit")} loading={query.isPending}>
+          <span>
+            {usage ? (
+              <>
+                {t("detail.cacheHitTokens", {
+                  read: formatCompact(usage.cacheReadTokens, lang),
+                  input: formatCompact(usage.inTokens, lang),
+                })}
+                <span className="ms-2 font-semibold text-foreground">
+                  {formatHitRate(usage.cacheReadTokens / usage.inTokens, lang)}
+                </span>
+              </>
+            ) : (
+              t("detail.cacheHitNone")
+            )}
+          </span>
+        </SkulletSkeleton>
+      </div>
     </div>
   );
 }
@@ -146,7 +151,7 @@ function ActivityStrip({
   );
   if (query.isError) return null;
 
-  const total = cells.reduce((sum, cell) => sum + cell.reqs, 0);
+  const total = query.isPending ? SAMPLE_REQUESTS : cells.reduce((sum, cell) => sum + cell.reqs, 0);
   const failures = cells.reduce((sum, cell) => sum + cell.failures, 0);
   const point = hovered === null ? undefined : cells[hovered];
 
@@ -179,9 +184,11 @@ function ActivityStrip({
     <div className={cn("px-4 py-3.5", className)}>
       <div className="flex items-baseline justify-between gap-3 text-meta text-muted-foreground">
         <span>{t("detail.activity")}</span>
-        <SkulletSkeleton label={t("detail.activity")} loading={query.isPending}>
-          <span className="truncate tabular-nums">{summary}</span>
-        </SkulletSkeleton>
+        <div className="min-w-0 flex-1 truncate text-end tabular-nums">
+          <SkulletSkeleton label={t("detail.activity")} loading={query.isPending}>
+            <span>{summary}</span>
+          </SkulletSkeleton>
+        </div>
       </div>
       <div className="mt-2">
         {query.isPending ? (

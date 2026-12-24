@@ -927,7 +927,7 @@ export interface AccountForecastResponse {
 }
 
 export interface AccountCacheUsageResponse {
-  accounts: Record<string, { inTokens: number; cacheReadTokens: number }>;
+  accounts: Partial<Record<string, { inTokens: number; cacheReadTokens: number }>>;
 }
 
 export type ApiKeyRoutingMode = "inherit" | RoutingMode;

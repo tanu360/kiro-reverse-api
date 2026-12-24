@@ -349,7 +349,6 @@ function RuleRow({
           <Badge
             className={cn(!rule.enabled && "opacity-64")}
             icon={regex ? RegexIcon : TextSearchIcon}
-            iconStyle="line"
             size="sm"
             tone={regex ? "primary" : "neutral"}
           >
