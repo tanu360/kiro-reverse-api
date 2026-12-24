@@ -312,10 +312,8 @@ func TestStructuredToolHistoryKeepsActiveTurn(t *testing.T) {
 	assertToolHistoryPaired(t, payload)
 }
 
-func TestStructuredToolHistorySurvivesTruncation(t *testing.T) {
+func TestLongToolHistoryStaysStructured(t *testing.T) {
 	setStructuredToolHistoryForTest(t, true)
-	//! Large call arguments with small results put the truncation cut between a
-	//! toolUse turn and the toolResults that answer it.
 	bigArgs := fmt.Sprintf(`{"blob":%q}`, strings.Repeat("x", 40*1024))
 	msgs := []OpenAIMessage{{Role: "user", Content: "start"}}
 	for i := 0; i < 40; i++ {
@@ -327,17 +325,15 @@ func TestStructuredToolHistorySurvivesTruncation(t *testing.T) {
 	msgs = append(msgs, OpenAIMessage{Role: "user", Content: "keep going"})
 	payload := OpenAIToKiro(&OpenAIRequest{Model: "claude-opus-4.8", Messages: msgs, Tools: []OpenAITool{testOpenAIFunctionTool("exec_command")}}, false)
 
-	history := payload.ConversationState.History
-	text, _ := json.Marshal(history)
-	if !strings.Contains(string(text), truncationPlaceholder) {
-		t.Fatal("expected the history to be truncated")
-	}
 	assertToolHistoryPaired(t, payload)
 	if !payloadHasStructuredToolHistory(payload) {
-		t.Fatal("pairs that survived truncation intact must stay structured")
+		t.Fatal("a long tool history must stay structured")
 	}
-	if !strings.Contains(string(text), "OUT_39") {
-		t.Fatal("newest tool output lost")
+	history := string(mustJSON(t, payload.ConversationState.History))
+	for i := range 40 {
+		if want := fmt.Sprintf(`OUT_%d"`, i); !strings.Contains(history, want) {
+			t.Fatalf("tool output %s is missing", want)
+		}
 	}
 }
 
@@ -943,88 +939,6 @@ func TestEmptyPairedToolResultBesideUnpairedResult(t *testing.T) {
 	}
 }
 
-// Truncation keeps the newest turns but drops the assistant turns at the head of what it keeps.
-// When every kept turn is an assistant turn, the call the current results answer goes too.
-func TestTruncationNarratesCurrentToolResultsWhoseCallItCut(t *testing.T) {
-	setStructuredToolHistoryForTest(t, true)
-	huge := strings.Repeat("x", maxPayloadBytes+1024)
-	claude := ClaudeToKiro(&ClaudeRequest{
-		Model: "claude-sonnet-4.5", MaxTokens: 100,
-		Tools: []ClaudeTool{{Name: "read_file", InputSchema: map[string]interface{}{"type": "object"}}},
-		Messages: []ClaudeMessage{
-			{Role: "user", Content: huge},
-			{Role: "assistant", Content: "first"},
-			{Role: "assistant", Content: "second"},
-			{Role: "assistant", Content: "third"},
-			{Role: "assistant", Content: []interface{}{map[string]interface{}{"type": "tool_use", "id": "call_a", "name": "read_file", "input": map[string]interface{}{}}}},
-			{Role: "user", Content: []interface{}{map[string]interface{}{"type": "tool_result", "tool_use_id": "call_a", "content": "CUT_CALL_OUTPUT"}}},
-		},
-	}, false)
-	openai := OpenAIToKiro(&OpenAIRequest{
-		Model: "claude-sonnet-4.5",
-		Tools: []OpenAITool{testOpenAIFunctionTool("read_file")},
-		Messages: []OpenAIMessage{
-			{Role: "user", Content: huge},
-			{Role: "assistant", Content: "first"},
-			{Role: "assistant", Content: "second"},
-			{Role: "assistant", Content: "third"},
-			{Role: "assistant", ToolCalls: []ToolCall{testToolCall("call_a", "read_file", `{}`)}},
-			{Role: "tool", ToolCallID: "call_a", Content: "CUT_CALL_OUTPUT"},
-		},
-	}, false)
-	for _, format := range []struct {
-		name    string
-		payload *KiroPayload
-	}{{"claude", claude}, {"openai chat", openai}} {
-		t.Run(format.name, func(t *testing.T) {
-			if !strings.Contains(string(mustJSON(t, format.payload.ConversationState.History)), truncationPlaceholder) {
-				t.Fatal("history was not truncated")
-			}
-			assertCurrentToolResultsAnswerLastTurn(t, format.payload)
-			assertTextCarries(t, format.payload, "CUT_CALL_OUTPUT")
-			content := format.payload.ConversationState.CurrentMessage.UserInputMessage.Content
-			if !strings.Contains(content, "[read_file] CUT_CALL_OUTPUT") {
-				t.Fatalf("result not narrated under the client's tool name: %q", content)
-			}
-		})
-	}
-}
-
-// With turns that alternate, what truncation keeps starts with a user turn before the call the
-// current results answer, so that call and its results stay structured.
-func TestTruncationKeepsTheCallTheCurrentToolResultsAnswer(t *testing.T) {
-	setStructuredToolHistoryForTest(t, true)
-	use := func(id string) []interface{} {
-		return []interface{}{map[string]interface{}{"type": "tool_use", "id": id, "name": "read_file", "input": map[string]interface{}{}}}
-	}
-	result := func(id, output string) []interface{} {
-		return []interface{}{map[string]interface{}{"type": "tool_result", "tool_use_id": id, "content": output}}
-	}
-	payload := ClaudeToKiro(&ClaudeRequest{
-		Model: "claude-sonnet-4.5", MaxTokens: 100,
-		Tools: []ClaudeTool{{Name: "read_file", InputSchema: map[string]interface{}{"type": "object"}}},
-		Messages: []ClaudeMessage{
-			{Role: "user", Content: "start"},
-			{Role: "assistant", Content: use("call_0")},
-			{Role: "user", Content: result("call_0", strings.Repeat("x", maxPayloadBytes+1024))},
-			{Role: "assistant", Content: use("call_1")},
-			{Role: "user", Content: result("call_1", "small")},
-			{Role: "assistant", Content: "noted"},
-			{Role: "user", Content: "go on"},
-			{Role: "assistant", Content: use("call_a")},
-			{Role: "user", Content: result("call_a", "ACTIVE_OUTPUT")},
-		},
-	}, false)
-	if !strings.Contains(string(mustJSON(t, payload.ConversationState.History)), truncationPlaceholder) {
-		t.Fatal("history was not truncated")
-	}
-	if ids := currentToolResultIDs(payload); fmt.Sprint(ids) != "[call_a]" {
-		t.Fatalf("structured toolResults %q, want [call_a]", ids)
-	}
-	assertCurrentToolResultsAnswerLastTurn(t, payload)
-	assertTextCarries(t, payload, "ACTIVE_OUTPUT")
-}
-
 // Kiro history cannot open with an assistant turn, so translation drops one; tool results that
 // answer it have no call left and travel as text.
 func TestOpenAILeadingAssistantToolCallIsNarrated(t *testing.T) {
@@ -1101,39 +1015,6 @@ func TestClaudeLeadingAssistantToolCallIsNarratedByName(t *testing.T) {
 			//! The priming is unchanged: the leading assistant turn does not follow it.
 			if want := map[bool]int{true: 0, false: 2}[system == ""]; len(payload.ConversationState.History) != want {
 				t.Fatalf("history has %d turns, want %d: %s", len(payload.ConversationState.History), want, mustJSON(t, payload.ConversationState.History))
-			}
-		})
-	}
-}
-
-// Truncation narrates the results it cut from their call under the tool's client name, whether
-// or not structured tool history renamed that call to its declared Kiro name.
-func TestTruncationNarrationNamesTheClientTool(t *testing.T) {
-	for _, structured := range []bool{true, false} {
-		t.Run(fmt.Sprintf("structured history %v", structured), func(t *testing.T) {
-			setStructuredToolHistoryForTest(t, structured)
-			payload := ClaudeToKiro(&ClaudeRequest{
-				Model: "claude-sonnet-4.5", MaxTokens: 100,
-				Tools: []ClaudeTool{
-					{Name: "get_weather", InputSchema: map[string]interface{}{"type": "object"}},
-					{Name: "getWeather", InputSchema: map[string]interface{}{"type": "object"}},
-				},
-				Messages: []ClaudeMessage{
-					{Role: "user", Content: strings.Repeat("x", maxPayloadBytes+1024)},
-					{Role: "assistant", Content: "first"},
-					{Role: "assistant", Content: "second"},
-					{Role: "assistant", Content: "third"},
-					{Role: "assistant", Content: []interface{}{map[string]interface{}{"type": "tool_use", "id": "call_a", "name": "getWeather", "input": map[string]interface{}{}}}},
-					{Role: "user", Content: []interface{}{map[string]interface{}{"type": "tool_result", "tool_use_id": "call_a", "content": "WEATHER_OUTPUT"}}},
-				},
-			}, false)
-			if got := fmt.Sprint(payload.ToolNameMap); got != "map[getWeather:get_weather getWeather2:getWeather]" {
-				t.Fatalf("ToolNameMap = %s, want the colliding names renamed", got)
-			}
-			assertCurrentToolResultsAnswerLastTurn(t, payload)
-			content := payload.ConversationState.CurrentMessage.UserInputMessage.Content
-			if !strings.Contains(content, "[getWeather] WEATHER_OUTPUT") {
-				t.Fatalf("result not narrated under the client's tool name getWeather: %q", content)
 			}
 		})
 	}

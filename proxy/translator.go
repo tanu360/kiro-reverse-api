@@ -28,13 +28,9 @@ const minimalFallbackUserContent = "[No new user text in this turn. Continue fro
 const toolResultsContinuationPrefix = "Tool results:"
 const toolResultImagePlaceholder = "[Tool returned an image; the image is attached to this message.]"
 
-const maxPayloadBytes = 900 * 1024
-const truncationPlaceholder = "[Earlier conversation history was truncated to fit the model's input limit. Older messages and tool activity have been omitted.]"
-const minRecentHistoryTurns = 4
-
 //! Every turn replays the whole history, so each earlier screenshot was re-sent on
-//! every request, unbounded and outside maxPayloadBytes. Only the newest historical
-//! images stay inline; current-turn images are never touched.
+//! every request, unbounded. Only the newest historical images stay inline;
+//! current-turn images are never touched.
 
 const maxHistoryImages = 4
 const maxHistoryImageBytes = 2 << 20
@@ -371,7 +367,6 @@ func ClaudeToKiro(req *ClaudeRequest, thinking bool) *KiroPayload {
 
 	resizePayloadImages(payload)
 	limitHistoryImages(payload.ConversationState.History)
-	truncatePayloadToLimit(payload, systemPrompt != "")
 
 	return payload
 }
@@ -1376,7 +1371,6 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 
 	resizePayloadImages(payload)
 	limitHistoryImages(payload.ConversationState.History)
-	truncatePayloadToLimit(payload, systemPrompt != "")
 
 	//! The tools tool_choice kept, the list convertOpenAITools declared: a search Kiro was not
 	//! offered is never run, and one it was offered is never handed to the client.
@@ -1767,164 +1761,8 @@ func limitHistoryImages(history []KiroHistoryMessage) {
 	}
 }
 
-func truncatePayloadToLimit(payload *KiroPayload, hasPriming bool) {
-	if payload == nil || payloadByteSize(payload) <= maxPayloadBytes {
-		return
-	}
-
-	history := payload.ConversationState.History
-	primingCount := 0
-	if hasPriming && len(history) >= 2 {
-		primingCount = 2
-	}
-
-	priming := history[:primingCount]
-	conversation := history[primingCount:]
-
-	placeholderEntry := KiroHistoryMessage{
-		UserInputMessage: &KiroUserInputMessage{
-			Content: truncationPlaceholder,
-			ModelID: currentMessageModelID(payload),
-			Origin:  "AI_EDITOR",
-		},
-	}
-
-	entrySizes := make([]int, len(conversation))
-	for i := range conversation {
-		entrySizes[i] = historyEntryByteSize(conversation[i])
-	}
-
-	payload.ConversationState.History = priming
-	baseSize := payloadByteSize(payload) + historyEntryByteSize(placeholderEntry)
-
-	keepFrom := len(conversation)
-	running := baseSize
-	for i := len(conversation) - 1; i >= 0; i-- {
-		running += entrySizes[i]
-		kept := len(conversation) - i
-		if running > maxPayloadBytes && kept > minRecentHistoryTurns {
-			break
-		}
-		keepFrom = i
-	}
-
-	tail := dropLeadingAssistant(conversation[keepFrom:])
-	rebuilt := make([]KiroHistoryMessage, 0, len(priming)+1+len(tail))
-	rebuilt = append(rebuilt, priming...)
-	if keepFrom > 0 {
-		rebuilt = append(rebuilt, placeholderEntry)
-	}
-	rebuilt = append(rebuilt, tail...)
-	//! The cut can separate a structured toolUse turn from the toolResults that answer it.
-	payload.ConversationState.History = ensureToolHistoryPaired(rebuilt, currentPayloadToolResultIDs(payload))
-	//! dropLeadingAssistant can also take the turn the current tool results answer, when every
-	//! kept turn is an assistant turn.
-	narrateUnansweredCurrentToolResults(payload, history)
-
-	if payloadByteSize(payload) > maxPayloadBytes {
-		truncateCurrentMessage(payload)
-	}
-}
-
-// narrateUnansweredCurrentToolResults moves the current turn's structured tool results into its
-// text when the history no longer ends with the assistant turn they answer. untruncated is the
-// history before truncation, which still names their tools.
-func narrateUnansweredCurrentToolResults(payload *KiroPayload, untruncated []KiroHistoryMessage) {
-	cur := &payload.ConversationState.CurrentMessage.UserInputMessage
-	ctx := cur.UserInputMessageContext
-	if ctx == nil || len(ctx.ToolResults) == 0 {
-		return
-	}
-	if paired, unpaired := pairCurrentToolResults(payload.ConversationState.History, ctx.ToolResults); len(paired) > 0 && len(unpaired) == 0 {
-		return
-	}
-	names := historyToolNames(untruncated)
-	//! Narration names the tool the way the client knows it. History carries the declared Kiro
-	//! names only where sanitizeKiroHistoryForTools renamed them, which is when it got a declared
-	//! map; otherwise a client name such as getWeather can be another tool's Kiro name.
-	if structuredToolHistoryNames(ctx.Tools, payload.ToolNameMap) != nil {
-		for id, name := range names {
-			if clientName, ok := payload.ToolNameMap[name]; ok {
-				names[id] = clientName
-			}
-		}
-	}
-	//! The text held only the capped summary of these results; it now carries them whole, where
-	//! the summary was, so a tool_choice directive after it stays last.
-	summary := strings.TrimSpace(buildToolResultsContinuation(ctx.ToolResults))
-	narrated := narrateToolResults(ctx.ToolResults, names)
-	if i := strings.LastIndex(cur.Content, summary); i >= 0 {
-		cur.Content = cur.Content[:i] + narrated + cur.Content[i+len(summary):]
-	} else {
-		cur.Content = joinHistoryText(cur.Content, narrated)
-	}
-	ctx.ToolResults = nil
-}
-
-func historyEntryByteSize(entry KiroHistoryMessage) int {
-	raw, err := json.Marshal(entry)
-	if err != nil {
-		return 0
-	}
-	return len(raw) + 1 - inlineMediaBytes(entry.UserInputMessage) + reasoningOutsideJSONBytes(entry.AssistantResponseMessage)
-}
-
-func dropLeadingAssistant(tail []KiroHistoryMessage) []KiroHistoryMessage {
-	for len(tail) > 0 && tail[0].AssistantResponseMessage != nil {
-		tail = tail[1:]
-	}
-	return tail
-}
-
-// ! maxPayloadBytes bounds conversation text. Inline image/document bytes are left
-// ! out: counting a large image against it replaced the user's own text with ".".
-func payloadByteSize(payload *KiroPayload) int {
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		return 0
-	}
-	size := len(raw) - inlineMediaBytes(&payload.ConversationState.CurrentMessage.UserInputMessage)
-	for _, entry := range payload.ConversationState.History {
-		size += reasoningOutsideJSONBytes(entry.AssistantResponseMessage) - inlineMediaBytes(entry.UserInputMessage)
-	}
-	return size
-}
-
-func inlineMediaBytes(msg *KiroUserInputMessage) int {
-	if msg == nil {
-		return 0
-	}
-	n := 0
-	for _, img := range msg.Images {
-		n += len(img.Source.Bytes)
-	}
-	for _, doc := range msg.Documents {
-		n += len(doc.Source.Bytes)
-	}
-	return n
-}
-
 func currentMessageModelID(payload *KiroPayload) string {
 	return payload.ConversationState.CurrentMessage.UserInputMessage.ModelID
-}
-
-func truncateCurrentMessage(payload *KiroPayload) {
-	cur := &payload.ConversationState.CurrentMessage.UserInputMessage
-	overhead := payloadByteSize(payload) - len(cur.Content)
-	budget := maxPayloadBytes - overhead
-	if budget < 0 {
-		budget = 0
-	}
-	if len(cur.Content) > budget {
-		for budget > 0 && !utf8.RuneStart(cur.Content[budget]) {
-			budget--
-		}
-		if budget == 0 {
-			cur.Content = minimalFallbackUserContent
-			return
-		}
-		cur.Content = cur.Content[:budget]
-	}
 }
 
 // attachCurrentToolResults decides which of this turn's tool results travel as structured
@@ -1945,7 +1783,7 @@ func attachCurrentToolResults(history []KiroHistoryMessage, names map[string]str
 	}
 	history = sanitizeKiroHistoryForTools(history, collectToolResultIDs(paired), declared)
 	//! Text is the only carrier of unpaired results (e.g. a partially answered parallel batch),
-	//! so it must not get the short summary cap; truncatePayloadToLimit bounds the total.
+	//! so it must not get the short summary cap.
 	text := joinHistoryText(currentContent, narrateToolResults(unpaired, names))
 	if len(paired) == 0 {
 		return history, text, nil

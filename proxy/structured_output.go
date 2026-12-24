@@ -326,5 +326,4 @@ func attachStructuredOutput(payload *KiroPayload, spec *structuredOutputSpec, st
 	marked := *spec
 	marked.Stream = stream
 	payload.StructuredOutput = &marked
-	truncatePayloadToLimit(payload, true)
 }

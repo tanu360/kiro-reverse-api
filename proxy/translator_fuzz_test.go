@@ -9,7 +9,7 @@ import (
 // that start with the user, tool IDs Kiro accepts, every structured toolUse answered by the
 // next turn's toolResults (the code's own toolHistoryPaired check), earlier structured calls
 // naming a declared tool, and current tool results that answer the last assistant turn.
-func checkKiroPayloadInvariants(t *testing.T, payload *KiroPayload, bodyLen int) {
+func checkKiroPayloadInvariants(t *testing.T, payload *KiroPayload) {
 	t.Helper()
 	if payload == nil {
 		t.Fatal("nil payload")
@@ -89,13 +89,6 @@ func checkKiroPayloadInvariants(t *testing.T, payload *KiroPayload, bodyLen int)
 		}
 	}
 	assertCurrentToolResultsAnswerLastTurn(t, payload)
-	//! JSON escaping can grow text sixfold; below this the request must fit without the
-	//! recent-turn floor that truncation keeps however large it is.
-	if bodyLen <= 64<<10 {
-		if size := payloadByteSize(payload); size > maxPayloadBytes {
-			t.Fatalf("payload is %d bytes, over the %d limit", size, maxPayloadBytes)
-		}
-	}
 }
 
 var claudeTranslationSeeds = []string{
@@ -144,7 +137,7 @@ func FuzzClaudeToKiro(f *testing.F) {
 		if mode, _ := claudeWebSearchModeFor(&req); mode != claudeWebSearchNone {
 			return
 		}
-		checkKiroPayloadInvariants(t, ClaudeToKiro(&req, thinking), len(body))
+		checkKiroPayloadInvariants(t, ClaudeToKiro(&req, thinking))
 	})
 }
 
@@ -192,6 +185,6 @@ func FuzzOpenAIToKiro(f *testing.F) {
 		if applyLegacyFunctionCalling(&req) != "" || validateOpenAIRequestShape(&req) != "" {
 			return
 		}
-		checkKiroPayloadInvariants(t, OpenAIToKiro(&req, thinking), len(body))
+		checkKiroPayloadInvariants(t, OpenAIToKiro(&req, thinking))
 	})
 }

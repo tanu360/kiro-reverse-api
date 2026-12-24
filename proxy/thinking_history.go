@@ -277,16 +277,3 @@ func legacyReplaysReasoning(payload *KiroPayload) bool {
 	}
 	return false
 }
-
-// reasoningOutsideJSONBytes counts the replayed reasoning that a message's JSON leaves out:
-// generateAssistantResponse carries a single block, CreateResponse carries every one.
-func reasoningOutsideJSONBytes(a *KiroAssistantResponseMessage) int {
-	if a == nil || len(a.Reasoning) < 2 {
-		return 0
-	}
-	n := 0
-	for _, b := range a.Reasoning {
-		n += len(b.Text) + len(b.Signature) + len(b.RedactedContent)
-	}
-	return n
-}

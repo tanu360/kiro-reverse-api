@@ -239,18 +239,6 @@ func TestKiroOtherBadRequestIsNotRetriedWithoutReasoning(t *testing.T) {
 	}
 }
 
-func TestPayloadByteSizeCountsReasoningOutsideTheJSON(t *testing.T) {
-	none := reasoningOnlyPayload()
-	two := reasoningOnlyPayload(KiroReasoningBlock{Text: strings.Repeat("a", 1000), Signature: "s1"}, KiroReasoningBlock{Text: strings.Repeat("b", 1000), Signature: "s2"})
-	//! CreateResponse sends both blocks though the legacy JSON holds neither.
-	if got := payloadByteSize(two) - payloadByteSize(none); got < 2000 {
-		t.Fatalf("two blocks add %d bytes to the payload size, want their 2000+", got)
-	}
-	if historyEntryByteSize(two.ConversationState.History[1]) < 2000 {
-		t.Fatalf("history entry size = %d, want its reasoning counted", historyEntryByteSize(two.ConversationState.History[1]))
-	}
-}
-
 func TestKiroContextOverflowIsNotRetriedWithoutReasoning(t *testing.T) {
 	setStructuredToolHistoryForTest(t, true)
 	seen := newRawLegacyUpstream(t, `{"message":"Input is too long.","reason":"CONTENT_LENGTH_EXCEEDS_THRESHOLD"}`, http.StatusBadRequest, http.StatusBadRequest)
