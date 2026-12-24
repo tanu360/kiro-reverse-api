@@ -127,7 +127,7 @@
     <source media="(prefers-color-scheme: dark)" srcset="../screenshots/zh/settings-1-dark.webp">
     <img alt="设置 · 常规" src="../screenshots/zh/settings-1-light.webp" width="100%">
   </picture>
-  <br><sub><b>设置 · 常规</b> — 用量、流完整性、账号路由、自动续写、工具历史、图片缩放、Thinking、模型映射</sub>
+  <br><sub><b>设置 · 常规</b> — 用量、流完整性、账号路由、自动续写、工具历史、图片缩放、Thinking、模型映射、拒绝回退</sub>
 </p>
 
 <p align="center">

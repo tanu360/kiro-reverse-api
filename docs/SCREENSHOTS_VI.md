@@ -127,7 +127,7 @@ Mọi trang của trang quản trị và trang người dùng. Mỗi ảnh hiể
     <source media="(prefers-color-scheme: dark)" srcset="../screenshots/vi/settings-1-dark.webp">
     <img alt="Cài đặt · Chung" src="../screenshots/vi/settings-1-light.webp" width="100%">
   </picture>
-  <br><sub><b>Cài đặt · Chung</b> — mức sử dụng, toàn vẹn stream, định tuyến tài khoản, tự động viết tiếp, lịch sử tool, thu nhỏ hình ảnh, thinking, ánh xạ model</sub>
+  <br><sub><b>Cài đặt · Chung</b> — mức sử dụng, toàn vẹn stream, định tuyến tài khoản, tự động viết tiếp, lịch sử tool, thu nhỏ hình ảnh, thinking, ánh xạ model, dự phòng khi bị từ chối</sub>
 </p>
 
 <p align="center">

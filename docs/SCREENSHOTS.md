@@ -127,7 +127,7 @@ Every page of the admin panel and the user panel. Each image follows your GitHub
     <source media="(prefers-color-scheme: dark)" srcset="../screenshots/en/settings-1-dark.webp">
     <img alt="Settings · General" src="../screenshots/en/settings-1-light.webp" width="100%">
   </picture>
-  <br><sub><b>Settings · General</b> — usage, stream integrity, account routing, auto-continue, tool history, image resizing, thinking, model mapping</sub>
+  <br><sub><b>Settings · General</b> — usage, stream integrity, account routing, auto-continue, tool history, image resizing, thinking, model mapping, refusal fallback</sub>
 </p>
 
 <p align="center">

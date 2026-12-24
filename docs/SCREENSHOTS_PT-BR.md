@@ -127,7 +127,7 @@ Todas as páginas do painel de administração e do painel do usuário. Cada ima
     <source media="(prefers-color-scheme: dark)" srcset="../screenshots/pt-BR/settings-1-dark.webp">
     <img alt="Configurações · Geral" src="../screenshots/pt-BR/settings-1-light.webp" width="100%">
   </picture>
-  <br><sub><b>Configurações · Geral</b> — uso, integridade do stream, roteamento de contas, continuação automática, histórico de ferramentas, redimensionamento de imagens, raciocínio, mapeamento de modelos</sub>
+  <br><sub><b>Configurações · Geral</b> — uso, integridade do stream, roteamento de contas, continuação automática, histórico de ferramentas, redimensionamento de imagens, raciocínio, mapeamento de modelos, alternativa para recusas</sub>
 </p>
 
 <p align="center">

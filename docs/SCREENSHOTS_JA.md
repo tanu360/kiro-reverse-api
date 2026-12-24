@@ -127,7 +127,7 @@
     <source media="(prefers-color-scheme: dark)" srcset="../screenshots/ja/settings-1-dark.webp">
     <img alt="設定 · 一般" src="../screenshots/ja/settings-1-light.webp" width="100%">
   </picture>
-  <br><sub><b>設定 · 一般</b> — 使用量、ストリームの完全性、アカウントのルーティング、自動継続、ツール履歴、画像のリサイズ、思考、モデルマッピング</sub>
+  <br><sub><b>設定 · 一般</b> — 使用量、ストリームの完全性、アカウントのルーティング、自動継続、ツール履歴、画像のリサイズ、思考、モデルマッピング、拒否時のフォールバック</sub>
 </p>
 
 <p align="center">
