@@ -1,5 +1,5 @@
 {
-  "version": "4.4.0",
-  "changelog": "🌍 Portuguese, Chinese, Vietnamese and Japanese now use one word for one thing on every page, for example for on and off, the credit limit and tools.\n📖 The setting names in the Chinese, Portuguese and Vietnamese READMEs match the panel, and the screenshots show the new wording.",
+  "version": "4.4.1",
+  "changelog": "📚 Long conversations reach Kiro whole. The proxy no longer drops the oldest messages of a conversation over 900 KB, so models with a 1M context can use it. Very long chats cost more credits, because all of the chat is sent.\n🧹 A conversation too long for its model now gets the API's own error (\"prompt is too long\" or context_length_exceeded), so a client such as Claude Code or Codex can compact it.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
