@@ -1,0 +1,59 @@
+name: Update Tailscale
+
+# Once a day, moves the public-link helper (helper/kiro-tunnel) to the newest stable Tailscale and
+# commits it to main, but only after the helper's tests and builds pass with it. The next release
+# ships it. A failed run changes nothing.
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-tailscale
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update, test and commit
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      # The token stays out of the checkout: the new code is tested before the push step gets it.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: helper/kiro-tunnel/go.mod
+          cache-dependency-path: helper/kiro-tunnel/go.sum
+
+      - name: Update and test
+        id: update
+        env:
+          # A new Tailscale may ask for a newer Go than the one set up above.
+          GOTOOLCHAIN: auto
+        run: .github/scripts/update-tailscale.sh
+
+      - name: Build the helper for the Docker image
+        if: steps.update.outputs.updated
+        run: docker buildx build --target tunnel .
+
+      - name: Commit to main
+        if: steps.update.outputs.updated
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.update.outputs.updated }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "fix(deps): update Tailscale to $VERSION" -- helper/kiro-tunnel Dockerfile
+          gh auth setup-git
+          git push origin HEAD:main
