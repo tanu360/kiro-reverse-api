@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, type Page, test } from "@playwright/test";
+import { signIn } from "../src/test/e2e-sign-in";
 
-const PASSWORD = "12345678";
 const ALWAYS = ["Account", "Status", "Usage", "Enabled"];
 const REQUESTS = "Requests";
 const LAST_USED = "Last used";
@@ -10,12 +10,7 @@ const EXPIRY = "Token expiry";
 async function openAccounts(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.route("https://raw.githubusercontent.com/**", (route) => route.abort());
-  await page.goto("/");
-  await page.waitForURL(/\/(setup|login)/);
-  await page.locator('input[type="password"]').fill(PASSWORD);
-  await page.locator('button[type="submit"]').click();
-  await page.waitForURL(/^https?:\/\/[^/]+\/?$/);
+  await signIn(page);
   await page.goto("/accounts");
   await expect(page.locator("main#main h1")).toHaveText("Accounts");
   await page.evaluate(() => document.fonts.ready);

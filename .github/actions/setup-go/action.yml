@@ -1,0 +1,37 @@
+name: Set up Go
+description: >-
+  The newest patch of the Go minor a module's go.mod names, which the runner image already carries,
+  with the module's build cache.
+
+inputs:
+  module:
+    description: Folder of the module's go.mod
+    default: .
+
+runs:
+  using: composite
+  steps:
+    # go-version-file would install the exact go.mod patch, a download on every run.
+    - name: Pick Go version
+      id: pick
+      shell: bash
+      working-directory: ${{ inputs.module }}
+      run: echo "version=$(awk '$1 == "go" { split($2, v, "."); print v[1] "." v[2]; exit }' go.mod).x" >>"$GITHUB_OUTPUT"
+
+    - name: Install Go
+      id: go
+      uses: actions/setup-go@v7
+      with:
+        go-version: ${{ steps.pick.outputs.version }}
+        cache: false
+
+    # A changed go.sum starts from the newest cache of this module, so one bumped dependency does
+    # not recompile the rest.
+    - name: Cache Go build
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/go/pkg/mod
+        key: ci-go-${{ inputs.module }}-${{ runner.arch }}-go${{ steps.go.outputs.go-version }}-${{ hashFiles(format('{0}/go.sum', inputs.module)) }}
+        restore-keys: ci-go-${{ inputs.module }}-${{ runner.arch }}-

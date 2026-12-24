@@ -1,11 +1,12 @@
-/// <reference types="vitest/config" />
+import { globSync, readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, loadEnv, type Plugin } from "vite";
+import { type Connect, defineConfig, loadEnv, type Plugin } from "vite";
+import type { TestProjectConfiguration } from "vitest/config";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const goTarget = "http://127.0.0.1:8080";
@@ -51,42 +52,64 @@ function redirectLegacyAdminPages(): Plugin {
 
 function serveMockWorker(): Plugin {
   const workerPath = path.resolve(rootDir, "node_modules/msw/lib/mockServiceWorker.js");
+  const serve: Connect.NextHandleFunction = (req, res, next) => {
+    const pathname = (req.url ?? "").split("?")[0];
+    // Security: mock tokens must never reach the real backend.
+    if (pathname.startsWith("/admin/api/") || pathname.startsWith("/user/api/")) {
+      res.statusCode = 503;
+      res.setHeader("Content-Type", "application/json");
+      res.setHeader("Cache-Control", "no-store");
+      // Must match UNHANDLED_HEADER in src/lib/mocks/worker-recovery.ts.
+      res.setHeader("X-Kiro-Mock-Unhandled", "1");
+      res.end(
+        JSON.stringify({
+          error: "Mock worker is not handling this request. Reload the preview.",
+        }),
+      );
+      return;
+    }
+    if (req.method !== "GET" || pathname !== "/mockServiceWorker.js") {
+      next();
+      return;
+    }
+    readFile(workerPath)
+      .then((body) => {
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "text/javascript");
+        res.setHeader("Service-Worker-Allowed", "/");
+        res.setHeader("Cache-Control", "no-store");
+        res.end(body);
+      })
+      .catch(next);
+  };
   return {
     name: "kiro:serve-mock-worker",
     apply: "serve",
     configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        const pathname = (req.url ?? "").split("?")[0];
-        // Security: mock tokens must never reach the real backend.
-        if (pathname.startsWith("/admin/api/") || pathname.startsWith("/user/api/")) {
-          res.statusCode = 503;
-          res.setHeader("Content-Type", "application/json");
-          res.setHeader("Cache-Control", "no-store");
-          // Must match UNHANDLED_HEADER in src/lib/mocks/worker-recovery.ts.
-          res.setHeader("X-Kiro-Mock-Unhandled", "1");
-          res.end(
-            JSON.stringify({
-              error: "Mock worker is not handling this request. Reload the preview.",
-            }),
-          );
-          return;
-        }
-        if (req.method !== "GET" || pathname !== "/mockServiceWorker.js") {
-          next();
-          return;
-        }
-        readFile(workerPath)
-          .then((body) => {
-            res.statusCode = 200;
-            res.setHeader("Content-Type", "text/javascript");
-            res.setHeader("Service-Worker-Allowed", "/");
-            res.setHeader("Cache-Control", "no-store");
-            res.end(body);
-          })
-          .catch(next);
-      });
+      server.middlewares.use(serve);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(serve);
     },
   };
+}
+
+const TEST_FILES = "src/**/*.test.{ts,tsx}";
+const NEEDS_OWN_WORKER = /\bvi\.(?:mock|doMock|resetModules|useFakeTimers)\(/;
+
+// In a shared worker, mocked modules leak into the next file, and a frame queued on a fake clock
+// never fires, which leaves Base UI menus dead.
+function testProjects(): TestProjectConfiguration[] {
+  const isolated = globSync(TEST_FILES, { cwd: rootDir }).filter((file) =>
+    NEEDS_OWN_WORKER.test(readFileSync(path.join(rootDir, file), "utf8")),
+  );
+  return [
+    {
+      extends: true,
+      test: { name: "shared", isolate: false, include: [TEST_FILES], exclude: isolated },
+    },
+    { extends: true, test: { name: "isolated", include: isolated } },
+  ];
 }
 
 export default defineConfig(async ({ mode }) => {
@@ -107,9 +130,8 @@ export default defineConfig(async ({ mode }) => {
       }),
       react(),
       tailwindcss(),
-      keepDistPlaceholder(),
       redirectLegacyAdminPages(),
-      ...(isMock ? [serveMockWorker()] : []),
+      isMock ? serveMockWorker() : keepDistPlaceholder(),
     ],
     resolve: {
       alias: { "@": path.resolve(rootDir, "src") },
@@ -119,7 +141,8 @@ export default defineConfig(async ({ mode }) => {
       entries: ["index.html", "src/{features,components,routes}/**/*.tsx", "!src/**/*.test.tsx"],
     },
     build: {
-      outDir: "dist",
+      // Go embeds dist, so the mock bundle the e2e tests run on stays out of it.
+      outDir: isMock ? "node_modules/.mock-dist" : "dist",
       emptyOutDir: true,
     },
     server: {
@@ -138,11 +161,11 @@ export default defineConfig(async ({ mode }) => {
       environment: "jsdom",
       globals: true,
       setupFiles: ["src/test/setup.ts"],
-      include: ["src/**/*.test.{ts,tsx}"],
       css: { include: [/\.css\?raw$/] },
       restoreMocks: true,
       testTimeout: 15_000,
       sequence: sequencer ? { sequencer } : undefined,
+      projects: testProjects(),
     },
   };
 });

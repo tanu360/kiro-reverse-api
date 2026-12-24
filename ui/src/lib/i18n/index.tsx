@@ -16,7 +16,7 @@ export type SupportedLang = "en" | "zh" | "ja" | "vi" | "pt-BR";
 
 export const PSEUDO_LANG = "pseudo";
 export type Lang = SupportedLang | typeof PSEUDO_LANG;
-export const PSEUDO_ENABLED: boolean = import.meta.env.DEV || import.meta.env.MODE === "test";
+export const PSEUDO_ENABLED: boolean = import.meta.env.MODE !== "production";
 const PSEUDO_OPEN = "⟦";
 const PSEUDO_CLOSE = "⟧";
 

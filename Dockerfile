@@ -13,20 +13,21 @@ ARG TARGETARCH
 
 WORKDIR /app
 COPY go.mod go.sum ./
-RUN --mount=type=cache,target=/go/pkg/mod \
-    go mod download
+# The standard library and the direct dependencies, compiled in a layer that only a new go.mod or
+# go.sum rebuilds: SQLite alone takes most of a minute. A cache mount would start empty on every CI
+# runner.
+RUN go mod download && \
+    export CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} && \
+    modules=$(go list -m -f '{{if not (or .Main .Indirect)}}{{.Path}}/...{{end}}' all) && \
+    go build std $(go list -e -f '{{if not (or .Error .DepsErrors)}}{{.ImportPath}}{{end}}' $modules)
 
 COPY . .
 # Compile the whole binary against an empty UI (the placeholder the repo commits) while the ui stage
 # builds. Once the UI arrives, the build below only recompiles the packages that embed it and links.
-RUN --mount=type=cache,target=/go/pkg/mod \
-    --mount=type=cache,target=/root/.cache/go-build \
-    mkdir -p ui/dist && touch ui/dist/.keep && \
+RUN mkdir -p ui/dist && touch ui/dist/.keep && \
     CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o /dev/null .
 COPY --from=ui /app/ui/dist ./ui/dist
-RUN --mount=type=cache,target=/go/pkg/mod \
-    --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o kiro-proxy .
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o kiro-proxy .
 
 # The public-link helper (helper/kiro-tunnel) is its own module on the newer Go that Tailscale
 # needs. The image carries it, so the switch works without a download inside the container.

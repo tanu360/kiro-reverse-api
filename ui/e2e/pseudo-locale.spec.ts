@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, type Page, test } from "@playwright/test";
+import { signIn } from "../src/test/e2e-sign-in";
 
-const PASSWORD = "12345678";
 const OPEN = "⟦";
 const CLOSE = "⟧";
 
@@ -144,28 +144,9 @@ function isData(fragment: string, serverStrings: Set<string>): boolean {
   );
 }
 
-async function mockDbStrings(page: Page): Promise<string[]> {
-  return page.evaluate(async () => {
-    const strings: string[] = [];
-    const seen = new Set<unknown>();
-    const visit = (value: unknown) => {
-      if (typeof value === "string") strings.push(value.trim());
-      else if (value && typeof value === "object" && !seen.has(value)) {
-        seen.add(value);
-        Object.values(value).forEach(visit);
-      }
-    };
-    const path = "/src/lib/mocks/db.ts";
-    const db = (await import(/* @vite-ignore */ path).catch(() => ({}))) as { mockDb?: unknown };
-    visit(db.mockDb);
-    return strings.filter(Boolean);
-  });
-}
-
 async function expectAllTranslated(page: Page, serverStrings: Set<string>, label: string) {
   await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => undefined);
   await page.waitForTimeout(500);
-  for (const value of await mockDbStrings(page)) serverStrings.add(value);
   const leaks = await page.evaluate(collectLeaks, { open: OPEN, close: CLOSE });
   const fragments = leaks.flatMap((leak) =>
     leak.text
@@ -175,15 +156,6 @@ async function expectAllTranslated(page: Page, serverStrings: Set<string>, label
       .map((part) => `${label}: ${leak.where} ${JSON.stringify(part)}`),
   );
   expect([...new Set(fragments)], `untranslated text on ${label}`).toEqual([]);
-}
-
-async function signIn(page: Page): Promise<void> {
-  await page.goto("/");
-  await page.waitForURL(/\/(setup|login)/);
-  await page.locator('input[type="password"]').fill(PASSWORD);
-  await page.locator('button[type="submit"]').click();
-  await page.waitForURL(/^https?:\/\/[^/]+\/?$/);
-  await expect(page.getByRole("button", { name: /Search/ })).toBeVisible();
 }
 
 test.describe("pseudo locale", () => {

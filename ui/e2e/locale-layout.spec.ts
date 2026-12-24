@@ -1,16 +1,6 @@
 /// <reference lib="dom" />
-import { expect, type Page, test } from "@playwright/test";
-
-const PASSWORD = "12345678";
-
-async function signIn(page: Page): Promise<void> {
-  await page.goto("/");
-  await page.waitForURL(/\/(setup|login)/);
-  await page.locator('input[type="password"]').fill(PASSWORD);
-  await page.locator('button[type="submit"]').click();
-  await page.waitForURL(/^https?:\/\/[^/]+\/?$/);
-  await expect(page.locator("main#main")).toBeVisible();
-}
+import { expect, test } from "@playwright/test";
+import { signIn } from "../src/test/e2e-sign-in";
 
 for (const lang of ["vi", "pt-BR", "ja"]) {
   test.describe(`${lang} layout`, () => {

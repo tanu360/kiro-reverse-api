@@ -1,19 +1,8 @@
 /// <reference lib="dom" />
 import { expect, type Page, test } from "@playwright/test";
+import { signIn } from "../src/test/e2e-sign-in";
 
-const PASSWORD = "12345678";
 const TOLERANCE = 8;
-
-async function signIn(page: Page): Promise<void> {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.route("https://raw.githubusercontent.com/**", (route) => route.abort());
-  await page.goto("/?mock=empty");
-  await page.waitForURL(/\/(setup|login)/);
-  await page.locator('input[type="password"]').fill(PASSWORD);
-  await page.locator('button[type="submit"]').click();
-  await page.waitForURL((url) => url.pathname === "/");
-  await page.evaluate(() => document.fonts.ready);
-}
 
 async function noticeGaps(page: Page, title: string): Promise<{ above: number; below: number }> {
   const card = page
@@ -48,7 +37,9 @@ function expectCentred(gaps: { above: number; below: number }): void {
 }
 
 test("Overview notices centre in cards a taller neighbour stretches", async ({ page }) => {
-  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await signIn(page, "/?mock=empty");
+  await page.evaluate(() => document.fonts.ready);
   expectCentred(await noticeGaps(page, "Needs attention"));
   expectCentred(await noticeGaps(page, "Traffic"));
 

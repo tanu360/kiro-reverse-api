@@ -11,7 +11,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: CI,
   reporter: CI ? [["github"], ["list"]] : "list",
-  // The dev server compiles routes on first request, which can exceed the default 5 s.
+  // Four per runner: the pages come prebuilt, so the browsers have its cores to themselves.
+  workers: CI ? 4 : undefined,
   expect: { timeout: 15_000 },
   use: {
     baseURL: `${origin}/`,
@@ -33,7 +34,7 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `vite --mode mock --host 127.0.0.1 --port ${String(PORT)} --strictPort`,
+    command: `vite build --mode mock --logLevel warn && vite preview --mode mock --host 127.0.0.1 --port ${String(PORT)} --strictPort`,
     url: `${origin}/`,
     reuseExistingServer: false,
     // Empty overrides a VITE_MOCK_PASSWORD pinned in .env.mock.local.

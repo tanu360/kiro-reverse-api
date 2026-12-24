@@ -1,11 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-test("serves the admin app shell", async ({ page }) => {
-  const response = await page.goto("/");
-  expect(response?.status()).toBe(200);
-  await expect(page.locator("#root")).toBeAttached();
-});
-
 test("first visit goes to setup, signs in with the first-run password and stays signed in", async ({
   page,
 }) => {

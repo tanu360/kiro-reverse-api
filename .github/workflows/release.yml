@@ -236,16 +236,13 @@ jobs:
           compression-level: 0
 
   # A main push can release before CI on the same commit finishes, so the Go tests run here too,
-  # beside the builds, split as in CI. Each test runs in exactly one shard.
+  # beside the builds.
   test-go:
     needs: plan
     if: needs.plan.outputs.publish == 'true' || github.event_name == 'workflow_dispatch'
-    name: Test Go (${{ matrix.shard }}/2)
+    name: Test Go
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      matrix:
-        shard: [1, 2]
 
     steps:
       - name: Checkout
@@ -262,7 +259,6 @@ jobs:
       # The binary reports config.Version, compiled from source as in the Docker image. Refuse a
       # tag that names another version, and keep version.json equal to config.Version.
       - name: Check version
-        if: matrix.shard == 1
         env:
           EVENT: ${{ github.event_name }}
           TAG: ${{ needs.plan.outputs.tag }}
@@ -279,7 +275,7 @@ jobs:
           go test ./config/ -run '^TestVersionMatchesUpdateManifest$'
 
       - name: Test Go
-        run: .github/scripts/go-test-shard.sh ${{ matrix.shard }} 2
+        run: .github/scripts/go-test.sh
 
   test-helper:
     needs: plan

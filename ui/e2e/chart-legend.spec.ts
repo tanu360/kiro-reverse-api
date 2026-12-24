@@ -1,13 +1,5 @@
 import { expect, test } from "@playwright/test";
-
-async function signIn(page: import("@playwright/test").Page): Promise<void> {
-  await page.route("https://raw.githubusercontent.com/**", (route) => route.abort());
-  await page.goto("/");
-  await page.waitForURL(/\/(setup|login)/);
-  await page.locator('input[type="password"]').fill("12345678");
-  await page.locator('button[type="submit"]').click();
-  await page.waitForURL(/^https?:\/\/[^/]+\/?$/);
-}
+import { signIn } from "../src/test/e2e-sign-in";
 
 test("hiding the tallest series rescales the traffic chart to the rest", async ({ page }) => {
   await signIn(page);
