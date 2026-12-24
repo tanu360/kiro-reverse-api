@@ -150,6 +150,69 @@ func (fn roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 	return fn(req)
 }
 
+func TestRefreshAccountInfoIncludesActiveBonusCredits(t *testing.T) {
+	if err := config.Init(tempDBPath(t)); err != nil {
+		t.Fatalf("init config: %v", err)
+	}
+	kiroRestHttpStore.Store(&http.Client{
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Body: io.NopCloser(strings.NewReader(`{
+					"usageBreakdownList": [{
+						"resourceType": "CREDIT",
+						"currentUsageWithPrecision": 272,
+						"usageLimitWithPrecision": 272,
+						"bonuses": [
+							{
+								"displayName": "Kiro holiday credits",
+								"status": "ACTIVE",
+								"currentUsageWithPrecision": 2613.71,
+								"usageLimitWithPrecision": 10000
+							},
+							{
+								"displayName": "Trial credits",
+								"status": "ACTIVE",
+								"currentUsageWithPrecision": 292.23,
+								"usageLimitWithPrecision": 500
+							},
+							{
+								"displayName": "Expired gift",
+								"status": "EXPIRED",
+								"currentUsageWithPrecision": 1,
+								"usageLimitWithPrecision": 100
+							},
+							{
+								"displayName": "Old gift",
+								"status": "ACTIVE",
+								"expiresAt": 1,
+								"currentUsage": 9,
+								"usageLimit": 50
+							}
+						]
+					}]
+				}`)),
+				Header: make(http.Header),
+			}, nil
+		}),
+	})
+	t.Cleanup(func() { InitKiroHttpClient("") })
+
+	info, err := RefreshAccountInfo(&config.Account{AccessToken: "token", ProfileArn: "arn:aws:codewhisperer:us-east-1:123456789012:profile/test"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if diff := math.Abs(info.UsageCurrent - (272 + 2613.71 + 292.23)); diff > 0.000001 {
+		t.Fatalf("usage current = %v, want plan plus active bonuses", info.UsageCurrent)
+	}
+	if diff := math.Abs(info.UsageLimit - (272 + 10000 + 500)); diff > 0.000001 {
+		t.Fatalf("usage limit = %v, want plan plus active bonuses", info.UsageLimit)
+	}
+	if info.UsageCurrent >= info.UsageLimit {
+		t.Fatalf("bonus credits still left but account looks spent: %v/%v", info.UsageCurrent, info.UsageLimit)
+	}
+}
+
 func TestParseSubscriptionTypeReadsEveryPlanSpelling(t *testing.T) {
 	for raw, want := range map[string]string{
 		"":                                "FREE",

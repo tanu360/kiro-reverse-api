@@ -710,6 +710,10 @@ func refreshAccountInfo(account *config.Account, markFailure bool) (*config.Acco
 	if breakdown := creditUsageBreakdown(usage.UsageBreakdownList); breakdown != nil {
 		info.UsageCurrent = breakdown.CurrentUsageValue()
 		info.UsageLimit = breakdown.UsageLimitValue()
+		//! Gifted credits (holiday, trial) arrive in bonuses, not the plan quota.
+		//! The accounts page and the rotation check both read UsageCurrent/UsageLimit,
+		//! so a full plan looked spent while those gifts were still left.
+		includeBonusCredits(info, breakdown.Bonuses, time.Now())
 		if info.UsageLimit > 0 {
 			info.UsagePercent = info.UsageCurrent / info.UsageLimit
 		}
@@ -838,12 +842,76 @@ func (f FreeTrialInfo) UsageLimitValue() float64 {
 }
 
 type BonusInfo struct {
-	BonusCode    string      `json:"bonusCode"`
-	DisplayName  string      `json:"displayName"`
-	CurrentUsage float64     `json:"currentUsage"`
-	UsageLimit   float64     `json:"usageLimit"`
-	ExpiresAt    json.Number `json:"expiresAt"`
-	Status       string      `json:"status"`
+	BonusCode                 string      `json:"bonusCode"`
+	DisplayName               string      `json:"displayName"`
+	CurrentUsage              float64     `json:"currentUsage"`
+	CurrentUsageWithPrecision *float64    `json:"currentUsageWithPrecision,omitempty"`
+	UsageLimit                float64     `json:"usageLimit"`
+	UsageLimitWithPrecision   *float64    `json:"usageLimitWithPrecision,omitempty"`
+	ExpiresAt                 json.Number `json:"expiresAt"`
+	Status                    string      `json:"status"`
+}
+
+func (b BonusInfo) CurrentUsageValue() float64 {
+	if b.CurrentUsageWithPrecision != nil {
+		return *b.CurrentUsageWithPrecision
+	}
+	return b.CurrentUsage
+}
+
+func (b BonusInfo) UsageLimitValue() float64 {
+	if b.UsageLimitWithPrecision != nil {
+		return *b.UsageLimitWithPrecision
+	}
+	return b.UsageLimit
+}
+
+// includeBonusCredits adds gifted credits that can still be spent. An expired,
+// disabled or empty bonus is left out. A used-up bonus still counts, so the
+// ratio stays plan-plus-gifts instead of hiding a bucket.
+func includeBonusCredits(info *config.AccountInfo, bonuses []BonusInfo, now time.Time) {
+	for _, bonus := range bonuses {
+		if !bonusCounts(bonus, now) {
+			continue
+		}
+		info.UsageCurrent += bonus.CurrentUsageValue()
+		info.UsageLimit += bonus.UsageLimitValue()
+	}
+}
+
+func bonusCounts(bonus BonusInfo, now time.Time) bool {
+	switch strings.ToUpper(strings.TrimSpace(bonus.Status)) {
+	case "EXPIRED", "DEPLETED", "DISABLED", "INACTIVE", "EXHAUSTED":
+		return false
+	}
+	if bonus.UsageLimitValue() <= 0 {
+		return false
+	}
+	if expiry := bonusExpiryUnix(bonus.ExpiresAt); expiry > 0 && now.Unix() >= expiry {
+		return false
+	}
+	return true
+}
+
+func bonusExpiryUnix(raw json.Number) int64 {
+	if raw == "" {
+		return 0
+	}
+	if ts, err := raw.Int64(); err == nil {
+		return unixSeconds(ts)
+	}
+	f, err := raw.Float64()
+	if err != nil || f <= 0 {
+		return 0
+	}
+	return unixSeconds(int64(f))
+}
+
+func unixSeconds(ts int64) int64 {
+	if ts > 1_000_000_000_000 {
+		return ts / 1000
+	}
+	return ts
 }
 
 type SubscriptionInfo struct {
