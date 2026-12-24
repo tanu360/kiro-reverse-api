@@ -20,16 +20,16 @@ concurrency:
 # The ARM runners are free for public repositories and give four real cores, where ubuntu-latest
 # gives two with two threads each.
 jobs:
-  # The type-checked ESLint rules are slow, so the shards split the files. Two threads each: every
-  # thread loads the whole TypeScript program, and a runner has two real cores.
+  # The type-checked ESLint rules are slow, so the shards split the files. Every thread loads the
+  # whole TypeScript program, so more threads than cores only cost time.
   ui-lint:
-    name: UI typed lint (${{ matrix.shard }}/4)
+    name: UI typed lint (${{ matrix.shard }}/3)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3]
 
     steps:
       - name: Checkout
@@ -41,8 +41,8 @@ jobs:
       - name: Lint UI
         working-directory: ui
         run: |
-          git ls-files '*.ts' '*.tsx' '*.mjs' | awk 'NR % 4 == ${{ matrix.shard }} - 1' |
-            xargs npx --no-install eslint --max-warnings 0 --concurrency 2 --no-warn-ignored
+          git ls-files '*.ts' '*.tsx' '*.mjs' | awk 'NR % 3 == ${{ matrix.shard }} - 1' |
+            xargs npx --no-install eslint --max-warnings 0 --concurrency 4 --no-warn-ignored
 
   # The rules that need no types have a config of their own, so they skip loading the whole program.
   ui-lint-jsx:
@@ -65,7 +65,7 @@ jobs:
         working-directory: ui
         run: |
           git ls-files 'src/*.tsx' | awk 'NR % 2 == ${{ matrix.shard }} - 1' |
-            xargs npx --no-install eslint --config eslint.jsx.config.mjs --max-warnings 0 --concurrency 2
+            xargs npx --no-install eslint --config eslint.jsx.config.mjs --max-warnings 0 --concurrency 4
 
   ui-checks:
     name: UI format, dead code, typecheck and build
@@ -98,14 +98,14 @@ jobs:
         run: npm run build
 
   ui-unit:
-    name: UI unit tests (${{ matrix.shard }}/6)
+    name: UI unit tests (${{ matrix.shard }}/8)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     strategy:
       # A failure in one shard still lets the others finish, so one run reports every failure.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
 
     steps:
       - name: Checkout
@@ -118,7 +118,7 @@ jobs:
       # file runs in exactly one shard. One worker per core: the runner does nothing else meanwhile.
       - name: Test UI
         working-directory: ui
-        run: npm test -- --shard=${{ matrix.shard }}/6 --maxWorkers=100%
+        run: npm test -- --shard=${{ matrix.shard }}/8 --maxWorkers=100%
 
   ui-e2e:
     name: UI e2e tests (${{ matrix.shard }}/3)

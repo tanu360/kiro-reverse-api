@@ -23,7 +23,7 @@ env:
 jobs:
   build:
     name: Build ${{ matrix.platform }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -31,7 +31,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [linux/amd64, linux/arm64]
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
 
     steps:
       - name: Checkout
@@ -51,14 +55,6 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ steps.image.outputs.name }}
-
-      # Only the arm64 image's last stage (apk add) runs emulated: every other stage builds on the
-      # runner's own platform and cross-compiles.
-      - name: Set up QEMU
-        if: matrix.platform == 'linux/arm64'
-        uses: docker/setup-qemu-action@v4
-        with:
-          platforms: arm64
 
       # The runner is thrown away after the job, so removing the builder at the end only costs time.
       - name: Set up Docker Buildx
