@@ -812,6 +812,18 @@ func (h *Handler) sweepModelsCache() {
 	}
 }
 
+// accountsSaved puts accounts a request just saved into rotation and fetches each one's model
+// list in the background, so a new account does not wait for the next models sweep to be
+// routed only the models its plan has. what names them in the failure log ("new account").
+func (h *Handler) accountsSaved(what string, accounts ...config.Account) {
+	h.pool.Reload()
+	for _, account := range accounts {
+		if account.Enabled && account.AccessToken != "" {
+			h.refreshAccountModelsInBackground(account, what)
+		}
+	}
+}
+
 // refreshAccountModelsInBackground fetches the account's model list without making the
 // request wait for it. what names the account in the failure log ("new account").
 func (h *Handler) refreshAccountModelsInBackground(account config.Account, what string) {
@@ -3039,11 +3051,7 @@ func (h *Handler) apiAddAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.pool.Reload()
-
-	if stored.Enabled && stored.AccessToken != "" {
-		h.refreshAccountModelsInBackground(stored, "new account")
-	}
+	h.accountsSaved("new account", stored)
 	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "id": stored.ID, "updated": updated})
 }
 
@@ -3572,7 +3580,7 @@ func (h *Handler) apiCompleteIamSso(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.pool.Reload()
+	h.accountsSaved("new account", stored)
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"account": accountSavedRef(stored, updated),
@@ -3678,7 +3686,7 @@ func (h *Handler) apiPollBuilderIdAuth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.pool.Reload()
+	h.accountsSaved("new account", stored)
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":   true,
 		"completed": true,
@@ -3717,6 +3725,7 @@ func (h *Handler) apiImportSsoToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var imported []map[string]interface{}
+	var saved []config.Account
 	failures := []adminErrorRow{}
 
 	for _, token := range tokens {
@@ -3765,9 +3774,10 @@ func (h *Handler) apiImportSsoToken(w http.ResponseWriter, r *http.Request) {
 		}
 
 		imported = append(imported, accountSavedRef(stored, updated))
+		saved = append(saved, stored)
 	}
 
-	h.pool.Reload()
+	h.accountsSaved("imported account", saved...)
 
 	//! A batch answer even when every token failed: each failure is a coded row, as in the batch account actions.
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -3986,10 +3996,7 @@ func (h *Handler) apiImportCredentials(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.pool.Reload()
-	if stored.Enabled && stored.AccessToken != "" {
-		h.refreshAccountModelsInBackground(stored, "imported account")
-	}
+	h.accountsSaved("imported account", stored)
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"account": accountSavedRef(stored, updated),
@@ -4008,8 +4015,7 @@ func (h *Handler) importKiroAPIKeyAccount(w http.ResponseWriter, account config.
 		return
 	}
 
-	h.pool.Reload()
-	h.refreshAccountModelsInBackground(stored, "new API key account")
+	h.accountsSaved("new API key account", stored)
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"account": accountSavedRef(stored, updated),

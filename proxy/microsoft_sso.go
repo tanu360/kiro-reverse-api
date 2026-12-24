@@ -185,7 +185,7 @@ func (h *Handler) writeMicrosoftAdded(w http.ResponseWriter, account config.Acco
 // writeMicrosoftSaved answers a saved login; updated is a login that refreshed
 // an account already stored.
 func (h *Handler) writeMicrosoftSaved(w http.ResponseWriter, account config.Account, warning microsoftWarning, updated bool) {
-	h.pool.Reload()
+	h.accountsSaved("new account", account)
 	//! An update keeps the stored profile when this login could not resolve one, so nothing is pending.
 	if updated && warning.code == codeMicrosoftProfilePending && strings.TrimSpace(account.ProfileArn) != "" {
 		warning = microsoftWarning{}
