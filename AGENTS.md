@@ -52,6 +52,10 @@ Rules for every person and coding agent working on this project. They cover the 
 - Code that several requests reach at once is safe under `go test -race`.
 - There is no first-token timeout. Reasoning models stay silent for minutes, so a slow first byte is not a failure.
 - A new default is the best choice for a fresh install today. Keep the other options selectable, and keep what the user already saved.
+- What API clients see follows the official Anthropic and OpenAI APIs: field names, event order, status codes and error shapes. Never invent a field in a standard reply. Check a change on all three APIs, streaming and not.
+- A new setting is complete only with all of its parts: the value and its default in `config`, validation in the admin API, a card in `ui/src/features/settings/sections`, its entry in the settings search, its mock, five translations, the READMEs and tests.
+- Tests use `httptest` servers and made-up accounts. They never call Kiro, read a real `kiro.db` or use a real token.
+- When you check something with a real account, use a separate server with its own `DATA_DIR` and port. Never refresh a token there: it can end the live server's sign-in.
 - An admin API error has a stable code. Add the same code to `ui/src/lib/api/server-errors.ts`: `proxy/error_codes_contract_test.go` fails without it.
 - Never log or return an OAuth token, a refresh token, a full API key, a password or a proxy password. Mask them as the code nearby does.
 - Every behaviour change comes with a test that fails without it.
@@ -62,13 +66,24 @@ Rules for every person and coding agent working on this project. They cover the 
 - Use the existing controls. In settings, a choice of more than three options is a dropdown (`option-select`), and an on/off setting is a switch.
 - Elements of the same kind in the same role match everywhere: height, gap, corner radius, padding, text size, icon size and hover. Before you type a value, find the nearest element of the same kind and use its value.
 - Colours come from the tokens in `index.css`, so each one works in light and dark. `src/test/token-lint.test.ts` rejects raw colours and arbitrary visual values.
+- Translations are up to twice as long as the English. A label wraps or truncates without breaking the row, and nothing has a fixed width that only fits English.
+- Everything works with the keyboard and on touch. After an action removes the focused button, a dialog closes or a row goes away, focus moves to a sensible place, never to the page body.
 - Check every changed view at 390, 768 and 1440 px wide, in light and dark, with no console errors and no sideways scroll.
 
 ## Text and translations
 
-- Every text a user sees comes from a locale file, never from the code. All five languages (`en`, `ja`, `pt-BR`, `vi`, `zh`) change together.
-- Write short, plain sentences that say what happens. Keep each language's existing terms: `src/test/locale-copy.test.ts` lists them.
-- When a feature or setting changes, update it in `README.md` and in the four translated READMEs.
+- No hardcoded text in the UI, in any language. Everything a person can read or hear comes from a locale file through `t()`: labels, buttons, placeholders, tooltips, `aria-label`, `alt`, page titles, `announce()` messages, empty states and errors.
+- Only values stay in the code: product and model names, URLs, ids and code samples. If `src/test/hardcoded-text.test.ts` flags one, add it to its allowlist with a reason. Never add a sentence or a label there.
+- All five languages (`en`, `ja`, `pt-BR`, `vi`, `zh`) change in the same commit. A new or reworded English text gets a real translation in the other four, never a copy of the English or a note to translate it later.
+- Never branch on the language in a component, such as `lang === "zh" ? ... : ...`. The difference belongs in the locale files.
+- Never build a sentence from pieces with `+`, a template string or `join`: word order differs between languages. Write one key with `{name}` parameters, and `_one` and `_other` keys for a count.
+- Numbers, credits, dates, sizes and durations go through `ui/src/lib/format.ts`, never `toLocaleString()` or a hand-written unit.
+- One thing has one name in each language, on every page. Before you translate a term, search that language's files for the word already used. `src/test/locale-copy.test.ts` lists the fixed terms: add one there when two words for the same thing turn up.
+- Text the server sends to the panel needs a translation too. An admin error, a ban reason, a request's error type or stop reason has a fixed code or value that the UI maps to a key. The server's English shows only for details that come from Kiro or another service.
+- Server logs, errors to API clients and alert messages are in English.
+- Write short, plain sentences that say what happens.
+- When a feature or setting changes, update it in `README.md` and in the four translated READMEs, which keep the same lines in the same order. A label in bold there is spelled exactly as in that language's UI.
+- A new language needs its locale files in every `locales` folder, an entry in `LANGUAGES` in `ui/src/lib/i18n`, the boot script in `ui/index.html`, a README, a `docs/SCREENSHOTS` page and its screenshots.
 
 ## Screenshots
 
