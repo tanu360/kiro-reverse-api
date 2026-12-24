@@ -62,7 +62,7 @@ jobs:
       - name: Lint UI
         working-directory: ui
         run: |
-          git ls-files 'src/**/*.tsx' | awk 'NR % 2 == ${{ matrix.shard }} - 1' |
+          git ls-files 'src/*.tsx' | awk 'NR % 2 == ${{ matrix.shard }} - 1' |
             xargs npx --no-install eslint --config eslint.jsx.config.mjs --max-warnings 0 --concurrency 2
 
   ui-checks:
