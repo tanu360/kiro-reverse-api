@@ -13,6 +13,7 @@ test("mock sign-in survives reloads and new tabs, and re-login returns to Accoun
   await page.goto("/accounts?plan=pro");
   await expect(page).toHaveURL(/\/setup\?redirect=/);
   await expect(page.getByRole("checkbox", { name: "Stay signed in" })).toBeChecked();
+  await expect(page.locator('input[type="password"]')).toHaveValue("12345678");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/accounts\?plan=pro$/);
   await expect(page.getByRole("table", { name: "Accounts" })).toBeVisible();

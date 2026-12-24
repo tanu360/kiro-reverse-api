@@ -17,6 +17,7 @@ concurrency:
 
 # Each job runs one part of the suite, all at once, so the run takes as long as its slowest job.
 # Every job runs the whole of its part on every push: nothing is skipped for an unchanged path.
+# GitHub runs 20 jobs at once, so these 18 and the two Docker builds leave none waiting.
 # The ARM runners are free for public repositories and give four real cores, where ubuntu-latest
 # gives two with two threads each.
 jobs:
@@ -46,13 +47,9 @@ jobs:
 
   # The rules that need no types have a config of their own, so they skip loading the whole program.
   ui-lint-jsx:
-    name: UI JSX lint (${{ matrix.shard }}/2)
+    name: UI JSX lint
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
 
     steps:
       - name: Checkout
@@ -63,9 +60,7 @@ jobs:
 
       - name: Lint UI
         working-directory: ui
-        run: |
-          git ls-files 'src/*.tsx' | awk 'NR % 2 == ${{ matrix.shard }} - 1' |
-            xargs npx --no-install eslint --config eslint.jsx.config.mjs --max-warnings 0 --concurrency 4
+        run: npm run lint:jsx
 
   ui-checks:
     name: UI format, dead code, typecheck and build
