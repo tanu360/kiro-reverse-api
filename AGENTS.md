@@ -4,7 +4,7 @@ Rules for every person and coding agent working on this project. They cover the 
 
 ## Engineering principles
 
-1. **No backward compatibility.** Delete outdated code outright. No compatibility layers, no migration scripts, no backup or fallback paths.
+1. **No backward compatibility.** Delete outdated code outright. No compatibility layers, no migration scripts, no backup or fallback paths. The one exception is data users already saved: keep the startup migrations in `config` and `db` that carry it over.
 2. **Simplest implementation that meets current needs.** No speculative abstractions, and no configuration layers added "just in case we need them later".
 3. **Grow in layers.** Get a minimal end-to-end version working first, then add to it once it runs. Never tear down something that works because of complexity that might arise later.
 4. **Modular components, clear separation of concerns.**
@@ -120,7 +120,7 @@ At the root, and in `helper/kiro-tunnel`:
 
 - `gofmt -l .` prints nothing, and `go vet ./...` and `go test ./...` pass.
 
-Never weaken a gate: no rule turned off, no ignore added, no `--max-warnings` raised, no severity lowered, no file excluded. The one exception is `execCommand` in `ui/src/lib/clipboard.ts`: it is deprecated, but nothing else can copy text when the panel is opened over plain HTTP.
+Never weaken a gate: no rule turned off, no ignore added, no `--max-warnings` raised, no severity lowered, no file excluded. There are two exceptions. One is a value that is not text in the allowlist of `hardcoded-text.test.ts`, with its reason. The other is `execCommand` in `ui/src/lib/clipboard.ts`: it is deprecated, but nothing else can copy text when the panel is opened over plain HTTP.
 
 ## No fake fixes
 
@@ -128,7 +128,7 @@ Never weaken a gate: no rule turned off, no ignore added, no `--max-warnings` ra
 - Never silence a finding with `as any`, `as unknown as T`, a non-null `!` that hides a real gap, an empty `catch`, an `_unused` rename or a `void` on a value that matters.
 - Never skip, delete or loosen a test to make it pass.
 - Fix the cause: correct the type, narrow it, remove the dead code, replace the deprecated API or restructure the logic.
-- If a finding is a true false positive, stop and report it with the rule and location. Do not suppress it.
+- If a finding is a true false positive, stop and report it with the rule and location. Do not suppress it, except through the allowlist named above.
 
 ## Verify
 
