@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
-import { HttpResponse, http } from "msw";
+import { type HttpHandler, HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import type { Account } from "@/lib/api/types";
 import { mockDb } from "@/lib/mocks/db";
@@ -11,7 +11,9 @@ import { noop } from "@/lib/utils";
 import { renderWithProviders } from "@/test/render";
 import { MAX_LOG_LINES, TestAccountDialog } from "./test-account-dialog";
 
+const AUTO = "auto";
 const CACHED = [
+  AUTO,
   "claude-haiku-4.5",
   "claude-opus-4.6",
   "claude-opus-5",
@@ -34,7 +36,7 @@ async function openDialog(account: Account) {
     <TestAccountDialog account={account} onOpenChange={noop} open />,
   );
   const dialog = await screen.findByRole("dialog");
-  await within(dialog).findByText(/^6 models cached/);
+  await within(dialog).findByText(/^7 models cached/);
   return { ...view, dialog };
 }
 
@@ -95,11 +97,9 @@ function stepLines(dialog: HTMLElement): HTMLElement[] {
 describe("TestAccountDialog", () => {
   it("starts with the default model picked and no row open", async () => {
     const { dialog } = await openDialog(dana());
-    expect(rowModels(dialog)).toEqual(["claude-sonnet-4.6"]);
-    expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent("Not run");
-    expect(within(dialog).getByRole("button", { name: "Models to test" })).toHaveTextContent(
-      "claude-sonnet-4.6",
-    );
+    expect(rowModels(dialog)).toEqual([AUTO]);
+    expect(row(dialog, AUTO)).toHaveTextContent("Not run");
+    expect(within(dialog).getByRole("button", { name: "Models to test" })).toHaveTextContent(AUTO);
     expect(within(dialog).getByRole("button", { name: "Test 1" })).toBeEnabled();
     expect(dialog.querySelector("[data-slot=test-inspector]")).toBeNull();
   });
@@ -108,15 +108,15 @@ describe("TestAccountDialog", () => {
     const { dialog, user } = await openDialog(dana());
     const picker = await openPicker(dialog, user);
     expect(pickerModels(picker)).toEqual(CACHED);
-    expect(within(picker).queryByRole("group", { name: "Model makers" })).not.toBeInTheDocument();
+    expect(within(picker).getByRole("group", { name: "Kiro" })).toBeInTheDocument();
     expect(within(picker).getByRole("group", { name: "Claude" })).toBeInTheDocument();
-    expect(pickerOption(picker, "claude-sonnet-4.6")).toHaveAttribute("aria-selected", "true");
+    expect(pickerOption(picker, AUTO)).toHaveAttribute("aria-selected", "true");
     expect(pickerOption(picker, "claude-opus-5")).toHaveAttribute("aria-selected", "false");
     expect(within(picker).getByText("1 selected")).toBeInTheDocument();
 
     await user.click(pickerOption(picker, "claude-opus-5"));
     expect(pickerOption(picker, "claude-opus-5")).toHaveAttribute("aria-selected", "true");
-    expect(rowModels(dialog)).toEqual(["claude-opus-5", "claude-sonnet-4.6"]);
+    expect(rowModels(dialog)).toEqual([AUTO, "claude-opus-5"]);
     expect(within(dialog).getByRole("button", { name: "Test 2" })).toBeInTheDocument();
   });
 
@@ -130,9 +130,9 @@ describe("TestAccountDialog", () => {
     expect(search).toHaveAttribute("aria-activedescendant", pickerOption(picker, CACHED[1]).id);
     await user.keyboard("{Enter}");
     expect(pickerOption(picker, CACHED[1])).toHaveAttribute("aria-selected", "true");
-    expect(rowModels(dialog)).toEqual([CACHED[1], "claude-sonnet-4.6"]);
+    expect(rowModels(dialog)).toEqual([AUTO, CACHED[1]]);
     await user.keyboard("{End}");
-    expect(search).toHaveAttribute("aria-activedescendant", pickerOption(picker, CACHED[5]).id);
+    expect(search).toHaveAttribute("aria-activedescendant", pickerOption(picker, CACHED[6]).id);
     await user.keyboard("{Home}");
     expect(search).toHaveAttribute("aria-activedescendant", pickerOption(picker, CACHED[0]).id);
   });
@@ -210,15 +210,15 @@ describe("TestAccountDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Test 1" }));
 
     await waitFor(() => {
-      expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent("Succeeded");
+      expect(row(dialog, AUTO)).toHaveTextContent("Succeeded");
     });
-    expect(tested).toEqual(["claude-sonnet-4.6"]);
-    expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent(/\d+\.\ds/);
+    expect(tested).toEqual([AUTO]);
+    expect(row(dialog, AUTO)).toHaveTextContent(/\d+\.\ds/);
     expect(within(dialog).getByText("1 ok")).toBeInTheDocument();
     expect(dialog.querySelector("[data-slot=test-inspector]")).toBeNull();
 
-    await user.click(row(dialog, "claude-sonnet-4.6"));
-    expect(row(dialog, "claude-sonnet-4.6")).toHaveAttribute("aria-expanded", "true");
+    await user.click(row(dialog, AUTO));
+    expect(row(dialog, AUTO)).toHaveAttribute("aria-expanded", "true");
     const panel = inspector(dialog);
     expect(within(panel).getByRole("tab", { name: "Response" })).toHaveAttribute(
       "aria-selected",
@@ -246,13 +246,13 @@ describe("TestAccountDialog", () => {
       { lang: "vi" },
     );
     const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText(/^Đã cache 6 model/);
+    await within(dialog).findByText(/^Đã cache 7 model/);
     await view.user.click(within(dialog).getByRole("button", { name: "Kiểm tra 1" }));
 
     await waitFor(() => {
       expect(within(dialog).getByText("1 OK")).toBeInTheDocument();
     });
-    expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent(/1,\d giây/);
+    expect(row(dialog, AUTO)).toHaveTextContent(/1,\d giây/);
     expect(within(dialog).getByText(/^trung vị 1,\d giây$/)).toBeInTheDocument();
   });
 
@@ -262,7 +262,7 @@ describe("TestAccountDialog", () => {
     const picker = await openPicker(dialog, user);
     await user.click(within(picker).getByRole("button", { name: "Select all" }));
     expect(rowModels(dialog)).toEqual(CACHED);
-    await user.click(within(picker).getByRole("button", { name: "Test 6" }));
+    await user.click(within(picker).getByRole("button", { name: "Test 7" }));
     await waitFor(() => {
       expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     });
@@ -271,7 +271,7 @@ describe("TestAccountDialog", () => {
       for (const model of CACHED) expect(row(dialog, model)).toHaveTextContent("Succeeded");
     });
     expect([...tested].sort()).toEqual(CACHED);
-    expect(within(dialog).getByText("6 ok")).toBeInTheDocument();
+    expect(within(dialog).getByText("7 ok")).toBeInTheDocument();
     expect(within(dialog).getByText("0 failed")).toBeInTheDocument();
   });
 
@@ -289,13 +289,13 @@ describe("TestAccountDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Test 1" }));
 
     await waitFor(() => {
-      expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent("Failed");
+      expect(row(dialog, AUTO)).toHaveTextContent("Failed");
     });
-    expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent(/\d+\.\ds/);
-    expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent(/AccessDeniedException/);
+    expect(row(dialog, AUTO)).toHaveTextContent(/\d+\.\ds/);
+    expect(row(dialog, AUTO)).toHaveTextContent(/AccessDeniedException/);
     expect(within(dialog).getByText("1 failed")).toBeInTheDocument();
 
-    await user.click(row(dialog, "claude-sonnet-4.6"));
+    await user.click(row(dialog, AUTO));
     const panel = inspector(dialog);
     expect(panel).toHaveTextContent(
       /"error": "The request to Kiro failed\. \(Details: AccessDenied/,
@@ -313,12 +313,12 @@ describe("TestAccountDialog", () => {
     expect(row(dialog, "claude-opus-5")).toHaveAttribute("aria-expanded", "true");
     expect(within(inspector(dialog)).getByText("Not run yet")).toBeInTheDocument();
 
-    await user.click(row(dialog, "claude-sonnet-4.6"));
+    await user.click(row(dialog, AUTO));
     expect(row(dialog, "claude-opus-5")).toHaveAttribute("aria-expanded", "false");
-    expect(row(dialog, "claude-sonnet-4.6")).toHaveAttribute("aria-expanded", "true");
+    expect(row(dialog, AUTO)).toHaveAttribute("aria-expanded", "true");
     expect(dialog.querySelectorAll("[data-slot=test-inspector]")).toHaveLength(1);
 
-    await user.click(row(dialog, "claude-sonnet-4.6"));
+    await user.click(row(dialog, AUTO));
     expect(dialog.querySelector("[data-slot=test-inspector]")).toBeNull();
   });
 
@@ -332,21 +332,21 @@ describe("TestAccountDialog", () => {
     const { dialog, user } = await openDialog(dana());
     await user.click(within(dialog).getByRole("button", { name: "Test 1" }));
     await waitFor(() => {
-      expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent("Succeeded");
+      expect(row(dialog, AUTO)).toHaveTextContent("Succeeded");
     });
 
-    await user.click(row(dialog, "claude-sonnet-4.6"));
+    await user.click(row(dialog, AUTO));
     expect(within(inspector(dialog)).getByText("No stop reason")).toBeInTheDocument();
     await user.click(within(inspector(dialog)).getByRole("tab", { name: /Steps/ }));
     expect(stepLines(dialog)).toHaveLength(4);
     const [start, ok, details, warn] = stepLines(dialog);
-    expect(start).toHaveTextContent("da***@no***.com · claude-sonnet-4.6 · Global proxy");
+    expect(start).toHaveTextContent("da***@no***.com · auto · Global proxy");
     expect(ok).toHaveTextContent(/da\*\*\*@no\*\*\*\.com OK \(\d+\.\ds\) Reply: ok/);
     expect(ok).toHaveAttribute("data-type", "ok");
     expect(details).toHaveTextContent("stop reason none | in/out 13/2");
     expect(warn).toHaveAttribute("data-type", "warn");
     expect(warn).toHaveTextContent("The stream carried no stop reason.");
-    const model = within(start).getByText("claude-sonnet-4.6");
+    const model = within(start).getByText(AUTO);
     expect(model.tagName).toBe("SPAN");
     expect(model).toHaveClass("whitespace-nowrap");
   });
@@ -355,9 +355,9 @@ describe("TestAccountDialog", () => {
     const { dialog, user } = await openDialog(banned());
     await user.click(within(dialog).getByRole("button", { name: "Test 1" }));
     await waitFor(() => {
-      expect(row(dialog, "claude-sonnet-4.6")).toHaveTextContent("Failed");
+      expect(row(dialog, AUTO)).toHaveTextContent("Failed");
     });
-    await user.click(row(dialog, "claude-sonnet-4.6"));
+    await user.click(row(dialog, AUTO));
     await user.click(within(inspector(dialog)).getByRole("tab", { name: /Steps/ }));
     const failure = stepLines(dialog)[1];
     expect(failure).toHaveAttribute("data-type", "err");
@@ -375,7 +375,7 @@ describe("TestAccountDialog", () => {
         expect(run).not.toHaveAttribute("aria-busy");
       });
     }
-    await user.click(row(dialog, "claude-sonnet-4.6"));
+    await user.click(row(dialog, AUTO));
     await user.click(within(inspector(dialog)).getByRole("tab", { name: /Steps/ }));
     await waitFor(() => {
       expect(stepLines(dialog)).toHaveLength(MAX_LOG_LINES);
@@ -396,26 +396,66 @@ describe("TestAccountDialog", () => {
     expect(pickerOption(picker, "my-custom-model")).toHaveAttribute("aria-selected", "true");
     await user.keyboard("{Escape}");
 
-    expect(rowModels(dialog)).toEqual(["claude-sonnet-4.6", "my-custom-model"]);
+    expect(rowModels(dialog)).toEqual([AUTO, "my-custom-model"]);
     await user.click(within(dialog).getByRole("button", { name: "Test 2" }));
     await waitFor(() => {
       expect(row(dialog, "my-custom-model")).toHaveTextContent("Succeeded");
     });
-    expect([...tested].sort()).toEqual(["claude-sonnet-4.6", "my-custom-model"]);
+    expect([...tested].sort()).toEqual([AUTO, "my-custom-model"]);
   });
 
-  it("offers the default model when the model list cannot load", async () => {
+  it("asks Kiro for the models of an account with none cached yet", async () => {
     mockServer.use(
       http.get(apiUrl("/accounts/:id/models/cached"), () =>
-        HttpResponse.json({ error: "boom" }, { status: 500 }),
+        HttpResponse.json({ success: true, models: [] }),
       ),
     );
+    const { dialog, user } = await openDialog(dana());
+    expect(rowModels(dialog)).toEqual([AUTO]);
+    const picker = await openPicker(dialog, user);
+    expect(pickerModels(picker)).toEqual(CACHED);
+  });
+
+  it("picks the first model when the list has no auto", async () => {
+    mockServer.use(
+      http.get(apiUrl("/accounts/:id/models/cached"), () =>
+        HttpResponse.json({ success: true, models: ["claude-sonnet-5", "claude-opus-5"] }),
+      ),
+    );
+    renderWithProviders(<TestAccountDialog account={dana()} onOpenChange={noop} open />);
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText(/^2 models cached/);
+    expect(rowModels(dialog)).toEqual(["claude-opus-5"]);
+  });
+
+  it.each<{ when: string; handlers: HttpHandler[] }>([
+    {
+      when: "the cached list fails",
+      handlers: [
+        http.get(apiUrl("/accounts/:id/models/cached"), () =>
+          HttpResponse.json({ error: "boom" }, { status: 500 }),
+        ),
+      ],
+    },
+    {
+      when: "none are cached and Kiro fails",
+      handlers: [
+        http.get(apiUrl("/accounts/:id/models/cached"), () =>
+          HttpResponse.json({ success: true, models: [] }),
+        ),
+        http.get(apiUrl("/accounts/:id/models"), () =>
+          HttpResponse.json({ error: "boom" }, { status: 502 }),
+        ),
+      ],
+    },
+  ])("offers auto when $when", async ({ handlers }) => {
+    mockServer.use(...handlers);
     renderWithProviders(<TestAccountDialog account={dana()} onOpenChange={noop} open />);
     const dialog = await screen.findByRole("dialog");
     expect(
       await within(dialog).findByText(/^Could not load the model list\. Enter a model name\./),
     ).toBeInTheDocument();
-    expect(rowModels(dialog)).toEqual(["claude-sonnet-4.6"]);
+    expect(rowModels(dialog)).toEqual([AUTO]);
     expect(within(dialog).getByRole("button", { name: "Test 1" })).toBeEnabled();
   });
 });

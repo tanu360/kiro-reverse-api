@@ -27,7 +27,7 @@ import {
   proxyName,
   routesThroughPool,
 } from "@/features/proxy-pool/lib/pool-model";
-import { getAccountModelsCached, testAccount } from "@/lib/api/accounts";
+import { getAccountModelIds, testAccount } from "@/lib/api/accounts";
 import { proxyPoolQuery } from "@/lib/api/proxy-pool";
 import { queryKeys } from "@/lib/api/query-keys";
 import { errorMessage } from "@/lib/api/server-errors";
@@ -46,7 +46,8 @@ import { cn, omit, placeholderKeys } from "@/lib/utils";
 import { authLabel, planLabel, proxyDisplayUrl } from "./account-model";
 import { TestModelPicker } from "./test-model-picker";
 
-const DEFAULT_TEST_MODEL = "claude-sonnet-4.6";
+// Kiro lists auto for every account.
+const DEFAULT_TEST_MODEL = "auto";
 export const MAX_LOG_LINES = 100;
 const TEST_CONCURRENCY = 3;
 
@@ -388,9 +389,9 @@ export function TestAccountDialog({
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const cached = useQuery({
-    queryKey: queryKeys.accounts.modelsCached(account.id),
-    queryFn: () => getAccountModelsCached(account.id),
-    select: (result) => [...result.models].sort(),
+    queryKey: queryKeys.accounts.modelIds(account.id),
+    queryFn: () => getAccountModelIds(account.id),
+    select: (ids) => [...ids].sort(),
     enabled: open,
     staleTime: 0,
     gcTime: 0,

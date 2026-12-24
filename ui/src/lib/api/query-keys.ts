@@ -19,6 +19,7 @@ export const queryKeys = {
     profiles: (id: string) => ["accounts", "detail", id, "profiles"] as const,
     models: (id: string) => ["accounts", "detail", id, "models"] as const,
     modelsCached: (id: string) => ["accounts", "detail", id, "models-cached"] as const,
+    modelIds: (id: string) => ["accounts", "detail", id, "model-ids"] as const,
   },
   observe: {
     all: ["observe"] as const,

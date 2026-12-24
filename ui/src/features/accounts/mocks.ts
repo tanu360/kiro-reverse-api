@@ -586,7 +586,11 @@ export const handlers: HttpHandler[] = [
     const denied = requireAuth(request);
     if (denied) return denied;
     await mockDelay();
-    const models = findAccount(accountId(params)) ? [...makeCachedModelIds()].reverse() : [];
+    const models = findAccount(accountId(params))
+      ? liveModels()
+          .map((model) => model.modelId)
+          .reverse()
+      : [];
     return HttpResponse.json({ success: true, models });
   }),
 

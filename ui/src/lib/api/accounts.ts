@@ -155,6 +155,14 @@ export function getAccountModelsCached(id: string): Promise<AccountModelsCachedR
   return apiRequest(accountPath(id, "/models/cached"));
 }
 
+// A new account's list fills in the background after it is added; until then Kiro is asked.
+export async function getAccountModelIds(id: string): Promise<string[]> {
+  const cached = await getAccountModelsCached(id);
+  if (cached.models.length > 0) return cached.models;
+  const live = await getAccountModels(id);
+  return live.models.map((model) => model.modelId);
+}
+
 export function refreshAccountModels(id: string): Promise<RefreshAccountModelsResponse> {
   return apiRequest(accountPath(id, "/models/refresh"), { method: "POST" });
 }
