@@ -164,6 +164,8 @@ export default defineConfig(async ({ mode }) => {
       css: { include: [/\.css\?raw$/] },
       restoreMocks: true,
       testTimeout: 15_000,
+      // Half of a desktop's threads is its real cores: more workers only slow tests into timeouts.
+      maxWorkers: process.env.CI ? "100%" : "50%",
       sequence: sequencer ? { sequencer } : undefined,
       projects: testProjects(),
     },

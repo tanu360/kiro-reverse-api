@@ -118,7 +118,7 @@ jobs:
       # file runs in exactly one shard. One worker per core: the runner does nothing else meanwhile.
       - name: Test UI
         working-directory: ui
-        run: npm test -- --shard=${{ matrix.shard }}/8 --maxWorkers=100%
+        run: npm test -- --shard=${{ matrix.shard }}/8
 
   ui-e2e:
     name: UI e2e tests (${{ matrix.shard }}/3)
