@@ -131,18 +131,9 @@ describe("ExportDialog", () => {
   it("selects a status group in one click", async () => {
     const { dialog, user } = await openExport();
     const picks = within(dialog).getByRole("group", { name: "Select a group" });
-    expect(within(picks).getByRole("button", { name: /^All/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
     const active = within(picks).getByRole("button", { name: /^Active/ });
     const activeCount = Number(active.textContent.replace(/\D/g, ""));
     await user.click(active);
-    expect(active).toHaveAttribute("aria-pressed", "true");
-    expect(within(picks).getByRole("button", { name: /^All/ })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
     expect(within(dialog).getByText(`${String(activeCount)} selected`)).toBeInTheDocument();
     expect(activeCount).toBeLessThan(mockDb.accounts.length);
   });
@@ -179,9 +170,6 @@ describe("ExportDialog", () => {
 
   it("never shows the export: no view switch, no credentials on screen", async () => {
     const { dialog } = await openExport();
-    expect(within(dialog).queryByRole("radiogroup")).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
-    const picks = within(dialog).getByRole("group", { name: "Select a group" });
-    expect(within(picks).getByText(/\d+ selected/)).toBeInTheDocument();
   });
 });

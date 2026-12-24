@@ -546,15 +546,11 @@ func TestAttemptChainListsEveryEndpointTried(t *testing.T) {
 		hits = append(hits, r.URL.Path)
 		http.Error(w, `{"message":"Improperly formed request.","reason":"REQUEST_BODY_INVALID"}`, http.StatusBadRequest)
 	})
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hits = append(hits, r.URL.Path)
-		http.Error(w, `{"message":"Improperly formed request.","reason":"REQUEST_BODY_INVALID"}`, http.StatusBadRequest)
-	}))
-	t.Cleanup(server.Close)
+	base := kiroEndpoints[0].URL
 	kiroEndpoints = []kiroEndpoint{
-		{URL: server.URL + "/one", Origin: "AI_EDITOR", Name: "Kiro IDE"},
-		{URL: server.URL + "/two", Origin: "AI_EDITOR", Name: "CodeWhisperer"},
-		{URL: server.URL + "/three", Origin: "AI_EDITOR", Name: "AmazonQ"},
+		{URL: base + "/one", Origin: "AI_EDITOR", Name: "Kiro IDE"},
+		{URL: base + "/two", Origin: "AI_EDITOR", Name: "CodeWhisperer"},
+		{URL: base + "/three", Origin: "AI_EDITOR", Name: "AmazonQ"},
 	}
 	if err := config.UpdateEndpointFallback(true); err != nil {
 		t.Fatal(err)

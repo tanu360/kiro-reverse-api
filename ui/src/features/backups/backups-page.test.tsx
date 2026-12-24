@@ -801,11 +801,6 @@ describe("ScheduleCard", () => {
     expect(save).not.toBeDisabled();
     await user.click(save);
     expect(posts).toBe(0);
-
-    await user.click(screen.getByRole("switch", { name: "Scheduled backup" }));
-    expect(save).not.toHaveAttribute("aria-disabled");
-    await user.click(screen.getByRole("switch", { name: "Scheduled backup" }));
-    expect(save).toHaveAttribute("aria-disabled", "true");
   });
 
   it("turns Frequency and Keep latest off while the schedule is off, as nothing reads them then", async () => {

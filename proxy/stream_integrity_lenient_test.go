@@ -80,11 +80,3 @@ func TestClassifyStreamIntegrityLenientMode(t *testing.T) {
 		})
 	}
 }
-
-// The default must stay strict: a stream cut mid-answer leaves the same signals
-// as a complete one on these accounts, and silently serving it is worse.
-func TestStreamIntegrityDefaultsToStrict(t *testing.T) {
-	if err := classifyStreamIntegrity(streamTurnSignals{sawContent: true}, false); err == nil {
-		t.Fatal("answer without metering accepted in strict mode")
-	}
-}

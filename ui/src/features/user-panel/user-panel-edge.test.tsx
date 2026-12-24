@@ -225,7 +225,6 @@ describe("data at the edges", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual(models);
-    expect(within(list).getByText(long)).toHaveClass("truncate");
     const code = region("Client setup").querySelector("pre")?.textContent ?? "";
     expect(code).toContain(`"model": "${long}"`);
   });

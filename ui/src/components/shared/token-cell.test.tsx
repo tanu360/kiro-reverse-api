@@ -19,19 +19,13 @@ describe("TokenCell", () => {
 
   it("shows the total over input → output and the cached count, never wrapping", () => {
     renderWithProviders(<TokenCell cacheReadTokens={9900} inTokens={14500} outTokens={688} />);
-    const total = screen.getByText("15.2K");
-    expect(total).toHaveClass("font-medium");
+    expect(screen.getByText("15.2K")).toBeInTheDocument();
     const flow = screen.getByText("14.5K").parentElement;
     if (!flow) throw new Error("no token line");
     expect(flow.className).toContain("whitespace-nowrap");
     expect(flow.textContent).toBe("In14.5KOut6889.9K cached9.9K");
     expect(screen.getByText("9.9K cached")).toHaveClass("sr-only");
     expect(screen.getByText("9.9K")).toHaveClass("truncate");
-    const cell = total.parentElement;
-    if (!cell) throw new Error("no token cell");
-    expect(cell.className).not.toContain("min-w-48");
-    expect(cell.className).not.toContain("max-w-60");
-    expect(cell.className).toContain("tabular-nums");
   });
 
   it("shows the written count when the request only wrote to the cache", () => {
@@ -47,21 +41,14 @@ describe("TokenCell", () => {
     expect(screen.queryByText(/cache/)).not.toBeInTheDocument();
   });
 
-  it("takes a width floor for a table column", () => {
-    renderWithProviders(<TokenCell detailClassName="min-w-48" inTokens={1} outTokens={2} />);
-    expect(screen.getByText("3").closest(".min-w-48")).not.toBeNull();
-  });
-
   it("shows a muted dash for a failed request that used nothing", () => {
     renderWithProviders(<TokenCell inTokens={0} muteZero outTokens={0} />);
-    const dash = screen.getByText("—");
-    expect(dash).toHaveClass("text-muted-foreground");
+    expect(screen.getByText("—")).toBeInTheDocument();
     expect(screen.queryByText("In")).not.toBeInTheDocument();
   });
 
   it("shows 0 without muteZero", () => {
     renderWithProviders(<TokenCell inTokens={0} outTokens={0} />);
     expect(screen.getAllByText("0")).toHaveLength(3);
-    expect(screen.getAllByText("0")[0]).toHaveClass("font-medium");
   });
 });

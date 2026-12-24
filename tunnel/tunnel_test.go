@@ -127,11 +127,9 @@ func probeHandler(t *testing.T) http.Handler {
 	})
 }
 
-func newTestManager(t *testing.T, scenario string) (*Manager, *[]Status) {
+func newTestManager(t *testing.T, scenario string) *Manager {
 	t.Helper()
 	t.Setenv(fakeEnv, scenario)
-	var changes []Status
-	changed := make(chan struct{}, 100)
 	m := New(Options{
 		DataDir:    t.TempDir(),
 		Version:    "9.9.9",
@@ -139,16 +137,9 @@ func newTestManager(t *testing.T, scenario string) (*Manager, *[]Status) {
 		Binary:     os.Args[0],
 		RestartMin: 20 * time.Millisecond,
 		RestartMax: 50 * time.Millisecond,
-		OnChange: func(st Status) {
-			changes = append(changes, st)
-			select {
-			case changed <- struct{}{}:
-			default:
-			}
-		},
 	})
 	t.Cleanup(m.Close)
-	return m, &changes
+	return m
 }
 
 func waitStatus(t *testing.T, m *Manager, want func(Status) bool) Status {
@@ -165,7 +156,7 @@ func waitStatus(t *testing.T, m *Manager, want func(Status) bool) Status {
 }
 
 func TestManagerReachesRunningThroughTheTunnelListener(t *testing.T) {
-	m, _ := newTestManager(t, "flow")
+	m := newTestManager(t, "flow")
 	if st := m.Status(); st.State != StateOff || st.SignedIn {
 		t.Fatalf("initial status = %+v", st)
 	}
@@ -224,7 +215,7 @@ func TestManagerLogsTheLinkOncePerStart(t *testing.T) {
 }
 
 func TestManagerRestartsWithANewDeviceName(t *testing.T) {
-	m, _ := newTestManager(t, "flow")
+	m := newTestManager(t, "flow")
 	m.Apply(true, "first")
 	waitStatus(t, m, func(s Status) bool { return s.URL == "https://first.tail1234.ts.net" })
 	m.Apply(true, "second")
@@ -232,7 +223,7 @@ func TestManagerRestartsWithANewDeviceName(t *testing.T) {
 }
 
 func TestManagerReportsTheHelpersError(t *testing.T) {
-	m, _ := newTestManager(t, "crash")
+	m := newTestManager(t, "crash")
 	m.Apply(true, "kiro-proxy")
 	st := waitStatus(t, m, func(s Status) bool { return s.State == StateError })
 	if !strings.Contains(st.Error, "boom") {
@@ -243,7 +234,7 @@ func TestManagerReportsTheHelpersError(t *testing.T) {
 func TestTryAgainRestartsAFailedLinkNow(t *testing.T) {
 	runs := filepath.Join(t.TempDir(), "runs")
 	t.Setenv("KIRO_TUNNEL_FAKE_OUT", runs)
-	m, _ := newTestManager(t, "crash")
+	m := newTestManager(t, "crash")
 	// The helper's own retry would wait an hour, so only Apply can start it again.
 	m.opts.RestartMin, m.opts.RestartMax = time.Hour, time.Hour
 	countRuns := func() int {
@@ -266,7 +257,7 @@ func TestTryAgainRestartsAFailedLinkNow(t *testing.T) {
 }
 
 func TestManagerRefusesAnotherProtocol(t *testing.T) {
-	m, _ := newTestManager(t, "badproto")
+	m := newTestManager(t, "badproto")
 	m.Apply(true, "kiro-proxy")
 	st := waitStatus(t, m, func(s Status) bool { return s.State == StateError })
 	if !strings.Contains(st.Error, "does not match") {
@@ -275,7 +266,7 @@ func TestManagerRefusesAnotherProtocol(t *testing.T) {
 }
 
 func TestLogoutWhileRunningSignsOutAndForgets(t *testing.T) {
-	m, _ := newTestManager(t, "flow")
+	m := newTestManager(t, "flow")
 	out := filepath.Join(t.TempDir(), "out")
 	t.Setenv("KIRO_TUNNEL_FAKE_OUT", out)
 	m.Apply(true, "kiro-proxy")
@@ -296,7 +287,7 @@ func TestLogoutWhileRunningSignsOutAndForgets(t *testing.T) {
 }
 
 func TestLogoutWhileOffRunsTheHelpersLogout(t *testing.T) {
-	m, _ := newTestManager(t, "flow")
+	m := newTestManager(t, "flow")
 	out := filepath.Join(t.TempDir(), "out")
 	t.Setenv("KIRO_TUNNEL_FAKE_OUT", out)
 	if err := os.MkdirAll(m.stateDir(), 0o700); err != nil {

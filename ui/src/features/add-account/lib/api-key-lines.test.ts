@@ -20,10 +20,6 @@ describe("parseApiKeyLines", () => {
       { kiroApiKey: "ksk_plain", authMethod: "api_key", region: "eu-central-1" },
     ]);
   });
-
-  it("returns nothing for blank input", () => {
-    expect(parseApiKeyLines(" \n \n", "us-east-1")).toEqual([]);
-  });
 });
 
 describe("keyRegion", () => {

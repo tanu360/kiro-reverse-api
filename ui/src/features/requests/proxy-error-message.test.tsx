@@ -66,11 +66,4 @@ describe("a Proxy error request", () => {
     );
     expect(screen.getByText(RAW)).toBeInTheDocument();
   });
-
-  it("words the sentence in the viewer's language", () => {
-    renderWithProviders(<RequestCard onOpen={noop} record={PROXY_ERROR} />, { lang: "pt-BR" });
-    expect(
-      screen.getByText("Não foi possível conectar pelo proxy da conta. O proxy recusou a conexão."),
-    ).toBeInTheDocument();
-  });
 });

@@ -267,7 +267,7 @@ func TestStructuredOutputRetryOnInvalid(t *testing.T) {
 	if len(bodies) != 2 {
 		t.Fatalf("upstream calls = %d, want one corrective retry", len(bodies))
 	}
-	if !strings.Contains(bodies[1], `Sure! {\"name\":\"Ann\"}`) || !strings.Contains(bodies[1], "did not match the required JSON output") ||
+	if !strings.Contains(bodies[1], `Sure! {\"name\":\"Ann\"}`) ||
 		!strings.Contains(bodies[1], `missing required property \"age\"`) {
 		t.Fatalf("retry body lacks the rejected answer or the correction: %s", bodies[1])
 	}

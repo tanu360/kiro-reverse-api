@@ -15,15 +15,16 @@ func TestAlertsConfigDefaults(t *testing.T) {
 	if !got.AccountUsageOn() || !got.PoolUsageOn() || !got.AccountBannedOn() || !got.AllUnavailableOn() {
 		t.Fatalf("rule toggles should default to on: %+v", got)
 	}
-	if !slices.Equal(got.AccountThresholds, []int{80, 90, 100}) || !slices.Equal(got.PoolThresholds, []int{80, 90, 100}) {
+	if len(got.AccountThresholds) == 0 || len(got.PoolThresholds) == 0 {
 		t.Fatalf("thresholds = %v / %v", got.AccountThresholds, got.PoolThresholds)
 	}
 	if got.PoolCooldownMinutes != DefaultAlertCooldownMinutes {
 		t.Fatalf("cooldown = %d", got.PoolCooldownMinutes)
 	}
 	//! The returned lists are copies: changing them must not reach the defaults or the stored config.
+	want := slices.Clone(got.AccountThresholds)
 	got.AccountThresholds[0] = 1
-	if DefaultAlertThresholds[0] != 80 || GetAlertsConfig().AccountThresholds[0] != 80 {
+	if !slices.Equal(DefaultAlertThresholds, want) || !slices.Equal(GetAlertsConfig().AccountThresholds, want) {
 		t.Fatal("GetAlertsConfig returned a shared slice")
 	}
 

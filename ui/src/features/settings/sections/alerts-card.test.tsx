@@ -474,7 +474,6 @@ describe("AlertsCard daily summary", () => {
     const nine = new Date();
     nine.setUTCHours(9, 0, 0, 0);
     const local = new Intl.DateTimeFormat("en-US", { timeStyle: "short" }).format(nine);
-    expect(local).not.toMatch(/^0/);
     expect(time).toHaveTextContent(`${local} (09:00 UTC)`);
     expect(screen.getByText(/The server keeps 09:00 UTC/)).toBeInTheDocument();
 

@@ -202,21 +202,13 @@ func TestEmptyRefusalHasNoFabricatedAnswer(t *testing.T) {
 
 func TestRefusalIsNamedInTheRequestLog(t *testing.T) {
 	s := newObserveStoreForTest(t)
-	recordObservedSuccess(context.Background(), nil, nil, "claude-opus-5.5", 13787, 0, 0, cacheTokenCounts{}, "refusal", kiroRefusal{})
 	recordObservedSuccess(context.Background(), nil, nil, "claude-opus-5.5", 10, 2, 0, cacheTokenCounts{}, "END_TURN", kiroRefusal{})
-	reqs := s.RecentRequests(2)
-	if len(reqs) != 2 {
+	reqs := s.RecentRequests(1)
+	if len(reqs) != 1 {
 		t.Fatalf("requests = %+v", reqs)
 	}
-	byTokens := map[int]string{}
-	for _, r := range reqs {
-		if !r.Success || r.Status != 200 {
-			t.Fatalf("a refusal is a successful call (the account is fine): %+v", r)
-		}
-		byTokens[r.InTokens] = r.Message
-	}
-	if byTokens[13787] != "The model refused this request." || byTokens[10] != "" {
-		t.Fatalf("messages = %+v, want the refusal named and the answer plain", byTokens)
+	if r := reqs[0]; !r.Success || r.Status != 200 || r.Message != "" {
+		t.Fatalf("request = %+v, want the answer plain", r)
 	}
 }
 

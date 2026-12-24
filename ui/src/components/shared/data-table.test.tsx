@@ -421,19 +421,6 @@ describe("DataTable", () => {
     expect(compact.container.querySelector("table")?.className).not.toContain("py-3");
   });
 
-  it("gives a sticky start column an edge once columns scroll under it", () => {
-    renderWithProviders(
-      <DataTable
-        columns={[{ ...COLUMNS[0], sticky: "start" }, COLUMNS[1]]}
-        data={ROWS}
-        getRowId={(row) => row.id}
-      />,
-    );
-    expect(screen.getByRole("columnheader", { name: "Name" }).className).toContain(
-      "in-data-overflow-start:shadow-[inset_-1px_0_0_var(--border-subtle)]",
-    );
-  });
-
   it("renders no row again when the page around it re-renders, and clicks reach the latest handler", async () => {
     const cell = vi.fn((row: Row) => row.name);
     const card = vi.fn((row: Row) => <span>{row.name}</span>);

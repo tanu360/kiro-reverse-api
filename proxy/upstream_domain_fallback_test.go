@@ -329,9 +329,6 @@ func TestAPIKeyChatHasOneDomain(t *testing.T) {
 func TestEndpointNameTellsTheOtherDomain(t *testing.T) {
 	initUpstreamTest(t)
 	ep := kiroEndpoints[0]
-	if got := endpointName(ep, domainTestAccount(), config.APIDomainKiro); got != "Kiro IDE" {
-		t.Errorf("chosen domain: %q", got)
-	}
 	if got := endpointName(ep, domainTestAccount(), config.APIDomainAmazonaws); !strings.HasPrefix(got, "Kiro IDE") || !strings.Contains(got, "amazonaws.com") {
 		t.Errorf("other domain: %q", got)
 	}

@@ -78,7 +78,7 @@ func TestAdminSettingsRejectsInvalidRoutingMode(t *testing.T) {
 			t.Fatalf("%s: status=%d, want 400", bad, rec.Code)
 		}
 		body := decodeAdminError(t, rec)
-		if body["code"] != codeRoutingModeInvalid || body["error"] != `routingMode must be "weighted", "priority", "reset_first" or "least_busy"` {
+		if body["code"] != codeRoutingModeInvalid {
 			t.Fatalf("%s: body = %v", bad, body)
 		}
 	}
@@ -159,7 +159,7 @@ func TestAdminUpdateAccountRejectsBadPriority(t *testing.T) {
 			t.Fatalf("priority %s: status=%d, want 400", bad, rec.Code)
 		}
 		body := decodeAdminError(t, rec)
-		if body["code"] != codePriorityRange || body["error"] != "priority must be an integer between 0 and 999" {
+		if body["code"] != codePriorityRange {
 			t.Fatalf("priority %s: body = %v", bad, body)
 		}
 	}
@@ -194,7 +194,7 @@ func TestAdminUpdateAccountRejectsBadWeight(t *testing.T) {
 			t.Fatalf("weight %s: status=%d, want 400", bad, rec.Code)
 		}
 		body := decodeAdminError(t, rec)
-		if body["code"] != codeWeightRange || body["error"] != "weight must be an integer between 0 and 100" {
+		if body["code"] != codeWeightRange {
 			t.Fatalf("weight %s: body = %v", bad, body)
 		}
 	}

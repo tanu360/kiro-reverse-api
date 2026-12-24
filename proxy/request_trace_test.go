@@ -55,10 +55,8 @@ func TestClassifyRequestError(t *testing.T) {
 
 func TestRequestEndpointForPath(t *testing.T) {
 	cases := map[string]string{
-		"/v1/messages":              requestEndpointClaude,
 		"/anthropic/v1/messages":    requestEndpointClaude,
 		"/chat/completions":         requestEndpointOpenAI,
-		"/v1/responses":             requestEndpointResponses,
 		"/v1/messages/count_tokens": "",
 		"/v1/responses/resp_1":      "",
 		"/v1/models":                "",

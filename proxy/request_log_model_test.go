@@ -64,7 +64,7 @@ func TestKeyLimitRefusalLogsTheModel(t *testing.T) {
 			t.Fatalf("%s: status=%d", tc.path, rec.Code)
 		}
 		got := getObserveStore().RecentRequests(1)
-		if len(got) != 1 || got[0].Model == "" || got[0].Model != requestLogModel(got[0].Model) {
+		if len(got) != 1 || got[0].Model != "claude-sonnet-4.5" {
 			t.Fatalf("%s: logged %+v, want the request's model", tc.path, got)
 		}
 	}

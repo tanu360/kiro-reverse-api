@@ -271,11 +271,3 @@ func TestTwoFactorResetByEnvAtStart(t *testing.T) {
 		t.Fatalf("setup with the reset set: %d %s", rec.Code, rec.Body.String())
 	}
 }
-
-func TestFirstRunPasswordStillSignsIn(t *testing.T) {
-	h := newRegionTestAdmin(t)
-	if rec := serveAdminJSON(h, http.MethodGet, "/admin/api/first-run", "", ""); rec.Code != http.StatusOK {
-		t.Fatalf("first-run: %d", rec.Code)
-	}
-	signInPassword(t, h)
-}

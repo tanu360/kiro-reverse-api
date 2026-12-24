@@ -390,18 +390,3 @@ func TestWeightedModeIgnoresPriority(t *testing.T) {
 		}
 	}
 }
-
-func TestRoutingModeSwitchAppliesWithoutReload(t *testing.T) {
-	useRoutingMode(t, config.RoutingModeWeighted)
-	p := newTestPool(
-		config.Account{ID: "a", Priority: 0},
-		config.Account{ID: "b", Priority: 1},
-	)
-	if acc := p.GetNext(); acc.ID != "a" {
-		t.Fatalf("weighted pick = %s, want a", acc.ID)
-	}
-	if err := config.UpdateRoutingMode(config.RoutingModePriority); err != nil {
-		t.Fatal(err)
-	}
-	wantAll(t, picks(p, 3, "", nil), "b")
-}

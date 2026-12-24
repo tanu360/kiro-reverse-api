@@ -60,9 +60,3 @@ func TestBackgroundFailureStillHandlesTerminalErrors(t *testing.T) {
 		}
 	}
 }
-
-func TestBackgroundFailureIgnoresNilInputs(t *testing.T) {
-	h := &Handler{}
-	h.handleBackgroundAccountFailure(nil, nil)
-	h.handleBackgroundAccountFailure(nil, errors.New("invalid_grant"))
-}

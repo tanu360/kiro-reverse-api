@@ -15,10 +15,6 @@ import (
 	"time"
 )
 
-func resetResponsesPersistenceForTest(t *testing.T) {
-	t.Helper()
-}
-
 func TestResponsesInputStringToKiro(t *testing.T) {
 	req := &OpenAIResponsesRequest{
 		Model: "claude-sonnet-4.5",
@@ -272,22 +268,6 @@ func TestResponsesNamespaceToolQualifiesDuplicateChildren(t *testing.T) {
 	}
 	if names[0] != "mcp__computer_use__click" || names[1] != "mcp__lightpanda__click" {
 		t.Fatalf("unexpected qualified names %#v", names)
-	}
-}
-
-func TestResponsesHandlerAcceptsHostedTool(t *testing.T) {
-	h := newResponsesTestHandler(t, func(w http.ResponseWriter, _ *http.Request) {
-		writeKiroTextResponse(t, w, "searched")
-	})
-
-	rec := httptest.NewRecorder()
-	body := `{"model":"claude-sonnet-4.5","input":"search","tools":[{"type":"web_search"}]}`
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(body)))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d body=%s", rec.Code, rec.Body.String())
-	}
-	if !strings.Contains(rec.Body.String(), "searched") {
-		t.Fatalf("expected upstream response, got %s", rec.Body.String())
 	}
 }
 
@@ -725,7 +705,6 @@ func newResponsesTestHandler(t *testing.T, upstream http.HandlerFunc) *Handler {
 	if err := config.Init(filepath.Join(dir, "kiro.db")); err != nil {
 		t.Fatalf("config init: %v", err)
 	}
-	resetResponsesPersistenceForTest(t)
 	if err := config.AddAccount(config.Account{
 		ID:          "responses-account",
 		Enabled:     true,

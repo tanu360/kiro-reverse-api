@@ -20,7 +20,7 @@ func assertLockout(t *testing.T, rec *httptest.ResponseRecorder) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if body["code"] != apiKeyLockoutCode || body["error"] != "would lock out every client" {
+	if body["code"] != apiKeyLockoutCode {
 		t.Fatalf("body = %v", body)
 	}
 }

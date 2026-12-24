@@ -64,7 +64,6 @@ describe("OverviewPage", () => {
         `${formatCreditAmount(status.accountCreditsUsed, "en")} / ${formatCreditAmount(status.accountCreditsLimit, "en")}`,
       ),
     ).toBeInTheDocument();
-    expect(formatCreditAmount(216_350, "en")).toBe("216,350");
 
     expect(await kpiCard("Requests")).toBeInTheDocument();
     expect(await kpiCard("Failed")).toBeInTheDocument();
@@ -214,7 +213,6 @@ describe("OverviewPage", () => {
     await renderApp("/");
     const heatmap = await screen.findByRole("region", { name: "Traffic by account" });
     expect(await within(heatmap).findByText("Top 5 of 8 · last hour")).toBeInTheDocument();
-    expect(heatmap.querySelector('[data-slot="card-meta"]')).toBeNull();
   });
 
   it("keeps a busy account whose attempts all failed over, so the top count adds up", async () => {

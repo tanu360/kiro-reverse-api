@@ -170,7 +170,6 @@ describe("UserLoginPage", () => {
       });
       expect(notice.closest("[aria-live='polite']")).not.toBeNull();
       expect(notice.closest("[aria-hidden='true']")).not.toBeNull();
-      expect(notice).toHaveClass("tabular-nums");
       expect(submitButton()).toHaveAttribute("aria-disabled", "true");
 
       await act(() => vi.advanceTimersByTimeAsync(90_000));

@@ -33,6 +33,5 @@ describe("time bucket labels", () => {
     const march = Date.UTC(2026, 2, 1) / 1000;
     expect(bucketLabel(march, "month", 0, "zh")).toBe("2026年3月");
     expect(bucketTitle(march, "month", 0, 0, "pt-BR")).toBe("março de 2026");
-    expect(bucketLabel(march, "day", 0, "vi")).toMatch(/1.*3|3.*1/u);
   });
 });

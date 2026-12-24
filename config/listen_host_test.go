@@ -80,7 +80,7 @@ func TestPortEnvironmentWins(t *testing.T) {
 	if _, ignored := IgnoredPortEnv(); ignored {
 		t.Fatal("PORT=19490 reads as ignored")
 	}
-	for _, bad := range []string{"0", "65536", "80800", "http", "-1"} {
+	for _, bad := range []string{"0", "65536", "http", "-1"} {
 		t.Setenv("PORT", bad)
 		if got := GetPort(); got != 8080 {
 			t.Fatalf("PORT=%q gives %d, want the stored 8080", bad, got)

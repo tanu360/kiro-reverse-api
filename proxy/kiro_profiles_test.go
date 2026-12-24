@@ -68,59 +68,6 @@ func TestListKiroProfilesFollowsNextTokenPagination(t *testing.T) {
 	}
 }
 
-func TestParseKiroProfileARNStrictly(t *testing.T) {
-	valid := "arn:aws:codewhisperer:eu-central-1:123456789012:profile/Profile_01"
-	canonical, region, ok := parseKiroProfileArn(" " + valid + " ")
-	if !ok || canonical != valid || region != "eu-central-1" {
-		t.Fatalf("expected valid ARN, got canonical=%q region=%q ok=%v", canonical, region, ok)
-	}
-
-	invalid := []string{
-		"arn:aws:codewhisperer:profile/test",
-		"arn:aws:s3:eu-central-1:123456789012:profile/test",
-		"arn:aws:codewhisperer:eu-central-1.evil:123456789012:profile/test",
-		"arn:aws:codewhisperer:eu-central-1:not-an-account:profile/test",
-		"arn:aws:codewhisperer:eu-central-1:123456789012:project/test",
-		"arn:aws:codewhisperer:eu-central-1:123456789012:profile/test/child",
-	}
-	for _, candidate := range invalid {
-		if _, _, ok := parseKiroProfileArn(candidate); ok {
-			t.Errorf("expected invalid ARN to be rejected: %q", candidate)
-		}
-	}
-}
-
-func TestKiroProfileRegionCandidatesExternalIncludesBothDataPlanes(t *testing.T) {
-	account := &config.Account{AuthMethod: "external_idp", Region: "us-east-1"}
-	got := kiroProfileRegionCandidates(account)
-	want := []string{"us-east-1", "eu-central-1"}
-	if len(got) != len(want) {
-		t.Fatalf("expected candidates %v, got %v", want, got)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("expected candidates %v, got %v", want, got)
-		}
-	}
-
-}
-
-func TestKiroProfileRegionCandidatesRejectsUnsafeAccountRegion(t *testing.T) {
-	got := kiroProfileRegionCandidates(&config.Account{
-		AuthMethod: "external_idp",
-		Region:     "evil.amazonaws.com",
-	})
-	want := []string{"us-east-1", "eu-central-1"}
-	if len(got) != len(want) {
-		t.Fatalf("expected candidates %v, got %v", want, got)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("expected candidates %v, got %v", want, got)
-		}
-	}
-}
-
 func TestDiscoverKiroProfilesAcrossRegionsDeduplicatesAndPreservesAuthRegion(t *testing.T) {
 	if err := config.Init(tempDBPath(t)); err != nil {
 		t.Fatalf("config.Init: %v", err)

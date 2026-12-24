@@ -147,9 +147,8 @@ func TestCacheBreakdownMatchesCappedCreation(t *testing.T) {
 	p := &promptCacheProfile{Model: "claude-sonnet-4.5", TotalInputTokens: 10000, Breakpoints: []promptCacheBreakpoint{{Fingerprint: [32]byte{1}, CumulativeTokens: 8000, TTL: time.Hour}, {Fingerprint: [32]byte{2}, CumulativeTokens: 10000, TTL: time.Hour}}}
 	u := tracker.Compute("a", p)
 	if u.CacheCreationInputTokens != u.CacheCreation5mInputTokens+u.CacheCreation1hInputTokens {
-		t.Fatal("breakdown matched")
+		t.Fatal("breakdown does not match creation")
 	}
-	t.Logf("creation=%d breakdown=%d", u.CacheCreationInputTokens, u.CacheCreation5mInputTokens+u.CacheCreation1hInputTokens)
 }
 
 func TestRefreshDoesNotEnableManuallyDisabledAccount(t *testing.T) {

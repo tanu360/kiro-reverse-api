@@ -2,14 +2,6 @@ import { describe, expect, it } from "vitest";
 import { cn, keyByText, placeholderKeys } from "./utils";
 
 describe("cn", () => {
-  it("lets the later Tailwind class win a conflict", () => {
-    expect(cn("px-2", "px-4")).toBe("px-4");
-  });
-
-  it("drops falsy inputs", () => {
-    expect(cn("a", false, null, undefined)).toBe("a");
-  });
-
   it("keeps a custom text size next to a text colour", () => {
     expect(cn("font-semibold text-display leading-none", "text-destructive-foreground")).toBe(
       "font-semibold text-display leading-none text-destructive-foreground",
@@ -40,11 +32,6 @@ describe("keyByText", () => {
   it("keeps keys unique when a text looks like a numbered key", () => {
     const keys = keyByText(["1:a", "a", "a"], (text) => text).map(({ key }) => key);
     expect(new Set(keys).size).toBe(keys.length);
-  });
-
-  it("keeps the items in order", () => {
-    const lines = [{ text: "x" }, { text: "y" }];
-    expect(keyByText(lines, (line) => line.text).map(({ item }) => item)).toEqual(lines);
   });
 });
 

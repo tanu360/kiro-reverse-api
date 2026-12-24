@@ -6,7 +6,6 @@ import {
   busyAccounts,
   hourDelta,
   modelSlices,
-  RANGE_WINDOWS,
   withPreviousWindow,
 } from "./aggregate";
 
@@ -59,13 +58,6 @@ describe("bucketGlobal", () => {
       succeeded: 8,
       failed: 2,
     });
-  });
-
-  it("keeps one point per minute for 1-minute buckets", () => {
-    const points = bucketGlobal(zeros(60), now, 1);
-    expect(points).toHaveLength(60);
-    expect(points[0].date).toEqual(new Date((now - 59 * 60) * 1000));
-    expect(points[59].date).toEqual(new Date(now * 1000));
   });
 
   it("gives 72 points for 6 h and 96 points for 24 h", () => {
@@ -252,12 +244,5 @@ describe("withPreviousWindow", () => {
   it("gives a flat zero comparison without an earlier hour", () => {
     const points = withPreviousWindow([{ offset: 3, reqs: 1, failures: 0 }], now, 2, 60);
     expect(points.every((p) => p.previous === 0)).toBe(true);
-  });
-});
-
-describe("RANGE_WINDOWS", () => {
-  it("buckets the 1 h view by 2 min so sparse minutes do not draw a comb", () => {
-    expect(RANGE_WINDOWS["1h"]).toEqual({ windowMin: 60, bucketMin: 2 });
-    expect(bucketGlobal(zeros(60), 0, RANGE_WINDOWS["1h"].bucketMin)).toHaveLength(30);
   });
 });

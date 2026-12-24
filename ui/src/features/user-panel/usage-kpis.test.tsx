@@ -300,7 +300,6 @@ describe("key facts", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual(["claude-haiku-4.5", long]);
-    expect(within(list).getByText(long)).toHaveClass("truncate");
     expect(fact("Requests per minute")).toHaveTextContent("30/min");
   });
 

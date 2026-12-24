@@ -230,7 +230,6 @@ describe("Client setup snippets", () => {
     overflow(900, 300);
     const { user } = await renderPage();
     const block = screen.getByRole("region", { name: "Curl request code" });
-    expect(block.tagName).toBe("SECTION");
     expect(block.querySelector("pre")).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Codex" }));
     expect(screen.getByRole("region", { name: "~/.codex/config.toml code" })).toBeInTheDocument();

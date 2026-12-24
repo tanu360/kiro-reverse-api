@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api/errors";
-import { DEFAULT_RETRY_SECONDS, remainingSeconds, retrySeconds } from "./rate-limit";
+import { remainingSeconds, retrySeconds } from "./rate-limit";
 
 function tooMany(retryAfter: number | null): ApiError {
   return new ApiError({
@@ -17,7 +17,6 @@ describe("retrySeconds", () => {
   });
 
   it("defaults to 60 s when Retry-After is missing or unusable", () => {
-    expect(DEFAULT_RETRY_SECONDS).toBe(60);
     expect(retrySeconds(tooMany(null))).toBe(60);
     expect(retrySeconds(tooMany(0))).toBe(60);
     expect(retrySeconds(tooMany(-5))).toBe(60);

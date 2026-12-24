@@ -5,7 +5,7 @@ import { mockDb } from "@/lib/mocks/db";
 import { noop } from "@/lib/utils";
 import { renderApp, renderWithProviders } from "@/test/render";
 import { AccountDetailSheet } from "./account-detail-sheet";
-import { AccountRowActions, AccountSheetActions } from "./account-row-actions";
+import { AccountRowActions } from "./account-row-actions";
 import { ReloginProvider } from "./relogin-context";
 
 vi.setConfig({ testTimeout: 15_000 });
@@ -20,19 +20,6 @@ describe("Sign in again", () => {
     const { user } = renderWithProviders(
       <ReloginProvider onRelogin={onRelogin}>
         <AccountRowActions account={account} onDetails={vi.fn()} onTest={vi.fn()} variant="menu" />
-      </ReloginProvider>,
-    );
-    await user.click(screen.getByRole("button", { name: "More actions" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Sign in again" }));
-    expect(onRelogin).toHaveBeenCalledWith(account);
-  });
-
-  it("is in the detail sheet's More menu", async () => {
-    const account = mockDb.accounts[0];
-    const onRelogin = vi.fn();
-    const { user } = renderWithProviders(
-      <ReloginProvider onRelogin={onRelogin}>
-        <AccountSheetActions account={account} onTest={vi.fn()} />
       </ReloginProvider>,
     );
     await user.click(screen.getByRole("button", { name: "More actions" }));

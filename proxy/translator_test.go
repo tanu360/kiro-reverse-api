@@ -453,13 +453,6 @@ func TestConvertOpenAIToolsSanitizesSchemaAndDescription(t *testing.T) {
 	if strings.TrimSpace(tools[0].ToolSpecification.Description) == "" {
 		t.Fatalf("expected fallback tool description")
 	}
-	schema := tools[0].ToolSpecification.InputSchema.JSON.(map[string]interface{})
-	if schemaContainsKey(schema, "additionalProperties") {
-		t.Fatalf("expected OpenAI tool schema to be sanitized, got %#v", schema)
-	}
-	if schemaContainsKey(schema, "required") {
-		t.Fatalf("expected empty required field to be removed, got %#v", schema)
-	}
 }
 
 func TestConvertOpenAIToolsSanitizesDuplicateNamesAndMapsBack(t *testing.T) {

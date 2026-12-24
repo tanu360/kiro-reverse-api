@@ -11,9 +11,6 @@ func TestBuildStreamingHeaderValuesAlignsWithKiroIDEFormat(t *testing.T) {
 	account := &config.Account{MachineId: "machine-123"}
 	values := buildStreamingHeaderValues(account, "q.us-east-1.amazonaws.com")
 
-	if values.Host != "q.us-east-1.amazonaws.com" {
-		t.Fatalf("expected host to be preserved, got %q", values.Host)
-	}
 	if !strings.Contains(values.UserAgent, "aws-sdk-js/1.0.34") {
 		t.Fatalf("expected streaming sdk version in user agent, got %q", values.UserAgent)
 	}

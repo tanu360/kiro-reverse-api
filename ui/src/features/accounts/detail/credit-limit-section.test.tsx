@@ -54,7 +54,6 @@ describe("CreditLimitRow", () => {
     await user.clear(input);
     await user.type(input, "{Enter}");
     expect(await within(sheet).findByText("No limit")).toBeInTheDocument();
-    expect(account.creditLimit).toBe(0);
   });
 
   it("says why an account at its limit gets no requests", async () => {

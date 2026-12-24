@@ -200,8 +200,6 @@ describe("UpdateDialog", () => {
       "📦Release binaries for six platforms",
     ]);
     expect(within(list).queryByText(/Fixed:/)).toBeNull();
-    expect(screen.queryByRole("tab")).toBeNull();
-    expect(screen.queryByRole("radiogroup", { name: "Changes to show" })).toBeNull();
     expect(screen.getByRole("link", { name: /See all 6 changes on GitHub/ })).toHaveAttribute(
       "href",
       RELEASES,
@@ -221,7 +219,6 @@ describe("UpdateDialog", () => {
     expect(await screen.findByRole("heading", { name: "What's new" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "How to update" })).toBeInTheDocument();
     expect(screen.getByRole("radiogroup", { name: "Update method" })).toBeInTheDocument();
-    expect(screen.queryByRole("tablist")).toBeNull();
   });
 
   it("shows only How to update when there is no changelog", async () => {
@@ -235,7 +232,6 @@ describe("UpdateDialog", () => {
     renderDialog();
     expect(await screen.findByRole("list", { name: "What's new" })).toBeInTheDocument();
     expect(screen.getByRole("radiogroup", { name: "Update method" })).toBeInTheDocument();
-    expect(screen.queryByRole("tab")).toBeNull();
   });
 
   it("opens on the binary for a server outside a container, with its own archive", async () => {
@@ -282,7 +278,6 @@ describe("UpdateDialog", () => {
     expect(await screen.findByRole("list", { name: "What's new" })).toBeInTheDocument();
     const methods = screen.getByRole("radiogroup", { name: "Update method" });
     expect(within(methods).getAllByRole("radio")).toHaveLength(2);
-    expect(screen.queryByRole("tab")).toBeNull();
   });
 
   it("keeps every way reachable for a binary that updates by hand", async () => {

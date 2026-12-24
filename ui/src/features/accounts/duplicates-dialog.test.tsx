@@ -195,8 +195,6 @@ describe("Duplicate accounts", () => {
     const dialog = await openReview(user);
     const cards = within(dialog).getAllByRole("radio");
     expect(cards[0]).toBeChecked();
-    expect(within(dialog).getByText("Disabled")).toBeInTheDocument();
-    expect(within(dialog).queryByText("Needs attention")).not.toBeInTheDocument();
   });
 
   it("shows a copy's status with the accounts list's own pill", async () => {

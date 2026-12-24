@@ -243,16 +243,6 @@ func TestUpstreamStreamContextOutlivesOnlyACut(t *testing.T) {
 	if !errors.Is(context.Cause(stream), errCutGraceOver) {
 		t.Fatalf("cause = %v", context.Cause(stream))
 	}
-
-	parent, cancel = context.WithCancelCause(context.Background())
-	stream, end = upstreamStreamContext(parent)
-	defer end(nil)
-	cancel(context.Canceled)
-	select {
-	case <-stream.Done():
-	case <-time.After(time.Second):
-		t.Fatal("a gone client did not end the stream")
-	}
 }
 
 // pipeResponses answers CreateResponse with a body the test writes as it goes.

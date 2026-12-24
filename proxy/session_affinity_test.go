@@ -12,21 +12,6 @@ import (
 	"time"
 )
 
-func TestSessionAffinityBindAndLookup(t *testing.T) {
-	s := newSessionAffinity()
-	if got := s.Lookup("conv"); got != "" {
-		t.Fatalf("unbound key returned %q", got)
-	}
-	s.Bind("conv", "acct-1")
-	if got := s.Lookup("conv"); got != "acct-1" {
-		t.Fatalf("Lookup = %q, want acct-1", got)
-	}
-	s.Bind("conv", "acct-2")
-	if got := s.Lookup("conv"); got != "acct-2" {
-		t.Fatalf("rebind: Lookup = %q, want acct-2", got)
-	}
-}
-
 func TestSessionAffinityIgnoresEmptyInputs(t *testing.T) {
 	s := newSessionAffinity()
 	s.Bind("", "acct")

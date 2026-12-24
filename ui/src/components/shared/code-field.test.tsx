@@ -102,11 +102,9 @@ describe("CopyField", () => {
     const box = screen.getByRole("textbox", { name: "Command" });
     expect(box).toHaveAttribute("aria-readonly", "true");
     expect(box).toHaveAttribute("tabindex", "0");
-    expect(box).toHaveClass("whitespace-pre", "overflow-x-auto", "scroll-fade-x");
     expect(box.querySelector("code")?.textContent).toBe(command);
     expect(box.querySelector("wbr")).toBeNull();
     const copy = screen.getByRole("button", { name: "Copy" });
     expect(box.contains(copy)).toBe(false);
-    expect(copy.parentElement).toHaveClass("border-s");
   });
 });

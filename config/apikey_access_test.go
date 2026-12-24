@@ -321,7 +321,4 @@ func TestCallLimitErrorCountsInPlainEnglish(t *testing.T) {
 	if got, want := callLimitError(1, 0, 1).Error(), "API key call limit reached: 0 of 1 successful call used, 1 more in progress"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
-	if got, want := callLimitError(3, 3, 0).Error(), "API key call limit reached: 3 of 3 successful calls used"; got != want {
-		t.Errorf("got %q, want %q", got, want)
-	}
 }

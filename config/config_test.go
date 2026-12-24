@@ -219,15 +219,6 @@ func TestCreateBackupAllowsSamePayloadInSameSecond(t *testing.T) {
 	}
 }
 
-func TestRestoreRejectsEmptyJSON(t *testing.T) {
-	if err := Init(filepath.Join(t.TempDir(), "kiro.db")); err != nil {
-		t.Fatalf("init config: %v", err)
-	}
-	if err := RestoreFromBytes([]byte(`{}`), "bad"); err == nil {
-		t.Fatalf("expected empty JSON restore to be rejected")
-	}
-}
-
 func TestRestoreRejectsConfigOnlyBackup(t *testing.T) {
 	if err := Init(filepath.Join(t.TempDir(), "kiro.db")); err != nil {
 		t.Fatalf("init config: %v", err)

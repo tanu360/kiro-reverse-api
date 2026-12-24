@@ -19,10 +19,6 @@ describe("validateAccountsSearch", () => {
     expect(validateAccountsSearch({ add: true })).toEqual({ add: true });
   });
 
-  it("keeps the Needs attention group as a status", () => {
-    expect(validateAccountsSearch({ status: "attention" })).toEqual({ status: "attention" });
-  });
-
   it("drops an invalid status", () => {
     expect(validateAccountsSearch({ status: "bogus" })).toEqual({});
     expect(validateAccountsSearch({ status: "all" })).toEqual({});

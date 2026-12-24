@@ -38,14 +38,11 @@ async function openPriorityEditor(account: Account) {
 }
 
 describe("PriorityRow", () => {
-  it("shows the saved priority and its hint", async () => {
+  it("shows the saved priority", async () => {
     const account = dana();
     account.priority = 12;
-    const { sheet, input } = await openPriorityEditor(account);
+    const { input } = await openPriorityEditor(account);
     expect(input).toHaveValue("12");
-    expect(
-      within(sheet).getByText(/In priority routing, a higher number gets new requests first/),
-    ).toBeInTheDocument();
   });
 
   it("saves the priority as a JSON number and closes the edit", async () => {

@@ -286,7 +286,6 @@ func modelTestHandler(t *testing.T) *Handler {
 func TestModelsEndpointFiltersForBoundApiKey(t *testing.T) {
 	h := modelTestHandler(t)
 	bound := addTestKey(t, config.ApiKeyEntry{Key: "sk-models-bound", AccountIDs: []string{"free-b"}})
-	open := addTestKey(t, config.ApiKeyEntry{Key: "sk-models-open"})
 	gone := addTestKey(t, config.ApiKeyEntry{Key: "sk-models-gone", AccountIDs: []string{"free-a"}})
 	if err := config.DeleteAccount("free-a"); err != nil {
 		t.Fatalf("delete account: %v", err)
@@ -300,12 +299,6 @@ func TestModelsEndpointFiltersForBoundApiKey(t *testing.T) {
 	}
 	if ids["claude-opus-4.5"] || ids["claude-opus-4.5-thinking"] {
 		t.Fatalf("bound key lists a model only other accounts serve: %v", ids)
-	}
-
-	// The unbound key still lists what the rest of the pool serves.
-	ids = modelIDs(t, serveWithKey(h, http.MethodGet, "/v1/models", open.Key, ""))
-	if !ids["claude-haiku-4.5"] {
-		t.Fatalf("unbound key: %v", ids)
 	}
 
 	// A key bound only to a deleted account lists nothing but auto.

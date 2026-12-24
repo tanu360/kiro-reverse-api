@@ -76,6 +76,9 @@ func TestRequestLogNeverStoresRawClientKeys(t *testing.T) {
 		if page := getObserveStore().RequestPage(requestQuery{Page: 1, PageSize: 10, Search: search}); page.Total != want {
 			t.Fatalf("search %q found %d rows, want %d", search, page.Total, want)
 		}
+		if search != "sk-bogus" {
+			continue
+		}
 		found := 0
 		keySearch := newRequestKeySearch(search)
 		for _, rec := range getObserveStore().RecentRequests(10) {
@@ -83,7 +86,7 @@ func TestRequestLogNeverStoresRawClientKeys(t *testing.T) {
 				found++
 			}
 		}
-		if search == "sk-bogus" && found != 1 {
+		if found != 1 {
 			t.Fatalf("in-memory search %q found %d rows, want 1", search, found)
 		}
 	}

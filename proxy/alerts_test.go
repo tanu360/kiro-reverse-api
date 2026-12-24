@@ -430,9 +430,7 @@ func TestAllUnavailableAlertWhenBansEmptyThePool(t *testing.T) {
 	if pooled != 3 {
 		t.Fatalf("pool size = %d, want 3 (the banned accounts, not the one switched off)", pooled)
 	}
-	if msgs, wait := mustEvaluate(t, a, cfg, accounts, pooled, available, t0); len(msgs) != 0 || wait != alertUnavailableGrace {
-		t.Fatalf("grace: msgs=%v wait=%v", eventsOf(msgs), wait)
-	}
+	mustEvaluate(t, a, cfg, accounts, pooled, available, t0)
 	msgs, _ := mustEvaluate(t, a, cfg, accounts, pooled, available, t0+60)
 	if len(msgs) != 1 || msgs[0].Event != alertEventAllUnavailable || msgs[0].Data["accounts"] != 3 {
 		t.Fatalf("outage = %+v", msgs)

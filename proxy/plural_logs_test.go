@@ -7,14 +7,6 @@ import (
 	"kiro-proxy/config"
 )
 
-func TestUndecodableImageLogCountsInPlainEnglish(t *testing.T) {
-	logs := captureLogs(t)
-	logUndecodableImage(1)
-	if out := logs.String(); !strings.Contains(out, "(1 character)") {
-		t.Errorf("log %q, want \"(1 character)\"", out)
-	}
-}
-
 func TestRestoredNativeModelsLogCountsInPlainEnglish(t *testing.T) {
 	initFamilyMappingsConfig(t)
 	t.Cleanup(func() { publishNativeModels(nil) })

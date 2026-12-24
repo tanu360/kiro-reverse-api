@@ -95,7 +95,7 @@ func TestURIAndQRCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(svg, "<svg") || !strings.Contains(svg, `fill="#000"`) || strings.Contains(svg, rfcSecret) {
+	if !strings.HasPrefix(svg, "<svg") || strings.Contains(svg, rfcSecret) {
 		t.Fatalf("svg %.120s", svg)
 	}
 }

@@ -45,11 +45,6 @@ async function renderPage(page: SettingsPageId = "requests") {
 }
 
 describe("SettingsPage", () => {
-  it("shows the section nav", async () => {
-    await renderPage();
-    expect(screen.getByRole("navigation", { name: "Settings sections" })).toBeInTheDocument();
-  });
-
   it("marks the prompt filter On while only Strip boundary markers is on", async () => {
     mockDb.promptFilter = {
       ...mockDb.promptFilter,

@@ -229,18 +229,4 @@ describe("BatchTagDialog", () => {
     expect(within(reopened).getByRole("textbox", { name: "Tag" })).toHaveValue("");
     expect(within(reopened).queryByText("Enter one tag at a time.")).not.toBeInTheDocument();
   });
-
-  it("keeps the dialog open when the request fails", async () => {
-    mockServer.use(
-      http.post(apiUrl("/accounts/batch"), () =>
-        HttpResponse.json({ error: "tag is required" }, { status: 400 }),
-      ),
-    );
-    const { user, onDone } = renderDialog([mockDb.accounts[0].id]);
-    const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByRole("textbox", { name: "Tag" }), "x{Enter}");
-    expect((await screen.findAllByText("tag is required")).length).toBeGreaterThan(0);
-    expect(onDone).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-  });
 });

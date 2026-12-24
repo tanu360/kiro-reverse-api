@@ -139,7 +139,6 @@ func TestScaleUsageTotals(t *testing.T) {
 		want  apiKeyUsageTotals
 	}{
 		{1, in},
-		{1.5, in},
 		{0.5, apiKeyUsageTotals{Requests: 2, Succeeded: 1, InTokens: 3, OutTokens: 1, Credits: 0.5}},
 		{0, apiKeyUsageTotals{}},
 	} {

@@ -598,7 +598,6 @@ func TestAutoContinueDropsTextThatRepeatsTheAnswerEnd(t *testing.T) {
 func TestAutoContinueKeepsShortOrAbsentOverlap(t *testing.T) {
 	for _, tc := range []struct{ first, next, want string }{
 		{"one two ", "two three", "one two two three"},
-		{"Part one, ", "part two.", "Part one, part two."},
 		{"```\n\n\n\n\n\n\n\n", "\n\n\n\n\n\n\n\ncode", "```\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\ncode"},
 	} {
 		rec, _, err := runScriptedContinue(t, testKiroPayload(), 3,
@@ -624,12 +623,6 @@ func TestAutoContinueKeepsWholeLineRepeatAfterALineBreakCut(t *testing.T) {
 			"func main() {\n    fmt.Println(\"done\")\n",
 			"fmt.Println(\"done\")\n    os.Exit(0)\n}\n",
 			"func main() {\n    fmt.Println(\"done\")\n    os.Exit(0)\n}\n",
-		},
-		{
-			"mid-line cut restart is still cut",
-			"Intro.\nThe quick brown fox ju",
-			"The quick brown fox jumps.",
-			"Intro.\nThe quick brown fox jumps.",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

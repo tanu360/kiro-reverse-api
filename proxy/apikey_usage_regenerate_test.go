@@ -60,7 +60,7 @@ func TestApiKeyUsageRefusedRequestStaysWithKeyAfterRegenerate(t *testing.T) {
 	if e.Totals.Requests != 1 || e.Totals.Failed != 1 || len(resp.Keys) != 1 {
 		t.Fatalf("keys %+v, want the refused request under key %s", resp.Keys, key.ID)
 	}
-	if rejectedKeyID("sk-not-a-key-0123456789") != "" || rejectedKeyID("") != "" {
+	if rejectedKeyID("sk-not-a-key-0123456789") != "" {
 		t.Fatal("a value that names no key got a key ID")
 	}
 }

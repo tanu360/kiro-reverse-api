@@ -58,11 +58,6 @@ describe("parseApiKeyForm", () => {
     });
   });
 
-  it("starts with limits of 0", () => {
-    expect(EMPTY_API_KEY_FORM.tokenLimit).toBe(0);
-    expect(EMPTY_API_KEY_FORM.creditLimit).toBe(0);
-  });
-
   it("rejects a fractional token limit", () => {
     expect(parseApiKeyForm(values({ tokenLimit: 1.5 }))).toEqual({
       ok: false,

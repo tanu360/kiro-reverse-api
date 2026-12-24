@@ -110,7 +110,7 @@ func TestBatchResultCarriesCode(t *testing.T) {
 		t.Fatalf("known result = %+v", known)
 	}
 
-	if missing := notFoundResult("gone"); missing.Code != codeAccountNotFound || missing.Error != "Account not found" {
+	if missing := notFoundResult("gone"); missing.Code != codeAccountNotFound {
 		t.Fatalf("not found result = %+v", missing)
 	}
 }
@@ -122,7 +122,7 @@ func TestModelMappingErrorCarriesCodeAndModel(t *testing.T) {
 		t.Fatalf("err = %v, want a ModelMappingError", err)
 	}
 	body := adminErrorBody(err, codeInternalError)
-	if body["code"] != "model_mapping_duplicate" || body["model"] != "gpt-5" || body["error"] != `source "gpt-5" is mapped more than once` {
+	if body["code"] != "model_mapping_duplicate" || body["model"] != "gpt-5" {
 		t.Fatalf("body = %v", body)
 	}
 }

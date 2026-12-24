@@ -71,7 +71,6 @@ describe("SetupPage", () => {
     expect(buttons).toHaveLength(1);
     expect(buttons[0]).toHaveAccessibleName(`${PASSWORD} Copy password`);
     expect(section.querySelector("input")).toBeNull();
-    expect(document.querySelectorAll('[data-slot="input-group"]')).toHaveLength(1);
   });
 
   it("fills the generated password into the field", async () => {

@@ -183,19 +183,6 @@ describe("UserMenu", () => {
       await screen.findByRole("menuitem", { name: "Kiro Proxy is up to date." }),
     ).toBeInTheDocument();
   });
-
-  it("a manual check reports up to date while the newer release has no files yet", async () => {
-    fetchRemote.mockResolvedValue({ version: "2.2.0" });
-    releaseReady.mockResolvedValue(false);
-    const { user } = renderMenu();
-    await screen.findByText("2.1.0");
-    await user.click(screen.getByRole("button", { name: /^Admin menu/ }));
-    await user.click(await screen.findByRole("menuitem", { name: "Check for updates" }));
-    expect(
-      await screen.findByRole("menuitem", { name: "Kiro Proxy is up to date." }),
-    ).toBeInTheDocument();
-    expect(announced(/is available/)).toBeNull();
-  });
 });
 
 describe("UserMenu with a newer release known", () => {

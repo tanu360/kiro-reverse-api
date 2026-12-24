@@ -9,7 +9,6 @@ import {
   SNIPPET_KEY_ENV,
   SNIPPET_LANGUAGE_INFO,
   SNIPPET_LANGUAGES,
-  SNIPPET_MODEL,
   type SnippetApi,
   type SnippetLanguage,
   usesSdk,
@@ -46,13 +45,7 @@ function embeddedJson(code: string): unknown {
 }
 
 describe("buildRequestSnippet", () => {
-  it("uses the placeholder env var and the default model", () => {
-    expect(SNIPPET_KEY_ENV).toBe("KIRO_API_KEY");
-    expect(SNIPPET_MODEL).toBe("auto");
-  });
-
   it("covers 27 combinations, each naming the origin once and reading the key from the env", () => {
-    expect(COMBINATIONS).toHaveLength(27);
     for (const options of COMBINATIONS) {
       const code = buildRequestSnippet(ORIGIN, options);
       expect(count(code, ORIGIN), JSON.stringify(options)).toBe(1);

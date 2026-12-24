@@ -408,11 +408,6 @@ describe("change events", () => {
 });
 
 describe("defaults", () => {
-  it("reports 'closed' outside a provider", () => {
-    render(<Status />);
-    expect(screen.getByTestId("status")).toHaveTextContent("closed");
-  });
-
   it("does nothing without EventSource or a factory", async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>

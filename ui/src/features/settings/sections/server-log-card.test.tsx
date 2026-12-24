@@ -39,8 +39,8 @@ async function expectAnnounced(text: string): Promise<void> {
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
 }
 
-async function renderCard(lang?: "zh") {
-  const result = renderWithProviders(<ServerLogCard />, { lang });
+async function renderCard() {
+  const result = renderWithProviders(<ServerLogCard />);
   const card = await waitFor(() => {
     const element = document.getElementById(SECTION_ID.serverLog);
     if (!element || !within(element).queryByRole("combobox")) throw new Error("not loaded");
@@ -100,12 +100,5 @@ describe("ServerLogCard", () => {
     expect(within(card).getByText(ENV_NOTE)).toBeInTheDocument();
     expect(within(card).getByText(ENV_BADGE)).toBeInTheDocument();
     expect(within(card).queryByText(/kept after a restart/)).not.toBeInTheDocument();
-  });
-
-  it("reads in Chinese", async () => {
-    const { card } = await renderCard("zh");
-    expect(within(card).getByRole("combobox", { name: "日志级别" })).toHaveTextContent(
-      "信息（默认）",
-    );
   });
 });

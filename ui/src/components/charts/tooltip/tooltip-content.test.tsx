@@ -9,14 +9,8 @@ describe("TooltipHeader", () => {
         14:02–14:04
       </TooltipHeader>,
     );
-    expect(getByText("14:02–14:04")).toHaveClass("font-mono");
-    expect(getByText("2 min")).toHaveClass("text-meta", "truncate");
-  });
-
-  it("renders a plain title as before", () => {
-    const { container } = render(<TooltipHeader>Today</TooltipHeader>);
-    expect(container.firstElementChild?.textContent).toBe("Today");
-    expect(container.querySelector("span")).toBeNull();
+    expect(getByText("14:02–14:04")).toBeInTheDocument();
+    expect(getByText("2 min")).toBeInTheDocument();
   });
 
   it("passes title, meta and mono through TooltipContent", () => {

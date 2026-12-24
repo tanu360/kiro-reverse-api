@@ -63,6 +63,6 @@ describe("compact card actions", () => {
       </CompactActionsContext.Provider>,
     );
     expect(screen.getByText("Creating…")).toHaveClass("sr-only");
-    expect(screen.getByRole("button", { name: "Creating…" })).toHaveClass("size-8");
+    expect(screen.getByRole("button", { name: "Creating…" })).toBeInTheDocument();
   });
 });

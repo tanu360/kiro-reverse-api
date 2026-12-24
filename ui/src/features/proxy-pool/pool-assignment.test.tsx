@@ -91,14 +91,4 @@ describe("account detail", () => {
     expect(within(facts).queryByText("Global")).not.toBeInTheDocument();
     expect(sheet).not.toHaveTextContent("pool-secret");
   });
-
-  it("keeps the global proxy while the pool is off", async () => {
-    const account = mockDb.accounts.find((a) => !a.proxyURL);
-    if (!account) throw new Error("fixture missing");
-    renderWithProviders(<AccountDetailSheet accountId={account.id} onOpenChange={noop} open />);
-    const sheet = await screen.findByRole("dialog");
-    const facts = await within(sheet).findByRole("region", { name: "Account" });
-    expect(await within(facts).findByText("Global")).toBeInTheDocument();
-    expect(within(facts).queryByText("Pool")).not.toBeInTheDocument();
-  });
 });

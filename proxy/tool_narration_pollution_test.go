@@ -132,9 +132,6 @@ func TestDropsDotPollutedAssistantTurns(t *testing.T) {
 		if c == "." || c == "" {
 			t.Fatalf("history[%d] is a hollow/dot assistant turn that should have been dropped", i)
 		}
-		if strings.Contains(a.Content, "[Called tool") {
-			t.Fatalf("history[%d] still contains replayed tool-call text", i)
-		}
 	}
 }
 

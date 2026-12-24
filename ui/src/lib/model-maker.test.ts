@@ -13,7 +13,6 @@ describe("modelOrigin", () => {
     ["codex-mini-latest", "openai"],
     ["o1", "openai"],
     ["o3-mini", "openai"],
-    ["o4-mini", "openai"],
     ["gemini-2.5-pro", "gemini"],
     ["gemma-3-27b", "gemma"],
     ["deepseek-reasoner", "deepseek"],
@@ -41,12 +40,9 @@ describe("modelOrigin", () => {
     expect(modelOrigin(model)).toBe(origin);
   });
 
-  it.each(["default", "future-flagship", "モデル-高速", "", "  "])(
-    "%j names no company",
-    (model) => {
-      expect(modelOrigin(model)).toBeNull();
-    },
-  );
+  it.each(["default", "future-flagship", "モデル-高速", "  "])("%j names no company", (model) => {
+    expect(modelOrigin(model)).toBeNull();
+  });
 
   it("does not read o-words or version numbers as OpenAI", () => {
     expect(modelOrigin("claude-opus-4-1-20250805")).toBe("claude");

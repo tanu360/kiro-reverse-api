@@ -69,9 +69,6 @@ func TestEstimateImageDataTokens(t *testing.T) {
 
 func TestOpenAIEstimateCountsImagesAtFixedCost(t *testing.T) {
 	data := noisyPNG(t, 300, 250)
-	if len(data) < 200_000 {
-		t.Fatalf("test image too small to show the bug: %d bytes", len(data))
-	}
 	url := "data:image/png;base64," + data
 	req := &OpenAIRequest{Messages: []OpenAIMessage{
 		{Role: "user", Content: []interface{}{

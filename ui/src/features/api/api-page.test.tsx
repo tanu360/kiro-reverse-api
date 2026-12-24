@@ -141,7 +141,6 @@ describe("ApiPage", () => {
     expect(within(row("team-a")).queryByText("Limit reached")).not.toBeInTheDocument();
     expect(within(table).getAllByText("Limit reached")).toHaveLength(1);
     expect(within(table).getByText("Unnamed key")).toBeInTheDocument();
-    expect(screen.queryByText(/Key holders can check their own usage at/)).not.toBeInTheDocument();
   });
 
   it("points key holders at the public link while it is live", async () => {

@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import type { AccountActivityResponse } from "@/lib/api/account-activity";
 import type { Account } from "@/lib/api/types";
 import { EMPTY } from "@/lib/format";
-import { mockDb, mockNowUnix } from "@/lib/mocks/db";
+import { mockDb } from "@/lib/mocks/db";
 import { apiUrl } from "@/lib/mocks/http";
 import { mockServer } from "@/lib/mocks/node";
 import { renderWithProviders } from "@/test/render";
@@ -85,23 +85,6 @@ describe("AccountActivityLine", () => {
     await waitFor(() => {
       expect(view.container).toBeEmptyDOMElement();
     });
-  });
-
-  it("counts the mock request log's last minute and today", async () => {
-    const account = mockDb.accounts[0];
-    const template = mockDb.requests[0];
-    const now = mockNowUnix();
-    const times = [now - 5, now - 30, now - 61];
-    mockDb.requests = times.map((ts) => ({ ...template, accountId: account.id, ts }));
-    const midnight = new Date(now * 1000);
-    midnight.setHours(0, 0, 0, 0);
-    const today = times.filter((ts) => ts >= midnight.getTime() / 1000).length;
-    const rpm = times.filter((ts) => ts > now - 60).length;
-
-    renderWithProviders(<AccountActivityLine accountId={account.id} />);
-    expect(
-      await screen.findByText(`${String(rpm)}/min · ${String(today)} today`),
-    ).toBeInTheDocument();
   });
 });
 

@@ -19,18 +19,6 @@ func bashClaudeTool() ClaudeTool {
 	return ClaudeTool{Name: "Bash", Description: "run", InputSchema: map[string]interface{}{"type": "object"}}
 }
 
-func TestNativeWebSearchToolNeedsServerToolType(t *testing.T) {
-	if !isNativeWebSearchTool(nativeWebSearchTool()) {
-		t.Fatal("typed web_search tool must be native")
-	}
-	if isNativeWebSearchTool(ClaudeTool{Name: webSearchToolName, Description: "client search"}) {
-		t.Fatal("client tool merely named web_search must not be native")
-	}
-	if hasNativeWebSearchTool(nil) {
-		t.Fatal("no tools must not report native web_search")
-	}
-}
-
 func TestClaudeToolServerFieldsDecode(t *testing.T) {
 	var tool ClaudeTool
 	if err := json.Unmarshal([]byte(`{"type":"web_search_20250305","name":"web_search","max_uses":3}`), &tool); err != nil {

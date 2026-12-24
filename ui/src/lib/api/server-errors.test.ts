@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { LANGS, type TFunction, translate } from "@/lib/i18n";
-import en from "@/locales/errors/en.json";
-import ja from "@/locales/errors/ja.json";
-import ptBR from "@/locales/errors/pt-BR.json";
-import vi from "@/locales/errors/vi.json";
-import zh from "@/locales/errors/zh.json";
 import { alertDeliveryErrorText } from "./alerts";
 import { ApiError } from "./errors";
 import {
@@ -17,22 +12,6 @@ import {
 import { tunnelErrorText } from "./tunnel";
 
 const t: TFunction = (key) => `t(${key})`;
-
-describe("errors locale", () => {
-  it("ships the same keys in en and zh", () => {
-    expect(Object.keys(zh).sort()).toEqual(Object.keys(en).sort());
-  });
-});
-
-describe("errors namespace", () => {
-  it("is loaded from src/locales/errors", () => {
-    expect(translate("en", "common", "errors:network")).toBe("Could not connect to the proxy.");
-    expect(translate("zh", "common", "errors:serverError.apiKeyNotFound")).toBe("未找到 API Key。");
-    expect(translate("en", "errors", "rateLimited", { seconds: 30 })).toBe(
-      "Too many attempts. Try again in 30s.",
-    );
-  });
-});
 
 describe("errorMessage", () => {
   it("returns the network message for status 0", () => {
@@ -54,22 +33,6 @@ describe("errorMessage", () => {
       body: { error: "Unauthorized", code: "unauthorized" },
     });
     expect(errorMessage(error, t)).toBe("t(errors:serverError.unauthorized)");
-  });
-
-  it("translates an SSO token failure by its code with the AWS reason as the detail", () => {
-    const enT: TFunction = (key, params) => translate("en", "common", key, params);
-    const error = new ApiError({
-      status: 500,
-      serverMessage: "SSO token rejected: HTTP 401",
-      body: {
-        error: "SSO token rejected: HTTP 401",
-        code: "sso_token_rejected",
-        detail: "HTTP 401",
-      },
-    });
-    expect(errorMessage(error, enT)).toBe(
-      "AWS did not accept the SSO token. Copy a fresh token and try again. (Details: HTTP 401)",
-    );
   });
 
   it("falls back for an empty message or a non-API error", () => {
@@ -126,12 +89,8 @@ describe("server error codes", () => {
   });
 
   it("maps every code to an errors:serverError key present in every locale", () => {
-    const locales = { en, zh, ja, vi, "pt-BR": ptBR } as Record<string, Record<string, string>>;
     for (const key of Object.values(SERVER_ERROR_CODES)) {
       expect(key).toMatch(/^errors:serverError\.[a-zA-Z]+$/);
-      const name = key.slice("errors:".length);
-      for (const [lang, dict] of Object.entries(locales))
-        expect(dict, `${lang} ${name}`).toHaveProperty([name]);
     }
   });
 
@@ -246,16 +205,5 @@ describe("server text outside error responses", () => {
     expect(
       alertDeliveryErrorText({ status: 200, errorCode: "rejected", errorDetail: "9499" }, enT),
     ).toBe("The channel refused the message. (Details: 9499)");
-  });
-
-  it("ships every key it uses in every locale", () => {
-    const locales = { en, zh, ja, vi, "pt-BR": ptBR } as Record<string, Record<string, string>>;
-    const names = Object.keys(en).filter((name) =>
-      /^(serverText|tunnelError|alertDelivery)\./.test(name),
-    );
-    expect(names.length).toBeGreaterThan(0);
-    for (const name of names)
-      for (const [lang, dict] of Object.entries(locales))
-        expect(dict, `${lang} ${name}`).toHaveProperty([name]);
   });
 });

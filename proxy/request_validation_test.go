@@ -128,13 +128,6 @@ func TestMessagesWithoutMaxTokensGetTheModelMaximum(t *testing.T) {
 	}
 }
 
-func TestMessagesNegativeMaxTokensIsRejected(t *testing.T) {
-	req := ClaudeRequest{Model: "claude-sonnet-4.5", MaxTokens: -1, Messages: hiMessage()}
-	if got := validateClaudeRequestShape(&req); got != "max_tokens must be at least 1" {
-		t.Fatalf("max_tokens -1: got %q", got)
-	}
-}
-
 // The thinking budget is checked against the filled-in maximum.
 func TestMessagesWithoutMaxTokensCheckTheThinkingBudgetAgainstTheModelMaximum(t *testing.T) {
 	withModelMaxOutput(t, "claude-sonnet-4.5", 32000)

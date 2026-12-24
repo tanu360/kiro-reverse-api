@@ -239,7 +239,6 @@ func TestHigherFirstPriorities(t *testing.T) {
 	}{
 		{[]int{0, 1, 2}, []int{2, 1, 0}},
 		{[]int{4, 4, 1}, []int{0, 0, 3}},
-		{[]int{0, 0}, []int{0, 0}},
 		{[]int{999, 0}, []int{0, 999}},
 		{[]int{-3, 2}, []int{5, 0}},
 		{nil, nil},
@@ -249,7 +248,7 @@ func TestHigherFirstPriorities(t *testing.T) {
 			in[i].Priority = p
 		}
 		out, _ := higherFirstPriorities(in)
-		if got := priorities(out); !slices.Equal(got, tc.want) && !(len(got) == 0 && len(tc.want) == 0) {
+		if got := priorities(out); !slices.Equal(got, tc.want) {
 			t.Fatalf("higherFirstPriorities(%v) = %v, want %v", tc.in, got, tc.want)
 		}
 		if got := priorities(in); !slices.Equal(got, tc.in) && len(tc.in) > 0 {

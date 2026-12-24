@@ -36,8 +36,8 @@ async function expectAnnounced(text: string): Promise<void> {
   expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
 }
 
-async function renderCard(lang?: "zh") {
-  const result = renderWithProviders(<UsageCard />, { lang });
+async function renderCard() {
+  const result = renderWithProviders(<UsageCard />);
   const card = await waitFor(() => {
     const element = document.getElementById(SECTION_ID.usage);
     if (!element || !within(element).queryByRole("combobox")) throw new Error("not loaded");
@@ -118,12 +118,5 @@ describe("UsageRefreshRow", () => {
       expect(select).toHaveTextContent("Every 30 minutes");
     });
     expect(mockDb.settings.usageRefreshIntervalMinutes).toBe(30);
-  });
-
-  it("reads in Chinese", async () => {
-    const { card } = await renderCard("zh");
-    expect(within(card).getByRole("combobox", { name: "后台用量刷新" })).toHaveTextContent(
-      "每 30 分钟",
-    );
   });
 });

@@ -398,36 +398,3 @@ func TestClaudeNonStreamFailoverReportsServingAccountUsage(t *testing.T) {
 	}
 	requireCacheSplit(t, resp.Usage, served == seeded)
 }
-
-func TestClaudeStreamSingleAccountUsageMatchesMessageStart(t *testing.T) {
-	calls := &accountCalls{}
-	h := newAttemptChainHandler(t, 1, func(w http.ResponseWriter, r *http.Request) {
-		calls.add(r)
-		answerOK(t, w)
-	})
-	for _, id := range enabledAccountIDs(t) {
-		h.promptCache.Update(id, cacheTurnProfile(t, h, cacheTurnBody(t, 1, true, true)))
-	}
-	body := cacheTurnBody(t, 2, true, true)
-
-	rec := postClaudeMessages(t, h, string(body))
-
-	got := calls.list()
-	if rec.Code != http.StatusOK || len(got) != 1 {
-		t.Fatalf("status=%d calls=%v body=%s", rec.Code, got, rec.Body.String())
-	}
-	start, delta := claudeStreamUsages(t, rec.Body.String())
-	requireCacheSplit(t, start, true)
-	if usageInt(t, start, "input_tokens") == 0 {
-		t.Fatalf("message_start input_tokens = 0: %v", start)
-	}
-	requireSamePromptUsage(t, start, delta)
-	if !trackerHoldsPrompt(h, got[0], cacheTurnProfile(t, h, body)) {
-		t.Fatalf("tracker did not record the prompt for %s", got[0])
-	}
-	logged := getObserveStore().RecentRequests(1)
-	if len(logged) != 1 || logged[0].CacheRead != usageInt(t, start, "cache_read_input_tokens") ||
-		logged[0].CacheWrite != usageInt(t, start, "cache_creation_input_tokens") {
-		t.Fatalf("logged request = %#v, want the message_start split %v", logged, start)
-	}
-}

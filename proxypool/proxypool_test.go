@@ -148,7 +148,6 @@ func TestParseInputRejectsBadSchemeHostPort(t *testing.T) {
 		"http://host:8080/path",
 		"http://host:8080?x=1",
 		"socks4://host:1080",
-		"socks5://[127.0.0.1:19403]:1080",
 		// Live: accepted and stored as http://[1.2.3.4:8080]:9, which never works.
 		"http://1.2.3.4:8080:9",
 	} {

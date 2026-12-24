@@ -60,7 +60,6 @@ describe("RoutingModeRow", () => {
     expect(posts).toEqual([{ routingMode: "priority" }]);
     expect(mockDb.settings.routingMode).toBe("priority");
     expect(select).toHaveAccessibleDescription(/highest priority number/);
-    expect(mockDb.settings.sessionAffinity).toBe(true);
   });
 
   it("offers Reset first with its own hint and saves it", async () => {

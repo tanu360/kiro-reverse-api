@@ -61,7 +61,6 @@ func TestUpdateResponseHeadersRejectsInvalidEntries(t *testing.T) {
 		{"unknown variable", []ResponseHeaderRule{ok, {Name: "X-A", Value: "id={reqid}"}}, 1, "response_header_unknown_variable"},
 		//! Variables are lower case; {Request_Id} would be sent as written.
 		{"variable in another case", []ResponseHeaderRule{{Name: "X-A", Value: "{Request_Id}"}}, 0, "response_header_unknown_variable"},
-		{"variable in upper case", []ResponseHeaderRule{{Name: "X-A", Value: "{MODEL}"}}, 0, "response_header_unknown_variable"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

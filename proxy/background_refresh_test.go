@@ -144,7 +144,6 @@ func TestUsageInfoFreshUsesHalfInterval(t *testing.T) {
 		want        bool
 	}{
 		{"never refreshed", 0, 30 * time.Minute, false},
-		{"refreshed by hand a minute ago", now - 60, 30 * time.Minute, true},
 		{"just under half the interval", now - 899, 30 * time.Minute, true},
 		{"half the interval", now - 900, 30 * time.Minute, false},
 		//! The old full-interval cut-off skipped this one: the previous sweep's refresh

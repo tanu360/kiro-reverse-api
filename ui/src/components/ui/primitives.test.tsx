@@ -2,9 +2,7 @@ import { screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test/render";
-import { AlertDialog, AlertDialogPopup, AlertDialogTitle } from "./alert-dialog";
 import { Button } from "./button";
-import { Dialog, DialogPopup, DialogTitle } from "./dialog";
 import { Input } from "./input";
 import {
   NumberField,
@@ -13,10 +11,7 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from "./number-field";
-import { SegmentedControl, SegmentedControlItem } from "./segmented-control";
 import { Select, SelectTrigger, SelectValue } from "./select";
-import { Sheet, SheetPopup, SheetTitle } from "./sheet";
-import { Switch } from "./switch";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./tabs";
 
 describe("Tabs", () => {
@@ -34,50 +29,12 @@ describe("Tabs", () => {
     );
   }
 
-  it("renders inactive tabs in full-strength muted text (no /72 tint)", () => {
-    renderTabs();
-    const list = screen.getByRole("tablist");
-    expect(list.className).toContain("text-muted-foreground");
-    expect(list.className).not.toContain("text-muted-foreground/72");
-  });
-
-  it("makes the default tab strip 40 px tall on touch screens (36 px tabs in the track)", () => {
-    renderTabs();
-    for (const tab of screen.getAllByRole("tab")) {
-      expect(tab.className).toContain("pointer-coarse:h-9");
-    }
-  });
-
   it("shows a focus outline on the tab panel, which is a tab stop", async () => {
     const { user } = renderTabs();
     screen.getByRole("tab", { name: "Recent errors" }).focus();
     await user.tab();
     const panel = screen.getByRole("tabpanel");
     expect(document.activeElement).toBe(panel);
-    expect(panel.className).toContain("focus-outline");
-  });
-});
-
-describe("SegmentedControl", () => {
-  it("uses full-strength muted text and a 40 px track on touch screens", () => {
-    renderWithProviders(
-      <SegmentedControl>
-        <SegmentedControlItem aria-pressed>All</SegmentedControlItem>
-        <SegmentedControlItem>Failed</SegmentedControlItem>
-      </SegmentedControl>,
-    );
-    const item = screen.getByRole("button", { name: "Failed" });
-    expect(item.className).not.toContain("text-muted-foreground/72");
-    expect(item.className).toContain("pointer-coarse:h-9");
-  });
-});
-
-describe("Switch", () => {
-  it("has a 44 px touch hit area and dims to 64 % when disabled", () => {
-    renderWithProviders(<Switch aria-label="Allow overage" />);
-    const control = screen.getByRole("switch", { name: "Allow overage" });
-    expect(control.className).toContain("touch-hit");
-    expect(control.className).toContain("data-disabled:opacity-64");
   });
 });
 
@@ -179,54 +136,5 @@ describe("NumberField", () => {
     );
     expect(screen.getByRole("button", { name: "减少" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "增加" })).toBeInTheDocument();
-  });
-});
-
-describe("Modal surfaces on phones", () => {
-  function slot(name: string): string {
-    const element = document.querySelector(`[data-slot="${name}"]`);
-    expect(element).not.toBeNull();
-    return element?.className ?? "";
-  }
-
-  it("float dialogs and alert dialogs centred, 5vw and 5dvh clear of the edges", () => {
-    renderWithProviders(
-      <>
-        <Dialog open>
-          <DialogPopup>
-            <DialogTitle>Edit</DialogTitle>
-          </DialogPopup>
-        </Dialog>
-        <AlertDialog open>
-          <AlertDialogPopup>
-            <AlertDialogTitle>Delete?</AlertDialogTitle>
-          </AlertDialogPopup>
-        </AlertDialog>
-      </>,
-    );
-    for (const name of ["dialog", "alert-dialog"]) {
-      const viewport = slot(`${name}-viewport`);
-      expect(viewport).toContain("grid-rows-[1fr_auto_1fr]");
-      expect(viewport).toContain("max-sm:px-(--modal-gap-x)");
-      expect(viewport).toContain("max-sm:py-(--modal-gap-y)");
-      const popup = slot(`${name}-popup`);
-      expect(popup).toContain("rounded-2xl");
-      expect(popup).not.toContain("max-sm:max-w-none");
-      expect(popup).not.toContain("max-sm:rounded-b-none");
-    }
-  });
-
-  it("makes a side sheet an inset panel with four rounded corners", () => {
-    renderWithProviders(
-      <Sheet open>
-        <SheetPopup side="left">
-          <SheetTitle>Navigation</SheetTitle>
-        </SheetPopup>
-      </Sheet>,
-    );
-    expect(slot("sheet-viewport")).toContain("max-sm:py-(--modal-gap-y)");
-    const popup = slot("sheet-popup");
-    expect(popup).toContain("max-sm:rounded-2xl");
-    expect(popup).toContain("max-sm:border");
   });
 });

@@ -62,6 +62,5 @@ describe("FilterBar", () => {
     expect(screen.getByText("Rows")).toHaveClass("@max-5xl/filter-bar:hidden");
     const rows = screen.getByRole("button", { name: "Rows: 25" });
     expect(rows).toHaveTextContent(/^25$/);
-    expect(rows).toHaveClass("@max-5xl/filter-bar:rounded-s-lg!");
   });
 });

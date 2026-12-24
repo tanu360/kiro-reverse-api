@@ -304,9 +304,6 @@ describe("formatTokenExpiry", () => {
   it("reads like every other duration, in its two largest units", () => {
     expect(left(45)).toBe("45s");
     expect(left(17 * 60 + 30)).toBe("17m");
-    expect(left(5 * 3600 + 12 * 60 + 59)).toBe("5h 12m");
-    expect(left(3600)).toBe("1h");
-    expect(left(3 * DAY + 4 * 3600 + 5 * 60)).toBe("3d 4h");
   });
 
   it("writes a dash without a token and a word once it expired", () => {

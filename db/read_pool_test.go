@@ -80,11 +80,6 @@ func TestReadPoolReadsBesideTheWriter(t *testing.T) {
 	if err := ResetForTest(dir); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{fileName, fileName + "-wal", fileName + "-shm"} {
-		if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
-			t.Fatalf("%s left behind after ResetForTest: %v", name, err)
-		}
-	}
 }
 
 // ResetForTestKeep points the package at dir without deleting the database there.

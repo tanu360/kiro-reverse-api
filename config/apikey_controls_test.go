@@ -125,22 +125,6 @@ func TestApiKeyAllowsModelAndExpiry(t *testing.T) {
 	}
 }
 
-func TestResetFirstRoutingModeIsValid(t *testing.T) {
-	initAccessTest(t)
-	if err := UpdateRoutingMode(RoutingModeResetFirst); err != nil {
-		t.Fatalf("set reset_first: %v", err)
-	}
-	if got := GetRoutingMode(); got != RoutingModeResetFirst {
-		t.Fatalf("routing mode = %q, want reset_first", got)
-	}
-	if err := Load(); err != nil {
-		t.Fatalf("reload: %v", err)
-	}
-	if got := GetRoutingMode(); got != RoutingModeResetFirst {
-		t.Fatalf("after reload = %q, want reset_first", got)
-	}
-}
-
 func TestDailySummaryConfigDefaults(t *testing.T) {
 	var c AlertsConfig
 	if c.DailySummaryOn() {

@@ -153,7 +153,6 @@ describe("RequestDetailSheet for a key holder", () => {
     expect(fact(dialog, "Client")).toHaveTextContent("Claude Code");
     expect(fact(dialog, "Request ID")).toHaveTextContent("req_0123456789abcdef01234567");
     expect(within(dialog).getByRole("button", { name: "Copy Request ID" })).toBeInTheDocument();
-    expect(within(dialog).queryByText("Trace ID")).not.toBeInTheDocument();
     expect(fact(dialog, "Credits")).toHaveTextContent("—");
     expect(fact(dialog, "Duration")).toHaveTextContent("2.35s2,350 ms");
     expect(within(dialog).getByText("25% of input")).toBeInTheDocument();

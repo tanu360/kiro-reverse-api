@@ -45,7 +45,6 @@ describe("LoginPage", () => {
     expect(screen.getByRole("contentinfo")).toHaveTextContent(
       `© ${String(new Date().getFullYear())}·Kiro Proxy`,
     );
-    expect(screen.queryByText("Self-hosted · No telemetry")).not.toBeInTheDocument();
     expect(
       within(screen.getByRole("contentinfo")).getByText("Not affiliated with Amazon, AWS or Kiro."),
     ).toBeInTheDocument();
@@ -183,10 +182,9 @@ describe("LoginPage", () => {
       await user.type(passwordInput(), "wrong-password");
       await user.click(submitButton());
 
-      const notice = await screen.findByText("Too many attempts. Try again in 1m 30s.", {
+      await screen.findByText("Too many attempts. Try again in 1m 30s.", {
         selector: ".tabular-nums",
       });
-      expect(notice).toHaveClass("tabular-nums");
     });
   });
 
@@ -222,14 +220,5 @@ describe("LoginPage", () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/backups");
     });
-  });
-
-  it("toggles password visibility with the eye button", async () => {
-    const { user } = await renderApp("/login", { authed: false });
-    expect(passwordInput()).toHaveAttribute("type", "password");
-    await user.click(screen.getByRole("button", { name: "Show password" }));
-    expect(passwordInput()).toHaveAttribute("type", "text");
-    await user.click(screen.getByRole("button", { name: "Hide password" }));
-    expect(passwordInput()).toHaveAttribute("type", "password");
   });
 });

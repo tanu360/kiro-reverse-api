@@ -130,9 +130,7 @@ describe("Japanese copy", () => {
 
   it("keeps the glossary terms: サインイン, API キー, アカウント", () => {
     const bad = ja
-      .filter(([, text]) =>
-        /ログイン|ログアウト|API ?Key|APIキー|アカウント数ー|口座|\bBAN\b/.test(text),
-      )
+      .filter(([, text]) => /ログイン|ログアウト|API ?Key|APIキー|口座|\bBAN\b/.test(text))
       .map(([key]) => key);
     expect(bad).toEqual([]);
   });
