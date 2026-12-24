@@ -1,5 +1,5 @@
 {
-  "version": "4.4.1",
-  "changelog": "📚 Long conversations reach Kiro whole. The proxy no longer drops the oldest messages of a conversation over 900 KB, so models with a 1M context can use it. Very long chats cost more credits, because all of the chat is sent.\n🧹 A conversation too long for its model now gets the API's own error (\"prompt is too long\" or context_length_exceeded), so a client such as Claude Code or Codex can compact it.",
+  "version": "4.4.2",
+  "changelog": "🧩 A new account loads its models right after sign-in, with every sign-in method. Before, Builder ID, IAM Identity Center, SSO token and Microsoft accounts had no model list at first.\n🧪 The Test account dialog shows the account's real models instead of a fixed claude-sonnet-4.6.\n🎨 Icons in the API key badges are drawn correctly again, and the Enabled label in the account details has the right size.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
