@@ -18,8 +18,9 @@ concurrency:
 # Each job runs one part of the suite, all at once, so the run takes as long as its slowest job.
 # Every job runs the whole of its part on every push: nothing is skipped for an unchanged path.
 jobs:
-  ui-checks:
-    name: UI lint, typecheck and build
+  # The type-checked ESLint rules are the slow part, so lint has a job of its own.
+  ui-lint:
+    name: UI lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -33,6 +34,18 @@ jobs:
       - name: Lint UI
         working-directory: ui
         run: npm run lint
+
+  ui-checks:
+    name: UI dead code, typecheck and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up the UI
+        uses: ./.github/actions/setup-ui
 
       # Unused files, exports and dependencies. The production pass also fails on code that only
       # its own tests still import.
