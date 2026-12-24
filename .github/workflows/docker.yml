@@ -91,10 +91,12 @@ jobs:
           trap 'docker logs kiro-smoke; docker rm -f kiro-smoke >/dev/null' EXIT
           .github/scripts/admin-ui-smoke.sh http://127.0.0.1:8080
 
-      # On amd64 this reuses the smoke build above. Each platform keeps its own cache scope, so the
-      # two jobs never overwrite each other's cache.
+      # On amd64 this reuses the smoke build above, so a pull request, which pushes nothing, skips it.
+      # Each platform keeps its own cache scope, so the two jobs never overwrite each other's cache.
+      # Pull requests only read the cache: writing it takes a quarter of the job.
       - name: Build and push by digest
         id: build
+        if: github.event_name != 'pull_request' || matrix.platform != 'linux/amd64'
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -102,7 +104,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=${{ github.ref_type == 'tag' }}
           cache-from: type=gha,scope=docker-${{ steps.image.outputs.pair }}
-          cache-to: type=gha,scope=docker-${{ steps.image.outputs.pair }},mode=max
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,scope=docker-{0},mode=max', steps.image.outputs.pair) || '' }}
           provenance: false
 
       - name: Export digest
