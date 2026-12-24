@@ -29,7 +29,17 @@ type resetRank struct {
 // its usage was last refreshed (spentSinceRefreshLocked), which UsageCurrent
 // does not hold yet.
 func resetRankOf(acc config.Account, spent float64, now time.Time) resetRank {
-	rank := resetRank{hasCredits: !isOverUsageLimit(acc), resetDay: math.MaxInt64, remaining: -1}
+	rank := resetRank{hasCredits: !config.OutOfCredits(acc, now.Unix()), resetDay: math.MaxInt64, remaining: -1}
+	if acc.UsageLimit > 0 && acc.UsageCurrent >= acc.UsageLimit {
+		if left := config.BonusCreditsLeft(acc, now.Unix()); left > 0 {
+			//! Bonus credits do not reset with the plan: they count from the day the first of them expires.
+			if expiry := config.BonusExpiry(acc, now.Unix()); expiry > 0 {
+				rank.resetDay = expiry / 86400
+			}
+			rank.remaining = max(left-spent, 0)
+			return rank
+		}
+	}
 	if allowance := config.CreditAllowance(acc); allowance > 0 {
 		rank.remaining = max(allowance-acc.UsageCurrent-spent, 0)
 	}

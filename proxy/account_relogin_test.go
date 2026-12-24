@@ -882,6 +882,7 @@ func TestMergeReloginClearsSnapshotsOnReplace(t *testing.T) {
 	current := baseReloginAccount("acc-1")
 	current.OverageStatus = "ENABLED"
 	current.TrialStatus = "ACTIVE"
+	current.Bonuses = []config.AccountBonus{{Code: "c#0", UsageLimit: 500, Status: "ACTIVE"}}
 	current.ProfileArn = "arn:aws:codewhisperer:us-east-1:1:profile/p"
 	current.ProfileArnPinned = true
 	current.StartUrl = "https://d-1.awsapps.com/start"
@@ -897,7 +898,7 @@ func TestMergeReloginClearsSnapshotsOnReplace(t *testing.T) {
 	if merged.Email != "new@example.com" || merged.UserId != "" {
 		t.Fatalf("identity = %q / %q", merged.Email, merged.UserId)
 	}
-	if merged.SubscriptionType != "" || merged.UsageLimit != 0 || merged.OverageStatus != "" || merged.TrialStatus != "" {
+	if merged.SubscriptionType != "" || merged.UsageLimit != 0 || merged.OverageStatus != "" || merged.TrialStatus != "" || merged.Bonuses != nil {
 		t.Fatalf("snapshots kept: %+v", merged)
 	}
 	if merged.ProfileArn != "" || merged.ProfileArnPinned || merged.StartUrl != "" {

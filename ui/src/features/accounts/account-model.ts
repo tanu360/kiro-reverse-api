@@ -2,6 +2,7 @@ import { serverCodeMessage } from "@/lib/api/server-errors";
 import type {
   Account,
   AccountActionResult,
+  AccountBonus,
   AccountFilterOption,
   AccountFull,
   ExportData,
@@ -100,11 +101,29 @@ export function isSuspended(account: Pick<Account, "banStatus" | "banReason">): 
   return isBanned(account) && account.banReason === BAN_REASON_SUSPENDED;
 }
 
+export function isBonusActive(bonus: AccountBonus, nowSec: number): boolean {
+  return (
+    bonus.status.toUpperCase() === "ACTIVE" && (bonus.expiresAt <= 0 || bonus.expiresAt > nowSec)
+  );
+}
+
+export function bonusCreditsLeft(bonuses: readonly AccountBonus[], nowSec: number): number {
+  return bonuses.reduce(
+    (left, bonus) =>
+      isBonusActive(bonus, nowSec)
+        ? left + Math.max(bonus.usageLimit - bonus.usageCurrent, 0)
+        : left,
+    0,
+  );
+}
+
 function isOutOfCredits(
-  account: Pick<Account, "usageLimit" | "usageCurrent" | "overageStatus">,
+  account: Pick<Account, "usageLimit" | "usageCurrent" | "overageStatus" | "bonuses">,
   allowOverUsage: boolean,
+  nowSec: number,
 ): boolean {
   if (account.usageLimit <= 0 || account.usageCurrent < account.usageLimit) return false;
+  if (bonusCreditsLeft(account.bonuses, nowSec) > 0) return false;
   return account.overageStatus.toUpperCase() !== "ENABLED" && !allowOverUsage;
 }
 
@@ -115,7 +134,7 @@ export function accountStatus(
 ): AccountStatus {
   if (isBanned(account)) return isSuspended(account) ? "suspended" : "banned";
   if (!account.hasToken) return "noToken";
-  if (isOutOfCredits(account, allowOverUsage)) return "outOfCredits";
+  if (isOutOfCredits(account, allowOverUsage, nowSec)) return "outOfCredits";
   if (account.creditLimitHit) return "creditLimit";
   if (account.expiresAt && account.expiresAt < nowSec) return "expired";
   if (!account.enabled || account.silent || account.banStatus === DISABLED_BAN_STATUS) {

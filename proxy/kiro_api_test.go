@@ -114,7 +114,18 @@ func TestRefreshAccountInfoUsesPrecisionUsageFields(t *testing.T) {
 								"usageLimit": 10,
 								"usageLimitWithPrecision": 10.5,
 								"freeTrialStatus": "ACTIVE"
-							}
+							},
+							"bonuses": [
+								{
+									"bonusCode": "0vbz#0",
+									"bonusType": "FIRST_UPGRADE_TRIAL",
+									"displayName": "Trial credits",
+									"currentUsage": 12.5,
+									"usageLimit": 500.0,
+									"expiresAt": 1829669349.631,
+									"status": "ACTIVE"
+								}
+							]
 						}
 					],
 					"subscriptionInfo": {"subscriptionTitle": "KIRO POWER"}
@@ -141,6 +152,34 @@ func TestRefreshAccountInfoUsesPrecisionUsageFields(t *testing.T) {
 	}
 	if diff := math.Abs(info.TrialUsageLimit - 10.5); diff > 0.000001 {
 		t.Fatalf("expected precise trial limit 10.5, got %v", info.TrialUsageLimit)
+	}
+	want := config.AccountBonus{Code: "0vbz#0", Type: "FIRST_UPGRADE_TRIAL", Name: "Trial credits", UsageCurrent: 12.5, UsageLimit: 500, Status: "ACTIVE", ExpiresAt: 1829669349}
+	if len(info.Bonuses) != 1 || info.Bonuses[0] != want {
+		t.Fatalf("bonuses = %+v, want [%+v]", info.Bonuses, want)
+	}
+}
+
+func TestRefreshAccountInfoSendsEmptyBonuses(t *testing.T) {
+	if err := config.Init(tempDBPath(t)); err != nil {
+		t.Fatalf("init config: %v", err)
+	}
+	kiroRestHttpStore.Store(&http.Client{
+		Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Body:       io.NopCloser(strings.NewReader(`{"usageBreakdownList": []}`)),
+				Header:     make(http.Header),
+			}, nil
+		}),
+	})
+	t.Cleanup(func() { InitKiroHttpClient("") })
+
+	info, err := RefreshAccountInfo(&config.Account{AccessToken: "token", ProfileArn: "arn:aws:codewhisperer:us-east-1:123456789012:profile/test"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if info.Bonuses == nil {
+		t.Fatal("bonuses must be an empty list, never null, in the refresh reply")
 	}
 }
 

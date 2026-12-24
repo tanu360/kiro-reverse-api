@@ -23,6 +23,7 @@ import { LiveActivityStrip } from "../account-activity";
 import { UsageMeter } from "../account-cells";
 import { ForecastLine } from "../account-forecast";
 import { formatCreditAmount, formatResetDate, resetDateSec } from "../account-model";
+import { BonusCredits } from "./bonus-credits";
 
 const HOURS = 24;
 const CHART_HEIGHT = 48;
@@ -76,9 +77,13 @@ export function StatisticsSection({ account }: { account: Account }): JSX.Elemen
           {account.usageLimit > 0 ? <ForecastLine accountId={account.id} className="mt-1" /> : null}
         </div>
       ) : null}
+      <BonusCredits
+        bonuses={account.bonuses}
+        className={cn(hasUsage && "border-border-subtle border-t")}
+      />
       <ActivityStrip
         accountId={account.id}
-        className={cn(hasUsage && "border-border-subtle border-t")}
+        className={cn((hasUsage || account.bonuses.length > 0) && "border-border-subtle border-t")}
       />
       <LiveActivityStrip accountId={account.id} className="border-border-subtle border-t" />
       <StatStrip className="border-border-subtle border-t" items={stats} />

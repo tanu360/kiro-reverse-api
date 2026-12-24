@@ -16,10 +16,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { UserKey } from "@/lib/api/user-panel";
-import { EMPTY, formatDuration, formatNumber } from "@/lib/format";
+import { EMPTY, formatDate, formatDuration, formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { formatDay } from "./key-overview";
 import { userKeyStatus } from "./key-status";
 
 const EXPIRY_WARNING_S = 3 * 86_400;
@@ -62,7 +61,7 @@ function Expiry({ apiKey }: { apiKey: UserKey }): JSX.Element {
     >
       {expired ? t("details.expiredAgo", { span }) : t("details.expiresIn", { span })}
       <span className="block font-normal text-meta text-muted-foreground">
-        {formatDay(apiKey.expiresAt, lang)}
+        {formatDate(apiKey.expiresAt, lang)}
       </span>
     </span>
   );
@@ -142,7 +141,7 @@ export function KeyFacts({ apiKey }: { apiKey: UserKey | undefined }): JSX.Eleme
           {!apiKey ? (
             bar
           ) : apiKey.createdAt ? (
-            formatDay(apiKey.createdAt, lang)
+            formatDate(apiKey.createdAt, lang)
           ) : (
             <span className="text-muted-foreground">{EMPTY}</span>
           )}

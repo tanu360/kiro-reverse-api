@@ -209,3 +209,25 @@ func TestResetFirstCountsSpendSinceTheLastRefresh(t *testing.T) {
 	}
 	wantAll(t, picks(p, 2, "", nil), "a")
 }
+
+func TestResetFirstUsesPlanCreditsBeforeBonusCredits(t *testing.T) {
+	useRoutingMode(t, config.RoutingModeResetFirst)
+	bonus := func(id string, days int, expiresIn time.Duration) config.Account {
+		acc := resetAccount(id, days, 500, 500)
+		acc.Bonuses = []config.AccountBonus{{Code: id, UsageLimit: 500, Status: "ACTIVE", ExpiresAt: time.Now().Add(expiresIn).Unix()}}
+		return acc
+	}
+	// Plan spent, resetting first: its bonus lasts a year, so the plan credits resetting in 20 days go first.
+	p := newTestPool(bonus("bonus", 1, 365*24*time.Hour), resetAccount("plan", 20, 0, 500))
+	wantAll(t, picks(p, 3, "", nil), "plan")
+
+	// A bonus expiring before another account's reset goes first.
+	p = newTestPool(resetAccount("plan", 20, 0, 500), bonus("bonus", 1, 5*24*time.Hour))
+	wantAll(t, picks(p, 3, "", nil), "bonus")
+
+	// Among bonuses, the one expiring first goes first; one with no expiry goes after it.
+	never := bonus("never", 1, 0)
+	never.Bonuses[0].ExpiresAt = 0
+	p = newTestPool(never, bonus("later", 1, 90*24*time.Hour), bonus("sooner", 1, 30*24*time.Hour))
+	wantAll(t, picks(p, 3, "", nil), "sooner")
+}

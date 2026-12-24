@@ -596,7 +596,7 @@ func (h *Handler) statusPayload(includeAdmin bool) map[string]interface{} {
 					todayBanned++
 				}
 			}
-			if account.UsageLimit > 0 && account.UsageCurrent >= account.UsageLimit {
+			if config.OutOfCredits(account, now.Unix()) {
 				totalExhausted++
 			}
 		}
@@ -2952,7 +2952,7 @@ func (h *Handler) accountListItem(a, stats config.Account) map[string]interface{
 		"userId":            a.UserId,
 		"nickname":          a.Nickname,
 		"notes":             a.Notes,
-		"tags":              tagsOrEmpty(a.Tags),
+		"tags":              orEmpty(a.Tags),
 		"authMethod":        a.AuthMethod,
 		"provider":          a.Provider,
 		"region":            a.Region,
@@ -2994,6 +2994,7 @@ func (h *Handler) accountListItem(a, stats config.Account) map[string]interface{
 		"trialUsagePercent": a.TrialUsagePercent,
 		"trialStatus":       a.TrialStatus,
 		"trialExpiresAt":    a.TrialExpiresAt,
+		"bonuses":           orEmpty(a.Bonuses),
 		"requestCount":      stats.RequestCount,
 		"errorCount":        stats.ErrorCount,
 		"totalTokens":       stats.TotalTokens,
@@ -4517,7 +4518,7 @@ func (h *Handler) apiGetAccountFull(w http.ResponseWriter, _ *http.Request, id s
 		"userId":            account.UserId,
 		"nickname":          account.Nickname,
 		"notes":             account.Notes,
-		"tags":              tagsOrEmpty(account.Tags),
+		"tags":              orEmpty(account.Tags),
 		"accessToken":       account.AccessToken,
 		"refreshToken":      account.RefreshToken,
 		"kiroApiKey":        account.KiroApiKey,
@@ -4565,6 +4566,7 @@ func (h *Handler) apiGetAccountFull(w http.ResponseWriter, _ *http.Request, id s
 		"trialUsagePercent": account.TrialUsagePercent,
 		"trialStatus":       account.TrialStatus,
 		"trialExpiresAt":    account.TrialExpiresAt,
+		"bonuses":           orEmpty(account.Bonuses),
 		"requestCount":      stats.RequestCount,
 		"errorCount":        stats.ErrorCount,
 		"totalTokens":       stats.TotalTokens,
@@ -4940,7 +4942,7 @@ func (h *Handler) apiExportAccounts(w http.ResponseWriter, r *http.Request) {
 				PercentUsed: a.UsagePercent,
 				LastUpdated: time.Now().UnixMilli(),
 			},
-			Tags:        tagsOrEmpty(a.Tags),
+			Tags:        orEmpty(a.Tags),
 			CreditLimit: a.CreditLimit,
 			Status:      "active",
 			CreatedAt:   time.Now().UnixMilli(),

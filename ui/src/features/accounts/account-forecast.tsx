@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type JSX, useCallback } from "react";
 import { accountForecastQuery } from "@/lib/api/accounts";
 import type { AccountForecast, AccountForecastResponse } from "@/lib/api/types";
-import { dateTimeFormat, formatRelativeTime, unixToDate } from "@/lib/format";
+import { formatDate, formatRelativeTime } from "@/lib/format";
 import type { Lang, TFunction } from "@/lib/i18n";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -27,10 +27,6 @@ function selectWindowDays(res: AccountForecastResponse): number {
 function useForecastWindow(): number {
   const { data } = useQuery({ ...accountForecastQuery(), select: selectWindowDays });
   return data ?? 7;
-}
-
-function formatDay(unixSec: number, lang: Lang): string {
-  return dateTimeFormat(lang, { dateStyle: "medium" }).format(unixToDate(unixSec));
 }
 
 export function forecastHint(
@@ -58,7 +54,7 @@ export function forecastSentence(
       return t("forecast.runsOut", {
         rate,
         relative: formatRelativeTime(forecast.depletesAt, lang, nowMs),
-        date: formatDay(forecast.depletesAt, lang),
+        date: formatDate(forecast.depletesAt, lang),
       });
     case "lasts":
       return forecast.leftAtReset >= LEFT_OVER_MIN

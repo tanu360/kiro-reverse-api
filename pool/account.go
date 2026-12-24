@@ -85,11 +85,12 @@ func (p *AccountPool) ReloadAfter(change func(inRotation map[string]config.Accou
 func (p *AccountPool) reloadLocked() {
 	enabled := config.GetEnabledAccounts()
 	allowOverUsage := config.GetAllowOverUsage()
+	now := time.Now().Unix()
 	var inRotation []config.Account
 	enabledIDs := make([]string, 0, len(enabled))
 	for _, a := range enabled {
 		enabledIDs = append(enabledIDs, a.ID)
-		if isOverUsageLimit(a) && !isUpstreamOverageEnabled(a) && !allowOverUsage {
+		if config.OutOfCredits(a, now) && !isUpstreamOverageEnabled(a) && !allowOverUsage {
 			continue
 		}
 		inRotation = append(inRotation, a)
@@ -406,7 +407,7 @@ func (p *AccountPool) eligibleLocked(acc *config.Account, model string, excluded
 	if p.overCreditLimitLocked(acc, now) {
 		return false
 	}
-	if isOverUsageLimit(*acc) && !isUpstreamOverageEnabled(*acc) && !allowOverUsage {
+	if config.OutOfCredits(*acc, now.Unix()) && !isUpstreamOverageEnabled(*acc) && !allowOverUsage {
 		return false
 	}
 	return true
@@ -708,10 +709,6 @@ func (p *AccountPool) GetAllAccounts() []config.Account {
 	result := make([]config.Account, len(p.accounts))
 	copy(result, p.accounts)
 	return result
-}
-
-func isOverUsageLimit(acc config.Account) bool {
-	return acc.UsageLimit > 0 && acc.UsageCurrent >= acc.UsageLimit
 }
 
 func isUpstreamOverageEnabled(acc config.Account) bool {

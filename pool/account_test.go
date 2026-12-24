@@ -701,3 +701,29 @@ func TestReloadAfterHoldsCounterWritesUntilTheChangeIsSaved(t *testing.T) {
 		}
 	}
 }
+
+func TestSpentAccountWithBonusCreditsStaysInRotation(t *testing.T) {
+	if err := config.Init(filepath.Join(t.TempDir(), "kiro.db")); err != nil {
+		t.Fatalf("config.Init: %v", err)
+	}
+	future := time.Now().Add(time.Hour).Unix()
+	bonus := func(expiresAt int64) []config.AccountBonus {
+		return []config.AccountBonus{{Code: "c#0", UsageLimit: 500, Status: "ACTIVE", ExpiresAt: expiresAt}}
+	}
+	for _, acc := range []config.Account{
+		{ID: "bonus", Enabled: true, UsageCurrent: 235, UsageLimit: 235, Bonuses: bonus(future)},
+		{ID: "expired", Enabled: true, UsageCurrent: 235, UsageLimit: 235, Bonuses: bonus(time.Now().Unix() - 1)},
+	} {
+		if err := config.AddAccount(acc); err != nil {
+			t.Fatalf("add account: %v", err)
+		}
+	}
+	p := newTestPool()
+	p.Reload()
+	for range 4 {
+		acc := p.GetNext()
+		if acc == nil || acc.ID != "bonus" {
+			t.Fatalf("want only the account with bonus credits left, got %+v", acc)
+		}
+	}
+}

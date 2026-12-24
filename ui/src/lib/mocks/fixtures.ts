@@ -1,3 +1,4 @@
+import { bonusCreditsLeft } from "@/features/accounts/account-model";
 import type {
   Account,
   AccountFull,
@@ -214,6 +215,7 @@ export function makeAccount(overrides: Partial<Account> = {}): Account {
     trialUsagePercent: 0,
     trialStatus: "",
     trialExpiresAt: 0,
+    bonuses: [],
     requestCount: 0,
     errorCount: 0,
     totalTokens: 0,
@@ -336,6 +338,17 @@ export function seedAccounts(): Account[] {
       usagePercent: 0.45,
       nextResetDate: reset,
       lastRefresh: now - 10 * 60,
+      bonuses: [
+        {
+          code: "upgrade-4f1c#0",
+          type: "FIRST_UPGRADE_TRIAL",
+          name: "Trial credits",
+          usageCurrent: 0,
+          usageLimit: 500,
+          status: "ACTIVE",
+          expiresAt: now + 365 * DAY,
+        },
+      ],
       overageStatus: "DISABLED",
       overageCapability: "OVERAGE_CAPABLE",
       overageCap: 100,
@@ -1167,7 +1180,11 @@ function isBanned(account: Account): boolean {
 }
 
 function isExhausted(account: Account): boolean {
-  return account.usageLimit > 0 && account.usageCurrent >= account.usageLimit;
+  return (
+    account.usageLimit > 0 &&
+    account.usageCurrent >= account.usageLimit &&
+    bonusCreditsLeft(account.bonuses, nowUnix()) <= 0
+  );
 }
 
 function cycleStart(account: Account): number {

@@ -50,8 +50,8 @@ type accountForecast struct {
 	SpanDays float64 `json:"spanDays"`
 	// BurnPerDay is Spent / SpanDays.
 	BurnPerDay float64 `json:"burnPerDay"`
-	// Remaining is the credits left now, counting what was spent since the last
-	// usage refresh; 0 when the limit is unknown.
+	// Remaining is the credits left now, bonus credits included, counting what
+	// was spent since the last usage refresh; 0 when the limit is unknown.
 	Remaining float64 `json:"remaining"`
 	// ResetAt is when the credits reset (unix s): Kiro's exact moment, else the
 	// start of the reset day in the server's time zone; 0 when unknown.
@@ -59,7 +59,8 @@ type accountForecast struct {
 	// DepletesAt is when the credits run out at BurnPerDay (unix s); 0 when
 	// nothing is spent or the credits are already gone.
 	DepletesAt int64 `json:"depletesAt,omitempty"`
-	// LeftAtReset is the credits expected to be unused when they reset.
+	// LeftAtReset is the plan credits expected to be unused when they reset.
+	// Bonus credits do not reset, so they never count here.
 	LeftAtReset float64 `json:"leftAtReset"`
 }
 
@@ -293,7 +294,15 @@ func forecastAccount(acc config.Account, spend accountSpend, spentSinceRefresh f
 	if allowance <= 0 {
 		return f
 	}
-	f.Remaining = math.Max(allowance-acc.UsageCurrent-spentSinceRefresh, 0)
+	planLeft := math.Max(allowance-acc.UsageCurrent, 0)
+	var bonusLeft float64
+	//! An admin cap below the plan holds the account whatever bonus it has (pool.overCreditLimitLocked).
+	if acc.UsageLimit > 0 && allowance >= acc.UsageLimit {
+		bonusLeft = config.BonusCreditsLeft(acc, nowUnix)
+	}
+	//! Kiro spends the plan's credits before a bonus, so spend since the refresh comes off the plan first.
+	f.Remaining = math.Max(planLeft+bonusLeft-spentSinceRefresh, 0)
+	planLeft = math.Max(planLeft-spentSinceRefresh, 0)
 	switch {
 	case f.Remaining <= 0:
 		f.Status = forecastEmpty
@@ -307,7 +316,7 @@ func forecastAccount(acc config.Account, spend accountSpend, spentSinceRefresh f
 		return f
 	case f.BurnPerDay <= 0:
 		f.Status = forecastIdle
-		f.LeftAtReset = f.Remaining
+		f.LeftAtReset = planLeft
 		return f
 	}
 	f.DepletesAt = nowUnix + int64(f.Remaining/f.BurnPerDay*float64(daySeconds))
@@ -316,7 +325,7 @@ func forecastAccount(acc config.Account, spend accountSpend, spentSinceRefresh f
 		return f
 	}
 	f.Status = forecastLasts
-	f.LeftAtReset = math.Max(f.Remaining-f.BurnPerDay*float64(f.ResetAt-nowUnix)/float64(daySeconds), 0)
+	f.LeftAtReset = math.Max(planLeft-f.BurnPerDay*float64(f.ResetAt-nowUnix)/float64(daySeconds), 0)
 	return f
 }
 

@@ -433,6 +433,7 @@ export interface Account {
   trialUsagePercent: number;
   trialStatus: string;
   trialExpiresAt: number;
+  bonuses: AccountBonus[];
   requestCount: number;
   errorCount: number;
   totalTokens: number;
@@ -562,6 +563,18 @@ export interface AccountInfo {
   TrialUsagePercent: number;
   TrialStatus: string;
   TrialExpiresAt: number;
+  Bonuses: AccountBonus[];
+}
+
+// A grant of extra credits beside the plan's. expiresAt is unix seconds, 0 when Kiro gave none.
+export interface AccountBonus {
+  code: string;
+  type: string;
+  name: string;
+  usageCurrent: number;
+  usageLimit: number;
+  status: string;
+  expiresAt: number;
 }
 export type RefreshAccountResponse =
   | { success: true; info: AccountInfo }

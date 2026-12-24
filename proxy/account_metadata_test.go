@@ -289,3 +289,23 @@ func TestExportTagObjectsCoversEveryAccountsIDs(t *testing.T) {
 		t.Fatalf("no tags must export [], got %#v", empty)
 	}
 }
+
+func TestAccountPayloadsSendBonuses(t *testing.T) {
+	h := newRegionTestAdmin(t)
+	addMetadataTestAccount(t, config.Account{ID: "plain", Enabled: true})
+	addMetadataTestAccount(t, config.Account{ID: "bonus", Enabled: true, Bonuses: []config.AccountBonus{
+		{Code: "c#0", Type: "FIRST_UPGRADE_TRIAL", Name: "Trial credits", UsageCurrent: 12.5, UsageLimit: 500, Status: "ACTIVE", ExpiresAt: 1_829_669_349},
+	}})
+	const sent = `"bonuses":[{"code":"c#0","type":"FIRST_UPGRADE_TRIAL","name":"Trial credits","usageCurrent":12.5,"usageLimit":500,"status":"ACTIVE","expiresAt":1829669349}]`
+
+	list := serveRegionTestAdmin(h, http.MethodGet, "/admin/api/accounts", "").Body.String()
+	if !strings.Contains(list, `"bonuses":[]`) || !strings.Contains(list, sent) {
+		t.Fatalf("list must send bonuses, [] when none: %s", list)
+	}
+	if full := serveRegionTestAdmin(h, http.MethodGet, "/admin/api/accounts/plain/full", "").Body.String(); !strings.Contains(full, `"bonuses":[]`) {
+		t.Fatalf("full account without bonuses must send [], got %s", full)
+	}
+	if full := serveRegionTestAdmin(h, http.MethodGet, "/admin/api/accounts/bonus/full", "").Body.String(); !strings.Contains(full, sent) {
+		t.Fatalf("full account must send its bonuses, got %s", full)
+	}
+}

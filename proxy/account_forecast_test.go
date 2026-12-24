@@ -178,3 +178,38 @@ func TestStatusProxyCreditsCountOnlyTheCurrentCycle(t *testing.T) {
 		t.Fatalf("accountCreditsProxy after new rows = %v, want 30 + 5", got)
 	}
 }
+
+func TestForecastCountsBonusCreditsLeft(t *testing.T) {
+	now := time.Unix(1_900_000_000, 0)
+	day := int64(86400)
+	week := accountSpend{credits: 70, firstTS: now.Unix() - 7*day}
+	acc := func(used float64, bonusLeft float64) config.Account {
+		return config.Account{
+			ID: "f", UsageCurrent: used, UsageLimit: 500, NextResetAt: now.Unix() + 10*day, NextResetDate: "2030-03-27",
+			Bonuses: []config.AccountBonus{{Code: "c#0", UsageCurrent: 500 - bonusLeft, UsageLimit: 500, Status: "ACTIVE", ExpiresAt: now.Unix() + 300*day}},
+		}
+	}
+
+	// Plan spent, 200 bonus credits left at 10 a day: they last past the reset, and no plan credit is left over.
+	if f := forecastAccount(acc(500, 200), week, 0, now); f.Status != forecastLasts || f.Remaining != 200 || f.LeftAtReset != 0 {
+		t.Fatalf("bonus lasts: %+v", f)
+	}
+	// 50 plan and 30 bonus credits run out in 8 days, before the reset in 10.
+	if f := forecastAccount(acc(450, 30), week, 0, now); f.Status != forecastRunsOut || f.Remaining != 80 || f.DepletesAt != now.Unix()+8*day {
+		t.Fatalf("plan and bonus run out: %+v", f)
+	}
+	// Spend since the last refresh draws on the bonus once the plan is spent.
+	if f := forecastAccount(acc(500, 30), week, 30, now); f.Status != forecastEmpty {
+		t.Fatalf("bonus spent since the refresh: %+v", f)
+	}
+	// Bonus credits never reset, so only plan credits count as left over at the reset.
+	if f := forecastAccount(acc(200, 500), week, 0, now); f.Status != forecastLasts || math.Abs(f.LeftAtReset-200) > 1e-9 {
+		t.Fatalf("left over: %+v", f)
+	}
+	// An admin cap below the plan holds the account whatever bonus it has.
+	capped := acc(300, 500)
+	capped.CreditLimit = 300
+	if f := forecastAccount(capped, week, 0, now); f.Status != forecastEmpty {
+		t.Fatalf("capped: %+v", f)
+	}
+}

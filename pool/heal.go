@@ -136,7 +136,7 @@ func rotatable(acc *config.Account, now time.Time, allowOverUsage bool) bool {
 	if tokenUnavailableForSelection(acc, now.Unix()) {
 		return false
 	}
-	return !isOverUsageLimit(*acc) || isUpstreamOverageEnabled(*acc) || allowOverUsage
+	return !config.OutOfCredits(*acc, now.Unix()) || isUpstreamOverageEnabled(*acc) || allowOverUsage
 }
 
 // ClearTransient drops the healable cooldowns of ids and resets their error

@@ -13,13 +13,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { UserKey } from "@/lib/api/user-panel";
-import { dateTimeFormat, formatDateTime, unixToDate } from "@/lib/format";
-import { type Lang, useT } from "@/lib/i18n";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { type UserKeyStatus, userKeyStatus } from "./key-status";
-
-export function formatDay(unixSec: number, lang: Lang): string {
-  return dateTimeFormat(lang, { dateStyle: "medium" }).format(unixToDate(unixSec));
-}
 
 function KeyStatusBadges({ apiKey }: { apiKey: UserKey }): JSX.Element {
   const { t, lang } = useT("user-panel");
@@ -45,7 +41,7 @@ function KeyStatusBadges({ apiKey }: { apiKey: UserKey }): JSX.Element {
       )}
       {status === "active" && apiKey.expiresAt > 0 ? (
         <Badge icon={Clock01Icon} tone="neutral">
-          {t("status.expires", { date: formatDay(apiKey.expiresAt, lang) })}
+          {t("status.expires", { date: formatDate(apiKey.expiresAt, lang) })}
         </Badge>
       ) : null}
     </span>

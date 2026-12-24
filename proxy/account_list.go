@@ -91,7 +91,7 @@ func accountListStatus(a config.Account, overCreditLimit, allowOverUsage bool, n
 		return "banned"
 	case a.AccessToken == "":
 		return "noToken"
-	case a.UsageLimit > 0 && a.UsageCurrent >= a.UsageLimit && !allowOverUsage && !strings.EqualFold(a.OverageStatus, "ENABLED"):
+	case config.OutOfCredits(a, now.Unix()) && !allowOverUsage && !strings.EqualFold(a.OverageStatus, "ENABLED"):
 		return "outOfCredits"
 	case overCreditLimit:
 		return "creditLimit"

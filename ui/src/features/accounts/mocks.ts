@@ -26,7 +26,7 @@ import {
 import { apiUrl, jsonError, mockDelay, requireAuth } from "@/lib/mocks/http";
 import { omit } from "@/lib/utils";
 import { MAX_NOTES, MAX_TAGS, normalizeTag, normalizeTags, tagKey } from "./account-metadata";
-import { isSuspended } from "./account-model";
+import { bonusCreditsLeft, isSuspended } from "./account-model";
 import { accountRefs, accountsPage } from "./mock-account-list";
 
 const BATCH_ACTIONS: readonly BatchAction[] = [
@@ -183,6 +183,7 @@ function accountInfo(account: Account): AccountInfo {
     TrialUsagePercent: account.trialUsagePercent,
     TrialStatus: account.trialStatus,
     TrialExpiresAt: account.trialExpiresAt,
+    Bonuses: account.bonuses,
   };
 }
 
@@ -292,10 +293,11 @@ export function accountForecast(account: Account, now = mockNowUnix()): AccountF
     ...(resetAt ? { resetAt } : {}),
   };
   if (account.usageLimit <= 0) return base;
-  const remaining = Math.max(account.usageLimit - account.usageCurrent, 0);
+  const planLeft = Math.max(account.usageLimit - account.usageCurrent, 0);
+  const remaining = planLeft + bonusCreditsLeft(account.bonuses, now);
   if (remaining <= 0) return { ...base, status: "empty", remaining };
   if (resetAt <= now) return { ...omit(base, "resetAt"), remaining };
-  if (burnPerDay <= 0) return { ...base, status: "idle", remaining, leftAtReset: remaining };
+  if (burnPerDay <= 0) return { ...base, status: "idle", remaining, leftAtReset: planLeft };
   const depletesAt = now + Math.floor((remaining / burnPerDay) * DAY);
   if (depletesAt < resetAt) return { ...base, status: "runs_out", remaining, depletesAt };
   return {
@@ -303,7 +305,7 @@ export function accountForecast(account: Account, now = mockNowUnix()): AccountF
     status: "lasts",
     remaining,
     depletesAt,
-    leftAtReset: Math.max(remaining - burnPerDay * daysToReset, 0),
+    leftAtReset: Math.max(planLeft - burnPerDay * daysToReset, 0),
   };
 }
 

@@ -235,6 +235,10 @@ export function unixToDate(unixSec: number): Date {
   return new Date(unixSec * 1000);
 }
 
+export function formatDate(unixSec: number, lang?: Lang): string {
+  return dateTimeFormat(lang, { dateStyle: "medium" }).format(unixToDate(finite(unixSec)));
+}
+
 export function formatDateTime(unixSec: number, lang?: Lang): string {
   return dateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(
     unixToDate(finite(unixSec)),

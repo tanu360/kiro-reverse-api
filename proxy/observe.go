@@ -547,9 +547,9 @@ func (s *observeStore) Overview() OverviewSnapshot {
 }
 
 // accountAvailability counts enabled accounts and the ones among them that can
-// take traffic: not banned, not suspended, not cooling down and not over their
-// usage limit (unless overage is on for the account or over-usage is allowed) or
-// its admin-set credit limit.
+// take traffic: not banned, not suspended, not cooling down and not out of credits,
+// bonus credits included (unless overage is on for the account or over-usage is
+// allowed) or over its admin-set credit limit.
 // It is the same rule as pool.AvailableCount, so /status and the overview agree.
 // held is the pool's word on a cooldown or a reached credit limit; it may be nil.
 func accountAvailability(accounts []config.Account, allowOverUsage bool, held func(config.Account) bool) (enabled, available int) {
@@ -564,8 +564,7 @@ func accountAvailability(accounts []config.Account, allowOverUsage bool, held fu
 		if held != nil && held(a) {
 			continue
 		}
-		overLimit := a.UsageLimit > 0 && a.UsageCurrent >= a.UsageLimit
-		if overLimit && !allowOverUsage && !strings.EqualFold(a.OverageStatus, "ENABLED") {
+		if config.OutOfCredits(a, time.Now().Unix()) && !allowOverUsage && !strings.EqualFold(a.OverageStatus, "ENABLED") {
 			continue
 		}
 		available++

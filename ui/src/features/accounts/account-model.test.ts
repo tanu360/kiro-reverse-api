@@ -15,6 +15,7 @@ import { makeAccount, makeAccountFull, makeModelInfo } from "@/lib/mocks/fixture
 import {
   accountStatus,
   authKey,
+  bonusCreditsLeft,
   buildCopyJson,
   buildExportCopy,
   creditTone,
@@ -100,6 +101,27 @@ describe("accountStatus", () => {
     expect(status(spent)).toBe("outOfCredits");
     expect(status({ ...spent, overageStatus: "ENABLED" })).toBe("active");
     expect(accountStatus(makeAccount({ expiresAt: 0, ...spent }), NOW_SEC, true)).toBe("active");
+  });
+
+  it("keeps an account past its plan credits active while a bonus has credits left (config/credit_limit.go)", () => {
+    const bonus = {
+      code: "c#0",
+      type: "FIRST_UPGRADE_TRIAL",
+      name: "Trial credits",
+      usageCurrent: 100,
+      usageLimit: 500,
+      status: "ACTIVE",
+      expiresAt: NOW_SEC + 60,
+    };
+    const spent = { usageLimit: 50, usageCurrent: 50 };
+    expect(status({ ...spent, bonuses: [bonus] })).toBe("active");
+    expect(status({ ...spent, bonuses: [{ ...bonus, expiresAt: 0 }] })).toBe("active");
+    expect(status({ ...spent, bonuses: [{ ...bonus, usageCurrent: 500 }] })).toBe("outOfCredits");
+    expect(status({ ...spent, bonuses: [{ ...bonus, expiresAt: NOW_SEC }] })).toBe("outOfCredits");
+    expect(status({ ...spent, bonuses: [{ ...bonus, status: "EXPIRED" }] })).toBe("outOfCredits");
+    expect(bonusCreditsLeft([bonus, { ...bonus, code: "c#1", usageCurrent: 450 }], NOW_SEC)).toBe(
+      450,
+    );
   });
 
   it("shows an account at its admin-set credit limit, whatever its overage", () => {

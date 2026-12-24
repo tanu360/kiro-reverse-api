@@ -55,7 +55,7 @@ describe("forecast copy", () => {
 
 describe("mock forecast", () => {
   it("follows the server's states", () => {
-    const base = mockDb.accounts[0];
+    const base = { ...mockDb.accounts[0], bonuses: [] };
     const resetIn = (days: number) => ({ nextResetAt: nowSec + days * DAY });
     const short = accountForecast(
       { ...base, usageCurrent: 400, usageLimit: 500, lastUsed: nowSec, ...resetIn(10) },
@@ -72,6 +72,28 @@ describe("mock forecast", () => {
       "empty",
     );
     expect(accountForecast({ ...base, usageLimit: 0 }, nowSec).status).toBe("unknown");
+    const bonus = accountForecast(
+      {
+        ...base,
+        usageCurrent: 500,
+        usageLimit: 500,
+        lastUsed: nowSec,
+        ...resetIn(10),
+        bonuses: [
+          {
+            code: "c#0",
+            type: "FIRST_UPGRADE_TRIAL",
+            name: "Trial credits",
+            usageCurrent: 0,
+            usageLimit: 500,
+            status: "ACTIVE",
+            expiresAt: nowSec + 300 * DAY,
+          },
+        ],
+      },
+      nowSec,
+    );
+    expect(bonus).toMatchObject({ status: "lasts", remaining: 500, leftAtReset: 0 });
   });
 });
 
@@ -80,6 +102,7 @@ describe("ForecastLine", () => {
     const account = mockDb.accounts[0];
     const now = Math.floor(Date.now() / 1000);
     Object.assign(account, {
+      bonuses: [],
       usageCurrent: 450,
       usageLimit: 500,
       lastUsed: now,

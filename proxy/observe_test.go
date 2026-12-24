@@ -278,17 +278,18 @@ func TestObserveAccountAvailability(t *testing.T) {
 		{ID: "suspended", Enabled: true, Silent: true},
 		{ID: "over", Enabled: true, UsageCurrent: 50, UsageLimit: 50},
 		{ID: "over-overage", Enabled: true, UsageCurrent: 50, UsageLimit: 50, OverageStatus: "ENABLED"},
+		{ID: "over-bonus", Enabled: true, UsageCurrent: 50, UsageLimit: 50, Bonuses: []config.AccountBonus{{Code: "c#0", UsageLimit: 500, Status: "ACTIVE"}}},
 		{ID: "cooling", Enabled: true},
 	}
 	cooling := func(a config.Account) bool { return a.ID == "cooling" }
-	if enabled, available := accountAvailability(accounts, false, cooling); enabled != 7 || available != 3 {
-		t.Fatalf("enabled %d available %d, want 7 and 3", enabled, available)
+	if enabled, available := accountAvailability(accounts, false, cooling); enabled != 8 || available != 4 {
+		t.Fatalf("enabled %d available %d, want 8 and 4", enabled, available)
 	}
-	if _, available := accountAvailability(accounts, true, cooling); available != 4 {
-		t.Fatalf("allowOverUsage available %d, want 4", available)
+	if _, available := accountAvailability(accounts, true, cooling); available != 5 {
+		t.Fatalf("allowOverUsage available %d, want 5", available)
 	}
-	if _, available := accountAvailability(accounts, false, nil); available != 4 {
-		t.Fatalf("without cooldowns available %d, want 4", available)
+	if _, available := accountAvailability(accounts, false, nil); available != 5 {
+		t.Fatalf("without cooldowns available %d, want 5", available)
 	}
 }
 

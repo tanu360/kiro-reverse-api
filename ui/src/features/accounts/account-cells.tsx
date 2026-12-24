@@ -6,6 +6,7 @@ import {
   CircleSlashIcon,
   CircleXIcon,
   Clock01Icon,
+  GiftIcon,
   HourglassIcon,
   KeyRoundIcon,
   PauseCircleIcon,
@@ -33,6 +34,7 @@ import {
   accountStatus,
   authKey,
   authLabel,
+  bonusCreditsLeft,
   creditLimitReason,
   creditTone,
   formatCreditAmount,
@@ -228,6 +230,19 @@ function FlagList({
       />,
     );
   }
+  const bonusLeft = bonusCreditsLeft(account.bonuses, nowSec());
+  if (bonusLeft > 0) {
+    flags.push(
+      <Flag
+        icon={GiftIcon}
+        key="bonus"
+        label={t("bonusLeft", {
+          count: bonusLeft,
+          credits: formatCreditAmount(bonusLeft, lang),
+        })}
+      />,
+    );
+  }
   if (overageEnabled(account)) {
     flags.push(<Flag icon={ZapIcon} key="overage" label={t("overageOn")} />);
   }
@@ -365,13 +380,41 @@ export function UsageMeter({
   labelled?: boolean;
   className?: string;
 }): JSX.Element {
-  const { t, lang } = useT("accounts");
+  const { t } = useT("accounts");
   const hasPlan = account.usageLimit > 0;
   const hasTrial = account.trialUsageLimit > 0;
   if (!hasPlan && !hasTrial) return <span className="text-muted-foreground">{EMPTY}</span>;
-  const current = hasPlan ? account.usageCurrent : account.trialUsageCurrent;
-  const limit = hasPlan ? account.usageLimit : account.trialUsageLimit;
-  const pct = usagePercent(hasPlan ? account.usagePercent : account.trialUsagePercent);
+  return (
+    <CreditMeter
+      className={className}
+      current={hasPlan ? account.usageCurrent : account.trialUsageCurrent}
+      hideLabel={hasPlan && !labelled}
+      label={hasPlan ? t("planCredits") : t("trialCredits")}
+      labelled={labelled}
+      limit={hasPlan ? account.usageLimit : account.trialUsageLimit}
+      pct={usagePercent(hasPlan ? account.usagePercent : account.trialUsagePercent)}
+    />
+  );
+}
+
+export function CreditMeter({
+  label,
+  current,
+  limit,
+  pct,
+  labelled = false,
+  hideLabel = false,
+  className,
+}: {
+  label: string;
+  current: number;
+  limit: number;
+  pct: number;
+  labelled?: boolean;
+  hideLabel?: boolean;
+  className?: string;
+}): JSX.Element {
+  const { lang } = useT("accounts");
   return (
     <Meter className={cn("w-full min-w-32 gap-1.5", className)} max={100} min={0} value={pct}>
       <div
@@ -385,10 +428,10 @@ export function UsageMeter({
             className={cn(
               "shrink-0 font-normal text-muted-foreground",
               labelled ? "text-sm" : "text-meta",
-              hasPlan && !labelled && "sr-only",
+              hideLabel && "sr-only",
             )}
           >
-            {hasPlan ? t("planCredits") : t("trialCredits")}
+            {label}
           </MeterLabel>
           <span className="truncate tabular-nums">
             <span className="font-semibold">{formatCreditAmount(current, lang)}</span>

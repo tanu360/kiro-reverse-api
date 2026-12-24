@@ -143,3 +143,15 @@ func TestUsageAlertAndForecastCountAgainstTheCreditLimit(t *testing.T) {
 		t.Fatalf("allowance = %v, want 1000", got)
 	}
 }
+
+func TestAccountMetricStateCountsBonusCreditsLeft(t *testing.T) {
+	h := &Handler{}
+	spent := config.Account{Enabled: true, UsageCurrent: 50, UsageLimit: 50}
+	if state := h.accountMetricState(spent, false); state != "over_limit" {
+		t.Fatalf("spent state = %s, want over_limit", state)
+	}
+	spent.Bonuses = []config.AccountBonus{{Code: "c#0", UsageLimit: 500, Status: "ACTIVE"}}
+	if state := h.accountMetricState(spent, false); state != "active" {
+		t.Fatalf("state with bonus credits left = %s, want active", state)
+	}
+}

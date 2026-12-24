@@ -144,10 +144,10 @@ func exportTagObjects(accounts []config.Account) []interface{} {
 	return out
 }
 
-// tagsOrEmpty keeps `tags` an array in JSON, never null.
-func tagsOrEmpty(tags []string) []string {
-	if tags == nil {
-		return []string{}
+// orEmpty keeps a list an array in JSON, never null.
+func orEmpty[T any](items []T) []T {
+	if items == nil {
+		return []T{}
 	}
-	return tags
+	return items
 }
