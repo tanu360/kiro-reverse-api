@@ -1,5 +1,5 @@
 {
-  "version": "4.4.3",
-  "changelog": "🎁 The account details show bonus credits, such as the trial credits of a first upgrade: how much is used and when they expire.\n🔋 An account whose plan credits are used up keeps serving while it has active bonus credits. Status, metrics and the forecast count them too.\n🔗 The public link helper uses Tailscale 1.106.8.",
+  "version": "4.4.4",
+  "changelog": "🎁 Bonus credits are read to the exact amount when Kiro sends it, not only in whole credits.\n🔋 A bonus that Kiro sends without a status counts as active, so its account keeps serving after the plan credits are used up.\n🖼️ The screenshots in the README are up to date.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
