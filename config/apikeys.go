@@ -201,7 +201,7 @@ func deleteApiKey(id string, guard bool) error {
 				return ErrApiKeyLockout
 			}
 			cfg.ApiKeys = append(cfg.ApiKeys[:i], cfg.ApiKeys[i+1:]...)
-			delete(apiKeyPendingCalls, id)
+			delete(apiKeyPending, id)
 			return Save()
 		}
 	}
@@ -300,57 +300,8 @@ func RecordApiKeyUsage(id string, tokens int64, credits float64) error {
 	return ErrApiKeyNotFound
 }
 
-func ReserveApiKeyRequestUsage(id string, tokens int64) (float64, error) {
+func ReserveApiKeyRequestUsage(id string, tokens int64) error {
 	if tokens < 0 {
-		return 0, errors.New("usage reservation must be zero or positive")
-	}
-	cfgLock.Lock()
-	defer cfgLock.Unlock()
-	if cfg == nil {
-		return 0, errors.New("config not initialized")
-	}
-	for i := range cfg.ApiKeys {
-		if cfg.ApiKeys[i].ID != id {
-			continue
-		}
-		credits := 0.0
-		if cfg.ApiKeys[i].CreditLimit > 0 && cfg.ApiKeys[i].CreditsUsed >= cfg.ApiKeys[i].CreditLimit {
-			return 0, errors.New("credit limit exceeded")
-		}
-		if err := reserveCallSlotLocked(i); err != nil {
-			return 0, err
-		}
-		if err := reserveApiKeyUsageAtIndexLocked(i, tokens, credits); err != nil {
-			releaseCallSlotLocked(id)
-			return 0, err
-		}
-		return credits, nil
-	}
-	return 0, ErrApiKeyNotFound
-}
-
-func reserveApiKeyUsageAtIndexLocked(i int, tokens int64, credits float64) error {
-	if !cfg.ApiKeys[i].Enabled {
-		return errors.New("api key disabled")
-	}
-	if cfg.ApiKeys[i].TokenLimit > 0 && cfg.ApiKeys[i].TokensUsed+tokens > cfg.ApiKeys[i].TokenLimit {
-		return errors.New("token limit exceeded")
-	}
-	if cfg.ApiKeys[i].CreditLimit > 0 && cfg.ApiKeys[i].CreditsUsed+credits > cfg.ApiKeys[i].CreditLimit {
-		return errors.New("credit limit exceeded")
-	}
-	cfg.ApiKeys[i].TokensUsed += tokens
-	cfg.ApiKeys[i].CreditsUsed += credits
-	if err := saveLocked(); err != nil {
-		cfg.ApiKeys[i].TokensUsed -= tokens
-		cfg.ApiKeys[i].CreditsUsed -= credits
-		return err
-	}
-	return nil
-}
-
-func ReleaseApiKeyUsageReservation(id string, tokens int64, credits float64) error {
-	if tokens < 0 || credits < 0 {
 		return errors.New("usage reservation must be zero or positive")
 	}
 	cfgLock.Lock()
@@ -358,26 +309,29 @@ func ReleaseApiKeyUsageReservation(id string, tokens int64, credits float64) err
 	if cfg == nil {
 		return errors.New("config not initialized")
 	}
-	releaseCallSlotLocked(id)
 	for i := range cfg.ApiKeys {
 		if cfg.ApiKeys[i].ID != id {
 			continue
 		}
-		cfg.ApiKeys[i].TokensUsed -= tokens
-		if cfg.ApiKeys[i].TokensUsed < 0 {
-			cfg.ApiKeys[i].TokensUsed = 0
+		if cfg.ApiKeys[i].CreditLimit > 0 && cfg.ApiKeys[i].CreditsUsed >= cfg.ApiKeys[i].CreditLimit {
+			return errors.New("credit limit exceeded")
 		}
-		cfg.ApiKeys[i].CreditsUsed -= credits
-		if cfg.ApiKeys[i].CreditsUsed < 0 {
-			cfg.ApiKeys[i].CreditsUsed = 0
+		if !cfg.ApiKeys[i].Enabled {
+			return errors.New("api key disabled")
 		}
-		return saveLocked()
+		return reserveUsageLocked(i, tokens)
 	}
 	return ErrApiKeyNotFound
 }
 
-func FinalizeApiKeyUsageReservation(id string, reservedTokens int64, reservedCredits float64, actualTokens int64, actualCredits float64) error {
-	if reservedTokens < 0 || reservedCredits < 0 || actualTokens < 0 || actualCredits < 0 {
+func ReleaseApiKeyUsageReservation(id string, tokens int64) {
+	cfgLock.Lock()
+	defer cfgLock.Unlock()
+	releaseUsageLocked(id, tokens)
+}
+
+func FinalizeApiKeyUsageReservation(id string, reservedTokens, actualTokens int64, actualCredits float64) error {
+	if reservedTokens < 0 || actualTokens < 0 || actualCredits < 0 {
 		return errors.New("api key usage must be zero or positive")
 	}
 	cfgLock.Lock()
@@ -385,19 +339,13 @@ func FinalizeApiKeyUsageReservation(id string, reservedTokens int64, reservedCre
 	if cfg == nil {
 		return errors.New("config not initialized")
 	}
-	releaseCallSlotLocked(id)
+	releaseUsageLocked(id, reservedTokens)
 	for i := range cfg.ApiKeys {
 		if cfg.ApiKeys[i].ID != id {
 			continue
 		}
-		cfg.ApiKeys[i].TokensUsed += actualTokens - reservedTokens
-		if cfg.ApiKeys[i].TokensUsed < 0 {
-			cfg.ApiKeys[i].TokensUsed = 0
-		}
-		cfg.ApiKeys[i].CreditsUsed += actualCredits - reservedCredits
-		if cfg.ApiKeys[i].CreditsUsed < 0 {
-			cfg.ApiKeys[i].CreditsUsed = 0
-		}
+		cfg.ApiKeys[i].TokensUsed += actualTokens
+		cfg.ApiKeys[i].CreditsUsed += actualCredits
 		if cfg.ApiKeys[i].TokenLimit > 0 && cfg.ApiKeys[i].TokensUsed >= cfg.ApiKeys[i].TokenLimit {
 			cfg.ApiKeys[i].Enabled = false
 		}

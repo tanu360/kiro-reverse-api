@@ -465,7 +465,7 @@ func TestApiKeyCallLimitReturns429(t *testing.T) {
 	}
 
 	// One call left, and another request holds it: the reservation refuses.
-	if _, err := config.ReserveApiKeyRequestUsage(key.ID, 1); err != nil {
+	if err := config.ReserveApiKeyRequestUsage(key.ID, 1); err != nil {
 		t.Fatalf("hold the last slot: %v", err)
 	}
 	rec := serveWithKey(h, http.MethodPost, "/v1/messages", key.Key, boundKeyClaudeBody)
@@ -474,7 +474,7 @@ func TestApiKeyCallLimitReturns429(t *testing.T) {
 		message != "API key call limit reached: 1 of 2 successful calls used, 1 more in progress" {
 		t.Fatalf("in-flight limit: status=%d type=%s message=%q", rec.Code, errType, message)
 	}
-	if err := config.FinalizeApiKeyUsageReservation(key.ID, 1, 0, 1, 0); err != nil {
+	if err := config.FinalizeApiKeyUsageReservation(key.ID, 1, 1, 0); err != nil {
 		t.Fatalf("finish the held call: %v", err)
 	}
 
@@ -540,7 +540,7 @@ func TestModelsAndCountTokensDoNotCountCalls(t *testing.T) {
 		t.Fatalf("successfulCalls = %d, want 0", got.SuccessfulCalls)
 	}
 	// The failed call gave its slot back: the one allowed call is still there.
-	if _, err := config.ReserveApiKeyRequestUsage(key.ID, 1); err != nil {
+	if err := config.ReserveApiKeyRequestUsage(key.ID, 1); err != nil {
 		t.Fatalf("the slot was not released: %v", err)
 	}
 }

@@ -23,11 +23,17 @@ var (
 // another key. Two 256-bit random values never collide in practice.
 const regenerateApiKeyAttempts = 5
 
-// apiKeyPendingCalls counts, per key id, calls that hold a reservation and have
-// not finished yet. The call limit counts them as used, so concurrent requests
-// cannot overrun it. It lives in memory only: a restart ends every call it
-// counts. Guarded by cfgLock.
-var apiKeyPendingCalls = map[string]int64{}
+// pendingUsage is what a key's unfinished requests hold: one call each and their
+// estimated tokens.
+type pendingUsage struct {
+	calls  int64
+	tokens int64
+}
+
+// apiKeyPending is, per key id, what requests in progress hold. The call and token
+// limits count it as used, so concurrent requests cannot overrun them. It lives in
+// memory only: a restart ends every request it counts. Guarded by cfgLock.
+var apiKeyPending = map[string]pendingUsage{}
 
 // credentialAccountIDs is the set of account ids in the credentials store, or
 // nil when that store is not the active one and cfg.Accounts holds the
@@ -186,27 +192,31 @@ func ApiKeyCallLimitError(entry ApiKeyEntry) error {
 	return nil
 }
 
-// reserveCallSlotLocked takes one of the key's remaining calls for a request
-// that is starting, or refuses when finished plus in-progress calls fill the
-// limit. Caller holds cfgLock for writing.
-func reserveCallSlotLocked(i int) error {
+// reserveUsageLocked holds one of the key's remaining calls and tokens for a request
+// that is starting, or refuses when finished plus in-progress requests fill a limit.
+// Caller holds cfgLock for writing.
+func reserveUsageLocked(i int, tokens int64) error {
 	entry := &cfg.ApiKeys[i]
-	pending := apiKeyPendingCalls[entry.ID]
-	if entry.CallLimit > 0 && entry.SuccessfulCalls+pending >= entry.CallLimit {
-		return callLimitError(entry.CallLimit, entry.SuccessfulCalls, pending)
+	pending := apiKeyPending[entry.ID]
+	if entry.CallLimit > 0 && entry.SuccessfulCalls+pending.calls >= entry.CallLimit {
+		return callLimitError(entry.CallLimit, entry.SuccessfulCalls, pending.calls)
 	}
-	apiKeyPendingCalls[entry.ID] = pending + 1
+	if entry.TokenLimit > 0 && entry.TokensUsed+pending.tokens+tokens > entry.TokenLimit {
+		return errors.New("token limit exceeded")
+	}
+	apiKeyPending[entry.ID] = pendingUsage{calls: pending.calls + 1, tokens: pending.tokens + tokens}
 	return nil
 }
 
-// releaseCallSlotLocked gives back a call reserved by reserveCallSlotLocked.
+// releaseUsageLocked gives back what reserveUsageLocked held for one request.
 // Caller holds cfgLock for writing.
-func releaseCallSlotLocked(id string) {
-	if n := apiKeyPendingCalls[id]; n > 1 {
-		apiKeyPendingCalls[id] = n - 1
+func releaseUsageLocked(id string, tokens int64) {
+	pending := apiKeyPending[id]
+	if pending.calls <= 1 {
+		delete(apiKeyPending, id)
 		return
 	}
-	delete(apiKeyPendingCalls, id)
+	apiKeyPending[id] = pendingUsage{calls: pending.calls - 1, tokens: max(pending.tokens-tokens, 0)}
 }
 
 // ApiKeyAccountIDs returns a copy of the key's allowlist; nil means every account.

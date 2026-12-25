@@ -24,11 +24,10 @@ func initAccessTest(t *testing.T, accountIDs ...string) {
 // finishCall reserves a call and finalizes it, as a request that finished OK does.
 func finishCall(t *testing.T, id string) {
 	t.Helper()
-	credits, err := ReserveApiKeyRequestUsage(id, 1)
-	if err != nil {
+	if err := ReserveApiKeyRequestUsage(id, 1); err != nil {
 		t.Fatalf("reserve: %v", err)
 	}
-	if err := FinalizeApiKeyUsageReservation(id, 1, credits, 1, 0); err != nil {
+	if err := FinalizeApiKeyUsageReservation(id, 1, 1, 0); err != nil {
 		t.Fatalf("finalize: %v", err)
 	}
 }
@@ -47,7 +46,7 @@ func TestApiKeyCallLimitCountsSuccessfulCalls(t *testing.T) {
 		t.Fatalf("successfulCalls=%d requestsCount=%d, want 2 and 2", got.SuccessfulCalls, got.RequestsCount)
 	}
 
-	_, err = ReserveApiKeyRequestUsage(created.ID, 1)
+	err = ReserveApiKeyRequestUsage(created.ID, 1)
 	if !errors.Is(err, ErrApiKeyCallLimitExceeded) {
 		t.Fatalf("third reserve err = %v, want the call limit", err)
 	}
@@ -95,7 +94,7 @@ func TestApiKeyCallLimitReservesInFlightCalls(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := ReserveApiKeyRequestUsage(created.ID, 1); err == nil {
+			if err := ReserveApiKeyRequestUsage(created.ID, 1); err == nil {
 				mu.Lock()
 				granted++
 				mu.Unlock()
@@ -109,15 +108,13 @@ func TestApiKeyCallLimitReservesInFlightCalls(t *testing.T) {
 		t.Fatalf("granted %d concurrent calls, want 2 (limit 3, 1 used)", granted)
 	}
 
-	_, err = ReserveApiKeyRequestUsage(created.ID, 1)
+	err = ReserveApiKeyRequestUsage(created.ID, 1)
 	if want := "API key call limit reached: 1 of 3 successful calls used, 2 more in progress"; err == nil || err.Error() != want {
 		t.Fatalf("err = %v, want %q", err, want)
 	}
 
-	if err := ReleaseApiKeyUsageReservation(created.ID, 1, 0); err != nil {
-		t.Fatalf("release: %v", err)
-	}
-	if _, err := ReserveApiKeyRequestUsage(created.ID, 1); err != nil {
+	ReleaseApiKeyUsageReservation(created.ID, 1)
+	if err := ReserveApiKeyRequestUsage(created.ID, 1); err != nil {
 		t.Fatalf("a released slot is not free again: %v", err)
 	}
 }
@@ -130,13 +127,10 @@ func TestApiKeyReleaseDoesNotCountSuccessfulCall(t *testing.T) {
 		t.Fatalf("add key: %v", err)
 	}
 	for i := 0; i < 3; i++ {
-		credits, err := ReserveApiKeyRequestUsage(created.ID, 5)
-		if err != nil {
+		if err := ReserveApiKeyRequestUsage(created.ID, 5); err != nil {
 			t.Fatalf("reserve %d: %v", i, err)
 		}
-		if err := ReleaseApiKeyUsageReservation(created.ID, 5, credits); err != nil {
-			t.Fatalf("release %d: %v", i, err)
-		}
+		ReleaseApiKeyUsageReservation(created.ID, 5)
 	}
 	got := GetApiKeyEntry(created.ID)
 	if got.SuccessfulCalls != 0 || got.RequestsCount != 0 || got.TokensUsed != 0 {
@@ -151,7 +145,7 @@ func TestApiKeyResetUsageClearsSuccessfulCalls(t *testing.T) {
 		t.Fatalf("add key: %v", err)
 	}
 	finishCall(t, created.ID)
-	if _, err := ReserveApiKeyRequestUsage(created.ID, 1); !errors.Is(err, ErrApiKeyCallLimitExceeded) {
+	if err := ReserveApiKeyRequestUsage(created.ID, 1); !errors.Is(err, ErrApiKeyCallLimitExceeded) {
 		t.Fatalf("err = %v, want the call limit", err)
 	}
 	if err := ResetApiKeyUsage(created.ID); err != nil {
@@ -264,23 +258,23 @@ func TestRegenerateApiKeyKeepsIdentityAndUsage(t *testing.T) {
 	}
 }
 
-func TestDeleteApiKeyDropsPendingCalls(t *testing.T) {
+func TestDeleteApiKeyDropsPendingUsage(t *testing.T) {
 	initAccessTest(t)
 	created, err := AddApiKey(ApiKeyEntry{Key: "sk-pending", Enabled: true, CallLimit: 5})
 	if err != nil {
 		t.Fatalf("add key: %v", err)
 	}
-	if _, err := ReserveApiKeyRequestUsage(created.ID, 1); err != nil {
+	if err := ReserveApiKeyRequestUsage(created.ID, 1); err != nil {
 		t.Fatalf("reserve: %v", err)
 	}
 	if err := DeleteApiKey(created.ID); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 	cfgLock.RLock()
-	_, left := apiKeyPendingCalls[created.ID]
+	_, left := apiKeyPending[created.ID]
 	cfgLock.RUnlock()
 	if left {
-		t.Fatal("a deleted key keeps its pending calls")
+		t.Fatal("a deleted key keeps its pending usage")
 	}
 }
 

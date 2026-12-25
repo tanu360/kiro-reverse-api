@@ -110,25 +110,48 @@ func TestApiKeyUsageReservationGuardsTokenLimit(t *testing.T) {
 		t.Fatalf("add key: %v", err)
 	}
 
-	if _, err := ReserveApiKeyRequestUsage(created.ID, 7); err != nil {
+	if err := ReserveApiKeyRequestUsage(created.ID, 7); err != nil {
 		t.Fatalf("reserve usage: %v", err)
 	}
-	if _, err := ReserveApiKeyRequestUsage(created.ID, 4); err == nil {
+	if err := ReserveApiKeyRequestUsage(created.ID, 4); err == nil {
 		t.Fatalf("expected reservation beyond token limit to fail")
 	}
 	got := GetApiKeyEntry(created.ID)
-	if got == nil || got.TokensUsed != 7 || got.RequestsCount != 0 {
-		t.Fatalf("unexpected usage after failed reservation: %#v", got)
+	if got == nil || got.TokensUsed != 0 || got.RequestsCount != 0 {
+		t.Fatalf("requests in progress were counted as used: %#v", got)
 	}
-	if err := FinalizeApiKeyUsageReservation(created.ID, 7, 0, 6, 0.25); err != nil {
+	if err := FinalizeApiKeyUsageReservation(created.ID, 7, 6, 0.25); err != nil {
 		t.Fatalf("finalize reservation: %v", err)
 	}
 	got = GetApiKeyEntry(created.ID)
 	if got == nil || got.TokensUsed != 6 || got.CreditsUsed != 0.25 || got.RequestsCount != 1 || got.LastUsedAt == 0 {
 		t.Fatalf("unexpected finalized usage: %#v", got)
 	}
-	if _, err := ReserveApiKeyRequestUsage(created.ID, 5); err == nil {
+	if err := ReserveApiKeyRequestUsage(created.ID, 5); err == nil {
 		t.Fatalf("expected projected token limit to fail")
+	}
+}
+
+// A request cut off by a restart never releases its reservation, so none may reach the database.
+func TestApiKeyReservationIsNotSaved(t *testing.T) {
+	if err := Init(filepath.Join(t.TempDir(), "kiro.db")); err != nil {
+		t.Fatalf("init config: %v", err)
+	}
+	created, err := AddApiKey(ApiKeyEntry{Key: "sk-restart", Enabled: true})
+	if err != nil {
+		t.Fatalf("add key: %v", err)
+	}
+	if err := ReserveApiKeyRequestUsage(created.ID, 500); err != nil {
+		t.Fatalf("reserve: %v", err)
+	}
+	if err := RecordApiKeyUsage(created.ID, 40, 0); err != nil {
+		t.Fatalf("save another request's usage: %v", err)
+	}
+	if err := Load(); err != nil {
+		t.Fatalf("restart: %v", err)
+	}
+	if got := GetApiKeyEntry(created.ID); got == nil || got.TokensUsed != 40 {
+		t.Fatalf("usage after a restart = %#v, want 40 tokens", got)
 	}
 }
 
@@ -141,25 +164,20 @@ func TestApiKeyRequestReservationChecksCreditLimitWithoutBlockingConcurrentReque
 		t.Fatalf("add key: %v", err)
 	}
 
-	reservedCredits, err := ReserveApiKeyRequestUsage(created.ID, 1)
-	if err != nil {
+	if err := ReserveApiKeyRequestUsage(created.ID, 1); err != nil {
 		t.Fatalf("reserve request usage: %v", err)
 	}
-	if reservedCredits != 0 {
-		t.Fatalf("expected no credit hold, got %v", reservedCredits)
-	}
-	secondReservedCredits, err := ReserveApiKeyRequestUsage(created.ID, 1)
-	if err != nil {
+	if err := ReserveApiKeyRequestUsage(created.ID, 1); err != nil {
 		t.Fatalf("reserve concurrent request usage: %v", err)
 	}
-	if err := FinalizeApiKeyUsageReservation(created.ID, 1, reservedCredits, 1, 0.75); err != nil {
+	if err := FinalizeApiKeyUsageReservation(created.ID, 1, 1, 0.75); err != nil {
 		t.Fatalf("finalize usage: %v", err)
 	}
 	got := GetApiKeyEntry(created.ID)
 	if got == nil || got.CreditsUsed != 0.75 || got.RequestsCount != 1 || !got.Enabled {
 		t.Fatalf("unexpected finalized credit usage: %#v", got)
 	}
-	if err := FinalizeApiKeyUsageReservation(created.ID, 1, secondReservedCredits, 1, 1.25); err != nil {
+	if err := FinalizeApiKeyUsageReservation(created.ID, 1, 1, 1.25); err != nil {
 		t.Fatalf("finalize second usage: %v", err)
 	}
 	got = GetApiKeyEntry(created.ID)

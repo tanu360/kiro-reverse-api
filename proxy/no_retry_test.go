@@ -72,7 +72,7 @@ func TestCallLimitHeldByCallInProgressStaysRetryable(t *testing.T) {
 	h := newKeyAccessHandler(t, recordingUpstream(t, &servedBy{}), "free-a")
 	key := addTestKey(t, config.ApiKeyEntry{Key: "sk-in-progress-0123456789", CallLimit: 1})
 	requireKeys(t)
-	if _, err := config.ReserveApiKeyRequestUsage(key.ID, 1); err != nil {
+	if err := config.ReserveApiKeyRequestUsage(key.ID, 1); err != nil {
 		t.Fatalf("hold the only slot: %v", err)
 	}
 	rec := serveWithKey(h, http.MethodPost, "/v1/messages", key.Key, boundKeyClaudeBody)

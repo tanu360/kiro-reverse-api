@@ -29,11 +29,10 @@ type apiKeyContextValue struct {
 }
 
 type apiKeyUsageReservation struct {
-	id              string
-	key             string
-	reservedTokens  int64
-	reservedCredits float64
-	done            bool
+	id             string
+	key            string
+	reservedTokens int64
+	done           bool
 }
 
 type authError struct {
@@ -269,20 +268,17 @@ func reserveApiKeyUsage(apiKeyID, apiKey string, tokenBudget int64) (*apiKeyUsag
 	if tokenBudget < 1 {
 		tokenBudget = 1
 	}
-	reservedCredits, err := config.ReserveApiKeyRequestUsage(apiKeyID, tokenBudget)
-	if err != nil {
+	if err := config.ReserveApiKeyRequestUsage(apiKeyID, tokenBudget); err != nil {
 		return nil, err
 	}
-	return &apiKeyUsageReservation{id: apiKeyID, key: apiKey, reservedTokens: tokenBudget, reservedCredits: reservedCredits}, nil
+	return &apiKeyUsageReservation{id: apiKeyID, key: apiKey, reservedTokens: tokenBudget}, nil
 }
 
 func (r *apiKeyUsageReservation) release() {
 	if r == nil || r.done || r.id == "" {
 		return
 	}
-	if err := config.ReleaseApiKeyUsageReservation(r.id, r.reservedTokens, r.reservedCredits); err != nil {
-		_ = err
-	}
+	config.ReleaseApiKeyUsageReservation(r.id, r.reservedTokens)
 	r.done = true
 }
 
@@ -291,5 +287,5 @@ func (r *apiKeyUsageReservation) finalize(actualTokens int64, actualCredits floa
 		return nil
 	}
 	r.done = true
-	return config.FinalizeApiKeyUsageReservation(r.id, r.reservedTokens, r.reservedCredits, actualTokens, actualCredits)
+	return config.FinalizeApiKeyUsageReservation(r.id, r.reservedTokens, actualTokens, actualCredits)
 }
