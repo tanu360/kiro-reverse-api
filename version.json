@@ -1,5 +1,5 @@
 {
-  "version": "4.4.4",
-  "changelog": "🎁 Bonus credits are read to the exact amount when Kiro sends it, not only in whole credits.\n🔋 A bonus that Kiro sends without a status counts as active, so its account keeps serving after the plan credits are used up.\n🖼️ The screenshots in the README are up to date.",
+  "version": "4.4.5",
+  "changelog": "🔢 An API key's token count stays correct when the server restarts or updates in the middle of a request. Before, the estimate for a cut-off request stayed on the key and could use up its token limit early.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
