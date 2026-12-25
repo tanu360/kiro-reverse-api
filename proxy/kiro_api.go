@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -728,10 +729,11 @@ func refreshAccountInfo(account *config.Account, markFailure bool) (*config.Acco
 				Code:         b.BonusCode,
 				Type:         b.BonusType,
 				Name:         b.DisplayName,
-				UsageCurrent: b.CurrentUsage,
-				UsageLimit:   b.UsageLimit,
-				Status:       b.Status,
-				ExpiresAt:    unixSeconds(b.ExpiresAt),
+				UsageCurrent: b.CurrentUsageValue(),
+				UsageLimit:   b.UsageLimitValue(),
+				//! A bonus without a status is active: Kiro's own client counts it.
+				Status:    cmp.Or(b.Status, "ACTIVE"),
+				ExpiresAt: unixSeconds(b.ExpiresAt),
 			})
 		}
 	}
@@ -790,64 +792,52 @@ type UsageLimitsResponse struct {
 	UserInfo           *UserInfo         `json:"userInfo"`
 }
 
+// creditAmounts is how much of a grant is used. Kiro may send whole credits beside the precise
+// amounts, or only one of the two.
+type creditAmounts struct {
+	CurrentUsage              float64  `json:"currentUsage"`
+	CurrentUsageWithPrecision *float64 `json:"currentUsageWithPrecision"`
+	UsageLimit                float64  `json:"usageLimit"`
+	UsageLimitWithPrecision   *float64 `json:"usageLimitWithPrecision"`
+}
+
+func (a creditAmounts) CurrentUsageValue() float64 {
+	if a.CurrentUsageWithPrecision != nil {
+		return *a.CurrentUsageWithPrecision
+	}
+	return a.CurrentUsage
+}
+
+func (a creditAmounts) UsageLimitValue() float64 {
+	if a.UsageLimitWithPrecision != nil {
+		return *a.UsageLimitWithPrecision
+	}
+	return a.UsageLimit
+}
+
 type UsageBreakdown struct {
-	ResourceType              string         `json:"resourceType"`
-	CurrentUsage              float64        `json:"currentUsage"`
-	CurrentUsageWithPrecision *float64       `json:"currentUsageWithPrecision,omitempty"`
-	UsageLimit                float64        `json:"usageLimit"`
-	UsageLimitWithPrecision   *float64       `json:"usageLimitWithPrecision,omitempty"`
-	Currency                  string         `json:"currency"`
-	Unit                      string         `json:"unit"`
-	OverageRate               float64        `json:"overageRate"`
-	FreeTrialInfo             *FreeTrialInfo `json:"freeTrialInfo"`
-	Bonuses                   []BonusInfo    `json:"bonuses"`
-}
-
-func (b UsageBreakdown) CurrentUsageValue() float64 {
-	if b.CurrentUsageWithPrecision != nil {
-		return *b.CurrentUsageWithPrecision
-	}
-	return b.CurrentUsage
-}
-
-func (b UsageBreakdown) UsageLimitValue() float64 {
-	if b.UsageLimitWithPrecision != nil {
-		return *b.UsageLimitWithPrecision
-	}
-	return b.UsageLimit
+	creditAmounts
+	ResourceType  string         `json:"resourceType"`
+	Currency      string         `json:"currency"`
+	Unit          string         `json:"unit"`
+	OverageRate   float64        `json:"overageRate"`
+	FreeTrialInfo *FreeTrialInfo `json:"freeTrialInfo"`
+	Bonuses       []BonusInfo    `json:"bonuses"`
 }
 
 type FreeTrialInfo struct {
-	CurrentUsage              float64     `json:"currentUsage"`
-	CurrentUsageWithPrecision *float64    `json:"currentUsageWithPrecision,omitempty"`
-	UsageLimit                float64     `json:"usageLimit"`
-	UsageLimitWithPrecision   *float64    `json:"usageLimitWithPrecision,omitempty"`
-	FreeTrialStatus           string      `json:"freeTrialStatus"`
-	FreeTrialExpiry           json.Number `json:"freeTrialExpiry"`
-}
-
-func (f FreeTrialInfo) CurrentUsageValue() float64 {
-	if f.CurrentUsageWithPrecision != nil {
-		return *f.CurrentUsageWithPrecision
-	}
-	return f.CurrentUsage
-}
-
-func (f FreeTrialInfo) UsageLimitValue() float64 {
-	if f.UsageLimitWithPrecision != nil {
-		return *f.UsageLimitWithPrecision
-	}
-	return f.UsageLimit
+	creditAmounts
+	FreeTrialStatus string      `json:"freeTrialStatus"`
+	FreeTrialExpiry json.Number `json:"freeTrialExpiry"`
 }
 
 type BonusInfo struct {
-	BonusCode    string      `json:"bonusCode"`
-	BonusType    string      `json:"bonusType"`
-	DisplayName  string      `json:"displayName"`
-	CurrentUsage float64     `json:"currentUsage"`
-	UsageLimit   float64     `json:"usageLimit"`
-	ExpiresAt    json.Number `json:"expiresAt"`
-	Status       string      `json:"status"`
+	creditAmounts
+	BonusCode   string      `json:"bonusCode"`
+	BonusType   string      `json:"bonusType"`
+	DisplayName string      `json:"displayName"`
+	ExpiresAt   json.Number `json:"expiresAt"`
+	Status      string      `json:"status"`
 }
 
 type SubscriptionInfo struct {

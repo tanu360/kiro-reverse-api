@@ -5,6 +5,7 @@ import (
 	"kiro-proxy/config"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -124,6 +125,13 @@ func TestRefreshAccountInfoUsesPrecisionUsageFields(t *testing.T) {
 									"usageLimit": 500.0,
 									"expiresAt": 1829669349.631,
 									"status": "ACTIVE"
+								},
+								{
+									"displayName": "Welcome credits",
+									"currentUsage": 3,
+									"currentUsageWithPrecision": 3.75,
+									"usageLimit": 20,
+									"usageLimitWithPrecision": 20.5
 								}
 							]
 						}
@@ -153,9 +161,12 @@ func TestRefreshAccountInfoUsesPrecisionUsageFields(t *testing.T) {
 	if diff := math.Abs(info.TrialUsageLimit - 10.5); diff > 0.000001 {
 		t.Fatalf("expected precise trial limit 10.5, got %v", info.TrialUsageLimit)
 	}
-	want := config.AccountBonus{Code: "0vbz#0", Type: "FIRST_UPGRADE_TRIAL", Name: "Trial credits", UsageCurrent: 12.5, UsageLimit: 500, Status: "ACTIVE", ExpiresAt: 1829669349}
-	if len(info.Bonuses) != 1 || info.Bonuses[0] != want {
-		t.Fatalf("bonuses = %+v, want [%+v]", info.Bonuses, want)
+	want := []config.AccountBonus{
+		{Code: "0vbz#0", Type: "FIRST_UPGRADE_TRIAL", Name: "Trial credits", UsageCurrent: 12.5, UsageLimit: 500, Status: "ACTIVE", ExpiresAt: 1829669349},
+		{Name: "Welcome credits", UsageCurrent: 3.75, UsageLimit: 20.5, Status: "ACTIVE"},
+	}
+	if !slices.Equal(info.Bonuses, want) {
+		t.Fatalf("bonuses = %+v, want %+v", info.Bonuses, want)
 	}
 }
 
