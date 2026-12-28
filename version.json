@@ -1,5 +1,5 @@
 {
-  "version": "4.4.5",
-  "changelog": "🔢 An API key's token count stays correct when the server restarts or updates in the middle of a request. Before, the estimate for a cut-off request stayed on the key and could use up its token limit early.",
+  "version": "4.4.6",
+  "changelog": "🔁 When Kiro reports used-up monthly credits as a 400 error, the request moves to the next account. Before, the client got the error and the account stayed in rotation.\n🧰 Anthropic server tools that Kiro cannot run (advisor, web_fetch, code_execution, tool search, mcp_toolset) are no longer offered to the model, which used to call them for nothing.\n➕ Tools that a client adds or removes in the middle of a conversation now take effect.\n✂️ An answer that reaches Kiro's output limit is kept and ends as cut off. Before, it ended in an error.\n💬 Two sessions that start with the same message are separate conversations. Conversations open during the update get a new ID once.\n🔤 A very long tool description is cut between characters, never inside one.",
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
