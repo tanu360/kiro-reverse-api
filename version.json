@@ -1,11 +1,11 @@
 {
-  "version": "4.4.6",
-  "changelog": "🔁 An account out of credits is skipped even when Kiro reports it as a 400 error.\n🧰 The model no longer sees server tools Kiro cannot run, such as web_fetch.\n➕ Tools added or removed during a conversation take effect.\n✂️ An answer that hits Kiro's output limit is kept, not turned into an error.\n💬 Sessions that start with the same message are separate conversations.\n🔤 Long tool descriptions are cut between characters.",
+  "version": "4.4.7",
+  "changelog": "🌍 The update notes show in the panel's language, in all five languages.\n✏️ The update notes are shorter: one short line per change.",
   "translations": {
-    "zh": "🔁 即使 Kiro 以 400 错误报告 Credits 已用完，也会跳过该账号。\n🧰 模型不再看到 Kiro 无法执行的服务端工具，例如 web_fetch。\n➕ 对话过程中添加或移除的工具会生效。\n✂️ 达到 Kiro 输出上限的回答会保留，不再变成错误。\n💬 以相同消息开头的不同会话现在是各自独立的对话。\n🔤 过长的工具描述会在完整字符处截断。",
-    "ja": "🔁 Kiro がクレジット切れを 400 エラーで返しても、そのアカウントをスキップします。\n🧰 web_fetch など、Kiro が実行できないサーバーツールはモデルに渡されなくなりました。\n➕ 会話の途中で追加・削除したツールが反映されます。\n✂️ Kiro の出力上限に達した回答は、エラーにならずに残ります。\n💬 同じメッセージで始まるセッションも、別々の会話として扱われます。\n🔤 長いツールの説明は、文字の途中で切れなくなりました。",
-    "vi": "🔁 Tài khoản hết credit được bỏ qua kể cả khi Kiro báo bằng lỗi 400.\n🧰 Model không còn thấy các server tool mà Kiro không chạy được, như web_fetch.\n➕ Tool được thêm hoặc bỏ giữa hội thoại nay có hiệu lực.\n✂️ Câu trả lời chạm giới hạn đầu ra của Kiro được giữ lại, không còn thành lỗi.\n💬 Các phiên bắt đầu bằng cùng một tin nhắn là những hội thoại riêng.\n🔤 Mô tả tool quá dài không còn bị cắt giữa ký tự.",
-    "pt-BR": "🔁 Uma conta sem créditos é pulada mesmo quando o Kiro informa isso com um erro 400.\n🧰 O modelo não vê mais ferramentas de servidor que o Kiro não executa, como web_fetch.\n➕ Ferramentas adicionadas ou removidas durante a conversa passam a valer.\n✂️ Uma resposta que atinge o limite de saída do Kiro é mantida, sem virar erro.\n💬 Sessões que começam com a mesma mensagem são conversas separadas.\n🔤 Descrições longas de ferramentas não são mais cortadas no meio de um caractere."
+    "zh": "🌍 更新内容以管理面板的语言显示，支持全部五种语言。\n✏️ 更新内容更简短：每项更改只用一行。",
+    "ja": "🌍 更新内容がパネルの言語で表示されます。5 つの言語すべてに対応しています。\n✏️ 更新内容が短くなりました。変更ごとに 1 行です。",
+    "vi": "🌍 Nội dung cập nhật hiển thị bằng ngôn ngữ của trang quản trị, đủ cả năm ngôn ngữ.\n✏️ Nội dung cập nhật ngắn hơn: mỗi thay đổi một dòng ngắn.",
+    "pt-BR": "🌍 As novidades da atualização aparecem no idioma do painel, nos cinco idiomas.\n✏️ As novidades estão mais curtas: uma linha por mudança."
   },
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }

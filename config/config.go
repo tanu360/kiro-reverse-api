@@ -308,7 +308,7 @@ type AccountBonus struct {
 	ExpiresAt    int64   `json:"expiresAt"`
 }
 
-const Version = "4.4.6"
+const Version = "4.4.7"
 
 var (
 	cfg     *Config
