@@ -4,13 +4,25 @@ import { mockDb, mockNowUnix } from "./db";
 const RELEASE_NOTES =
   "📱 On a phone, the menu button at the top left shows an orange dot when a new version is out, so you see the update without opening the menu.";
 
+const RELEASE_TRANSLATIONS = {
+  zh: "📱 在手机上，有新版本时左上角的菜单按钮会显示橙色圆点，不打开菜单也能看到更新。",
+  ja: "📱 スマートフォンでは、新しいバージョンが出ると左上のメニューボタンにオレンジの点が付き、メニューを開かなくても気づけます。",
+  vi: "📱 Trên điện thoại, nút menu ở góc trên bên trái hiện chấm cam khi có phiên bản mới, nên bạn thấy bản cập nhật mà không cần mở menu.",
+  "pt-BR":
+    "📱 No celular, o botão de menu no canto superior esquerdo mostra um ponto laranja quando há uma nova versão, e você vê a atualização sem abrir o menu.",
+};
+
 const DAY = 86_400;
 
 export function applyShowcase(): void {
   const now = mockNowUnix();
 
   mockDb.version = "4.0.9";
-  mockDb.remoteVersion = { version: "4.1.0", changelog: RELEASE_NOTES };
+  mockDb.remoteVersion = {
+    version: "4.1.0",
+    changelog: RELEASE_NOTES,
+    translations: RELEASE_TRANSLATIONS,
+  };
 
   mockDb.responseHeaders = [
     { name: "X-Request-Id", value: "{request_id}", enabled: true },

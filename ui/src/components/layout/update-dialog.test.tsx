@@ -13,6 +13,7 @@ import {
   plainChangelog,
   preferredMethod,
   releaseArchive,
+  releaseNotes,
   UpdateDialog,
 } from "./update-dialog";
 import { GITHUB_URL } from "./user-menu";
@@ -70,6 +71,25 @@ describe("parseChangelog", () => {
   });
 });
 
+describe("releaseNotes", () => {
+  const latest = {
+    version: "v2.2.0",
+    changelog: "🔑 New keys",
+    translations: { ja: "🔑 新しいキー" },
+  };
+
+  it("gives the notes in the panel's language, and the English ones when it has none", () => {
+    expect(releaseNotes(latest, "ja")).toBe("🔑 新しいキー");
+    expect(releaseNotes(latest, "vi")).toBe("🔑 New keys");
+    expect(releaseNotes({ version: "v2.2.0", changelog: "🔑 New keys" }, "ja")).toBe("🔑 New keys");
+  });
+
+  it("is empty without a release or notes", () => {
+    expect(releaseNotes(null, "en")).toBe("");
+    expect(releaseNotes({ version: "v2.2.0" }, "ja")).toBe("");
+  });
+});
+
 describe("plainChangelog", () => {
   it("keeps the changelog's order and drops every kind tag, capitalising what follows", () => {
     const lines = plainChangelog(
@@ -84,8 +104,7 @@ describe("plainChangelog", () => {
     ]);
   });
 
-  it("gives an empty list for a missing or blank changelog", () => {
-    expect(plainChangelog(undefined)).toEqual([]);
+  it("gives an empty list for a blank changelog", () => {
     expect(plainChangelog("  \n ")).toEqual([]);
   });
 });

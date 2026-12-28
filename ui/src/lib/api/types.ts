@@ -1,3 +1,5 @@
+import type { Lang } from "@/lib/i18n";
+
 export interface SuccessResponse {
   success: true;
 }
@@ -217,6 +219,7 @@ export interface MachineIdResponse {
 export interface RemoteVersionJson {
   version: string;
   changelog?: string;
+  translations?: Partial<Record<Lang, string>>;
   download?: string;
 }
 

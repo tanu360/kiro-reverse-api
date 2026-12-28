@@ -2,11 +2,35 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { mockServer } from "@/lib/mocks/node";
 import { ApiError } from "./errors";
-import { fetchReleaseReady, RELEASE_API_URL } from "./system";
+import {
+  fetchReleaseReady,
+  fetchRemoteVersion,
+  RELEASE_API_URL,
+  REMOTE_VERSION_URL,
+} from "./system";
 
 function release(response: () => Response) {
   mockServer.use(http.get(`${RELEASE_API_URL}/:tag`, response));
 }
+
+describe("fetchRemoteVersion", () => {
+  it("keeps the translated notes and drops any that are not text", async () => {
+    mockServer.use(
+      http.get(REMOTE_VERSION_URL, () =>
+        HttpResponse.json({
+          version: "4.0.3",
+          changelog: "New keys",
+          translations: { ja: "新しいキー", vi: 7 },
+        }),
+      ),
+    );
+    await expect(fetchRemoteVersion()).resolves.toEqual({
+      version: "4.0.3",
+      changelog: "New keys",
+      translations: { ja: "新しいキー" },
+    });
+  });
+});
 
 describe("fetchReleaseReady", () => {
   it("is ready once SHA256SUMS.txt is uploaded, asking for the bare tag", async () => {

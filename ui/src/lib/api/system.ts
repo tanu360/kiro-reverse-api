@@ -63,10 +63,17 @@ export async function fetchRemoteVersion(): Promise<RemoteVersionJson> {
       body: data,
     });
   }
-  const { version, changelog, download } = data as Record<string, unknown>;
+  const { version, changelog, translations, download } = data as Record<string, unknown>;
   return {
     version: version as string,
     ...(typeof changelog === "string" ? { changelog } : {}),
+    ...(typeof translations === "object" && translations !== null
+      ? {
+          translations: Object.fromEntries(
+            Object.entries(translations).filter(([, notes]) => typeof notes === "string"),
+          ),
+        }
+      : {}),
     ...(typeof download === "string" ? { download } : {}),
   };
 }

@@ -13,7 +13,7 @@ import {
   updateButtonAction,
 } from "./self-update";
 import { UpdateDot, useUpdateCheck } from "./update-check";
-import { parseChangelog, stripV } from "./update-dialog";
+import { parseChangelog, releaseNotes, stripV } from "./update-dialog";
 import { UserMenu } from "./user-menu";
 
 function eyebrow(update: SelfUpdate | null, t: TFunction): { text: string; dot: string } {
@@ -39,14 +39,14 @@ function eyebrow(update: SelfUpdate | null, t: TFunction): { text: string; dot: 
 }
 
 function UpdateNotice(): JSX.Element | null {
-  const { t } = useT();
+  const { t, lang } = useT();
   const { latest, openDialog, selfUpdate } = useUpdateCheck();
   if (!latest) return null;
   const version = stripV(latest.version);
   const self = selfUpdate.available ? selfUpdate : null;
   const action = self ? updateButtonAction(self, t) : null;
   const label = action?.label ?? t("shell.update.available", { latest: version });
-  const headline = latest.changelog ? parseChangelog(latest.changelog)[0]?.text : undefined;
+  const headline = parseChangelog(releaseNotes(latest, lang)).at(0)?.text;
   const status = eyebrow(self, t);
   const failure = self?.phase === "error" ? self.error : undefined;
   return (

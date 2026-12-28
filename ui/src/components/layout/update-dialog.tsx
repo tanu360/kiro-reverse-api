@@ -27,7 +27,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import type { RemoteVersionJson, VersionResponse } from "@/lib/api/types";
 import type { UpdateStatus } from "@/lib/api/update";
 import { formatBytes, formatNumber } from "@/lib/format";
-import { useT } from "@/lib/i18n";
+import { type Lang, useT } from "@/lib/i18n";
 import { cn, keyByText } from "@/lib/utils";
 import type { SelfUpdate } from "./self-update";
 import { GITHUB_URL } from "./user-menu";
@@ -87,8 +87,12 @@ export function capitalizeFirst(text: string): string {
   return PLAIN_FIRST_WORD.test(text) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
-export function plainChangelog(changelog: string | undefined): ChangelogLine[] {
-  return parseChangelog(changelog ?? "").map((line) =>
+export function releaseNotes(latest: RemoteVersionJson | null, lang: Lang): string {
+  return latest?.translations?.[lang] ?? latest?.changelog ?? "";
+}
+
+export function plainChangelog(changelog: string): ChangelogLine[] {
+  return parseChangelog(changelog).map((line) =>
     line.tag ? { ...line, tag: null, text: capitalizeFirst(line.text) } : line,
   );
 }
@@ -144,12 +148,13 @@ export function UpdateDialog({
   server?: VersionResponse;
   selfUpdate?: SelfUpdate;
 }): JSX.Element {
-  const { t } = useT();
+  const { t, lang } = useT();
   const download = latest?.download ?? "";
   // The URL comes from a remote file: follow only https.
   const projectUrl = download.startsWith("https://") ? download : GITHUB_URL;
   const next = latest?.version ? stripV(latest.version) : "";
-  const changes = useMemo(() => plainChangelog(latest?.changelog), [latest?.changelog]);
+  const notes = releaseNotes(latest, lang);
+  const changes = useMemo(() => plainChangelog(notes), [notes]);
   const phone = useMediaQuery("max-sm");
 
   return (

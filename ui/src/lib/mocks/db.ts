@@ -14,6 +14,7 @@ import type {
   ObserveError,
   PromptFilterConfig,
   ProxyConfig,
+  RemoteVersionJson,
   RequestRecord,
   Settings,
   ThinkingConfig,
@@ -69,7 +70,7 @@ export interface MockDb {
   accountHealth: AccountHealth;
   startedAt: number;
   version: string;
-  remoteVersion: { version: string; changelog: string };
+  remoteVersion: RemoteVersionJson;
   server: MockServerKind;
   update: MockUpdate;
   pending: {
@@ -157,6 +158,37 @@ const REMOTE_CHANGELOG = [
   "🛠️ Fixed: a restore from a backup without credentials no longer clears refresh tokens.",
 ].join("\n");
 
+const REMOTE_TRANSLATIONS = {
+  zh: [
+    "🧭 请求可按 API Key、接口和错误类型筛选，筛选条件保留在 URL 中。",
+    "📈 概览热力图会合并不活跃的账号，100 个以上账号的账号池也清晰易读。",
+    "🔁 故障转移会跳过已达超额上限的账号，不再先重试它们。",
+    "🌍 各账号的代理 URL 支持带凭据的 socks5h://。",
+    "🛠️ 恢复不含凭据的备份时，不再清除刷新令牌。",
+  ].join("\n"),
+  ja: [
+    "🧭 リクエストを API キー、エンドポイント、エラーの種類で絞り込めます。条件は URL に残ります。",
+    "📈 概要のヒートマップは動きの少ないアカウントをまとめ、100 件を超えるプールでも読みやすくなりました。",
+    "🔁 フェイルオーバーは超過上限に達したアカウントを先に再試行せず、スキップします。",
+    "🌍 アカウントごとのプロキシ URL で、認証情報付きの socks5h:// を使えます。",
+    "🛠️ 認証情報を含まないバックアップを復元しても、リフレッシュトークンは消えません。",
+  ].join("\n"),
+  vi: [
+    "🧭 Có thể lọc yêu cầu theo API key, endpoint và loại lỗi; bộ lọc được giữ trong URL.",
+    "📈 Heatmap ở trang Tổng quan gộp các tài khoản ít hoạt động để pool hơn 100 tài khoản vẫn dễ đọc.",
+    "🔁 Failover bỏ qua tài khoản đã chạm trần vượt mức thay vì thử lại chúng trước.",
+    "🌍 URL proxy riêng của từng tài khoản nhận socks5h:// kèm thông tin đăng nhập.",
+    "🛠️ Khôi phục bản sao lưu không có thông tin đăng nhập không còn xóa refresh token.",
+  ].join("\n"),
+  "pt-BR": [
+    "🧭 As requisições podem ser filtradas por chave de API, endpoint e tipo de erro, e os filtros ficam na URL.",
+    "📈 O mapa de calor da Visão geral agrupa contas pouco usadas para que um pool com mais de 100 contas continue legível.",
+    "🔁 O failover agora pula contas que atingiram o limite de excedente em vez de tentá-las primeiro.",
+    "🌍 As URLs de proxy por conta aceitam socks5h:// com credenciais.",
+    "🛠️ Restaurar um backup sem credenciais não apaga mais os refresh tokens.",
+  ].join("\n"),
+};
+
 function baseDb(): Pick<
   MockDb,
   | "adminPassword"
@@ -218,7 +250,11 @@ function seedFullDb(now: number): MockDb {
     modelMix: buildModelMix(data.requests, data.errors),
     logRetention: seedLogRetention(now, true),
     metrics: { enabled: true, token: "kpm_6f1d0c9a2b7e4f5a8c3d1e0b9a7f6e5d4c3b2a1f0e9d8c7b" },
-    remoteVersion: { version: "2.2.0", changelog: REMOTE_CHANGELOG },
+    remoteVersion: {
+      version: "2.2.0",
+      changelog: REMOTE_CHANGELOG,
+      translations: REMOTE_TRANSLATIONS,
+    },
   };
 }
 

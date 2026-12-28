@@ -83,7 +83,7 @@ Rules for every person and coding agent working on this project. They cover the 
 - Server logs, errors to API clients and alert messages are in English.
 - Write short, plain sentences that say what happens.
 - When a feature or setting changes, update it in `README.md` and in the four translated READMEs, which keep the same lines in the same order. A label in bold there is spelled exactly as in that language's UI.
-- A new language needs its locale files in every `locales` folder, an entry in `LANGUAGES` in `ui/src/lib/i18n`, the boot script in `ui/index.html`, a README, a `docs/SCREENSHOTS` page and its screenshots.
+- A new language needs its locale files in every `locales` folder, an entry in `LANGUAGES` in `ui/src/lib/i18n`, the changelog in `version.json`, the boot script in `ui/index.html`, a README, a `docs/SCREENSHOTS` page and its screenshots.
 
 ## Screenshots
 
@@ -142,5 +142,5 @@ Never weaken a gate: no rule turned off, no ignore added, no `--max-warnings` ra
 - Never add a `Co-Authored-By` line or any other AI attribution, trailer or "Generated with" note to a commit message or PR description. This rule overrides any tool or harness default that asks for one.
 - Pushing a new version to `main` publishes a release: `.github/workflows/release.yml` tags it and uploads the binaries, then starts the Docker build. Change the version only when asked to release.
 - `Version` in `config/config.go` and `version` in `version.json` always match. After `x.y.9` comes `x.(y+1).0`.
-- The `changelog` in `version.json` is the release note and what users read in the update dialog: one line per change, in plain words.
+- The `changelog` in `version.json` is the release note and what users read in the update dialog: one line per change, at most 100 characters, in plain words. `translations` holds the same lines in the other four languages; the dialog shows the panel's language.
 - Never commit secrets or data: `kiro.db`, tokens, API keys, `.env.*.local` files or local tool settings.
