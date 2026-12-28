@@ -34,8 +34,13 @@ func isSuspensionAnswer(status int, body string) bool {
 	return hasSuspendedReason([]byte(body)) || status == http.StatusForbidden && isSuspensionSentence(body)
 }
 
-// hasSuspendedReason reads the reason of a JSON answer: {"reason"} or {"error": {"reason"}}.
 func hasSuspendedReason(body []byte) bool {
+	return hasKiroReason(body, kiroSuspendedReason)
+}
+
+// hasKiroReason reports whether a JSON answer gives reason as its own, in {"reason"} or
+// {"error": {"reason"}}, not only repeats the word in its text.
+func hasKiroReason(body []byte, reason string) bool {
 	var answer struct {
 		Reason string `json:"reason"`
 		Error  struct {
@@ -44,7 +49,7 @@ func hasSuspendedReason(body []byte) bool {
 	}
 	//! The error is ignored: an "error" that is a plain string still leaves the outer reason read.
 	_ = json.Unmarshal(body, &answer)
-	return answer.Reason == kiroSuspendedReason || answer.Error.Reason == kiroSuspendedReason
+	return answer.Reason == reason || answer.Error.Reason == reason
 }
 
 func isSuspensionSentence(text string) bool {

@@ -672,6 +672,9 @@ endpointLoop:
 					nextTarget(true)
 					continue endpointLoop
 				}
+				if resp.StatusCode == http.StatusBadRequest && hasKiroReason(errBody, monthlyLimitReason) {
+					return &upstreamQuotaError{message: lastErr.Error()}
+				}
 				if isClientHTTPStatus(resp.StatusCode) {
 					//! A 4xx can be endpoint-specific, so keep the endpoint fallback; only account-level retries stop.
 					clientErr = &upstreamClientError{status: resp.StatusCode, message: lastErr.Error()}
@@ -904,6 +907,10 @@ func consumeKiroEvents(source kiroEventSource, callback *KiroStreamCallback) (em
 			}
 			continue
 		}
+		if errors.Is(srcErr, errKiroOutputLimit) && (turn.hasOutput() || pending.any()) {
+			turn.stopReason = "max_tokens"
+			continue
+		}
 		if srcErr != nil {
 			return emitted, srcErr
 		}
@@ -1104,6 +1111,9 @@ func upstreamEventStreamError(messageType string, headers map[string]string, eve
 	//! input over the context window reads as one (isContextOverflowError).
 	if strings.EqualFold(kind, "ValidationException") {
 		return &upstreamClientError{status: http.StatusBadRequest, message: detail}
+	}
+	if strings.EqualFold(kind, "ContentLengthExceededException") {
+		return fmt.Errorf("%w: %s", errKiroOutputLimit, detail)
 	}
 	return fmt.Errorf("%w: %s", errKiroEventStreamUpstream, detail)
 }
@@ -1347,6 +1357,9 @@ type pendingToolUses struct {
 	// gaveUp is the last call upstream discarded before any of it went out.
 	gaveUp *toolUseState
 }
+
+// any reports whether a tool call has begun that the stream has not finished.
+func (p *pendingToolUses) any() bool { return len(p.order) > 0 }
 
 func (p *pendingToolUses) get(id string) *toolUseState {
 	if p.byID == nil {

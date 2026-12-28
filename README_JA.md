@@ -70,6 +70,7 @@
 - 標準の `/v1/models` に加えて、Codex ですぐに使えるモデル一覧を `/v1/codex/models` で提供します。
 - すべてのエンドポイントで SSE ストリーミングに対応します。アップストリームで一時的なエラーが起きた場合はストリームの途中でもアカウントをフェイルオーバーし、アップストリームからの出力が途切れている間（長い推論や、ツール引数の保留中）は 15 秒ごとにキープアライブを送信します。
 - Anthropic の `web_search` サーバーツールと OpenAI のホスト型 `web_search` ツールは、Kiro 自身の Web 検索で実行されます。`/v1/messages` は検索結果ブロックを、`/v1/responses` は `web_search_call` アイテムを返し、どちらの OpenAI API も回答が引用した結果を `url_citation` アノテーションとして示します。`/v1/chat/completions` では、`web_search_options` によって `tools: [{"type": "web_search"}]` と同じ検索が有効になります。`search_context_size` は検索 1 回あたりに保持する結果を 3 件（`low`）、5 件（`medium`、デフォルト）、10 件（`high`）のいずれかにします。`user_location` は、場所が関係する場合にクエリへ含められるようモデルに渡されます。それ以外のフィールドは無視されます。
+- Kiro が実行できない Anthropic のサーバーツール（`advisor`、`web_fetch`、`code_execution`、ツール検索、`mcp_toolset`）は、モデルに渡すツールから除かれ、`tool_choice` でそれを指定すると 400 を返します。システムメッセージの `tool_addition` と `tool_removal` ブロックは、会話の途中でツール一覧を変更します。
 - 推論強度：OpenAI の `reasoning_effort` と Claude の `output_config.effort`（`low` 〜 `max`）は、強度レベルに対応したモデルに渡されます。OpenAI の指定は思考も有効にし、`minimal` または `none` で無効になります。
 - 構造化出力：OpenAI の `response_format`（`json_object`、`json_schema`）、Claude の `output_config.format`、Responses の `text.format` は、スキーマで検証した JSON だけを返します（[構造化出力](#-構造化出力) を参照）。
 - 思考の署名：`/v1/messages` では、思考ブロックに Kiro が送る `signature`（ストリーミング時は `signature_delta`）が含まれ、`redacted_thinking` ブロックはそのまま渡されます。

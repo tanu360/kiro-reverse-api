@@ -70,6 +70,7 @@
 - `/v1/codex/models` 提供可直接用于 Codex 的模型列表，与标准的 `/v1/models` 并存。
 - 全部端点支持 SSE 流式输出：上游瞬时错误时可在流中切换账号继续；上游无输出时（长时间推理、工具参数尚在缓冲）每 15 秒发送一次保活。
 - Anthropic 的 `web_search` 服务端工具和 OpenAI 的托管 `web_search` 工具通过 Kiro 自带的网络搜索执行：`/v1/messages` 返回搜索结果块，`/v1/responses` 返回 `web_search_call` 项，两个 OpenAI API 都把回答引用的结果标为 `url_citation` 注释。在 `/v1/chat/completions` 上，`web_search_options` 开启的搜索与 `tools: [{"type": "web_search"}]` 相同：`search_context_size` 让每次搜索保留 3 条（`low`）、5 条（`medium`，默认）或 10 条（`high`）结果，`user_location` 交给模型，在与地点有关时写进搜索词，其中其他字段一律忽略。
+- Kiro 无法执行的 Anthropic 服务端工具（`advisor`、`web_fetch`、`code_execution`、工具搜索、`mcp_toolset`）不会出现在模型看到的工具列表中，`tool_choice` 指定其中之一时返回 400。系统消息中的 `tool_addition` 和 `tool_removal` 块可在对话过程中更改工具列表。
 - 推理强度：OpenAI `reasoning_effort` 与 Claude `output_config.effort`（`low` 至 `max`）会传递给支持强度等级的模型。OpenAI 的参数还会开启思考，`minimal` 和 `none` 则关闭思考。
 - 结构化输出：OpenAI `response_format`（`json_object`、`json_schema`）、Claude `output_config.format` 与 Responses `text.format` 返回纯 JSON，并按 Schema 校验（见[结构化输出](#-结构化输出)）。
 - Thinking 签名：在 `/v1/messages` 中，思考块会携带 Kiro 返回的 `signature`（流式输出时为 `signature_delta`），`redacted_thinking` 块原样透传。

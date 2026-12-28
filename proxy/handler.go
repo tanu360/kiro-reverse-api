@@ -1009,7 +1009,11 @@ func (h *Handler) handleCountTokens(w http.ResponseWriter, r *http.Request) {
 	if maxTokens == 0 {
 		maxTokens = math.MaxInt
 	}
-	if msg := validateClaudeCountTokensShape(&req); msg != "" {
+	msg := settleClaudeTools(&req)
+	if msg == "" {
+		msg = validateClaudeCountTokensShape(&req)
+	}
+	if msg != "" {
 		h.sendClaudeError(w, 400, "invalid_request_error", msg)
 		return
 	}
@@ -1071,7 +1075,11 @@ func (h *Handler) handleClaudeMessagesInternal(w http.ResponseWriter, r *http.Re
 	}
 	noteResponseModel(r.Context(), req.Model)
 	req.interleavedThinking = claudeInterleavedThinking(r, req.Model)
-	if msg := validateClaudeRequestShape(&req); msg != "" {
+	msg := settleClaudeTools(&req)
+	if msg == "" {
+		msg = validateClaudeRequestShape(&req)
+	}
+	if msg != "" {
 		recordFinalRequestWithAPIKey(r.Context(), apiKeyID, apiKeyValue, nil, requestLogModel(req.Model), 0, 0, 0, false, http.StatusBadRequest, msg)
 		h.sendClaudeError(w, 400, "invalid_request_error", msg)
 		return

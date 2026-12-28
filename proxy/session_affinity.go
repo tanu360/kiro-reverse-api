@@ -96,8 +96,8 @@ func affinityKey(payload *KiroPayload) string {
 // affinityKeyFor is the binding key of payload's conversation for the request
 // in ctx. A client key with its own view of the pool (an account scope or its
 // own routing mode) keeps its own bindings, under its id, so another key
-// sending the same conversation (the same model, system prompt and first
-// message) never moves it off the account its scope picked. Every other
+// sending the same conversation (the same session, model, system prompt and
+// first message) never moves it off the account its scope picked. Every other
 // request shares the plain conversation key.
 func affinityKeyFor(ctx context.Context, payload *KiroPayload) string {
 	key := affinityKey(payload)

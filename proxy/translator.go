@@ -114,6 +114,8 @@ type ClaudeRequest struct {
 	OutputConfig *ClaudeOutputConfig   `json:"output_config,omitempty"`
 	Tools        []ClaudeTool          `json:"tools,omitempty"`
 	ToolChoice   interface{}           `json:"tool_choice,omitempty"`
+	// Metadata holds user_id, which names the session; see buildConversationID.
+	Metadata map[string]interface{} `json:"metadata,omitempty"`
 	// StopSequences end the answer where one starts; see output_limits.go.
 	StopSequences []string `json:"stop_sequences,omitempty"`
 	// OutputFormat is the structured-outputs beta alias of output_config.format.
@@ -330,7 +332,7 @@ func ClaudeToKiro(req *ClaudeRequest, thinking bool) *KiroPayload {
 	payload.ConversationState.ChatTriggerType = "MANUAL"
 	payload.ConversationState.AgentTaskType = "vibe"
 	payload.ConversationState.AgentContinuationId = uuid.New().String()
-	payload.ConversationState.ConversationID = buildConversationID(modelID, systemPrompt, firstClaudeConversationAnchor(req.Messages))
+	payload.ConversationState.ConversationID = buildConversationID(firstString(req.Metadata["user_id"]), modelID, systemPrompt, firstClaudeConversationAnchor(req.Messages))
 	payload.ConversationState.CurrentMessage.UserInputMessage = KiroUserInputMessage{
 		Content:   finalContent,
 		ModelID:   modelID,
@@ -806,10 +808,6 @@ func convertClaudeTools(tools []ClaudeTool) ([]KiroToolWrapper, map[string]strin
 	nameMap := make(map[string]string)
 	usedNames := make(map[string]bool)
 	for _, tool := range tools {
-		desc := tool.Description
-		if len(desc) > maxToolDescLen {
-			desc = desc[:maxToolDescLen] + "..."
-		}
 		//! Kiro rejects long or namespaced tool names; responses are mapped back later.
 		//! get_weather and get-weather, or two long names sharing their first 64 characters,
 		//! sanitize to one name, which Kiro rejects as TOOL_DUPLICATE.
@@ -819,7 +817,7 @@ func convertClaudeTools(tools []ClaudeTool) ([]KiroToolWrapper, map[string]strin
 		}
 		w := KiroToolWrapper{}
 		w.ToolSpecification.Name = sanitized
-		w.ToolSpecification.Description = normalizeToolDesc(desc, sanitized)
+		w.ToolSpecification.Description = normalizeToolDesc(tool.Description, sanitized)
 		w.ToolSpecification.InputSchema = InputSchema{JSON: ensureObjectSchema(tool.InputSchema)}
 		result = append(result, w)
 	}
@@ -972,10 +970,13 @@ func cleanSchema(m map[string]interface{}) {
 }
 
 func normalizeToolDesc(desc, name string) string {
-	if strings.TrimSpace(desc) != "" {
-		return desc
+	if strings.TrimSpace(desc) == "" {
+		return "Tool: " + name
 	}
-	return "Tool: " + name
+	if len(desc) > maxToolDescLen {
+		return truncateUTF8(desc, maxToolDescLen) + "..."
+	}
+	return desc
 }
 
 func sanitizeToolName(name string) string {
@@ -1093,6 +1094,8 @@ type OpenAIRequest struct {
 	Tools           []OpenAITool `json:"tools,omitempty"`
 	ToolChoice      interface{}  `json:"tool_choice,omitempty"`
 	ReasoningEffort string       `json:"reasoning_effort,omitempty"`
+	// PromptCacheKey names the session; see buildConversationID.
+	PromptCacheKey string `json:"prompt_cache_key,omitempty"`
 	// ResponseFormat requests JSON output; see structured_output.go.
 	ResponseFormat json.RawMessage `json:"response_format,omitempty"`
 	// StreamOptions asks for the separate usage chunk; see openai_stream_options.go.
@@ -1341,7 +1344,7 @@ func OpenAIToKiro(req *OpenAIRequest, thinking bool) *KiroPayload {
 		payload.ForcedToolChoice = choice
 	}
 	payload.ConversationState.ChatTriggerType = "MANUAL"
-	payload.ConversationState.ConversationID = buildConversationID(modelID, systemPrompt, firstOpenAIConversationAnchor(req.Messages))
+	payload.ConversationState.ConversationID = buildConversationID(req.PromptCacheKey, modelID, systemPrompt, firstOpenAIConversationAnchor(req.Messages))
 	payload.ConversationState.CurrentMessage.UserInputMessage = KiroUserInputMessage{
 		Content:   finalContent,
 		ModelID:   modelID,
@@ -1917,12 +1920,16 @@ func firstOpenAIConversationAnchor(messages []OpenAIMessage) string {
 	return ""
 }
 
-func buildConversationID(modelID, systemPrompt, anchor string) string {
+// buildConversationID is the same for every turn of one chat. session is what the client names
+// the chat by, "" when it does not: Claude Code puts its session in metadata.user_id, and Codex
+// its thread in prompt_cache_key. Subagents share it, so the prompt and the first message count
+// too.
+func buildConversationID(session, modelID, systemPrompt, anchor string) string {
 	anchor = strings.TrimSpace(anchor)
 	if isSyntheticConversationAnchor(anchor) {
 		return uuid.New().String()
 	}
-	seed := strings.Join([]string{modelID, strings.TrimSpace(systemPrompt), anchor}, "\n")
+	seed := strings.Join([]string{session, modelID, strings.TrimSpace(systemPrompt), anchor}, "\n")
 	return uuid.NewSHA1(uuid.NameSpaceURL, []byte(seed)).String()
 }
 
@@ -2205,10 +2212,6 @@ func convertOpenAITools(tools []OpenAITool) ([]KiroToolWrapper, map[string]strin
 		if originalName == "" {
 			continue
 		}
-		desc := tool.Function.Description
-		if len(desc) > maxToolDescLen {
-			desc = desc[:maxToolDescLen] + "..."
-		}
 		//! Kiro rejects long, namespaced, or duplicate tool names; map sanitized names back before returning calls.
 		sanitized := uniqueKiroToolName(shortenToolName(sanitizeToolName(originalName)), usedNames)
 		if sanitized != originalName {
@@ -2216,7 +2219,7 @@ func convertOpenAITools(tools []OpenAITool) ([]KiroToolWrapper, map[string]strin
 		}
 		wrapper := KiroToolWrapper{}
 		wrapper.ToolSpecification.Name = sanitized
-		wrapper.ToolSpecification.Description = normalizeToolDesc(desc, wrapper.ToolSpecification.Name)
+		wrapper.ToolSpecification.Description = normalizeToolDesc(tool.Function.Description, wrapper.ToolSpecification.Name)
 		wrapper.ToolSpecification.InputSchema = InputSchema{JSON: ensureObjectSchema(tool.Function.Parameters)}
 		result = append(result, wrapper)
 	}

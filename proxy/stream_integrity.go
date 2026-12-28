@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 
 	"kiro-proxy/proxypool"
@@ -14,6 +15,8 @@ var (
 	errInvalidKiroEventStream    = errors.New("invalid upstream event stream")
 	errKiroEventStreamUpstream   = errors.New("upstream event stream error")
 	errKiroStreamIdle            = errors.New("upstream stream idle timeout")
+	// errKiroOutputLimit ends an answer that reached Kiro's output limit; what came before it is good.
+	errKiroOutputLimit = fmt.Errorf("%w: output limit", errKiroEventStreamUpstream)
 )
 
 type streamTurnSignals struct {
@@ -27,6 +30,11 @@ type streamTurnSignals struct {
 	stopReason        string
 	// Only metering confirms a completed turn; context occupancy can arrive before completion.
 	sawTrailer bool
+}
+
+// hasOutput reports whether the model wrote anything the client got.
+func (t streamTurnSignals) hasOutput() bool {
+	return t.sawContent || t.sawReasoning || t.sawInlineThinking || t.toolCount > 0
 }
 
 func classifyStreamIntegrity(turn streamTurnSignals, lenient bool) error {
@@ -44,7 +52,7 @@ func classifyStreamIntegrity(turn streamTurnSignals, lenient bool) error {
 		return errUpstreamTruncatedResponse
 	//! A refusal, filter or cap may legitimately end a turn before any output; retrying it
 	//! as an empty stream would replace the right stop reason with an error.
-	case !turn.sawContent && !turn.sawReasoning && !turn.sawInlineThinking && !isExplicitNonEndTurnStop(turn.stopReason):
+	case !turn.hasOutput() && !isExplicitNonEndTurnStop(turn.stopReason):
 		return errEmptyKiroStream
 	case strings.TrimSpace(turn.stopReason) != "":
 		return nil

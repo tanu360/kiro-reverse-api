@@ -13,11 +13,11 @@ import (
 //! user message is required" sent the client looking in the wrong place.
 
 // unreadNoteFreeTypes are block types a user turn or tool result can hold that say nothing the
-// model misses: copies of its own turns, tool references (read apart), and Claude Code's edits
-// of Anthropic's prompt cache.
+// model misses: copies of its own turns, tool references and changes of the tool list (read
+// apart), and Claude Code's edits of Anthropic's prompt cache.
 var unreadNoteFreeTypes = map[string]bool{
 	"tool_use": true, "server_tool_use": true, "web_search_tool_result": true,
-	"tool_reference": true, "cache_edits": true,
+	"tool_reference": true, "tool_addition": true, "tool_removal": true, "cache_edits": true,
 }
 
 // withUnreadableNotes is content with a text note in place of each block the proxy cannot read,

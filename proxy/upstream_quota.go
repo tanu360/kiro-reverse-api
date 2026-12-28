@@ -46,6 +46,10 @@ func (e *upstreamQuotaError) merge(next *upstreamQuotaError) *upstreamQuotaError
 	return e
 }
 
+// monthlyLimitReason is Kiro's reason for spent monthly credits. The IDE's requests get it with a
+// 402; Kiro CLI's shape, which API key accounts use, gets a 400 (ServiceQuotaExceededException).
+const monthlyLimitReason = "MONTHLY_REQUEST_COUNT"
+
 func isUsageQuotaExhaustedMessage(msg string) bool {
 	//! Kiro reports spent monthly usage as reason MONTHLY_REQUEST_COUNT; ThrottlingException,
 	//! INSUFFICIENT_MODEL_CAPACITY and unknown 429s are transient and must not cost days.

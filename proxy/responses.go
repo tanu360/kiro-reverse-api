@@ -22,6 +22,7 @@ type OpenAIResponsesRequest struct {
 	Store              *bool                     `json:"store,omitempty"`
 	Metadata           map[string]interface{}    `json:"metadata,omitempty"`
 	Include            []string                  `json:"include,omitempty"`
+	PromptCacheKey     string                    `json:"prompt_cache_key,omitempty"`
 }
 
 type OpenAIResponsesReasoning struct {
@@ -115,6 +116,7 @@ func prepareResponsesRequest(req *OpenAIResponsesRequest, previous []OpenAIMessa
 		Tools:           tools,
 		ToolChoice:      req.ToolChoice,
 		ReasoningEffort: reqReasoningEffort(req),
+		PromptCacheKey:  req.PromptCacheKey,
 	}
 	if msg := validateOpenAIRequestShapeAs(&openaiReq, responsesRequestChecks); msg != "" {
 		if msg == responsesRequestChecks.noNonSystem || msg == responsesRequestChecks.noUserText {
