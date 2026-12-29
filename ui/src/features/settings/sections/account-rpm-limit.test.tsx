@@ -52,7 +52,7 @@ describe("Routing card RPM limit", () => {
     expect(input).toHaveValue("20");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     await waitFor(() => {
       expect(writes).toEqual([{ accountRpmLimit: 20 }]);
     });

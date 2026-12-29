@@ -188,7 +188,7 @@ describe("ApiPage", () => {
     put.release();
     expect(await within(row("team-a")).findByText("Disabled")).toBeInTheDocument();
     expect(within(row("team-a")).queryByText("Disabling…")).not.toBeInTheDocument();
-    await expectAnnounced("The API key was disabled.");
+    await expectAnnounced("API key disabled.");
   });
 
   it("shows a failed disable in the card, and Try again sends it again", async () => {
@@ -280,7 +280,7 @@ describe("ApiPage", () => {
       expect(sent("POST", `/api-keys/${teamA.id}/reset-usage`)).toHaveLength(1);
     });
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    expect(await screen.findByText("The key's usage was reset.")).toBeInTheDocument();
+    expect(await screen.findByText("Key usage reset.")).toBeInTheDocument();
   });
 
   it("regenerates a key only after the confirm and shows the new key once", async () => {

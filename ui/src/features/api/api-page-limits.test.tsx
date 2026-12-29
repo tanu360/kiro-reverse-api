@@ -186,9 +186,7 @@ describe("ApiPage limits and access", () => {
     const confirm = await screen.findByRole("alertdialog");
     expect(within(confirm).getByText("Delete team-a?")).toBeInTheDocument();
     expect(
-      within(confirm).getByText(
-        "Clients that use it can no longer call the proxy. This cannot be undone.",
-      ),
+      within(confirm).getByText("The key stops working right away. This cannot be undone."),
     ).toBeInTheDocument();
     expect(sent("DELETE", `/api-keys/${teamA.id}`)).toHaveLength(0);
     await user.click(within(confirm).getByRole("button", { name: "Delete" }));
@@ -361,7 +359,7 @@ describe("ApiPage limits and access", () => {
     });
     expect(await screen.findByText("Clients must send an API key")).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Saved" })).toBeInTheDocument();
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
   });
 
   it("shows a failed API access save in the card, and Try again sends the draft again", async () => {

@@ -102,7 +102,7 @@ describe("AccountsPage layout", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("Enable 1 account?")).toBeInTheDocument();
     expect(
-      within(dialog).getByText("1 banned account stays off. Sign in again to lift a ban."),
+      within(dialog).getByText("1 banned account stays disabled. Sign in again to lift a ban."),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Enable" }));
     await waitFor(() => {
@@ -292,7 +292,7 @@ describe("AccountsPage layout", () => {
 
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await expectAnnounced("The usage was refreshed.");
+    await expectAnnounced("Usage refreshed.");
     expect(calls).toHaveLength(2);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(refresh).toHaveFocus();
@@ -337,7 +337,7 @@ describe("AccountsPage layout", () => {
     await user.click(within(row).getAllByRole("cell")[2]);
     const sheet = await screen.findByRole("dialog", { name: DANA_MASKED });
     await user.click(within(sheet).getByRole("button", { name: "Refresh usage" }));
-    await expectAnnounced("The usage was refreshed.");
+    await expectAnnounced("Usage refreshed.");
     await user.keyboard("{Escape}");
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -367,7 +367,7 @@ describe("AccountsPage layout", () => {
       expect(more).toHaveAttribute("aria-busy", "true");
     });
     release();
-    await expectAnnounced("The account was deleted.");
+    await expectAnnounced("Account deleted.");
     await waitFor(() => {
       expect(within(table).queryByText(DANA_MASKED)).not.toBeInTheDocument();
     });

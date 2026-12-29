@@ -114,7 +114,7 @@ describe("SelfHealCard", () => {
     );
     await user.click(within(card).getByRole("button", { name: "Save" }));
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(await writes()).toEqual([
       {
         method: "POST",
@@ -149,7 +149,7 @@ describe("SelfHealCard", () => {
     );
     await user.click(within(card).getByRole("button", { name: "Save" }));
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(await writes()).toEqual([
       {
         method: "POST",

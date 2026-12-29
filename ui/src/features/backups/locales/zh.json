@@ -23,7 +23,7 @@
   "scheduleSaved": "定时备份设置已保存。",
   "schedulePruneFailedBody": "超出“保留最新”数量的定时备份仍然保留。下次保存或下次定时运行时会重试。详情：{detail}",
   "discardTitle": "放弃未保存的更改？",
-  "discardBody": "定时备份设置有尚未保存的更改。离开此页面将放弃这些更改。",
+  "discardBody": "定时备份设置有未保存的更改。",
   "discardAction": "放弃更改",
   "list.title": "已保存的备份",
   "list.description": "最新的排在前面。下载备份可在服务器之外保留副本；恢复后需要重新登录。",

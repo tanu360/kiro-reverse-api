@@ -56,7 +56,7 @@ describe("RoutingModeRow", () => {
     await choose("Priority");
 
     expect(select).toHaveTextContent("Priority");
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(posts).toEqual([{ routingMode: "priority" }]);
     expect(mockDb.settings.routingMode).toBe("priority");
     expect(select).toHaveAccessibleDescription(/highest priority number/);
@@ -67,7 +67,7 @@ describe("RoutingModeRow", () => {
     const { select, choose } = await renderCard();
     await choose("Reset first");
     expect(select).toHaveTextContent("Reset first");
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(posts).toEqual([{ routingMode: "reset_first" }]);
     expect(mockDb.settings.routingMode).toBe("reset_first");
     expect(select).toHaveAccessibleDescription(/credits reset soonest/);
@@ -77,7 +77,7 @@ describe("RoutingModeRow", () => {
     const posts = capturePosts();
     const { select, choose } = await renderCard();
     await choose("Least busy");
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(posts).toEqual([{ routingMode: "least_busy" }]);
     expect(select).toHaveAccessibleDescription(/fewest requests running/);
   });
@@ -134,7 +134,7 @@ describe("RoutingModeRow", () => {
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(select).toHaveTextContent("Priority");
     expect(select).toHaveFocus();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

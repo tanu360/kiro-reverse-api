@@ -388,7 +388,7 @@ describe("AlertsCard", () => {
     await user.clear(thresholds);
     await pasteText(user, thresholds, "50 75 100");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(await writes()).toEqual([
       {
         method: "POST",

@@ -213,7 +213,7 @@ describe("PublicLinkCard", () => {
     await waitFor(() => {
       expect(mockDb.tunnel.hostname).toBe("kiro-home");
     });
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(field).toHaveValue("kiro-home");
     await user.click(field);
     await user.type(field, "2{Enter}");

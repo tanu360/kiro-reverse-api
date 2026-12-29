@@ -66,7 +66,7 @@ describe("ResponseHeadersCard", () => {
     expect(toggle).not.toBeChecked();
 
     await user.click(within(card()).getByRole("button", { name: "Save" }));
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(await writes()).toEqual([
       {
         method: "POST",

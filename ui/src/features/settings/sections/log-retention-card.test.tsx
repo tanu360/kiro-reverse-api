@@ -50,7 +50,7 @@ describe("LogRetentionCard", () => {
     expect(within(card).getByText("Kept forever")).toBeInTheDocument();
     await user.click(save);
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(await writes()).toEqual([{ method: "POST", path: "/log-retention", body: { days: 0 } }]);
     expect(mockDb.logRetention.days).toBe(0);
     await waitFor(() => {
@@ -85,7 +85,7 @@ describe("LogRetentionCard", () => {
     await user.type(days, "30");
     await user.click(save);
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(await writes()).toEqual([
       { method: "POST", path: "/log-retention", body: { days: 30 } },
     ]);

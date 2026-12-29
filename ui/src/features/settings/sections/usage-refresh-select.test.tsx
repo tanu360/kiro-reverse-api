@@ -60,7 +60,7 @@ describe("UsageRefreshRow", () => {
     await user.click(select);
     await user.click(await screen.findByRole("option", { name: "Off" }));
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(await Promise.all(posted)).toEqual([{ usageRefreshIntervalMinutes: 0 }]);
     expect(mockDb.settings.usageRefreshIntervalMinutes).toBe(0);
     expect(select).toHaveTextContent("Off");

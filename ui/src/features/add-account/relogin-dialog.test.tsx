@@ -190,7 +190,7 @@ describe("AddAccountDialog in re-login mode", () => {
     renderWithProviders(<Harness account={account} />);
     const dialog = await screen.findByRole("dialog", { name: "Sign in again" });
     expect(
-      within(dialog).getByText(/It stays switched off\. Switch it on afterwards/),
+      within(dialog).getByText(/It stays disabled\. Enable it afterwards/),
     ).toBeInTheDocument();
   });
 
@@ -203,7 +203,7 @@ describe("AddAccountDialog in re-login mode", () => {
     };
     renderWithProviders(<Harness account={account} />);
     const dialog = await screen.findByRole("dialog", { name: "Sign in again" });
-    expect(within(dialog).queryByText(/stays switched off/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/It stays disabled/)).not.toBeInTheDocument();
   });
 
   it("takes exactly one credential", async () => {

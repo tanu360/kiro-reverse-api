@@ -64,7 +64,7 @@ describe("UpstreamCard", () => {
 
     await user.click(within(card).getByRole("button", { name: "Save" }));
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(await Promise.all(posts)).toEqual([
       { apiDomain: "amazonaws", apiRegion: "eu-central-1", authRegion: "" },
     ]);
@@ -81,7 +81,7 @@ describe("UpstreamCard", () => {
     await pasteText(user, within(card).getByLabelText("Sign-in region"), " EU-West-1 ");
     await user.click(within(card).getByRole("button", { name: "Save" }));
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(await Promise.all(posts)).toEqual([
       { apiDomain: "kiro", apiRegion: "", authRegion: "eu-west-1" },
     ]);
@@ -146,7 +146,7 @@ describe("UpstreamCard", () => {
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(within(card).queryByRole("alert")).not.toBeInTheDocument();
     const save = within(card).getByRole("button", { name: "Saved" });
     expect(save).toHaveFocus();

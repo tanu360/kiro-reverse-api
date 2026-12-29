@@ -45,7 +45,7 @@ describe("MetricsCard", () => {
     await waitFor(() => {
       expect(mockDb.metrics.token).not.toBe("kpm_old");
     });
-    await expectAnnounced("A new token was made.");
+    await expectAnnounced("New token created.");
   });
 
   it("puts the switch back on a failed save, and Try again switches it", async () => {
@@ -67,7 +67,7 @@ describe("MetricsCard", () => {
 
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     await waitFor(() => {
       expect(toggle).toBeChecked();
     });

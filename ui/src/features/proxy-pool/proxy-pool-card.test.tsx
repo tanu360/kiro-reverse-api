@@ -83,7 +83,7 @@ describe("ProxyPoolCard", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
-    await expectAnnounced("The proxy was added and is being checked.");
+    await expectAnnounced("Proxy added. Checking it now.");
     expect(await writes()).toEqual([
       {
         method: "POST",
@@ -128,7 +128,7 @@ describe("ProxyPoolCard", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText("Berlin")).toBeInTheDocument();
-    await expectAnnounced("The proxy was saved.");
+    await expectAnnounced("Proxy saved.");
     const [put] = await writes();
     expect(put.method).toBe("PUT");
     expect(put.path).toBe("/proxy-pool/proxies/px_1");
@@ -224,7 +224,7 @@ describe("ProxyPoolCard", () => {
     const toggle = screen.getByRole("switch", { name: "Use the proxy pool" });
     await user.click(toggle);
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     await waitFor(() => {
       expect(toggle).toBeChecked();
     });
@@ -241,7 +241,7 @@ describe("ProxyPoolCard", () => {
     await user.click(within(confirm).getByRole("button", { name: "Remove" }));
 
     expect(await screen.findByText(/No proxies yet/)).toBeInTheDocument();
-    await expectAnnounced("The proxy was removed.");
+    await expectAnnounced("Proxy removed.");
     await waitFor(() => {
       expect(document.activeElement).toHaveAccessibleName("Add proxy");
     });
@@ -287,7 +287,7 @@ describe("ProxyPoolCard", () => {
     expect(await screen.findByText(/No proxies yet/)).toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    await expectAnnounced("The proxy was removed.");
+    await expectAnnounced("Proxy removed.");
   });
 
   it("shows a failed switch in the card until it is closed, then focuses the switch", async () => {
@@ -377,7 +377,7 @@ describe("ProxyPoolCard", () => {
     expect(within(dialog).getByLabelText("Host")).toHaveValue("");
 
     release();
-    await expectAnnounced("The proxy was added and is being checked.");
+    await expectAnnounced("Proxy added. Checking it now.");
     expect(await screen.findByText("proxy.local:1080", { exact: false })).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 900));
     expect(screen.getByRole("dialog")).toBe(dialog);
@@ -415,7 +415,7 @@ describe("ProxyPoolCard", () => {
     expect(toggle).not.toBeChecked();
     fail = false;
     await user.click(within(notice).getByRole("button", { name: "Try again" }));
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     await waitFor(() => {
       expect(toggle).toBeChecked();
     });
@@ -473,7 +473,7 @@ describe("ProxyPoolCard", () => {
     );
 
     expect(await screen.findByText(/No proxies yet/)).toBeInTheDocument();
-    await expectAnnounced("The proxy was removed.");
+    await expectAnnounced("Proxy removed.");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await waitFor(() => {
       expect(document.activeElement).toHaveAccessibleName("Add proxy");

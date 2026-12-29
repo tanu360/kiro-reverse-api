@@ -169,7 +169,7 @@ function ProxyPoolPanel({ view }: { view: ProxyPoolView }): JSX.Element {
     },
     onSuccess: (next) => {
       store(next);
-      announce(t("settings:saved"));
+      announce(t("common:form.saved"));
     },
     onError: (error, patch) => {
       const control =

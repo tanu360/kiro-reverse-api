@@ -68,7 +68,7 @@ describe("settings focus", () => {
     expect(save).not.toHaveAttribute("aria-disabled");
     await user.click(save);
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(save).toHaveAttribute("aria-disabled", "true");
     expect(save).not.toBeDisabled();
     expect(save).toHaveFocus();
@@ -173,7 +173,7 @@ describe("settings focus", () => {
       });
       await user.click(within(card).getByRole("button", { name: "Save" }));
 
-      await expectAnnounced("Your settings were saved.");
+      await expectAnnounced("Settings saved.");
       await waitFor(() => {
         expect(within(card).getAllByRole("listitem")[0]).toHaveTextContent("gpt-x");
       });

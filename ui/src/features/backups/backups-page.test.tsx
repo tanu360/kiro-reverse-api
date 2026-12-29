@@ -184,7 +184,7 @@ describe("BackupsPage", () => {
     );
     const { user } = await renderPage();
     await user.click(screen.getByRole("button", { name: "Create backup" }));
-    await expectAnnounced("The backup was created.");
+    await expectAnnounced("Backup created.");
     expect(body).toEqual({
       kind: "manual",
       note: expect.stringMatching(/^manual backup \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/) as unknown,
@@ -206,7 +206,7 @@ describe("BackupsPage", () => {
     await user.clear(keep);
     await user.type(keep, "500");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    await expectAnnounced("The schedule was saved.");
+    await expectAnnounced("Schedule saved.");
     expect(body).toEqual({ enabled: true, cadence: "daily", keep: 200 });
   });
 
@@ -484,7 +484,7 @@ describe("BackupsPage", () => {
       ),
     ).toBeInTheDocument();
     await user.click(within(dialog()).getByRole("button", { name: "Delete" }));
-    await expectAnnounced("The backup was deleted.");
+    await expectAnnounced("Backup deleted.");
     await waitFor(() => {
       expect(dataRows()).toHaveLength(4);
     });
@@ -510,7 +510,7 @@ describe("BackupsPage", () => {
       expect(dataRows()).toHaveLength(6);
     });
     noActionError();
-    await expectAnnounced("The backup was created.");
+    await expectAnnounced("Backup created.");
     expect(screen.getByRole("button", { name: "Create backup" })).toHaveFocus();
   });
 
@@ -650,7 +650,7 @@ describe("BackupsPage focus", () => {
     expect(pending).toHaveFocus();
     await user.click(pending);
     release();
-    await expectAnnounced("The backup was created.");
+    await expectAnnounced("Backup created.");
     expect(calls).toBe(1);
     expect(screen.getByRole("button", { name: "Create backup" })).toHaveFocus();
   });
@@ -661,7 +661,7 @@ describe("BackupsPage focus", () => {
     await user.click(screen.getByRole("button", { name: "Page 2" }));
     expect(dataRows()).toHaveLength(5);
     await user.click(screen.getByRole("button", { name: "Create backup" }));
-    await expectAnnounced("The backup was created.");
+    await expectAnnounced("Backup created.");
     expect(currentPage()).toBe("Page 1");
   });
 
@@ -673,7 +673,7 @@ describe("BackupsPage focus", () => {
     await user.click(screen.getByRole("button", { name: "Create backup" }));
     await user.click(screen.getByRole("button", { name: "Page 2" }));
     create.release();
-    await expectAnnounced("The backup was created.");
+    await expectAnnounced("Backup created.");
     await waitFor(() => {
       expect(dataRows()).toHaveLength(6);
     });
@@ -692,7 +692,7 @@ describe("BackupsPage focus", () => {
       download.focus();
     });
     create.release();
-    await expectAnnounced("The backup was created.");
+    await expectAnnounced("Backup created.");
     await waitFor(() => {
       expect(dataRows()).toHaveLength(6);
     });
@@ -734,7 +734,7 @@ describe("BackupsPage focus", () => {
     const notice = await screen.findByTestId("backup-downloaded");
     expect(notice).toHaveRole("alert");
     expect(notice).toHaveTextContent(
-      "The backup was downloaded. The file contains passwords and tokens in plain text. Store it safely.",
+      "Backup downloaded. The file contains passwords and tokens in plain text. Store it safely.",
     );
     expect(listCard()).toContainElement(notice);
     expect(saveBlob).toHaveBeenCalledTimes(1);
@@ -865,7 +865,7 @@ describe("ScheduleCard", () => {
     await user.type(keep, "30");
     const save = screen.getByRole("button", { name: "Save" });
     await user.click(save);
-    await expectAnnounced("The schedule was saved.");
+    await expectAnnounced("Schedule saved.");
     await waitFor(() => {
       expect(save).toHaveAccessibleName("Saved");
     });
@@ -985,7 +985,7 @@ describe("ScheduleCard", () => {
     await user.click(screen.getByRole("combobox", { name: "Frequency" }));
     await user.click(await screen.findByRole("option", { name: "Weekly" }));
     await user.click(save);
-    await expectAnnounced("The schedule was saved.");
+    await expectAnnounced("Schedule saved.");
     expect(body).toEqual({ enabled: true, cadence: "weekly", keep: 300 });
   });
 

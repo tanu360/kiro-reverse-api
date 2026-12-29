@@ -23,7 +23,7 @@
   "scheduleSaved": "Đã lưu lịch.",
   "schedulePruneFailedBody": "Các bản sao lưu theo lịch vượt quá số lượng “Giữ bản mới nhất” vẫn còn. Lần lưu tiếp theo hoặc lần chạy theo lịch kế tiếp sẽ thử lại. Chi tiết: {detail}",
   "discardTitle": "Bỏ các thay đổi chưa lưu?",
-  "discardBody": "Lịch sao lưu có thay đổi chưa được lưu. Rời khỏi trang này sẽ bỏ các thay đổi đó.",
+  "discardBody": "Lịch sao lưu có thay đổi chưa lưu.",
   "discardAction": "Bỏ thay đổi",
   "list.title": "Các bản sao lưu",
   "list.description": "Mới nhất ở trên. Tải xuống để giữ một bản sao ngoài máy chủ; khôi phục sẽ đăng xuất bạn.",

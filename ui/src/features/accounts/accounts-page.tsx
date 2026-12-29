@@ -262,8 +262,7 @@ export function AccountsPage(): JSX.Element {
   const onRefreshAllModels = async () => {
     if (refreshingAll) return;
     const ok = await confirm({
-      title: t("models.refreshAll"),
-      description: t("models.confirmRefreshAll"),
+      title: t("models.confirmRefreshAll"),
       confirmLabel: t("models.refreshAll"),
     });
     if (!ok) return;

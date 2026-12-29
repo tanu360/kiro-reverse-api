@@ -276,16 +276,7 @@ function StatusRow({
           />
         }
         controlWidth="value"
-        description={
-          status.fallbackHelper ? (
-            <>
-              {t("publicLink.linkHint")}
-              <span className="mt-1 block">{t("publicLink.fallbackHelper")}</span>
-            </>
-          ) : (
-            t("publicLink.linkHint")
-          )
-        }
+        description={status.fallbackHelper ? t("publicLink.fallbackHelper") : undefined}
         status={
           <Badge live size="sm" tone="success">
             {t("publicLink.live")}

@@ -68,7 +68,7 @@ describe("ServerLogCard", () => {
     expect(options).toEqual(["Debug", "Info (default)", "Warnings and errors", "Errors only"]);
     await user.click(await screen.findByRole("option", { name: "Debug" }));
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(await Promise.all(posted)).toEqual([{ logLevel: "debug" }]);
     expect(mockDb.settings.logLevel).toBe("debug");
     expect(select).toHaveTextContent("Debug");

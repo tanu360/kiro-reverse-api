@@ -90,7 +90,7 @@ describe("AccountDetailSheet", () => {
     await waitFor(() => {
       expect(puts).toEqual([{ weight: 4 }]);
     });
-    const saved = await screen.findByText("The change was saved.");
+    const saved = await screen.findByText("Change saved.");
     expect(saved.closest('[data-slot="live-announcer"]')).not.toBeNull();
     await waitFor(() => {
       expect(editingRow(sheet)).toBeNull();

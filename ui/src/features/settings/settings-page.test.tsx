@@ -72,7 +72,7 @@ describe("SettingsPage", () => {
     const toggle = within(usage).getByRole("switch", { name: "Allow overage" });
     await user.click(toggle);
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(await writes()).toEqual([
       { method: "POST", path: "/settings", body: { allowOverUsage: true } },
     ]);
@@ -114,7 +114,7 @@ describe("SettingsPage", () => {
     );
     await user.click(save);
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(await writes()).toEqual([
       { method: "POST", path: "/settings", body: { autoContinue: true, autoContinueMax: 3 } },
     ]);
@@ -186,7 +186,7 @@ describe("SettingsPage", () => {
     await user.click(toggle);
     await user.click(within(card).getByRole("button", { name: "Save" }));
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(await writes()).toEqual([
       {
         method: "POST",
@@ -205,7 +205,7 @@ describe("SettingsPage", () => {
     await user.clear(within(card).getByLabelText("Trigger suffix"));
     await user.click(within(card).getByRole("button", { name: "Save" }));
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     expect(await writes()).toEqual([
       {
         method: "POST",
@@ -306,7 +306,7 @@ describe("SettingsPage", () => {
       await user.click(screen.getByRole("menuitem", { name: "Move down" }));
       await user.click(within(card).getByRole("button", { name: "Save" }));
 
-      await expectAnnounced("Your settings were saved.");
+      await expectAnnounced("Settings saved.");
       const [write] = await writes("/model-mappings");
       const seed = seedModelMappings();
       expect((write.body as { mappings: unknown[] }).mappings).toEqual([

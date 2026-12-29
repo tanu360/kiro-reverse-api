@@ -176,7 +176,9 @@ describe("AccountsPage", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText(`Delete ${String(ids.length)} accounts?`)).toBeInTheDocument();
     expect(
-      within(dialog).getByText("Usage history is removed as well. This cannot be undone."),
+      within(dialog).getByText(
+        "This deletes the saved sign-in, settings and stats. Past requests stay in the request log. This cannot be undone.",
+      ),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 
@@ -228,7 +230,9 @@ describe("AccountsPage", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText(`Delete ${DANA_MASKED}?`)).toBeInTheDocument();
     expect(
-      within(dialog).getByText("Usage history is removed as well. This cannot be undone."),
+      within(dialog).getByText(
+        "This deletes the saved sign-in, settings and stats. Past requests stay in the request log. This cannot be undone.",
+      ),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => {

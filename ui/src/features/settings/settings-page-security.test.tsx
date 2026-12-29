@@ -25,7 +25,7 @@ describe("SettingsPage security and refetches", () => {
       const dialog = await screen.findByRole("alertdialog");
       await user.click(within(dialog).getByRole("button", { name: "Reset" }));
 
-      await expectAnnounced("The statistics were reset.");
+      await expectAnnounced("Statistics reset.");
       expect(reset).toHaveTextContent("Done");
       expect(await writes()).toEqual([{ method: "POST", path: "/stats/reset", body: null }]);
     });
@@ -50,7 +50,7 @@ describe("SettingsPage security and refetches", () => {
       fail = false;
       await user.click(within(notice).getByRole("button", { name: "Try again" }));
 
-      await expectAnnounced("The statistics were reset.");
+      await expectAnnounced("Statistics reset.");
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
       expect(within(card).queryByRole("alert")).not.toBeInTheDocument();
       expect(reset).toHaveFocus();
@@ -87,7 +87,7 @@ describe("SettingsPage security and refetches", () => {
       expect(within(dialog).getByText("All other signed-in sessions end.")).toBeInTheDocument();
       await user.click(within(dialog).getByRole("button", { name: "Change password" }));
 
-      await expectAnnounced("Your password was changed.");
+      await expectAnnounced("Password changed.");
       expect(within(card).getByRole("button", { name: "Saved" })).toBeInTheDocument();
       expect(await writes()).toEqual([
         { method: "POST", path: "/settings", body: { password: "correct horse" } },
@@ -184,7 +184,7 @@ describe("SettingsPage security and refetches", () => {
       await user.type(within(dialog).getByLabelText("Password"), "p:ss");
       await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
-      await expectAnnounced("Your settings were saved.");
+      await expectAnnounced("Settings saved.");
       expect(await writes()).toEqual([
         {
           method: "POST",
@@ -207,7 +207,7 @@ describe("SettingsPage security and refetches", () => {
       const confirm = await screen.findByRole("alertdialog");
       await user.click(within(confirm).getByRole("button", { name: "Remove proxy" }));
 
-      await expectAnnounced("Your settings were saved.");
+      await expectAnnounced("Settings saved.");
       expect(await writes()).toEqual([{ method: "POST", path: "/proxy", body: { proxyURL: "" } }]);
       expect(await within(card).findByText("Direct connection")).toBeInTheDocument();
       await waitFor(() => {
@@ -279,7 +279,7 @@ describe("SettingsPage security and refetches", () => {
       dialog = await openEditor(user);
       expect(within(dialog).getByRole("button", { name: /Saving/ })).toBeInTheDocument();
       land();
-      await expectAnnounced("Your settings were saved.");
+      await expectAnnounced("Settings saved.");
       expect(await writes()).toHaveLength(1);
     });
   });
@@ -314,7 +314,7 @@ describe("SettingsPage security and refetches", () => {
     ).toBeInTheDocument();
     await user.click(within(card).getByRole("button", { name: "Save" }));
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     const [write] = await writes("/prompt-filter");
     const body = write.body as { rules: Record<string, unknown>[] };
     expect(Object.keys(body).sort()).toEqual([
@@ -368,7 +368,7 @@ describe("SettingsPage security and refetches", () => {
     for (const control of within(card).getAllByRole("switch")) expect(control).toBeChecked();
     await user.click(within(card).getByRole("button", { name: "Save" }));
 
-    await expectAnnounced("Your settings were saved.");
+    await expectAnnounced("Settings saved.");
     const [write] = await writes("/prompt-filter");
     expect(write.body).toMatchObject({
       filterClaudeCode: true,
@@ -387,12 +387,12 @@ describe("SettingsPage security and refetches", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(
       within(dialog).getByText(
-        "Request history and error logs are deleted. Per-account and per-key usage stay. This cannot be undone.",
+        "The request and error logs, Overview totals and Usage by key are deleted. Each account's and API key's own usage totals stay. This cannot be undone.",
       ),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Reset" }));
 
-    expect(await screen.findByText("The statistics were reset.")).toBeInTheDocument();
+    expect(await screen.findByText("Statistics reset.")).toBeInTheDocument();
     expect(await writes()).toEqual([{ method: "POST", path: "/stats/reset", body: null }]);
     expect(mockDb.requests).toEqual([]);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.status });

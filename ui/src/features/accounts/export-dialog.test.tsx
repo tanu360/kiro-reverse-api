@@ -76,7 +76,7 @@ describe("ExportDialog", () => {
     expect(
       await within(dialog).findByRole("button", { name: "Copied to clipboard" }),
     ).toBeInTheDocument();
-    const line = await screen.findByText("The credentials were copied.");
+    const line = await screen.findByText("Credentials copied.");
     expect(line.closest('[data-slot="live-announcer"]')).not.toBeNull();
   });
 
