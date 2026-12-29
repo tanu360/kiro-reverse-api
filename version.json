@@ -1,11 +1,11 @@
 {
-  "version": "4.4.7",
-  "changelog": "🌍 The update notes show in the panel's language, in all five languages.\n✏️ The update notes are shorter: one short line per change.",
+  "version": "4.4.8",
+  "changelog": "✏️ Reset statistics, Delete account and the banned account hint now say exactly what happens.\n🔗 The public link warns that anyone with the link can reach it, before you turn it on.\n💬 Success messages, discard dialogs and the duplicate accounts notice are shorter.\n🖼️ The screenshots in the README are up to date.",
   "translations": {
-    "zh": "🌍 更新内容以管理面板的语言显示，支持全部五种语言。\n✏️ 更新内容更简短：每项更改只用一行。",
-    "ja": "🌍 更新内容がパネルの言語で表示されます。5 つの言語すべてに対応しています。\n✏️ 更新内容が短くなりました。変更ごとに 1 行です。",
-    "vi": "🌍 Nội dung cập nhật hiển thị bằng ngôn ngữ của trang quản trị, đủ cả năm ngôn ngữ.\n✏️ Nội dung cập nhật ngắn hơn: mỗi thay đổi một dòng ngắn.",
-    "pt-BR": "🌍 As novidades da atualização aparecem no idioma do painel, nos cinco idiomas.\n✏️ As novidades estão mais curtas: uma linha por mudança."
+    "zh": "✏️ “重置统计”、删除账号和账号封禁提示现在准确说明会发生什么。\n🔗 开启公开链接之前，会先提醒任何拿到链接的人都能访问。\n💬 成功消息、放弃更改对话框和重复账号提示更简短。\n🖼️ README 中的截图已更新。",
+    "ja": "✏️ 「統計をリセット」、アカウントの削除、利用停止中の説明が、実際の動作どおりになりました。\n🔗 公開リンクをオンにする前に、リンクを知っている人は誰でもアクセスできると警告します。\n💬 完了メッセージ、変更の破棄の確認、重複アカウントのお知らせが短くなりました。\n🖼️ README のスクリーンショットを更新しました。",
+    "vi": "✏️ Đặt lại thống kê, xóa tài khoản và gợi ý tài khoản bị cấm nay nói đúng những gì xảy ra.\n🔗 Trước khi bật liên kết công khai, trang nhắc rằng ai có liên kết cũng vào được.\n💬 Thông báo thành công, hộp thoại bỏ thay đổi và thông báo tài khoản trùng ngắn gọn hơn.\n🖼️ Ảnh chụp màn hình trong README đã được cập nhật.",
+    "pt-BR": "✏️ Redefinir estatísticas, excluir conta e o aviso de conta banida dizem exatamente o que acontece.\n🔗 Antes de ativar o link público, o painel avisa que qualquer pessoa com o link pode acessar.\n💬 Mensagens de sucesso, avisos de descarte e o aviso de contas duplicadas estão mais curtos.\n🖼️ As capturas de tela do README estão atualizadas."
   },
   "download": "https://github.com/tanu360/kiro-reverse-api/releases/latest"
 }
